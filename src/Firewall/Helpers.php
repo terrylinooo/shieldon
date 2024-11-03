@@ -300,7 +300,10 @@ function get_memory_usage(): string
         return $return;
     }
 
-    $freeResult = explode("\n", trim(@shell_exec('free')));
+    $freeRawData = @shell_exec('free');
+    if ($freeRawData) {
+        $freeResult = explode("\n", trim($freeRawData));
+    }
 
     if (!empty($freeResult)) {
         $parsed = preg_split("/[\s]+/", $freeResult[1]);
