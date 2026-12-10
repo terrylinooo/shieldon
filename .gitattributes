@@ -1,0 +1,16 @@
+# Kept out of the Composer dist: the package ships the built panel in
+# public/, not its sources, tests and lock file.
+/.github export-ignore
+/docker export-ignore
+/docs export-ignore
+/resources/panel export-ignore
+/tests export-ignore
+/.dockerignore export-ignore
+/.gitattributes export-ignore
+/.gitignore export-ignore
+/.scrutinizer.yml export-ignore
+/compose.yaml export-ignore
+/phpcs.xml export-ignore
+/phpstan.neon export-ignore
+/phpunit.xml export-ignore
+/pint.json export-ignore
