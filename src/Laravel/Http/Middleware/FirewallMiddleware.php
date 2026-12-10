@@ -17,6 +17,11 @@ use Symfony\Component\HttpFoundation\Response;
 /**
  * Inspects each request and answers the ones it blocks.
  *
+ * The firewall is resolved after the shieldon.enabled check, not injected:
+ * building it loads the settings (cache, then the settings table), so the
+ * switch must turn Shieldon off without touching them, for example while
+ * that table is missing or the database is down.
+ *
  * The responder (views, translations, URLs, CAPTCHA drivers) is resolved
  * only for a blocked request, so a request let through, or an app that
  * serves only JSON, never builds those services for Shieldon.
@@ -24,7 +29,6 @@ use Symfony\Component\HttpFoundation\Response;
 final readonly class FirewallMiddleware
 {
     public function __construct(
-        private Firewall $firewall,
         private VisitorFactory $visitors,
         private Container $container,
         private Config $config,
@@ -39,7 +43,7 @@ final readonly class FirewallMiddleware
             return $next($request);
         }
 
-        $verdict = $this->firewall->inspect($this->visitors->fromRequest($request));
+        $verdict = $this->container->make(Firewall::class)->inspect($this->visitors->fromRequest($request));
 
         if ($verdict->isAllowed()) {
             return $next($request);

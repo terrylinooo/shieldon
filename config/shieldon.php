@@ -353,9 +353,18 @@ return [
     | only ever read from this file.
     |
     | Stored settings are read from the "settings" table once and cached in
-    | this cache store (null for the default store) for "cache_ttl" seconds;
-    | a change clears the cache at once on the server that made it. Under
-    | Octane a worker keeps the settings it started with until it restarts.
+    | this cache store (null for the default store) for "cache_ttl" seconds
+    | (0 reads the table on every request); a change writes the new settings
+    | into the cache at once, so servers sharing the store see them on their
+    | next request. Under Octane a worker keeps the settings it started with
+    | until it restarts.
+    |
+    | Every request through the shieldon middleware needs these settings,
+    | whatever the stages: until the "settings" table exists, or while the
+    | cache has expired and the database is down, those requests fail
+    | instead of going through unchecked, and so does a stored value edited
+    | by hand that does not fit. Setting "enabled" to false skips Shieldon
+    | without reading them. php artisan shieldon:doctor checks the table.
     |
     */
 

@@ -3,9 +3,12 @@
 declare(strict_types=1);
 
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Schema;
 use Shieldon\Core\Events\VisitorBlocked;
 use Shieldon\Laravel\Http\VerdictResponder;
+use Shieldon\Laravel\Settings\SettingsLoader;
 use Shieldon\Tests\Laravel\Fixtures\DenyEveryone;
 
 beforeEach(function () {
@@ -38,6 +41,21 @@ it('does nothing when disabled', function () {
     config()->set('shieldon.stages', [DenyEveryone::class]);
 
     $this->get('/protected')->assertOk();
+});
+
+it('does not read the settings when disabled', function () {
+    config()->set('shieldon.enabled', false);
+    Schema::drop('shieldon_settings');
+    Cache::forget(SettingsLoader::CACHE_KEY);
+
+    $this->withoutExceptionHandling()->get('/protected')->assertOk()->assertSee('welcome');
+});
+
+it('fails closed while the settings table is missing', function () {
+    Schema::drop('shieldon_settings');
+    Cache::forget(SettingsLoader::CACHE_KEY);
+
+    $this->get('/protected')->assertServerError();
 });
 
 it('rejects a configured stage that does not implement Stage', function () {
