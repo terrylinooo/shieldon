@@ -21,6 +21,7 @@ use Shieldon\Core\Inspection\Rules\RuleListRule;
 use Shieldon\Core\Inspection\Visitor;
 use Shieldon\Core\Logs\LogQuery;
 use Shieldon\Laravel\Captcha\CaptchaManager;
+use Shieldon\Laravel\Notifications\FirewallAlert;
 use Shieldon\Laravel\Settings\SettingsLoader;
 use Shieldon\Laravel\Storage\CacheCounterStore;
 use Shieldon\Laravel\Storage\DatabaseOptions;
@@ -139,6 +140,10 @@ final class DoctorCommand extends Command
             if (! $ok[$key] && $key === 'rules' && $failsClosed) {
                 $this->report('', 'FAIL', 'RuleListRule is in shieldon.stages, so every request fails with a database error until this is fixed');
             }
+
+            if (! $ok[$key] && $key === 'settings') {
+                $this->report('', 'FAIL', 'the firewall reads its settings from this table, so every request through the shieldon middleware fails until this is fixed, whatever the stages');
+            }
         }
 
         return $ok;
@@ -168,7 +173,11 @@ final class DoctorCommand extends Command
 
     private function checkCounters(Container $app, Config $config): void
     {
-        $this->check('Counter store', function () use ($app): string {
+        // Resolved once, inside the check: a cache store that is not
+        // defined fails here, and the rest of the checks still run.
+        $counters = null;
+
+        $this->check('Counter store', function () use ($app, &$counters): string {
             $counters = $app->make(CounterStore::class);
             $key = 'shieldon:doctor:'.bin2hex(random_bytes(8));
             $value = $counters->increment($key, 60);
@@ -181,7 +190,7 @@ final class DoctorCommand extends Command
             return get_debug_type($counters);
         });
 
-        if ($app->make(CounterStore::class) instanceof CacheCounterStore) {
+        if ($counters instanceof CacheCounterStore) {
             $store = Options::from($config, 'counters')->nullableString('cache_store') ?? $config->get('cache.default');
             $driver = is_string($store) ? $config->get('cache.stores.'.$store.'.driver') : null;
 
@@ -220,6 +229,12 @@ final class DoctorCommand extends Command
             } else {
                 $this->report($label, 'OK', is_string($connection) ? $connection : 'default');
             }
+        }
+
+        $notification = $config->get('shieldon.notifications.notification');
+
+        if ($notification !== null && (! is_string($notification) || ! is_a($notification, FirewallAlert::class, true))) {
+            $this->report('Notification class', 'FAIL', sprintf('shieldon.notifications.notification must be %s or a subclass of it', FirewallAlert::class));
         }
 
         $slack = $config->get('shieldon.notifications.routes.slack');

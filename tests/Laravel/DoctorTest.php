@@ -31,8 +31,28 @@ it('reports missing tables plainly, and that requests fail closed', function () 
     $this->artisan('shieldon:doctor')
         ->expectsOutputToContain('missing: run "php artisan migrate"')
         ->expectsOutputToContain('every request fails with a database error')
+        ->expectsOutputToContain('every request through the shieldon middleware fails until this is fixed, whatever the stages')
         ->expectsOutputToContain('needs the settings table')
         ->expectsOutputToContain('Shieldon is not ready.')
+        ->assertFailed();
+});
+
+it('reports a counter cache store that is not defined and carries on', function () {
+    config()->set('shieldon.counters.cache_store', 'missing');
+
+    $this->artisan('shieldon:doctor')
+        ->expectsOutputToContain('Cache store [missing] is not defined.')
+        ->expectsOutputToContain('CAPTCHA driver')
+        ->expectsOutputToContain('Notification queue')
+        ->expectsOutputToContain('Shieldon is not ready.')
+        ->assertFailed();
+});
+
+it('reports a notification class that is not a FirewallAlert', function () {
+    config()->set('shieldon.notifications.notification', stdClass::class);
+
+    $this->artisan('shieldon:doctor')
+        ->expectsOutputToContain('shieldon.notifications.notification must be')
         ->assertFailed();
 });
 
