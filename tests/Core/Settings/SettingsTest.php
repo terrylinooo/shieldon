@@ -94,6 +94,20 @@ it('normalizes each type', function (SettingType $type, mixed $in, mixed $out) {
     [SettingType::IpRanges, ['2001:db8::/32', '192.0.2.1'], ['2001:db8::/32', '192.0.2.1']],
 ]);
 
+it('accepts only the choices of a setting that lists them', function () {
+    $one = new Setting('a.b', SettingType::String, choices: ['one', 'two']);
+    $many = new Setting('a.c', SettingType::Strings, choices: ['one', 'two']);
+
+    expect($one->normalize('two'))->toBe('two')
+        ->and($many->normalize(['two', 'one']))->toBe(['two', 'one'])
+        ->and(fn () => $one->normalize('three'))->toThrow(InvalidArgumentException::class, 'Setting "a.b" does not accept "three".')
+        ->and(fn () => $many->normalize(['one', 'three']))->toThrow(InvalidArgumentException::class, 'Setting "a.c" does not accept "three".');
+});
+
+it('offers the notification events as choices', function () {
+    expect($this->schema->setting('notifications.events')->choices)->toBe(['ban_escalated', 'temporary_ban', 'manual_ban']);
+});
+
 it('refuses a key that is not editable', function () {
     $this->schema->setting('stages');
 })->throws(InvalidArgumentException::class, 'not a setting that can be changed');

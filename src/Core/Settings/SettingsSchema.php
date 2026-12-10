@@ -86,7 +86,7 @@ final readonly class SettingsSchema
             new Setting('pages.contact_url', SettingType::NullableString),
             $bool('pages.show_reason'),
             new Setting('logs.retention_days', SettingType::NullableInt, min: 1, max: PruneExpired::MAX_LOG_DAYS),
-            new Setting('notifications.events', SettingType::Strings, pattern: '/^(ban_escalated|temporary_ban|manual_ban)\z/'),
+            new Setting('notifications.events', SettingType::Strings, choices: ['ban_escalated', 'temporary_ban', 'manual_ban']),
         ], [
             ['bans.escalation.within', 'bans.escalation.reset_after'],
         ]);

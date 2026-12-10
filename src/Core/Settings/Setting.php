@@ -25,6 +25,7 @@ final readonly class Setting
      * @param  int|null  $min  The smallest integer allowed.
      * @param  int|null  $max  The largest integer allowed.
      * @param  string|null  $pattern  A regular expression every string must match.
+     * @param  list<string>  $choices  The only strings allowed, when not empty; an admin panel offers them as options.
      *
      * @throws InvalidArgumentException when the key is not a valid setting key.
      */
@@ -34,6 +35,7 @@ final readonly class Setting
         public ?int $min = null,
         public ?int $max = null,
         public ?string $pattern = null,
+        public array $choices = [],
         private ?string $name = null,
     ) {
         SettingValues::assertKey($key);
@@ -48,7 +50,7 @@ final readonly class Setting
      */
     public function normalize(mixed $value, ?string $name = null): mixed
     {
-        return (new self($this->key, $this->type, $this->min, $this->max, $this->pattern, $name))->typed($value);
+        return (new self($this->key, $this->type, $this->min, $this->max, $this->pattern, $this->choices, $name))->typed($value);
     }
 
     private function typed(mixed $value): mixed
@@ -96,7 +98,8 @@ final readonly class Setting
             throw $this->invalid(sprintf('a string of at most %d bytes', self::MAX_STRING));
         }
 
-        if ($this->pattern !== null && preg_match($this->pattern, $value) !== 1) {
+        if (($this->pattern !== null && preg_match($this->pattern, $value) !== 1)
+            || ($this->choices !== [] && ! in_array($value, $this->choices, true))) {
             throw new InvalidArgumentException(sprintf('%s does not accept "%s".', $this->name(), $value));
         }
 

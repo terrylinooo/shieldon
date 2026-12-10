@@ -70,3 +70,10 @@ arch('events are final readonly value objects')
 arch('actions depend only on Core and PSR interfaces')
     ->expect('Shieldon\Core\Actions')
     ->toOnlyUse(['Shieldon\Core', 'Psr\EventDispatcher', 'InvalidArgumentException']);
+
+arch('panel queries are final readonly and depend only on Core')
+    ->expect('Shieldon\Core\Queries')
+    ->classes()
+    ->toBeFinal()
+    ->toBeReadonly()
+    ->toOnlyUse(['Shieldon\Core', 'DateTimeImmutable', 'InvalidArgumentException']);
