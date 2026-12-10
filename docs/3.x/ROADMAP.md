@@ -1,0 +1,89 @@
+# Shieldon 3.x roadmap
+
+Phase 0 (tooling, Core and Laravel skeletons, Docker matrix) is done.
+Each phase below must pass code review and architecture review at 9.5/10
+before the next one starts. The legacy code in `src/Firewall`, `templates/`
+and `localization/` is the reference for behaviour being ported.
+
+Scope decisions: the XSS input filter and the HTTP basic-auth middleware from
+2.x are not ported (Laravel escapes output and ships `auth.basic`). Framework
+integrations other than Laravel are gone. Notifications use Laravel
+Notifications instead of `shieldon/messenger`.
+
+## Phase 1: Core inspection
+
+- Rules as `Stage`s: `IpRule` (allow/deny lists, IPv4/IPv6 CIDR),
+  `UserAgentRule`, `HeaderRule`, `RdnsRule` (with a resolver interface so tests
+  need no DNS), `TrustedBotRule` (search engines and social networks verified by
+  reverse + forward DNS).
+- Filters as `Stage`s backed by a `CounterStore` contract: `FrequencyFilter`
+  (per second, minute, hour, day limits), `CookieFilter` (JS cookie check),
+  `RefererFilter`, `SessionLimitFilter` (online visitor cap, returns `queue`).
+- A `Clock` contract so time is testable.
+- `Reason` enum covers every 2.x reason that still applies.
+- `Shieldon\Core\Http\VisitorFactory::fromGlobals()` and `fromServerRequest()`
+  (PSR-7) with trusted-proxy handling.
+- In-memory `CounterStore` for tests and simple setups.
+- Laravel: stages configurable in `config/shieldon.php` with sensible defaults
+  and options per stage.
+- Tests for every rule and filter, including edge cases (IPv6, malformed
+  headers, spoofed proxy headers, counter windows).
+
+## Phase 2: Storage
+
+- Contracts: `RuleRepository` (manual and automatic bans with expiry and
+  escalation count), `CounterStore`, `LogRepository`, `SettingsRepository`.
+- Core implementations: PDO (MySQL, SQLite, PostgreSQL) and PSR-16, with safe
+  identifiers and atomic operations; in-memory fakes.
+- Laravel implementations: Eloquent repositories, cache-backed counter store
+  using atomic `increment`, migrations under `database/migrations`.
+- One contract test suite run against every implementation.
+- Escalation: repeated temporary bans become a permanent ban (2.x behaviour).
+
+## Phase 3: Challenges and visitor-facing pages
+
+- `CaptchaInterface` with reCAPTCHA v2/v3, Cloudflare Turnstile, and an image
+  CAPTCHA (GD) in Core; `CaptchaManager` in Laravel.
+- Challenge flow: a `challenge` verdict shows a CAPTCHA page; passing it lifts
+  the temporary ban (Action `ResolveChallenge`).
+- Publishable Blade views: challenge, rejection, queue (online limit). Accessible
+  (labels, `alt`, `aria-live`, focus, contrast), dark mode, no internal reason
+  codes by default, an optional contact link for false positives.
+- Translations: en, zh_TW, zh_CN, ja.
+- JSON responses for API clients, with `Retry-After` where it applies.
+
+## Phase 4: Actions, events, CLI, notifications
+
+- Actions: `BanIp`, `UnbanIp`, `UpdateSettings`, `ResetCounters`,
+  `ResolveChallenge`, `PruneExpired`.
+- Events and queued listeners: logging to `LogRepository`, notifications through
+  Laravel Notifications (mail, Slack; others via standard channels).
+- Artisan: `shieldon:install` (publishes config, migrations, assets),
+  `shieldon:doctor` (checks storage, cache, config), `shieldon:ban`,
+  `shieldon:unban`, `shieldon:list`, `shieldon:prune` (schedulable).
+- Facade `Shieldon`.
+- Settings: `config/shieldon.php` merged with `SettingsRepository` into a typed,
+  validated `Settings` object.
+
+## Phase 5: Admin panel
+
+- JSON API under a configurable path, protected by the `viewShieldon` Gate and
+  Laravel session auth with CSRF: dashboard stats, rules CRUD, logs with
+  filters and pagination, settings read and update.
+- React 19 + TypeScript + Tailwind CSS 4 + Vite SPA in `resources/panel`:
+  dashboard, rules, logs, settings. Accessible, dark mode, i18n.
+- Built assets in `public/`, published by `shieldon:install`; a Blade shell
+  view serves the SPA.
+- API feature tests; frontend lint, typecheck, Vitest component tests, build.
+
+## Phase 6: Cleanup and release preparation
+
+- Delete `src/Firewall`, legacy tests, `templates/`, `assets/`,
+  `localization/`, `autoload.php`, root `config.php` and `config.json`,
+  `bin/`, `tests/Fixture`, and the legacy `shieldon/*` and `psr/http-*`
+  dependencies; `phpcs.xml`.
+- `shieldon:migrate-config` to convert a 2.x `config.json` into 3.x settings.
+- README rewritten for 3.x (install, quick start, configuration, extending,
+  WordPress / plain PHP usage of Core), `UPGRADE.md`, `CHANGELOG.md`.
+- Everything green on the full matrix; version constant and composer metadata
+  updated.

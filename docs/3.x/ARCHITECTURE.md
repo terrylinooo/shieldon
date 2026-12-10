@@ -1,0 +1,141 @@
+# Shieldon 3.x architecture
+
+This is the design contract for 3.x. Code, reviews and architecture reviews
+are judged against it. Change it only deliberately, in its own commit.
+
+## Goals
+
+- A web application firewall whose decision logic is plain PHP and can be
+  embedded anywhere (Laravel, WordPress, plain PHP).
+- First-class Laravel integration: middleware, config, migrations, Artisan,
+  events, notifications, queue, and an admin panel.
+- Secure by default, fast on the hot path, easy to extend at a few well-known
+  points.
+
+## Platform
+
+- PHP `^8.2`. Laravel 12 and 13 (Laravel 13 needs PHP 8.3).
+- Package `shieldon/shieldon`, one repository, two layers. The layers may be
+  split into `shieldon/core` and `shieldon/laravel` later with a subtree split,
+  so the boundary must stay clean from day one.
+
+## Layers
+
+```
+src/Core      Shieldon\Core      framework-agnostic, depends only on PHP and psr/*
+src/Laravel   Shieldon\Laravel   Laravel integration, depends on Core and illuminate/*
+src/Firewall  Shieldon\Firewall  legacy 2.x code, reference only, deleted by phase 6
+```
+
+Rules, enforced by `tests/ArchTest.php`:
+
+- `Shieldon\Core` never uses `Illuminate`, `Laravel`, `Symfony`, or
+  `Shieldon\Laravel`. Core may depend on `psr/*` interfaces only.
+- `Shieldon\Laravel` may depend on Core. Core never depends back.
+- Every file declares `strict_types=1`.
+- No new code may use `Shieldon\Firewall` (legacy).
+
+## Request flow
+
+```
+platform adapter (Laravel middleware, WordPress hook, plain PHP)
+  → builds a Visitor (immutable snapshot: IP, UA, headers, session id, method, path)
+  → Shieldon\Core\Firewall::inspect(Visitor): Verdict
+       → InspectionPipeline runs Stages in order; the first non-null Verdict wins;
+         a visitor that passes every stage is allowed
+  → platform Responder turns the Verdict into a response
+  → Core dispatches domain events (PSR-14); listeners log and notify off the hot path
+```
+
+The core never reads superglobals, never sends headers, never exits.
+
+## Patterns
+
+| Concern | Pattern | Notes |
+|---|---|---|
+| Inspection | Pipeline / chain of responsibility | `Stage::inspect(Visitor): ?Verdict`. Order comes from config. Users can add their own stages. |
+| Allow/deny components (IP, UA, header, rDNS, trusted bot) | Rule objects implementing `Stage` | One class per component, unit-testable alone. |
+| Behaviour filters (frequency, JS cookie, referer, session) | Strategy implementing `Stage` | State through `CounterStore`, never through globals. |
+| CAPTCHA | Driver manager | Core: `CaptchaInterface` + drivers (reCAPTCHA, Turnstile, image). Laravel: `CaptchaManager extends Illuminate\Support\Manager` so apps can `extend()`. |
+| Results | Value objects + enums | `Visitor`, `Verdict`, `Rule` etc. are `readonly`. `Action`, `Reason` are backed enums. |
+| Persistence | Repository interfaces in `Shieldon\Core\Contracts` | Core ships PDO and PSR-16 implementations; Laravel ships Eloquent and Cache implementations. Repositories return Core DTOs, never Eloquent models. |
+| State-changing use cases | Action classes in `Shieldon\Core\Actions` | One class per use case (`BanIp`, `UnbanIp`, `UpdateSettings`, ...), invokable. Laravel controllers, Artisan commands and a WordPress admin all call the same Action. Actions depend only on Core contracts and PSR interfaces. |
+| Reads for the panel | Query objects or repository read methods | No Action needed for reads. |
+| Side effects | Domain events (PSR-14) | Actions and the Firewall dispatch events; logging, notifications and cache busting are listeners (queued in Laravel). |
+| Settings | Layered resolution | Laravel: `config/shieldon.php` for static settings, a `SettingsRepository` for values edited in the panel, merged into a typed, validated `Settings` object. |
+| Responses | Responder per platform | Laravel: publishable Blade views for HTML, JSON for `expectsJson()` requests. |
+| Facade | Thin, Laravel only | `Shieldon::ban($ip)` resolves from the container; no static state. |
+
+Anti-patterns that must not appear in new code: service locators or static
+containers, global helper functions holding state, traits used to compose
+behaviour, test flags (`PHP_UNIT_TEST`) in production code, `exit`/`die`,
+reading superglobals in Core (except in an explicit `fromGlobals()` factory),
+`empty()` on configuration values.
+
+## Directory layout
+
+```
+src/Core/
+  Firewall.php
+  Inspection/   Visitor, Verdict, Action, Reason, Stage, InspectionPipeline
+  Inspection/Rules/     IpRule, UserAgentRule, HeaderRule, RdnsRule, TrustedBotRule
+  Inspection/Filters/   FrequencyFilter, CookieFilter, RefererFilter, SessionLimitFilter
+  Http/         Visitor factories: fromGlobals() with trusted proxies, from PSR-7
+  Captcha/      CaptchaInterface, drivers
+  Contracts/    RuleRepository, CounterStore, LogRepository, SettingsRepository, Clock
+  Storage/      PDO and PSR-16 implementations, in-memory fakes for tests
+  Actions/      BanIp, UnbanIp, UpdateSettings, ...
+  Events/       VisitorBlocked, IpBanned, CaptchaPassed, ...
+src/Laravel/
+  ShieldonServiceProvider.php, Facades/
+  Http/         Middleware, VisitorFactory, VerdictResponder, Panel API controllers
+  Storage/      Eloquent models + repositories, cache counter store
+  Console/      Artisan commands
+  Listeners/  Notifications/
+config/shieldon.php
+database/migrations/
+resources/views/        Blade views for challenge, rejection, queue pages
+resources/lang/         translations
+resources/panel/        React + TypeScript + Tailwind CSS 4 source (Vite)
+public/                 built panel assets, committed, published by shieldon:install
+tests/Core  tests/Laravel  tests/ArchTest.php
+```
+
+## Security baseline
+
+- IP: Laravel uses `Request::ip()` (TrustProxies decides). Core's
+  `fromGlobals()` trusts proxy headers only from configured proxy CIDRs and
+  validates every address.
+- No default credentials anywhere. The panel is authorised through a Laravel
+  Gate (`viewShieldon`), local environment only by default, like Horizon.
+- Panel API uses Laravel session auth with CSRF protection; state changes use
+  POST/PUT/DELETE only.
+- Cookies are `HttpOnly`, `SameSite=Lax`, `Secure` when the request is secure.
+  Random values come from `random_bytes()`.
+- File writes are atomic (temp file + rename) with restrictive permissions;
+  file and table names built from input are validated against an allowlist.
+- Visitors never see internal reason codes unless the app opts in.
+
+## Performance baseline
+
+- Hot path: at most one read and one atomic write per counter per request
+  where the store allows it (Redis `INCR` + `EXPIRE`, cache `increment`).
+- No full scans on the request path. Clean-up runs on a schedule.
+- Logging happens in queued listeners, never synchronously in the middleware.
+
+## Frontend (admin panel)
+
+- React 19, TypeScript (strict), Tailwind CSS 4, Vite, TanStack Query for
+  server state, React Router. No jQuery, no Bootstrap.
+- Talks only to the package's JSON API. Built assets live in `public/` and are
+  published to the host app; the host app never needs Node.
+- Accessible (labels, focus management, contrast), dark mode, i18n strings.
+
+## Testing and quality
+
+- Pest. Core tests never boot Laravel. Repository implementations share one
+  contract test suite. Laravel tests use Testbench.
+- `composer check` (Pint, PHPStan level 8 with Larastan, Pest) passes on the
+  whole matrix: `docker/test.sh composer check`.
+- Frontend: `npm run build`, `npm run lint`, `npm run typecheck`, and component
+  tests (Vitest + Testing Library) pass.
