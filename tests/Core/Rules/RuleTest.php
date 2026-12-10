@@ -39,7 +39,7 @@ it('escalates to a permanent ban for the same reason', function () {
     $rule = new Rule('192.0.2.1', RuleType::TemporaryDeny, Reason::DailyLimit, Timestamp::at(0), Timestamp::at(60), 9, Timestamp::at(20));
 
     expect($rule->escalated(Timestamp::at(21)))->toEqual(
-        new Rule('192.0.2.1', RuleType::Deny, Reason::DailyLimit, Timestamp::at(21), null, 0, Timestamp::at(20)),
+        new Rule('192.0.2.1', RuleType::Deny, Reason::DailyLimit, Timestamp::at(21), null, 0, Timestamp::at(21)),
     );
 });
 

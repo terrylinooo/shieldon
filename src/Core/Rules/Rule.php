@@ -114,10 +114,11 @@ final readonly class Rule
 
     /**
      * This rule turned into a permanent ban for the same reason, with its
-     * attempt count reset, as 2.x did when a temporary ban escalated.
+     * attempt count reset, as 2.x did when a temporary ban escalated. The
+     * attempt at $now that triggered the escalation is its last attempt.
      */
     public function escalated(DateTimeImmutable $now): self
     {
-        return new self($this->ip, RuleType::Deny, $this->reason, $now, null, 0, $this->lastAttemptAt);
+        return new self($this->ip, RuleType::Deny, $this->reason, $now, null, 0, $now);
     }
 }

@@ -89,7 +89,8 @@ it('escalates a temporary ban to a permanent one after rapid attempts', function
         ->and($this->rules->find('192.0.2.1'))
         ->type->toBe(RuleType::Deny)
         ->expiresAt->toBeNull()
-        ->attempts->toBe(0);
+        ->attempts->toBe(0)
+        ->lastAttemptAt->toEqual($this->clock->now());
 
     // A day later the ban still holds; the temporary one would have expired.
     $this->clock->advance(86400);
