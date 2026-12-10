@@ -141,6 +141,24 @@ it('turns every frequency limit off when the 2.x filter was off', function () {
     ]);
 });
 
+it('leaves the limits a file does not state alone when the 2.x filter was on', function () {
+    $legacy = convertLegacy(['filters' => ['frequency' => ['enable' => true, 'config' => ['quota_m' => 10, 'quota_d' => 0]]]]);
+
+    expect($legacy->settings())->toBe([
+        'filters.frequency.per_minute' => 10,
+        'filters.frequency.per_day' => null,
+    ]);
+});
+
+it('says how to bring over the crawlers 2.x trusted', function () {
+    $legacy = convertLegacy(['components' => ['trusted_bot' => ['enable' => true, 'allowed_list' => [
+        ['userAgent' => 'mybot', 'rdns' => '.mybot.example'],
+    ]]]]);
+
+    expect(implode("\n", $legacy->notes()))
+        ->toContain('components.trusted_bot.allowed_list: add your own crawlers to shieldon.rules.trusted_bots.bots');
+});
+
 it('moves the limits of the filters that were on and says to add their stages', function () {
     $legacy = convertLegacy(['filters' => [
         'cookie' => ['enable' => true, 'config' => ['cookie_name' => 'mine', 'cookie_value' => '1', 'quota' => 3]],

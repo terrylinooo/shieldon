@@ -3,13 +3,16 @@
 declare(strict_types=1);
 
 use Illuminate\Cache\ArrayStore;
+use Illuminate\Cache\Lock;
 use Illuminate\Cache\Repository;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\Facades\Cache;
 use Shieldon\Core\Contracts\CounterStore;
 use Shieldon\Laravel\Storage\CacheCounterStore;
 use Shieldon\Laravel\Support\CarbonClock;
 use Shieldon\Tests\Laravel\Fixtures\CarbonTestClock;
+use Shieldon\Tests\Laravel\Fixtures\LocklessStore;
 
 beforeEach(function () {
     $this->clock = new CarbonTestClock;
@@ -27,6 +30,56 @@ describe('file store', function () {
     afterEach(fn () => (new Filesystem)->deleteDirectory($this->path));
 
     counterStoreContract();
+});
+
+describe('store without locks', function () {
+    beforeEach(function () {
+        $this->store = new CacheCounterStore(new Repository(new LocklessStore), $this->clock);
+    });
+
+    counterStoreContract();
+});
+
+it('updates the pool anyway when its lock cannot be had in time', function () {
+    $cache = new Repository(new class extends ArrayStore
+    {
+        public function lock($name, $seconds = 0, $owner = null)
+        {
+            return new class($name, $seconds, $owner) extends Lock
+            {
+                public function acquire()
+                {
+                    return false;
+                }
+
+                public function release()
+                {
+                    return false;
+                }
+
+                public function forceRelease() {}
+
+                protected function getCurrentOwner()
+                {
+                    return 'someone else';
+                }
+
+                // What Lock::block() throws once its wait is over, without the wait.
+                public function block($seconds, $callback = null)
+                {
+                    throw new LockTimeoutException;
+                }
+            };
+        }
+    });
+    $store = new CacheCounterStore($cache, $this->clock);
+
+    expect($store->touch('pool', 'alice', 60))->toBe(1)
+        ->and($store->touch('pool', 'bob', 60))->toBe(2);
+
+    $store->forgetPool('pool');
+
+    expect($store->touch('pool', 'bob', 60))->toBe(1);
 });
 
 it('is the default counter store, on the configured cache store', function () {

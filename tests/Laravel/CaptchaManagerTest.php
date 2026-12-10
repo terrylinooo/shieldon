@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Illuminate\Http\Client\Request as ClientRequest;
 use Illuminate\Support\Facades\Http;
+use Shieldon\Core\Captcha\CaptchaInterface;
 use Shieldon\Core\Captcha\ImageCaptcha;
 use Shieldon\Core\Captcha\ReCaptcha;
 use Shieldon\Core\Captcha\ReCaptchaV3;
@@ -59,6 +60,17 @@ it('refuses an unknown driver or one that is not a CAPTCHA', function () {
 
     expect(fn () => $manager->captcha('missing'))->toThrow(InvalidArgumentException::class)
         ->and(fn () => $manager->captcha('broken'))->toThrow(UnexpectedValueException::class);
+});
+
+it('tells whether a driver can be used before it is switched to', function () {
+    $manager = $this->app->make(CaptchaManager::class);
+    $manager->extend('broken', fn () => new stdClass);
+
+    $manager->assertUsable('image');
+
+    expect(fn () => $manager->assertUsable('missing'))->toThrow(InvalidArgumentException::class, 'The CAPTCHA driver "missing" cannot be used:')
+        ->and(fn () => $manager->assertUsable('turnstile'))->toThrow(InvalidArgumentException::class, 'key must not be empty')
+        ->and(fn () => $manager->assertUsable('broken'))->toThrow(InvalidArgumentException::class, 'The CAPTCHA driver "broken" must implement '.CaptchaInterface::class.'.');
 });
 
 it('verifies provider tokens through the Laravel HTTP client', function () {

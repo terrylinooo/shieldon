@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\Facades\Schema;
+use Shieldon\Core\Contracts\CounterStore;
 use Shieldon\Core\Contracts\RuleRepository;
 use Shieldon\Core\Inspection\Rules\RuleListRule;
+use Shieldon\Core\Storage\InMemoryCounterStore;
 use Shieldon\Core\Storage\InMemoryRuleRepository;
 use Shieldon\Laravel\Captcha\CaptchaManager;
 use Shieldon\Tests\Core\Fakes\FakeCaptcha;
@@ -34,6 +36,54 @@ it('reports missing tables plainly, and that requests fail closed', function () 
         ->expectsOutputToContain('every request fails with a database error')
         ->expectsOutputToContain('every request through the shieldon middleware fails until this is fixed, whatever the stages')
         ->expectsOutputToContain('needs the settings table')
+        ->expectsOutputToContain('Shieldon is not ready.')
+        ->assertFailed();
+});
+
+it('reports a database configuration it cannot use, and skips what needs the tables', function () {
+    config()->set('shieldon.database.tables.rules', 'rules; DROP TABLE users');
+
+    $this->artisan('shieldon:doctor')
+        ->expectsOutputToContain('Database configuration')
+        ->expectsOutputToContain('shieldon.database.tables.rules must be a table name')
+        ->expectsOutputToContain('needs the settings table')
+        ->expectsOutputToContain('Shieldon is not ready.')
+        ->assertFailed();
+});
+
+it('reports a counter store that does not start a new counter at 1', function () {
+    $this->app->instance(CounterStore::class, new class(new InMemoryCounterStore) implements CounterStore
+    {
+        public function __construct(private CounterStore $inner) {}
+
+        public function increment(string $key, int $ttl): int
+        {
+            return $this->inner->increment($key, $ttl) + 1;
+        }
+
+        public function get(string $key): int
+        {
+            return $this->inner->get($key);
+        }
+
+        public function forget(string $key): void
+        {
+            $this->inner->forget($key);
+        }
+
+        public function touch(string $pool, string $member, int $ttl): int
+        {
+            return $this->inner->touch($pool, $member, $ttl);
+        }
+
+        public function forgetPool(string $pool): void
+        {
+            $this->inner->forgetPool($pool);
+        }
+    });
+
+    $this->artisan('shieldon:doctor')
+        ->expectsOutputToContain('a new counter started at 2 instead of 1')
         ->expectsOutputToContain('Shieldon is not ready.')
         ->assertFailed();
 });

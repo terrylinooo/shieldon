@@ -2,8 +2,10 @@
 
 declare(strict_types=1);
 
+use Illuminate\Console\Command;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Route;
 use Shieldon\Core\Contracts\CounterStore;
 use Shieldon\Core\Contracts\LogRepository;
@@ -201,6 +203,37 @@ it('publishes the config, the migrations and the panel on install', function () 
         $removeMigrations();
     }
 });
+
+it('stops installing at the first tag it cannot publish', function (string $failing, array $published) {
+    $publish = new class extends Command
+    {
+        /** @var string */
+        protected $signature = 'vendor:publish {--tag=} {--force}';
+
+        public string $failing = '';
+
+        /** @var list<string> */
+        public array $tags = [];
+
+        public function handle(): int
+        {
+            $this->tags[] = (string) $this->option('tag');
+
+            return $this->option('tag') === $this->failing ? self::FAILURE : self::SUCCESS;
+        }
+    };
+    $publish->failing = $failing;
+    Artisan::registerCommand($publish);
+
+    $this->artisan('shieldon:install')
+        ->doesntExpectOutputToContain('Shieldon is published.')
+        ->assertFailed();
+
+    expect($publish->tags)->toBe($published);
+})->with([
+    'migrations' => ['shieldon-migrations', ['shieldon-config', 'shieldon-migrations']],
+    'panel assets' => ['shieldon-assets', ['shieldon-config', 'shieldon-migrations', 'shieldon-assets']],
+]);
 
 it('reaches the actions through the facade', function () {
     expect(Shieldon::getFacadeRoot())->toBeInstanceOf(ShieldonService::class)

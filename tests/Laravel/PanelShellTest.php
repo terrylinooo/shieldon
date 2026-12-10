@@ -138,3 +138,14 @@ it('puts the panel at the configured path and domain, or nowhere', function () {
         expect(fn () => $register(['enabled' => true, 'path' => $path]))->toThrow(InvalidArgumentException::class, 'shieldon.panel.path must not be empty');
     }
 });
+
+it('leaves its routes to the route cache once the routes are cached', function () {
+    // What Application::routesAreCached() remembers once it finds the cache file.
+    app()->instance('routes.cached', true);
+
+    $router = new Router(app('events'), app());
+    (new ShieldonServiceProvider(app()))->boot($router);
+
+    expect($router->getRoutes()->count())->toBe(0)
+        ->and(Gate::has(AuthorizePanel::ABILITY))->toBeTrue();
+});

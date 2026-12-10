@@ -114,6 +114,35 @@ it('reads the store on every load with a cache ttl of zero', function () {
 
     expect(app(SettingsLoader::class)->load()->get('filters.frequency.per_minute'))->toBe(7)
         ->and(Cache::get(SettingsLoader::CACHE_KEY))->toBeNull();
+
+    // A change does not fill the cache either.
+    Shieldon::updateSettings(['filters.frequency.per_minute' => 3]);
+
+    expect(app(SettingsLoader::class)->load()->get('filters.frequency.per_minute'))->toBe(3)
+        ->and(Cache::get(SettingsLoader::CACHE_KEY))->toBeNull();
+});
+
+it('drops the cached settings when it cannot read them again after a change', function () {
+    $this->app->instance(SettingsRepository::class, new class implements SettingsRepository
+    {
+        public function all(): array
+        {
+            throw new RuntimeException('The settings table is gone.');
+        }
+
+        public function get(string $key, mixed $default = null): mixed
+        {
+            return $default;
+        }
+
+        public function put(array $values): void {}
+
+        public function forget(string ...$keys): void {}
+    });
+    Cache::put(SettingsLoader::CACHE_KEY, ['filters.frequency.per_minute' => 1]);
+
+    expect(fn () => app(SettingsLoader::class)->refresh())->toThrow(RuntimeException::class, 'The settings table is gone.')
+        ->and(Cache::has(SettingsLoader::CACHE_KEY))->toBeFalse();
 });
 
 it('forgets a stored setting so config/shieldon.php applies again', function () {

@@ -230,6 +230,9 @@ it('fails loudly on invalid stage options', function (string $key, mixed $value,
     'header map' => ['shieldon.rules.header.deny', ['Via' => 5], 'shieldon.rules.header.deny.Via must be a list of strings.'],
     'IPv6 prefix as text' => ['shieldon.ipv6_prefix', 'wide', 'shieldon.ipv6_prefix must be an integer or null.'],
     'bot lookup budget' => ['shieldon.rules.trusted_bots.lookups_per_client', 0, 'Trusted bot lookup limits must be at least 1.'],
+    'bots as a list' => ['shieldon.rules.trusted_bots.bots', [['user_agents' => ['x'], 'domains' => ['x.example']]], 'shieldon.rules.trusted_bots.bots must map bot names to arrays.'],
+    'bot as a string' => ['shieldon.rules.trusted_bots.bots', ['x' => 'x.example'], 'shieldon.rules.trusted_bots.bots must map bot names to arrays.'],
+    'header names as a list' => ['shieldon.rules.header.deny', ['sqlmap'], 'shieldon.rules.header.deny must map header names to fragments.'],
 ]);
 
 it('accepts a single header fragment as a string', function () {
