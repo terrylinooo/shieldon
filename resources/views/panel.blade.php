@@ -1,6 +1,10 @@
 {{--
     The admin panel's shell: it loads the React app built into
     public/vendor/shieldon and hands it its settings as JSON.
+
+    The few styles of the notes shown before the app runs are in a style
+    element with the CSP nonce, not in style attributes, so a policy
+    without 'unsafe-inline' for styles keeps them.
 --}}
 <!DOCTYPE html>
 <html lang="{{ $locale }}">
@@ -11,23 +15,28 @@
     <meta name="color-scheme" content="light dark">
     <link rel="icon" href="data:,">
     <title>{{ __('shieldon::panel.title') }}</title>
-    @foreach ($assets->styles() as $style)
+    <style @if ($nonce) nonce="{{ $nonce }}" @endif>
+        .shieldon-shell-note { margin: 1rem; font-family: system-ui, sans-serif; }
+        .shieldon-shell-alert { padding: 1rem; border: 2px solid #b45309; border-radius: 0.5rem; }
+        .shieldon-shell-alert p { margin: 0 0 0.5rem; }
+    </style>
+    @foreach ($styles as $style)
         <link rel="stylesheet" href="{{ $style }}" @if ($nonce) nonce="{{ $nonce }}" @endif>
     @endforeach
 </head>
 <body>
-    @if (! $assets->isPublished() || $assets->isStale())
-        <div role="alert" style="margin: 1rem; padding: 1rem; border: 2px solid #b45309; border-radius: 0.5rem; font-family: system-ui, sans-serif;">
-            <p style="margin: 0 0 0.5rem;">{{ __($assets->isPublished() ? 'shieldon::panel.stale_assets' : 'shieldon::panel.missing_assets') }}</p>
+    @if ($problem !== null)
+        <div role="alert" class="shieldon-shell-note shieldon-shell-alert">
+            <p>{{ __('shieldon::panel.'.$problem) }}</p>
             <code>php artisan vendor:publish --tag=shieldon-assets --force</code>
         </div>
     @endif
     <div id="shieldon-panel">
-        <p style="margin: 1rem; font-family: system-ui, sans-serif;">{{ __('shieldon::panel.loading') }}</p>
+        <p class="shieldon-shell-note">{{ __('shieldon::panel.loading') }}</p>
     </div>
-    <noscript><p style="margin: 1rem; font-family: system-ui, sans-serif;">{{ __('shieldon::panel.noscript') }}</p></noscript>
+    <noscript><p class="shieldon-shell-note">{{ __('shieldon::panel.noscript') }}</p></noscript>
     <script type="application/json" id="shieldon-panel-config">@json($config)</script>
-    @if ($script = $assets->script())
+    @if ($script !== null)
         <script type="module" src="{{ $script }}" @if ($nonce) nonce="{{ $nonce }}" @endif></script>
     @endif
 </body>

@@ -67,6 +67,7 @@ use Shieldon\Laravel\Events\LaravelEventDispatcher;
 use Shieldon\Laravel\Http\Controllers\ChallengeController;
 use Shieldon\Laravel\Http\Middleware\AuthorizePanel;
 use Shieldon\Laravel\Http\Middleware\FirewallMiddleware;
+use Shieldon\Laravel\Http\Middleware\PanelHeaders;
 use Shieldon\Laravel\Http\Panel;
 use Shieldon\Laravel\Inspection\StageFactory;
 use Shieldon\Laravel\Listeners\QueueLogEntry;
@@ -307,10 +308,18 @@ final class ShieldonServiceProvider extends ServiceProvider
             return;
         }
 
+        $prefix = trim($options->string('path', 'shieldon'), '/');
+
+        // An empty path would put the panel on the app's home page and its
+        // API under /api.
+        if ($prefix === '') {
+            throw new InvalidArgumentException('shieldon.panel.path must not be empty; set shieldon.panel.enabled to false to turn the panel off.');
+        }
+
         $router->group([
-            'prefix' => trim($options->string('path', 'shieldon'), '/'),
+            'prefix' => $prefix,
             'domain' => $domain === '' ? null : $domain,
-            'middleware' => [...$options->strings('middleware'), AuthorizePanel::class],
+            'middleware' => [...$options->strings('middleware'), PanelHeaders::class, AuthorizePanel::class],
             'as' => 'shieldon.panel.',
         ], static function (Router $router): void {
             $router->prefix('api')->name('api.')->group(static function (Router $router): void {

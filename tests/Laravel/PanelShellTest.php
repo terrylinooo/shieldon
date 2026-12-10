@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Illuminate\Auth\GenericUser;
 use Illuminate\Filesystem\Filesystem;
+use Illuminate\Foundation\Vite;
 use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\Gate;
 use Shieldon\Laravel\Http\Panel\PanelAssets;
@@ -37,7 +38,10 @@ it('serves the SPA with its settings on every panel page', function (string $pag
     $response = $this->actingAs($this->admin)->withSession(['_token' => 'csrf-token'])->get('/shieldon'.$page)
         ->assertOk()
         ->assertHeader('Cache-Control', 'no-store, private')
+        ->assertHeader('X-Frame-Options', 'DENY')
+        ->assertHeader('Content-Security-Policy', "frame-ancestors 'none'")
         ->assertSee('<div id="shieldon-panel">', false)
+        ->assertDontSee(' style="', false)
         ->assertSee('<script type="module" src="http://localhost/vendor/shieldon/assets/main-abc.js"', false)
         ->assertSee('<link rel="stylesheet" href="http://localhost/vendor/shieldon/assets/main-abc.css"', false);
 
@@ -50,6 +54,32 @@ it('serves the SPA with its settings on every panel page', function (string $pag
         'locale' => 'en',
     ]);
 })->with(['', '/', '/rules', '/logs', '/settings']);
+
+it('forbids framing the panel and its API, refusals included', function () {
+    foreach (['/shieldon', '/shieldon/settings', '/shieldon/api/dashboard'] as $uri) {
+        $this->actingAs($this->admin)->get($uri)
+            ->assertOk()
+            ->assertHeader('X-Frame-Options', 'DENY')
+            ->assertHeader('Content-Security-Policy', "frame-ancestors 'none'");
+    }
+
+    Gate::define('viewShieldon', fn (GenericUser $user): bool => false);
+
+    $this->actingAs($this->admin)->get('/shieldon/api/rules')
+        ->assertForbidden()
+        ->assertHeader('X-Frame-Options', 'DENY');
+});
+
+it('puts the CSP nonce on its style, stylesheets and script', function () {
+    publishManifest($this->published);
+    app(Vite::class)->useCspNonce('n0nce');
+
+    $html = $this->actingAs($this->admin)->get('/shieldon')->getContent();
+
+    expect($html)->toMatch('#<style\s+nonce="n0nce"\s*>#')
+        ->toMatch('#main-abc\.css"\s+nonce="n0nce"\s*>#')
+        ->toMatch('#main-abc\.js"\s+nonce="n0nce"\s*></script>#');
+});
 
 it('serves no other page', function () {
     $this->actingAs($this->admin)->get('/shieldon/users')->assertNotFound();
@@ -101,4 +131,8 @@ it('puts the panel at the configured path and domain, or nowhere', function () {
         ->and($routes->getByName('shieldon.panel.api.logs')?->gatherMiddleware())->toContain('web', 'auth')
         ->and($register(['domain' => ''])->getRoutes()->getByName('shieldon.panel.shell')?->getDomain())->toBeNull()
         ->and($register(['enabled' => false])->getRoutes()->getByName('shieldon.panel.shell'))->toBeNull();
+
+    foreach (['', '/'] as $path) {
+        expect(fn () => $register(['enabled' => true, 'path' => $path]))->toThrow(InvalidArgumentException::class, 'shieldon.panel.path must not be empty');
+    }
 });

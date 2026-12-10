@@ -15,7 +15,10 @@ use Illuminate\Http\Response;
  * GET shieldon.panel.shell: the Blade page that loads the panel's SPA.
  *
  * The SPA reads its settings from a JSON script element, not an inline
- * script, so a Content-Security-Policy without 'unsafe-inline' allows it.
+ * script, and the shell has no style attributes, so a
+ * Content-Security-Policy without 'unsafe-inline' allows it. Its headers
+ * keep it out of caches and search engines; PanelHeaders keeps it out of
+ * frames.
  */
 final readonly class ShellController
 {
@@ -34,10 +37,20 @@ final readonly class ShellController
         /** @var view-string $view Registered by the service provider, which static analysis does not boot. */
         $view = 'shieldon::panel';
 
+        // PanelAssets reads the manifest on every call: call each once.
+        $script = $this->assets->script();
+        $problem = match (true) {
+            $script === null => 'missing_assets',
+            $this->assets->isStale() => 'stale_assets',
+            default => null,
+        };
+
         return new Response($this->views->make($view, [
             'locale' => str_replace('_', '-', $locale),
             'nonce' => $this->vite->cspNonce(),
-            'assets' => $this->assets,
+            'script' => $script,
+            'styles' => $this->assets->styles(),
+            'problem' => $problem,
             'config' => [
                 'basePath' => $base === '' ? '/' : $base,
                 'apiPath' => $base.'/api',

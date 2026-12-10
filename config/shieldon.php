@@ -362,7 +362,10 @@ return [
     | authentication middleware ("auth") to send guests to the login page
     | instead of a 403.
     |
-    | "dashboard_days" is how many days the dashboard counts (at most 90).
+    | "path" must not be empty (the panel would take the app's home page);
+    | set "enabled" to false to turn it off. "dashboard_days" is how many
+    | days the dashboard counts, 1 to 90. Every panel response forbids being
+    | shown in a frame (X-Frame-Options and CSP frame-ancestors).
     |
     */
 
