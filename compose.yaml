@@ -1,0 +1,55 @@
+# Test environment for the PHP x Laravel support matrix.
+#
+#   docker/test.sh                          # whole matrix: composer test
+#   docker/test.sh composer check           # whole matrix: lint + PHPStan + tests
+#   docker compose run --rm php84-l13       # one combination
+#   docker compose run --rm php82-l12 vendor/bin/pest --filter=Visitor
+#
+# The source is mounted read-only; each service installs into its own
+# vendor volume, so the host's vendor/ and composer.lock are never touched.
+
+x-php82: &php82
+  build: { context: ., dockerfile: docker/php/Dockerfile, args: { PHP_VERSION: "8.2" } }
+  image: shieldon-test:php8.2
+
+x-php83: &php83
+  build: { context: ., dockerfile: docker/php/Dockerfile, args: { PHP_VERSION: "8.3" } }
+  image: shieldon-test:php8.3
+
+x-php84: &php84
+  build: { context: ., dockerfile: docker/php/Dockerfile, args: { PHP_VERSION: "8.4" } }
+  image: shieldon-test:php8.4
+
+services:
+  php82-l12:
+    <<: *php82
+    environment: { LARAVEL_VERSION: "12" }
+    volumes: [".:/src:ro", "composer-cache:/composer/cache", "vendor-php82-l12:/work/vendor"]
+
+  php83-l12:
+    <<: *php83
+    environment: { LARAVEL_VERSION: "12" }
+    volumes: [".:/src:ro", "composer-cache:/composer/cache", "vendor-php83-l12:/work/vendor"]
+
+  php83-l13:
+    <<: *php83
+    environment: { LARAVEL_VERSION: "13" }
+    volumes: [".:/src:ro", "composer-cache:/composer/cache", "vendor-php83-l13:/work/vendor"]
+
+  php84-l12:
+    <<: *php84
+    environment: { LARAVEL_VERSION: "12" }
+    volumes: [".:/src:ro", "composer-cache:/composer/cache", "vendor-php84-l12:/work/vendor"]
+
+  php84-l13:
+    <<: *php84
+    environment: { LARAVEL_VERSION: "13" }
+    volumes: [".:/src:ro", "composer-cache:/composer/cache", "vendor-php84-l13:/work/vendor"]
+
+volumes:
+  composer-cache:
+  vendor-php82-l12:
+  vendor-php83-l12:
+  vendor-php83-l13:
+  vendor-php84-l12:
+  vendor-php84-l13:
