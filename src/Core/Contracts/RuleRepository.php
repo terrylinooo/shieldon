@@ -1,0 +1,66 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Shieldon\Core\Contracts;
+
+use DateTimeImmutable;
+use Shieldon\Core\Rules\Rule;
+use Shieldon\Core\Rules\RuleType;
+
+/**
+ * Stored allow and deny decisions, one per IP address (2.x rule table).
+ *
+ * IP addresses are passed in canonical form (IpAddress::canonical(), as
+ * Visitor::$ip and Rule::$ip hold them). A rule whose expiry has passed is
+ * treated as missing by every method except prune(), which deletes it.
+ * Implementations read the current time from their Clock.
+ */
+interface RuleRepository
+{
+    /**
+     * The active rule for an IP address, or null when there is none.
+     */
+    public function find(string $ip): ?Rule;
+
+    /**
+     * Store a rule, replacing any rule for the same IP address.
+     */
+    public function save(Rule $rule): void;
+
+    /**
+     * Delete the rule for an IP address, active or expired. Returns whether
+     * there was one.
+     */
+    public function delete(string $ip): bool;
+
+    /**
+     * Count one more request from a visitor covered by an active rule and
+     * return the new attempt count, atomically.
+     *
+     * The count goes up by one when the previous attempt (or, before the
+     * first, the rule's creation) was at most $within seconds ago, drops to
+     * zero when it was more than $resetAfter seconds ago, and stays the same
+     * in between. Either way the attempt time becomes now. Returns zero and
+     * changes nothing when there is no active rule.
+     */
+    public function recordAttempt(string $ip, int $within, int $resetAfter): int;
+
+    /**
+     * Active rules, newest first, optionally of one type.
+     *
+     * @return list<Rule>
+     */
+    public function list(?RuleType $type = null, int $limit = 50, int $offset = 0): array;
+
+    /**
+     * The number of active rules, optionally of one type.
+     */
+    public function count(?RuleType $type = null): int;
+
+    /**
+     * Delete every rule that expired at or before $now. Returns how many
+     * were deleted. Meant for a scheduled clean-up, not the request path.
+     */
+    public function prune(DateTimeImmutable $now): int;
+}

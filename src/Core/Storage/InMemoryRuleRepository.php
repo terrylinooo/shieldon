@@ -1,0 +1,97 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Shieldon\Core\Storage;
+
+use DateTimeImmutable;
+use Shieldon\Core\Clock\SystemClock;
+use Shieldon\Core\Contracts\Clock;
+use Shieldon\Core\Contracts\RuleRepository;
+use Shieldon\Core\Rules\Rule;
+use Shieldon\Core\Rules\RuleType;
+
+/**
+ * A RuleRepository that lives in the current PHP process. Meant for tests;
+ * rules are lost when the process ends.
+ */
+final class InMemoryRuleRepository implements RuleRepository
+{
+    /**
+     * @var array<string, Rule>
+     */
+    private array $rules = [];
+
+    public function __construct(private readonly Clock $clock = new SystemClock) {}
+
+    public function find(string $ip): ?Rule
+    {
+        $rule = $this->rules[$ip] ?? null;
+
+        return $rule !== null && $rule->isActiveAt($this->clock->now()) ? $rule : null;
+    }
+
+    public function save(Rule $rule): void
+    {
+        $this->rules[$rule->ip] = $rule;
+    }
+
+    public function delete(string $ip): bool
+    {
+        $found = isset($this->rules[$ip]);
+        unset($this->rules[$ip]);
+
+        return $found;
+    }
+
+    public function recordAttempt(string $ip, int $within, int $resetAfter): int
+    {
+        $rule = $this->find($ip);
+
+        if ($rule === null) {
+            return 0;
+        }
+
+        $rule = $rule->afterAttempt($this->clock->now(), $within, $resetAfter);
+        $this->rules[$ip] = $rule;
+
+        return $rule->attempts;
+    }
+
+    public function list(?RuleType $type = null, int $limit = 50, int $offset = 0): array
+    {
+        Paging::assert($limit, $offset);
+
+        $rules = $this->active($type);
+
+        usort($rules, static fn (Rule $a, Rule $b): int => [$b->createdAt, $a->ip] <=> [$a->createdAt, $b->ip]);
+
+        return array_slice($rules, $offset, $limit);
+    }
+
+    public function count(?RuleType $type = null): int
+    {
+        return count($this->active($type));
+    }
+
+    public function prune(DateTimeImmutable $now): int
+    {
+        $before = count($this->rules);
+        $this->rules = array_filter($this->rules, static fn (Rule $rule): bool => $rule->isActiveAt($now));
+
+        return $before - count($this->rules);
+    }
+
+    /**
+     * @return list<Rule>
+     */
+    private function active(?RuleType $type): array
+    {
+        $now = $this->clock->now();
+
+        return array_values(array_filter(
+            $this->rules,
+            static fn (Rule $rule): bool => $rule->isActiveAt($now) && ($type === null || $rule->type === $type),
+        ));
+    }
+}

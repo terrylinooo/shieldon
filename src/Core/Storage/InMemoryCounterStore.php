@@ -87,29 +87,11 @@ final class InMemoryCounterStore implements CounterStore
         $this->assertTtl($ttl);
         $now = $this->now();
         $this->countWrite($now);
-        $members = $this->pools[$pool] ?? [];
-        $position = 0;
-        $found = 0;
-
-        foreach ($members as $id => $seen) {
-            if ($now - $seen > $ttl) {
-                unset($members[$id]);
-
-                continue;
-            }
-
-            $position++;
-
-            if ((string) $id === $member) {
-                $found = $position;
-            }
-        }
-
-        $members[$member] = $now;
+        [$members, $position] = Pool::touch($this->pools[$pool] ?? [], $member, $now, $ttl);
         $this->pools[$pool] = $members;
         $this->poolTtls[$pool] = $ttl;
 
-        return $found > 0 ? $found : $position + 1;
+        return $position;
     }
 
     private function countWrite(int $now): void

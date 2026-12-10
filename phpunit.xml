@@ -23,5 +23,6 @@
   </source>
   <php>
     <ini name="date.timezone" value="UTC"/>
+    <ini name="memory_limit" value="512M"/>
   </php>
 </phpunit>

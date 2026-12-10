@@ -1,0 +1,141 @@
+<?php
+
+declare(strict_types=1);
+
+use Shieldon\Core\Clock\Timestamp;
+use Shieldon\Core\Inspection\Reason;
+use Shieldon\Core\Rules\Rule;
+use Shieldon\Core\Rules\RuleType;
+
+/**
+ * The RuleRepository contract, run against every implementation.
+ *
+ * The calling test sets $this->rules (the RuleRepository) and
+ * $this->clock, a FrozenClock the repository reads.
+ */
+function ruleRepositoryContract(): void
+{
+    $at = static fn (int $offset = 0): DateTimeImmutable => Timestamp::at(1_700_000_000 + $offset);
+
+    it('finds nothing for an unknown address', function () {
+        expect($this->rules->find('192.0.2.1'))->toBeNull()
+            ->and($this->rules->count())->toBe(0)
+            ->and($this->rules->list())->toBe([]);
+    });
+
+    it('stores and finds a rule exactly as saved', function () use ($at) {
+        $rule = new Rule('2001:db8::1', RuleType::TemporaryDeny, Reason::MinutelyLimit, $at(-10), $at(3600), 3, $at(-2));
+        $this->rules->save($rule);
+
+        expect($this->rules->find('2001:db8::1'))->toEqual($rule)
+            ->and($this->rules->find('2001:db8::2'))->toBeNull();
+    });
+
+    it('stores a rule that never expires', function () use ($at) {
+        $rule = Rule::deny('192.0.2.1', Reason::ManualBan, $at());
+        $this->rules->save($rule);
+        $this->clock->advance(10 * 365 * 86400);
+
+        expect($this->rules->find('192.0.2.1'))->toEqual($rule);
+    });
+
+    it('replaces the rule of the same address', function () use ($at) {
+        $this->rules->save(Rule::temporaryDeny('192.0.2.1', Reason::MinutelyLimit, $at(), $at(60)));
+        $this->rules->save($allow = Rule::allow('192.0.2.1', $at()));
+
+        expect($this->rules->find('192.0.2.1'))->toEqual($allow)
+            ->and($this->rules->count())->toBe(1);
+    });
+
+    it('treats a rule as gone from the second it expires', function () use ($at) {
+        $this->rules->save(Rule::temporaryDeny('192.0.2.1', Reason::MinutelyLimit, $at(), $at(60)));
+        $this->clock->advance(59);
+
+        expect($this->rules->find('192.0.2.1'))->not->toBeNull()
+            ->and($this->rules->count())->toBe(1);
+
+        $this->clock->advance(1);
+
+        expect($this->rules->find('192.0.2.1'))->toBeNull()
+            ->and($this->rules->count())->toBe(0)
+            ->and($this->rules->list())->toBe([])
+            ->and($this->rules->recordAttempt('192.0.2.1', 5, 1800))->toBe(0);
+    });
+
+    it('deletes a rule, active or expired, and says whether there was one', function () use ($at) {
+        $this->rules->save(Rule::deny('192.0.2.1', Reason::ManualBan, $at()));
+        $this->rules->save(Rule::temporaryDeny('192.0.2.2', Reason::MinutelyLimit, $at(), $at(1)));
+        $this->clock->advance(5);
+
+        expect($this->rules->delete('192.0.2.1'))->toBeTrue()
+            ->and($this->rules->delete('192.0.2.2'))->toBeTrue()
+            ->and($this->rules->delete('192.0.2.1'))->toBeFalse()
+            ->and($this->rules->find('192.0.2.1'))->toBeNull();
+    });
+
+    it('counts attempts made in quick succession', function () use ($at) {
+        $this->rules->save(Rule::temporaryDeny('192.0.2.1', Reason::MinutelyLimit, $at(), $at(3600)));
+
+        // The first attempt is measured from the rule's creation.
+        $this->clock->advance(5);
+        expect($this->rules->recordAttempt('192.0.2.1', 5, 1800))->toBe(1);
+
+        $this->clock->advance(5);
+        expect($this->rules->recordAttempt('192.0.2.1', 5, 1800))->toBe(2);
+
+        expect($this->rules->find('192.0.2.1'))
+            ->attempts->toBe(2)
+            ->lastAttemptAt->toEqual($at(10));
+    });
+
+    it('keeps the count after a pause and resets it after a long one', function () use ($at) {
+        $this->rules->save(Rule::temporaryDeny('192.0.2.1', Reason::MinutelyLimit, $at(), $at(86400)));
+        $this->rules->recordAttempt('192.0.2.1', 5, 1800);
+        $this->rules->recordAttempt('192.0.2.1', 5, 1800);
+
+        $this->clock->advance(6);
+        expect($this->rules->recordAttempt('192.0.2.1', 5, 1800))->toBe(2);
+
+        $this->clock->advance(1800);
+        expect($this->rules->recordAttempt('192.0.2.1', 5, 1800))->toBe(2);
+
+        $this->clock->advance(1801);
+        expect($this->rules->recordAttempt('192.0.2.1', 5, 1800))->toBe(0)
+            ->and($this->rules->find('192.0.2.1')?->lastAttemptAt)->toEqual($at(3607));
+    });
+
+    it('records no attempt without a rule', function () {
+        expect($this->rules->recordAttempt('192.0.2.1', 5, 1800))->toBe(0)
+            ->and($this->rules->find('192.0.2.1'))->toBeNull();
+    });
+
+    it('lists active rules newest first, then by address', function () use ($at) {
+        $this->rules->save($b = Rule::deny('192.0.2.2', Reason::ManualBan, $at(-10)));
+        $this->rules->save($a = Rule::deny('192.0.2.1', Reason::ManualBan, $at(-10)));
+        $this->rules->save($newest = Rule::allow('2001:db8::1', $at(-5)));
+        $this->rules->save($temporary = Rule::temporaryDeny('192.0.2.3', Reason::HourlyLimit, $at(-20), $at(60)));
+        $this->rules->save(Rule::temporaryDeny('192.0.2.4', Reason::HourlyLimit, $at(-20), $at(-1)));
+
+        expect($this->rules->list())->toEqual([$newest, $a, $b, $temporary])
+            ->and($this->rules->list(limit: 2, offset: 1))->toEqual([$a, $b])
+            ->and($this->rules->list(RuleType::Deny))->toEqual([$a, $b])
+            ->and($this->rules->list(RuleType::TemporaryDeny))->toEqual([$temporary])
+            ->and($this->rules->count())->toBe(4)
+            ->and($this->rules->count(RuleType::Allow))->toBe(1);
+    });
+
+    it('rejects a page out of bounds', function (int $limit, int $offset) {
+        $this->rules->list(limit: $limit, offset: $offset);
+    })->throws(InvalidArgumentException::class)->with([[0, 0], [1001, 0], [10, -1]]);
+
+    it('prunes rules expired at or before a time', function () use ($at) {
+        $this->rules->save(Rule::temporaryDeny('192.0.2.1', Reason::MinutelyLimit, $at(-100), $at(-1)));
+        $this->rules->save(Rule::temporaryDeny('192.0.2.2', Reason::MinutelyLimit, $at(-100), $at()));
+        $this->rules->save($active = Rule::temporaryDeny('192.0.2.3', Reason::MinutelyLimit, $at(-100), $at(1)));
+        $this->rules->save($permanent = Rule::deny('192.0.2.4', Reason::ManualBan, $at(-100)));
+
+        expect($this->rules->prune($at()))->toBe(2)
+            ->and($this->rules->prune($at()))->toBe(0)
+            ->and($this->rules->list())->toEqual([$active, $permanent]);
+    });
+}
