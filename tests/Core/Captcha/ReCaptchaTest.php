@@ -28,6 +28,7 @@ it('renders the reCAPTCHA v3 token script with safe literals', function () {
     expect($html)->toContain('name="g-recaptcha-response"')
         ->toContain('api.js?render=%3C%2Fscript%3E&amp;hl=ja"')
         ->toContain('grecaptcha.execute("\\u003C\\/script\\u003E", { action: "login\\/check" })')
+        ->toContain("typeof grecaptcha === 'undefined'")
         ->not->toContain('nonce=');
 });
 

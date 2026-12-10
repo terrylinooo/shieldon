@@ -49,7 +49,8 @@ final readonly class ReCaptchaV3 implements CaptchaInterface
     /**
      * A hidden field and a script that fills it with a fresh token when the
      * form is submitted; tokens expire after two minutes, so it is not
-     * fetched when the page loads.
+     * fetched when the page loads. When Google's script did not load, the
+     * form is posted without a token and fails like a wrong answer.
      */
     public function form(Visitor $visitor, FormOptions $options): string
     {
@@ -60,7 +61,10 @@ final readonly class ReCaptchaV3 implements CaptchaInterface
                 var form = field.form;
                 if (!form) { return; }
                 form.addEventListener('submit', function (event) {
-                    if (field.value !== '') { return; }
+                    // Without Google's script (blocked by a CSP or the network)
+                    // the form is sent as it is, and the empty token fails
+                    // visibly instead of leaving the button dead.
+                    if (field.value !== '' || typeof grecaptcha === 'undefined') { return; }
                     event.preventDefault();
                     grecaptcha.ready(function () {
                         grecaptcha.execute(%1$s, { action: %2$s }).then(function (token) {

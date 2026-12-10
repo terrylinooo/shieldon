@@ -70,7 +70,10 @@ Notifications instead of `shieldon/messenger`.
   `shieldon:doctor` (checks storage, cache, config, and that the Shieldon
   tables exist and are migrated; with `RuleListRule` in the default stages,
   missing tables or an unreachable database fail every request closed, so the
-  doctor must report it plainly), `shieldon:ban`,
+  doctor must report it plainly; it also builds the configured CAPTCHA driver,
+  so a missing GD extension for the default `image` driver, a missing
+  `APP_KEY` or empty provider keys show up there and not as a 500 for the
+  first challenged visitor), `shieldon:ban`,
   `shieldon:unban`, `shieldon:list`, `shieldon:prune` (schedulable).
 - `ResetCounters` resets stages through `InspectionPipeline::reset()`, as
   `ResolveChallenge` does. `MultiSessionFilter` is not `Resettable`: a

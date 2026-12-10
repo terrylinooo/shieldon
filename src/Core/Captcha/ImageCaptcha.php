@@ -28,6 +28,12 @@ use Shieldon\Core\Inspection\Visitor;
  * leaves out look-alikes (0/O, 1/I). An image is no use to visitors who
  * cannot see it; offer them the contact link of the challenge page, or a
  * provider with an audio fallback (reCAPTCHA v2).
+ *
+ * Every form() call draws a new image with GD, a few milliseconds of CPU:
+ * every challenged request and every wrong answer pays it. The challenge
+ * route is throttled, but challenged GET requests are not, so a client
+ * that keeps hammering a page costs that much per request until its
+ * temporary ban escalates or a proxy rate limit stops it.
  */
 final readonly class ImageCaptcha implements CaptchaInterface
 {
