@@ -47,17 +47,6 @@ final readonly class TemporaryBans
     }
 
     /**
-     * Ban the visitor when the verdict challenges them, and return the
-     * verdict the visitor should get; see ban() and announce().
-     */
-    public function record(Visitor $visitor, Verdict $verdict): Verdict
-    {
-        $ban = $this->ban($visitor, $verdict);
-
-        return $ban === null ? $verdict : $this->announce($verdict, $ban);
-    }
-
-    /**
      * Ban the visitor when the verdict challenges them, and return the new
      * ban, or null when none was stored. A challenge from a stored rule
      * (RuleListRule) costs nothing; any other costs one lookup, and one

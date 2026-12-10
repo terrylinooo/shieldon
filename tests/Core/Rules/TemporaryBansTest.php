@@ -19,6 +19,16 @@ use Shieldon\Core\Rules\TemporaryBans;
 use Shieldon\Core\Storage\InMemoryCounterStore;
 use Shieldon\Core\Storage\InMemoryRuleRepository;
 
+/**
+ * What Firewall does with a verdict: ban(), then announce() a new ban.
+ */
+function banAndAnnounce(TemporaryBans $bans, Visitor $visitor, Verdict $verdict): Verdict
+{
+    $ban = $bans->ban($visitor, $verdict);
+
+    return $ban === null ? $verdict : $bans->announce($verdict, $ban);
+}
+
 beforeEach(function () {
     $this->clock = new FrozenClock(1_700_000_000);
     $this->rules = new InMemoryRuleRepository($this->clock);
@@ -27,7 +37,7 @@ beforeEach(function () {
 });
 
 it('bans a challenged visitor for the reason they were challenged', function () {
-    $this->bans->record($this->visitor, Verdict::challenge(Reason::HourlyLimit));
+    banAndAnnounce($this->bans, $this->visitor, Verdict::challenge(Reason::HourlyLimit));
 
     expect($this->rules->find('192.0.2.1'))->toEqual(
         Rule::temporaryDeny('192.0.2.1', Reason::HourlyLimit, $this->clock->now(), $this->clock->now()->modify('+600 seconds')),
@@ -35,7 +45,7 @@ it('bans a challenged visitor for the reason they were challenged', function () 
 });
 
 it('tells the visitor the ban lasts longer than the window that tripped', function () {
-    $verdict = $this->bans->record($this->visitor, Verdict::challenge(Reason::MinutelyLimit, 'per minute', ['limit' => 60, 'retry_after' => 40]));
+    $verdict = banAndAnnounce($this->bans, $this->visitor, Verdict::challenge(Reason::MinutelyLimit, 'per minute', ['limit' => 60, 'retry_after' => 40]));
 
     expect($verdict)
         ->action->toBe(Action::Challenge)
@@ -45,13 +55,13 @@ it('tells the visitor the ban lasts longer than the window that tripped', functi
 });
 
 it('keeps a window that outlasts the ban', function () {
-    $verdict = $this->bans->record($this->visitor, Verdict::challenge(Reason::DailyLimit, null, ['retry_after' => 80_000]));
+    $verdict = banAndAnnounce($this->bans, $this->visitor, Verdict::challenge(Reason::DailyLimit, null, ['retry_after' => 80_000]));
 
     expect($verdict->context['retry_after'])->toBe(80_000);
 });
 
 it('ignores verdicts that are not challenges', function (Verdict $verdict) {
-    expect($this->bans->record($this->visitor, $verdict))->toBe($verdict)
+    expect(banAndAnnounce($this->bans, $this->visitor, $verdict))->toBe($verdict)
         ->and($this->rules->count())->toBe(0);
 })->with([
     'allow' => fn () => Verdict::allow(),
@@ -66,7 +76,7 @@ it('keeps a rule the visitor already has', function () {
 
     $verdict = Verdict::challenge(Reason::HourlyLimit, null, ['retry_after' => 30]);
 
-    expect($this->bans->record($this->visitor, $verdict))->toBe($verdict)
+    expect(banAndAnnounce($this->bans, $this->visitor, $verdict))->toBe($verdict)
         ->and($this->rules->find('192.0.2.1'))->toEqual($existing);
 });
 
@@ -75,7 +85,7 @@ it('does not look the visitor up again when a stored rule challenged them', func
     $rules->shouldNotReceive('find', 'save');
     $bans = new TemporaryBans($rules, $this->clock, 600);
 
-    $bans->record($this->visitor, Verdict::challenge(Reason::MinutelyLimit, 'rule list', [RuleListRule::STORED_RULE => RuleType::TemporaryDeny->value]));
+    banAndAnnounce($bans, $this->visitor, Verdict::challenge(Reason::MinutelyLimit, 'rule list', [RuleListRule::STORED_RULE => RuleType::TemporaryDeny->value]));
 });
 
 it('replaces an expired rule', function () {
@@ -83,7 +93,7 @@ it('replaces an expired rule', function () {
     $this->rules->save(Rule::temporaryDeny('192.0.2.1', Reason::MinutelyLimit, $now, $now->modify('+60 seconds')));
     $this->clock->advance(60);
 
-    $this->bans->record($this->visitor, Verdict::challenge(Reason::HourlyLimit));
+    banAndAnnounce($this->bans, $this->visitor, Verdict::challenge(Reason::HourlyLimit));
 
     expect($this->rules->find('192.0.2.1')?->reason)->toBe(Reason::HourlyLimit);
 });
