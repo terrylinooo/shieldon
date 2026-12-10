@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Route;
 use Shieldon\Core\Events\VisitorBlocked;
+use Shieldon\Laravel\Http\VerdictResponder;
 use Shieldon\Tests\Laravel\Fixtures\DenyEveryone;
 
 beforeEach(function () {
@@ -44,3 +45,17 @@ it('rejects a configured stage that does not implement Stage', function () {
 
     $this->withoutExceptionHandling()->get('/protected');
 })->throws(UnexpectedValueException::class);
+
+it('builds the responder only for a request it blocks', function () {
+    $this->app->bind(VerdictResponder::class, fn () => throw new LogicException('The responder was built.'));
+
+    $this->withoutExceptionHandling()->get('/protected')->assertOk();
+});
+
+it('lets only the configured challenge path skip the firewall, taken literally', function () {
+    config()->set('shieldon.stages', [DenyEveryone::class]);
+    config()->set('shieldon.captcha.route.path', 'shieldon/*');
+    Route::middleware('shieldon')->post('/shieldon/anything', fn () => 'reached');
+
+    $this->post('/shieldon/anything')->assertForbidden();
+});

@@ -179,7 +179,9 @@ return [
         ],
 
         // Distinct sessions per client. Needs the session middleware to
-        // run before Shieldon's.
+        // run before Shieldon's. A solved CAPTCHA does not clear this count:
+        // a client over the limit stays challenged until its sessions idle
+        // out ("window").
         'multi_session' => [
             'limit' => 5,
             'window' => 3600,
@@ -249,12 +251,20 @@ return [
     | Drivers: "image" (drawn with the GD extension; no third party, keys
     | derived from APP_KEY), "recaptcha" (Google reCAPTCHA v2 checkbox),
     | "recaptcha_v3" (Google's invisible score; a visitor scored under
-    | "min_score" has no puzzle to fall back on) and "turnstile" (Cloudflare).
+    | "min_score" has no puzzle to fall back on and keeps seeing "the check
+    | failed" until the ban expires, so do not rely on it alone for pages
+    | people must reach) and "turnstile" (Cloudflare).
     | Add your own with CaptchaManager::extend(). The providers' scripts
     | must be allowed by your Content-Security-Policy; Shieldon's pages use
     | the nonce from Vite::useCspNonce() when there is one.
     |
-    | The route needs no session or CSRF token. The image CAPTCHA allows one
+    | The image driver needs the GD extension (ext-gd); without it the first
+    | challenged visitor gets an error page.
+    |
+    | The route runs outside the "web" middleware group: it needs no session
+    | or CSRF token, and middleware that sets the locale from the session or
+    | the user does not run for it, so a page shown after a wrong answer is
+    | in the app's default locale. The image CAPTCHA allows one
     | try per image; "throttle" keeps clients from flooding the providers
     | with verification requests through this route.
     |
@@ -312,10 +322,13 @@ return [
     |
     | Clients that expect JSON get {"message", "action"} instead, plus
     | "retry_after" (seconds; also a Retry-After header) or a queue
-    | "position" when they apply.
+    | "position" when they apply. Retry-After is sent with the 403 pages
+    | too, on purpose: a temporary ban ends, and it is the header clients
+    | already read for "come back later". For a visitor who just tripped a
+    | filter it is the length of the temporary ban, not the filter window.
     |
     | "contact_url" adds a link for people blocked by mistake (an http(s) or
-    | mailto URL, or a path). "show_reason" adds the reason code, such as
+    | mailto URL, or a path; anything else is left out and logged). "show_reason" adds the reason code, such as
     | "minutely_limit", to pages and JSON: useful for support, but it tells
     | a scraper which limit it hit.
     |

@@ -6,6 +6,7 @@ namespace Shieldon\Laravel\Http\Middleware;
 
 use Closure;
 use Illuminate\Contracts\Config\Repository as Config;
+use Illuminate\Contracts\Container\Container;
 use Illuminate\Http\Request;
 use Shieldon\Core\Firewall;
 use Shieldon\Laravel\Http\VerdictResponder;
@@ -13,12 +14,19 @@ use Shieldon\Laravel\Http\VisitorFactory;
 use Shieldon\Laravel\Support\Options;
 use Symfony\Component\HttpFoundation\Response;
 
+/**
+ * Inspects each request and answers the ones it blocks.
+ *
+ * The responder (views, translations, URLs, CAPTCHA drivers) is resolved
+ * only for a blocked request, so a request let through, or an app that
+ * serves only JSON, never builds those services for Shieldon.
+ */
 final readonly class FirewallMiddleware
 {
     public function __construct(
         private Firewall $firewall,
         private VisitorFactory $visitors,
-        private VerdictResponder $responder,
+        private Container $container,
         private Config $config,
     ) {}
 
@@ -37,18 +45,20 @@ final readonly class FirewallMiddleware
             return $next($request);
         }
 
-        return $this->responder->respond($request, $verdict);
+        return $this->container->make(VerdictResponder::class)->respond($request, $verdict);
     }
 
     /**
      * The challenge form posts to its own route, which must reach its
      * controller even where this middleware runs globally: a challenged
      * visitor would otherwise be challenged again instead of answering.
+     * The path is compared as it is: Request::is() would read a "*" in it
+     * as a wildcard and let more requests skip the firewall.
      */
     private function isChallengeForm(Request $request): bool
     {
         $path = Options::from($this->config, 'captcha')->section('route')->string('path', 'shieldon/challenge');
 
-        return $request->isMethod('POST') && $request->is(trim($path, '/'));
+        return $request->isMethod('POST') && $request->path() === (trim($path, '/') === '' ? '/' : trim($path, '/'));
     }
 }

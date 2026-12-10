@@ -12,7 +12,7 @@ use Illuminate\Foundation\Vite;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\HtmlString;
-use InvalidArgumentException;
+use Psr\Log\LoggerInterface;
 use Shieldon\Core\Captcha\FormOptions;
 use Shieldon\Core\Inspection\Action;
 use Shieldon\Core\Inspection\Verdict;
@@ -29,6 +29,13 @@ use Symfony\Component\HttpFoundation\Response;
  * `retry_after` also becomes a Retry-After header. The reason code is
  * shown only with shieldon.pages.show_reason, and the verdict's detail
  * never. Pages are never cached.
+ *
+ * Retry-After is sent with 403 too, not only with 503 and 429: it is the
+ * one header a client already knows to read for "come back later", and
+ * a temporary ban does end.
+ *
+ * It needs the view, translation, URL and CAPTCHA services, so the
+ * firewall middleware resolves it only for a request it blocks.
  */
 final readonly class VerdictResponder
 {
@@ -40,28 +47,52 @@ final readonly class VerdictResponder
         private VisitorFactory $visitors,
         private UrlGenerator $urls,
         private Vite $vite,
+        private LoggerInterface $logger,
     ) {}
 
     public function respond(Request $request, Verdict $verdict): Response
     {
         return match ($verdict->action) {
-            Action::Challenge => $this->challenge($request, $request->getRequestUri(), $verdict),
+            Action::Challenge => $this->challenge($request, $verdict),
             Action::Queue => $this->page($request, 'queue', Response::HTTP_SERVICE_UNAVAILABLE, $verdict),
             Action::Allow, Action::Deny => $this->page($request, 'rejection', Response::HTTP_FORBIDDEN, $verdict),
         };
     }
 
     /**
-     * The challenge page, whose form posts to the shieldon.challenge route
-     * and returns the visitor to $returnTo. Without a verdict it follows a
-     * wrong answer: it says so, with status 422.
+     * The challenge page (403), whose form posts to the shieldon.challenge
+     * route and returns the visitor to the page they asked for.
      */
-    public function challenge(Request $request, string $returnTo, ?Verdict $verdict = null): Response
+    public function challenge(Request $request, Verdict $verdict): Response
     {
-        $status = $verdict === null ? Response::HTTP_UNPROCESSABLE_ENTITY : Response::HTTP_FORBIDDEN;
+        return $this->challengePage($request, ReturnPath::from($request->getRequestUri()), $verdict);
+    }
+
+    /**
+     * The challenge page again after a wrong answer (422): it says so,
+     * shows a new CAPTCHA and still returns the visitor to $returnTo.
+     */
+    public function failedChallenge(Request $request, string $returnTo): Response
+    {
+        return $this->challengePage($request, ReturnPath::from($returnTo), null);
+    }
+
+    /**
+     * The rejection page (403) without a verdict, for a visitor the
+     * challenge route finds permanently banned.
+     */
+    public function denied(Request $request): Response
+    {
+        return $this->page($request, 'rejection', Response::HTTP_FORBIDDEN, null);
+    }
+
+    private function challengePage(Request $request, string $returnTo, ?Verdict $verdict): Response
+    {
+        $failed = $verdict === null;
+        $status = $failed ? Response::HTTP_UNPROCESSABLE_ENTITY : Response::HTTP_FORBIDDEN;
 
         if ($request->expectsJson()) {
-            return $this->json(Action::Challenge, $verdict === null ? 'failed' : 'challenge', $status, $verdict);
+            return $this->json(Action::Challenge, $failed ? 'failed' : 'challenge', $status, $verdict);
         }
 
         $nonce = $this->vite->cspNonce();
@@ -79,14 +110,16 @@ final readonly class VerdictResponder
             'captcha' => new HtmlString($form),
             'formAction' => $this->urls->route('shieldon.challenge'),
             'returnTo' => $returnTo,
-            'failed' => $verdict === null,
+            'failed' => $failed,
         ]);
     }
 
-    private function page(Request $request, string $view, int $status, Verdict $verdict): Response
+    private function page(Request $request, string $view, int $status, ?Verdict $verdict): Response
     {
         if ($request->expectsJson()) {
-            return $this->json($verdict->action, $view === 'queue' ? 'queue' : 'deny', $status, $verdict);
+            return $view === 'queue'
+                ? $this->json(Action::Queue, 'queue', $status, $verdict)
+                : $this->json(Action::Deny, 'deny', $status, $verdict);
         }
 
         return $this->html($view, $status, $verdict, []);
@@ -178,8 +211,12 @@ final readonly class VerdictResponder
             return null;
         }
 
+        // A typo here must not turn every blocked visitor's page into an
+        // error: the link is left out and the mistake logged instead.
         if (preg_match('#^(https?://|mailto:|/)#i', $url) !== 1) {
-            throw new InvalidArgumentException('shieldon.pages.contact_url must be an http(s) or mailto URL, or a path.');
+            $this->logger->warning('shieldon.pages.contact_url must be an http(s) or mailto URL, or a path; the contact link is left out.', ['contact_url' => $url]);
+
+            return null;
         }
 
         return $url;

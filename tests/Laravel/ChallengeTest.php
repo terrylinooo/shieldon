@@ -56,6 +56,26 @@ it('lifts the temporary ban of a visitor who passes the challenge, and lets the 
     Event::assertDispatched(CaptchaPassed::class, fn (CaptchaPassed $event) => $event->banLifted && $event->visitor->ip === '127.0.0.1');
 });
 
+it('tells a visitor who just tripped a filter how long the ban lasts, not the filter window', function () {
+    config()->set('shieldon.filters.frequency', ['per_second' => null, 'per_minute' => 2, 'per_hour' => null, 'per_day' => null]);
+    Carbon::setTestNow(Carbon::createFromTimestamp(1_700_000_020));
+
+    $this->get('/protected')->assertOk();
+    $this->get('/protected')->assertOk();
+    $this->get('/protected')
+        ->assertForbidden()
+        ->assertHeader('Retry-After', '3600')
+        ->assertSee('This ends in about 60 minutes.');
+
+    expect($this->app->make(RuleRepository::class)->find('127.0.0.1')?->expiresAt?->getTimestamp())->toBe(1_700_003_620);
+
+    Carbon::setTestNow(Carbon::createFromTimestamp(1_700_000_030));
+    $this->getJson('/protected')
+        ->assertForbidden()
+        ->assertHeader('Retry-After', '3590')
+        ->assertJsonPath('retry_after', 3590);
+});
+
 it('shows the challenge again after a wrong answer and keeps the ban', function () {
     $rules = $this->app->make(RuleRepository::class);
     $rules->save($ban = Rule::temporaryDeny('127.0.0.1', Reason::MinutelyLimit, Carbon::now()->toDateTimeImmutable(), Carbon::now()->addHour()->toDateTimeImmutable()));
@@ -84,7 +104,10 @@ it('sends a permanently banned visitor back to the rejection page', function () 
 
     $this->post('/shieldon/challenge', ['answer' => 'human', 'return' => '/protected'])->assertStatus(303);
     $this->get('/protected')->assertForbidden()->assertSee('Access denied');
-    $this->postJson('/shieldon/challenge', ['answer' => 'human'])->assertForbidden()->assertExactJson(['passed' => false]);
+    $this->postJson('/shieldon/challenge', ['answer' => 'human'])->assertForbidden()->assertExactJson([
+        'message' => 'Access denied.',
+        'action' => 'deny',
+    ]);
 });
 
 it('only sends visitors back to a path on this site', function (mixed $return) {

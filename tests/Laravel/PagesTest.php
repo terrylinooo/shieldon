@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\ServiceProvider;
@@ -9,6 +11,7 @@ use Shieldon\Core\Inspection\Reason;
 use Shieldon\Core\Inspection\Rules\RuleListRule;
 use Shieldon\Core\Inspection\Verdict;
 use Shieldon\Laravel\Captcha\CaptchaManager;
+use Shieldon\Laravel\Http\VerdictResponder;
 use Shieldon\Laravel\ShieldonServiceProvider;
 use Shieldon\Tests\Core\Fakes\FakeCaptcha;
 use Shieldon\Tests\Laravel\Fixtures\FixedVerdict;
@@ -127,12 +130,35 @@ it('adds a contact link when configured', function () {
     $this->get('/protected')->assertSee('<a href="mailto:help@example.com">Contact the site owner</a>', false);
 });
 
-it('refuses a contact link that is not a web or mail address', function () {
+it('leaves out and logs a contact link that is not a web or mail address', function () {
+    Log::spy();
     config()->set('shieldon.pages.contact_url', 'javascript:alert(1)');
     ($this->verdict)(Verdict::deny(Reason::IpDenied));
 
-    $this->withoutExceptionHandling()->get('/protected');
-})->throws(InvalidArgumentException::class, 'shieldon.pages.contact_url');
+    $this->get('/protected')
+        ->assertForbidden()
+        ->assertSee('<h1>Access denied</h1>', false)
+        ->assertDontSee('javascript:')
+        ->assertDontSee('Contact the site owner');
+
+    Log::shouldHaveReceived('warning')->withArgs(fn (string $message) => str_contains($message, 'shieldon.pages.contact_url'));
+});
+
+it('never links the challenge page off the site', function (string $uri, string $returnTo) {
+    // Symfony keeps a REQUEST_URI such as "//evil.example/x" as it is.
+    $request = Request::create('/protected');
+    $request->server->set('REQUEST_URI', $uri);
+
+    $html = app(VerdictResponder::class)->respond($request, Verdict::challenge(Reason::MinutelyLimit))->getContent();
+
+    expect($html)->toContain('<input type="hidden" name="return" value="'.e($returnTo).'">')
+        ->toContain('<a href="'.e($returnTo).'">')
+        ->not->toContain('evil.example');
+})->with([
+    'protocol-relative' => ['//evil.example/x', '/'],
+    'backslash' => ['/\\evil.example/x', '/'],
+    'a path on this site' => ['/protected?page=2&sort=asc', '/protected?page=2&sort=asc'],
+]);
 
 it('uses the CSP nonce of the app', function () {
     Vite::useCspNonce('n0nce');
