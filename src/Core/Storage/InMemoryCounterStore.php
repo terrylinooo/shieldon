@@ -17,7 +17,8 @@ use Shieldon\Core\Contracts\CounterStore;
  * filters never trip; use a shared store there.
  *
  * Expired counters are dropped when read and swept every SWEEP_EVERY writes,
- * so memory stays bounded by the number of active visitors.
+ * so memory stays bounded by the number of active visitors. touch() walks the
+ * whole pool, which is fine in memory but not a model for a shared store.
  */
 final class InMemoryCounterStore implements CounterStore
 {

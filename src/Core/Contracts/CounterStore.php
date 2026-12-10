@@ -12,8 +12,15 @@ namespace Shieldon\Core\Contracts;
  * narrower alphabet must map them itself. Members (session ids) may contain
  * any characters.
  *
- * Every method is one round trip, so a filter costs at most one atomic write
- * per counter per request (Redis INCR + EXPIRE, cache increment, an UPSERT).
+ * A store for production keeps every method atomic and, where the backend
+ * allows, one round trip, so a filter costs at most one atomic write per
+ * counter per request (Redis INCR + EXPIRE, cache add + increment, an
+ * UPSERT). touch() orders members by when they joined but expires them by
+ * when they were last seen; in Redis that is one Lua script over two sorted
+ * sets (join time, last seen), in SQL one transaction.
+ *
+ * Every request that can trip a limit must see the same store. A store kept
+ * in the PHP process starts empty on each PHP-FPM request.
  */
 interface CounterStore
 {

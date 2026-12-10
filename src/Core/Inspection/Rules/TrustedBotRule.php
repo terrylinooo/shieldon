@@ -42,6 +42,11 @@ use Shieldon\Core\Net\IpAddress;
  * - A claim over budget is not verified and not denied: the visitor
  *   continues down the pipeline like any other, so the later filters still
  *   apply and a real crawler arriving in a burst is not shut out.
+ *
+ * The budgets only hold if the CounterStore is shared by every request that
+ * can reach this rule. With a store that lives in one PHP-FPM request (such
+ * as InMemoryCounterStore there) every request starts a fresh budget and a
+ * client rotating addresses gets a lookup per request.
  */
 final readonly class TrustedBotRule implements Stage
 {
@@ -182,6 +187,11 @@ final readonly class TrustedBotRule implements Stage
     }
 
     /**
+     * Keyed by the claimed bots as well as the address, so an address that
+     * failed as Googlebot may still verify as Bingbot. A client can dodge
+     * this cache by changing the bots it claims, but each fresh claim still
+     * spends its lookup budget.
+     *
      * @param  list<TrustedBot>  $claimed
      */
     private function impostorKey(array $claimed, string $ip): string

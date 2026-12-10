@@ -193,6 +193,19 @@ it('caps fresh lookups per IPv6 network, so rotating addresses cannot tie up wor
     expect($resolver->lookups)->toHaveCount(5);
 });
 
+it('keeps the budget in the store, so rules built per request share it', function () {
+    $resolver = new FakeResolver;
+    $store = new InMemoryCounterStore($this->clock);
+
+    // PHP-FPM builds the rule anew for each request; only the store is shared.
+    for ($i = 1; $i <= 10; $i++) {
+        $rule = new TrustedBotRule($resolver, $store, $this->clock, lookupsPerClient: 3, lookupsTotal: null);
+        $rule->inspect(new Visitor(sprintf('2001:db8:1:2::%x', $i), GOOGLEBOT));
+    }
+
+    expect($resolver->lookups)->toHaveCount(3);
+});
+
 it('caps fresh lookups across all clients', function () {
     $resolver = new FakeResolver;
     $rule = botRule($resolver, lookupsPerClient: 10, lookupsTotal: 5);
