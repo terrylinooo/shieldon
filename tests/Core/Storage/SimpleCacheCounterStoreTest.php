@@ -26,6 +26,13 @@ it('uses keys every PSR-16 cache accepts', function () {
     }
 });
 
+it('keeps pool members as hashes, so session ids never reach the cache', function () {
+    $this->store->touch('online', 'session-id-1234', 60);
+
+    expect(serialize($this->cache->values))->not->toContain('session-id-1234')
+        ->and($this->store->touch('online', 'session-id-1234', 60))->toBe(1);
+});
+
 it('gives each counter the rest of its window as the cache ttl', function () {
     $this->store->increment('a', 60);
     $this->clock->advance(45);

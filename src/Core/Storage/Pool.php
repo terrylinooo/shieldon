@@ -9,14 +9,18 @@ namespace Shieldon\Core\Storage;
  * as one array of members in the order they joined, mapped to when they
  * were last seen.
  *
+ * Members are kept as SHA-256 hashes of the ids given, so the session ids
+ * of a session limit never reach the cache, as PdoCounterStore never
+ * writes them to its database.
+ *
  * Public API for store implementations (Shieldon's own and third-party
  * ones), covered by semantic versioning.
  */
 final class Pool
 {
     /**
-     * Drop members idle longer than $ttl, mark $member as seen at $now, and
-     * return the updated pool with $member's 1-based position.
+     * Drop members idle longer than $ttl, mark $member (by its hash) as seen
+     * at $now, and return the updated pool with $member's 1-based position.
      *
      * Entries that are not timestamps (a corrupt cache entry) are dropped.
      *
@@ -25,6 +29,7 @@ final class Pool
      */
     public static function touch(array $members, string $member, int $now, int $ttl): array
     {
+        $member = hash('sha256', $member);
         $kept = [];
         $position = 0;
         $found = 0;

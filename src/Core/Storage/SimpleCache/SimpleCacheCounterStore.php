@@ -23,7 +23,9 @@ use Shieldon\Core\Storage\Pool;
  * evicted, which a cache is free to do, so they have no PSR-16 store.
  *
  * Cache keys are the prefix and a SHA-1 of the Shieldon key, so they stay
- * within the characters and the 64 bytes every PSR-16 cache accepts.
+ * within the characters and the 64 bytes every PSR-16 cache accepts. Pool
+ * members are stored as SHA-256 hashes (Pool), so session ids never reach
+ * the cache.
  */
 final readonly class SimpleCacheCounterStore implements CounterStore
 {

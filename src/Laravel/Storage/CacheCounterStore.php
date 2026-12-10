@@ -24,7 +24,8 @@ use Shieldon\Core\Storage\Pool;
  * Pools (touch) are one cache entry holding every active member, rewritten
  * under a cache lock on each touch. That is enough for the session limit of
  * a small or medium site; the dedicated Redis and SQL stores of the storage
- * layer do it in one round trip.
+ * layer do it in one round trip. Members are stored as SHA-256 hashes
+ * (Pool), so session ids never reach the cache.
  */
 final readonly class CacheCounterStore implements CounterStore
 {

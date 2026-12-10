@@ -66,6 +66,13 @@ it('ignores a corrupt pool entry', function () {
     expect($this->store->touch('p', 'carol', 60))->toBe(2);
 });
 
+it('keeps pool members as hashes, so session ids never reach the cache', function () {
+    $this->store->touch('online', 'session-id-1234', 60);
+
+    expect(array_keys(Cache::store('array')->get('shieldon:pool:online')))->toBe([hash('sha256', 'session-id-1234')])
+        ->and($this->store->touch('online', 'session-id-1234', 60))->toBe(1);
+});
+
 it('shares counters between containers that use the same cache', function () {
     config()->set('cache.default', 'file');
     config()->set('cache.stores.file.path', $path = sys_get_temp_dir().'/shieldon-counters-'.uniqid());
