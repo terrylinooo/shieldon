@@ -6,9 +6,11 @@ namespace Shieldon\Laravel;
 
 use Illuminate\Contracts\Container\Container;
 use InvalidArgumentException;
+use Shieldon\Core\Actions\AllowIp;
 use Shieldon\Core\Actions\BanIp;
 use Shieldon\Core\Actions\PruneExpired;
 use Shieldon\Core\Actions\ResetCounters;
+use Shieldon\Core\Actions\RevokeAllow;
 use Shieldon\Core\Actions\UnbanIp;
 use Shieldon\Core\Actions\UpdateSettings;
 use Shieldon\Core\Contracts\RuleRepository;
@@ -24,6 +26,7 @@ use Shieldon\Laravel\Settings\SettingsLoader;
  *     Shieldon::ban('203.0.113.7');
  *     Shieldon::ban('203.0.113.7', seconds: 3600);
  *     Shieldon::unban('203.0.113.7');
+ *     Shieldon::allow('198.51.100.4');
  *     Shieldon::updateSettings(['filters.frequency.per_minute' => 30]);
  *
  * Each method calls the Core action that the Artisan commands and the
@@ -64,6 +67,27 @@ final readonly class Shieldon
         }
 
         return $ban;
+    }
+
+    /**
+     * Let an address skip the later stages, for good or for $seconds.
+     *
+     * @throws InvalidArgumentException when the IP is not valid or $seconds is below one.
+     */
+    public function allow(string $ip, ?int $seconds = null): Rule
+    {
+        return $this->app->make(AllowIp::class)($ip, $seconds);
+    }
+
+    /**
+     * Take back the allow of an address. Returns the allow that was
+     * deleted, or null when there was none.
+     *
+     * @throws InvalidArgumentException when the IP is not valid.
+     */
+    public function revokeAllow(string $ip): ?Rule
+    {
+        return $this->app->make(RevokeAllow::class)($ip);
     }
 
     /**

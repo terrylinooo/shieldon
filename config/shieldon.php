@@ -340,6 +340,42 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Admin panel
+    |--------------------------------------------------------------------------
+    |
+    | A dashboard, the stored rules, the logs and the settings edited at run
+    | time, at "path" (https://your-app.test/shieldon by default) and its
+    | JSON API under "path"/api. Publish its built files first; repeat this
+    | after every upgrade (the panel says when they are out of date):
+    |
+    |     php artisan vendor:publish --tag=shieldon-assets --force
+    |
+    | Only users the "viewShieldon" gate allows get in. Until you define it,
+    | the panel opens in the local environment only. Define it in a service
+    | provider's boot() method:
+    |
+    |     Gate::define('viewShieldon', fn (User $user) => $user->is_admin);
+    |
+    | "middleware" must start a session and check the CSRF token, as "web"
+    | does: the API is called with the session's cookie, so without the
+    | token check another site could ban addresses in your name. Add your
+    | authentication middleware ("auth") to send guests to the login page
+    | instead of a 403.
+    |
+    | "dashboard_days" is how many days the dashboard counts (at most 90).
+    |
+    */
+
+    'panel' => [
+        'enabled' => env('SHIELDON_PANEL_ENABLED', true),
+        'path' => env('SHIELDON_PANEL_PATH', 'shieldon'),
+        'domain' => env('SHIELDON_PANEL_DOMAIN'),
+        'middleware' => ['web'],
+        'dashboard_days' => 7,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Settings edited at run time
     |--------------------------------------------------------------------------
     |

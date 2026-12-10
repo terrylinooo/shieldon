@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Route;
 use Shieldon\Core\Contracts\CounterStore;
@@ -169,8 +170,9 @@ it('also prunes a database counter store', function () {
     $this->artisan('shieldon:prune')->expectsOutputToContain('Deleted 0 expired counter rows.')->assertSuccessful();
 });
 
-it('publishes the config and the migrations on install', function () {
+it('publishes the config, the migrations and the panel on install', function () {
     $config = config_path('shieldon.php');
+    $assets = public_path('vendor/shieldon');
     $before = glob(database_path('migrations/*_create_shieldon_tables.php')) ?: [];
 
     try {
@@ -179,9 +181,11 @@ it('publishes the config and the migrations on install', function () {
             ->assertSuccessful();
 
         expect(file_exists($config))->toBeTrue()
-            ->and(glob(database_path('migrations/*_create_shieldon_tables.php')))->not->toBe($before);
+            ->and(glob(database_path('migrations/*_create_shieldon_tables.php')))->not->toBe($before)
+            ->and(file_get_contents($assets.'/manifest.json'))->toBe(file_get_contents(__DIR__.'/../../public/manifest.json'));
     } finally {
         @unlink($config);
+        (new Filesystem)->deleteDirectory($assets);
 
         foreach (array_diff(glob(database_path('migrations/*_create_shieldon_tables.php')) ?: [], $before) as $file) {
             @unlink($file);
@@ -198,5 +202,9 @@ it('reaches the actions through the facade', function () {
 
     Shieldon::resetCounters('192.0.2.1');
 
-    expect(Shieldon::prune(30)->rules)->toBe(0);
+    expect(Shieldon::prune(30)->rules)->toBe(0)
+        ->and(Shieldon::allow('192.0.2.1', 60)->type)->toBe(RuleType::Allow)
+        ->and(Shieldon::unban('192.0.2.1'))->toBeNull()
+        ->and(Shieldon::revokeAllow('192.0.2.1')?->type)->toBe(RuleType::Allow)
+        ->and(Shieldon::rule('192.0.2.1'))->toBeNull();
 });

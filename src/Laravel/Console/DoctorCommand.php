@@ -21,6 +21,7 @@ use Shieldon\Core\Inspection\Rules\RuleListRule;
 use Shieldon\Core\Inspection\Visitor;
 use Shieldon\Core\Logs\LogQuery;
 use Shieldon\Laravel\Captcha\CaptchaManager;
+use Shieldon\Laravel\Http\Panel\PanelAssets;
 use Shieldon\Laravel\Notifications\FirewallAlert;
 use Shieldon\Laravel\Settings\SettingsLoader;
 use Shieldon\Laravel\Storage\CacheCounterStore;
@@ -51,7 +52,7 @@ final class DoctorCommand extends Command
     protected $signature = 'shieldon:doctor';
 
     /** @var string */
-    protected $description = 'Check that the Shieldon tables, settings, stages, counters and CAPTCHA work';
+    protected $description = 'Check that the Shieldon tables, settings, stages, counters, CAPTCHA and panel work';
 
     private bool $failed = false;
 
@@ -79,6 +80,7 @@ final class DoctorCommand extends Command
         $this->checkCounters($app, $config);
         $this->checkCaptcha($app, $skip);
         $this->checkQueue($config);
+        $this->checkPanel($app, $config);
 
         if ($this->failed) {
             $this->newLine();
@@ -242,6 +244,24 @@ final class DoctorCommand extends Command
         if (is_string($slack) && $slack !== '' && ! str_starts_with($slack, 'https://')) {
             $this->report('Slack notifications', 'FAIL', 'shieldon.notifications.routes.slack must be an https webhook URL');
         }
+    }
+
+    private function checkPanel(Container $app, Config $config): void
+    {
+        if (! Options::from($config, 'panel')->bool('enabled', true)) {
+            $this->report('Admin panel', 'OK', 'turned off');
+
+            return;
+        }
+
+        $assets = $app->make(PanelAssets::class);
+        $publish = 'run "php artisan vendor:publish --tag=shieldon-assets --force"';
+
+        match (true) {
+            ! $assets->isPublished() => $this->report('Admin panel files', 'WARN', 'not published: '.$publish),
+            $assets->isStale() => $this->report('Admin panel files', 'WARN', 'out of date: '.$publish),
+            default => $this->report('Admin panel files', 'OK', 'published'),
+        };
     }
 
     /**

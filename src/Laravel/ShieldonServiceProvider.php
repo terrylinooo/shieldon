@@ -4,20 +4,24 @@ declare(strict_types=1);
 
 namespace Shieldon\Laravel;
 
+use Illuminate\Contracts\Auth\Access\Gate;
 use Illuminate\Contracts\Cache\Factory as CacheFactory;
 use Illuminate\Contracts\Config\Repository as Config;
 use Illuminate\Contracts\Events\Dispatcher as Events;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Contracts\Foundation\CachesRoutes;
+use Illuminate\Contracts\Routing\UrlGenerator;
 use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Routing\Router;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\View\Compilers\BladeCompiler;
 use InvalidArgumentException;
+use Shieldon\Core\Actions\AllowIp;
 use Shieldon\Core\Actions\BanIp;
 use Shieldon\Core\Actions\PruneExpired;
 use Shieldon\Core\Actions\ResetCounters;
 use Shieldon\Core\Actions\ResolveChallenge;
+use Shieldon\Core\Actions\RevokeAllow;
 use Shieldon\Core\Actions\UnbanIp;
 use Shieldon\Core\Actions\UpdateSettings;
 use Shieldon\Core\Contracts\Clock;
@@ -47,6 +51,7 @@ use Shieldon\Core\Inspection\Rules\RuleListRule;
 use Shieldon\Core\Inspection\Rules\TrustedBotRule;
 use Shieldon\Core\Inspection\Rules\UserAgentRule;
 use Shieldon\Core\Inspection\Stage;
+use Shieldon\Core\Queries\Dashboard;
 use Shieldon\Core\Rules\TemporaryBans;
 use Shieldon\Core\Settings\Settings;
 use Shieldon\Core\Settings\SettingsSchema;
@@ -60,7 +65,9 @@ use Shieldon\Laravel\Console\PruneCommand;
 use Shieldon\Laravel\Console\UnbanCommand;
 use Shieldon\Laravel\Events\LaravelEventDispatcher;
 use Shieldon\Laravel\Http\Controllers\ChallengeController;
+use Shieldon\Laravel\Http\Middleware\AuthorizePanel;
 use Shieldon\Laravel\Http\Middleware\FirewallMiddleware;
+use Shieldon\Laravel\Http\Panel;
 use Shieldon\Laravel\Inspection\StageFactory;
 use Shieldon\Laravel\Listeners\QueueLogEntry;
 use Shieldon\Laravel\Listeners\RefreshCachedSettings;
@@ -130,6 +137,7 @@ final class ShieldonServiceProvider extends ServiceProvider
         $this->loadViewsFrom(__DIR__.'/../../resources/views', 'shieldon');
         $this->loadTranslationsFrom(__DIR__.'/../../resources/lang', 'shieldon');
         $this->registerChallengeRoute($router);
+        $this->registerPanel($router, $this->app->make(Gate::class));
 
         $this->registerListeners($this->app->make(Events::class));
 
@@ -155,12 +163,10 @@ final class ShieldonServiceProvider extends ServiceProvider
                 __DIR__.'/../../resources/lang' => lang_path('vendor/shieldon'),
             ], 'shieldon-lang');
 
-            // The admin panel's built assets, from phase 5 on.
-            if (is_dir(__DIR__.'/../../public')) {
-                $this->publishes([
-                    __DIR__.'/../../public' => public_path('vendor/shieldon'),
-                ], 'shieldon-assets');
-            }
+            // The admin panel's built assets; shieldon:install publishes them.
+            $this->publishes([
+                __DIR__.'/../../public' => public_path(Panel\PanelAssets::PUBLIC_PATH),
+            ], 'shieldon-assets');
 
             $this->commands([
                 InstallCommand::class,
@@ -198,6 +204,14 @@ final class ShieldonServiceProvider extends ServiceProvider
             $app->make(RuleRepository::class), $app->make(LaravelEventDispatcher::class),
         ));
 
+        $this->app->singleton(AllowIp::class, fn (Application $app): AllowIp => new AllowIp(
+            $app->make(RuleRepository::class), $app->make(Clock::class), $app->make(LaravelEventDispatcher::class),
+        ));
+
+        $this->app->singleton(RevokeAllow::class, fn (Application $app): RevokeAllow => new RevokeAllow(
+            $app->make(RuleRepository::class), $app->make(LaravelEventDispatcher::class),
+        ));
+
         $this->app->singleton(ResetCounters::class, fn (Application $app): ResetCounters => new ResetCounters(
             $app->make(InspectionPipeline::class), $app->make(LaravelEventDispatcher::class),
         ));
@@ -214,6 +228,19 @@ final class ShieldonServiceProvider extends ServiceProvider
                     $app->make(CaptchaManager::class)->assertUsable(Options::of($settings, 'captcha')->string('driver', 'image'));
                 }
             },
+        ));
+
+        $this->app->singleton(Panel\PanelAssets::class, fn (Application $app): Panel\PanelAssets => new Panel\PanelAssets(
+            $app->make(UrlGenerator::class),
+            $app->publicPath(Panel\PanelAssets::PUBLIC_PATH),
+            __DIR__.'/../../public',
+        ));
+
+        $this->app->singleton(Dashboard::class, fn (Application $app): Dashboard => new Dashboard(
+            $app->make(RuleRepository::class),
+            $app->make(LogRepository::class),
+            $app->make(Clock::class),
+            Options::from($app->make(Config::class), 'panel')->int('dashboard_days', 7),
         ));
 
         $this->app->singleton(PruneExpired::class, fn (Application $app): PruneExpired => new PruneExpired(
@@ -258,6 +285,51 @@ final class ShieldonServiceProvider extends ServiceProvider
         $router->post($route->string('path', 'shieldon/challenge'), ChallengeController::class)
             ->middleware($route->strings('middleware'))
             ->name('shieldon.challenge');
+    }
+
+    /**
+     * The admin panel: the Blade shell that serves the SPA and its JSON
+     * API, under shieldon.panel.path, behind the "viewShieldon" gate.
+     *
+     * Unless the app defines the gate itself, only the local environment
+     * may open the panel, as with Horizon and Telescope.
+     */
+    private function registerPanel(Router $router, Gate $gate): void
+    {
+        if (! $gate->has(AuthorizePanel::ABILITY)) {
+            $gate->define(AuthorizePanel::ABILITY, fn (mixed $user = null): bool => $this->app->environment('local'));
+        }
+
+        $options = Options::from($this->app->make(Config::class), 'panel');
+        $domain = $options->nullableString('domain');
+
+        if (! $options->bool('enabled', true) || ($this->app instanceof CachesRoutes && $this->app->routesAreCached())) {
+            return;
+        }
+
+        $router->group([
+            'prefix' => trim($options->string('path', 'shieldon'), '/'),
+            'domain' => $domain === '' ? null : $domain,
+            'middleware' => [...$options->strings('middleware'), AuthorizePanel::class],
+            'as' => 'shieldon.panel.',
+        ], static function (Router $router): void {
+            $router->prefix('api')->name('api.')->group(static function (Router $router): void {
+                $ip = '[0-9A-Fa-f:.]{2,45}';
+
+                $router->get('dashboard', Panel\DashboardController::class)->name('dashboard');
+                $router->get('rules', [Panel\RuleController::class, 'index'])->name('rules.index');
+                $router->post('rules', [Panel\RuleController::class, 'store'])->name('rules.store');
+                $router->get('rules/{ip}', [Panel\RuleController::class, 'show'])->where('ip', $ip)->name('rules.show');
+                $router->put('rules/{ip}', [Panel\RuleController::class, 'update'])->where('ip', $ip)->name('rules.update');
+                $router->delete('rules/{ip}', [Panel\RuleController::class, 'destroy'])->where('ip', $ip)->name('rules.destroy');
+                $router->get('logs', Panel\LogController::class)->name('logs');
+                $router->get('settings', [Panel\SettingsController::class, 'show'])->name('settings.show');
+                $router->put('settings', [Panel\SettingsController::class, 'update'])->name('settings.update');
+            });
+
+            // The SPA's own pages; React Router takes over in the browser.
+            $router->get('{page?}', Panel\ShellController::class)->where('page', 'rules|logs|settings')->name('shell');
+        });
     }
 
     /**

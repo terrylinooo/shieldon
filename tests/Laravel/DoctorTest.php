@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\Facades\Schema;
 use Shieldon\Core\Contracts\RuleRepository;
 use Shieldon\Core\Inspection\Rules\RuleListRule;
@@ -117,4 +118,31 @@ it('fails on a Slack route that is not https', function () {
     config()->set('shieldon.notifications.routes.slack', 'http://hooks.slack.test/x');
 
     $this->artisan('shieldon:doctor')->expectsOutputToContain('must be an https webhook URL')->assertFailed();
+});
+
+it('says when the panel files are missing or out of date, without failing', function () {
+    $published = public_path('vendor/shieldon');
+    $files = new Filesystem;
+
+    try {
+        $this->artisan('shieldon:doctor')
+            ->expectsOutputToContain('Admin panel files not published: run "php artisan vendor:publish --tag=shieldon-assets --force"')
+            ->expectsOutputToContain('Shieldon is ready.')
+            ->assertSuccessful();
+
+        $files->ensureDirectoryExists($published);
+        file_put_contents($published.'/manifest.json', '{"src/main.tsx":{"file":"assets/old.js"}}');
+
+        $this->artisan('shieldon:doctor')->expectsOutputToContain('Admin panel files out of date')->assertSuccessful();
+
+        $files->copyDirectory(__DIR__.'/../../public', $published);
+
+        $this->artisan('shieldon:doctor')->expectsOutputToContain('Admin panel files published')->assertSuccessful();
+
+        config()->set('shieldon.panel.enabled', false);
+
+        $this->artisan('shieldon:doctor')->expectsOutputToContain('Admin panel turned off')->assertSuccessful();
+    } finally {
+        $files->deleteDirectory($published);
+    }
 });
