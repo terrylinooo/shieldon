@@ -38,6 +38,17 @@ final class IpAddress
         return $packed;
     }
 
+    /**
+     * The canonical text form of an IP address, or null when it is not one:
+     * lower case, IPv6 compressed, IPv4-mapped addresses as plain IPv4.
+     */
+    public static function canonical(string $ip): ?string
+    {
+        $packed = self::pack($ip);
+
+        return $packed === null ? null : (string) inet_ntop($packed);
+    }
+
     public static function equals(string $a, string $b): bool
     {
         $packed = self::pack($a);
@@ -45,13 +56,6 @@ final class IpAddress
         return $packed !== null && $packed === self::pack($b);
     }
 
-    /**
-     * A stable key for per-client counters.
-     *
-     * IPv4 addresses are kept whole. IPv6 addresses are cut to their first
-     * $ipv6Prefix bits, because one subscriber usually owns a whole /64 and
-     * could otherwise rotate addresses to dodge every limit.
-     */
     /**
      * @throws InvalidArgumentException when the prefix is not between 1 and 128.
      */
@@ -62,6 +66,13 @@ final class IpAddress
         }
     }
 
+    /**
+     * A stable key for per-client counters.
+     *
+     * IPv4 addresses are kept whole. IPv6 addresses are cut to their first
+     * $ipv6Prefix bits, because one subscriber usually owns a whole /64 and
+     * could otherwise rotate addresses to dodge every limit.
+     */
     public static function clientKey(string $ip, int $ipv6Prefix = 64): string
     {
         $packed = self::pack($ip);

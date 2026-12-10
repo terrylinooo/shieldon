@@ -16,6 +16,11 @@ it('accepts IPv6 addresses', function () {
     expect((new Visitor('2001:db8::1'))->ip)->toBe('2001:db8::1');
 });
 
+it('keeps the IP in canonical form, so every spelling is one visitor', function () {
+    expect((new Visitor('2001:DB8:0:0:0:0:0:1'))->ip)->toBe('2001:db8::1')
+        ->and((new Visitor('::ffff:203.0.113.7'))->ip)->toBe('203.0.113.7');
+});
+
 it('rejects an invalid IP address', function () {
     new Visitor('not-an-ip');
 })->throws(InvalidArgumentException::class);

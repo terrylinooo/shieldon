@@ -6,6 +6,7 @@ namespace Shieldon\Core\Dns;
 
 use Shieldon\Core\Contracts\HostnameResolver;
 use Shieldon\Core\Net\Hostname;
+use Shieldon\Core\Net\IpAddress;
 
 /**
  * Resolves through the operating system's resolver.
@@ -17,7 +18,11 @@ final readonly class SystemResolver implements HostnameResolver
 {
     public function hostname(string $ip): ?string
     {
-        if (filter_var($ip, FILTER_VALIDATE_IP) === false) {
+        // ::ffff:192.0.2.1 is queried as 192.0.2.1. glibc does that by itself,
+        // musl (Alpine) asks ip6.arpa and finds nothing.
+        $ip = IpAddress::canonical($ip);
+
+        if ($ip === null) {
             return null;
         }
 

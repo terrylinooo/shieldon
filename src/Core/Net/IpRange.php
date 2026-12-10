@@ -21,6 +21,12 @@ final readonly class IpRange
     /**
      * Parse "192.0.2.1", "192.0.2.0/24", "2001:db8::1" or "2001:db8::/32".
      *
+     * Addresses are compared in IpAddress::pack() form, where IPv4-mapped
+     * addresses are plain IPv4. A mapped range of /96 or longer
+     * (::ffff:192.0.2.0/120) is therefore stored as IPv4, but a wider IPv6
+     * range that merely covers the mapped block (::/0, ::ffff:0:0/80) never
+     * matches a mapped address: list IPv4 ranges for IPv4 clients.
+     *
      * @throws InvalidArgumentException when the notation is not valid.
      */
     public static function parse(string $notation): self

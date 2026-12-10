@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Shieldon\Core\Inspection;
 
 use InvalidArgumentException;
+use Shieldon\Core\Net\IpAddress;
 
 /**
  * An immutable snapshot of the request the firewall inspects.
@@ -15,6 +16,13 @@ use InvalidArgumentException;
 final readonly class Visitor
 {
     /**
+     * The client IP in canonical form (IpAddress::canonical()): IPv6 lower
+     * case and compressed, IPv4-mapped IPv6 as plain IPv4. Every spelling of
+     * one address therefore counts, matches and logs as the same visitor.
+     */
+    public string $ip;
+
+    /**
      * @var array<string, string> Header values keyed by lower-cased name.
      */
     public array $headers;
@@ -23,16 +31,15 @@ final readonly class Visitor
      * @param  array<string, string>  $headers
      */
     public function __construct(
-        public string $ip,
+        string $ip,
         public string $userAgent = '',
         array $headers = [],
         public ?string $sessionId = null,
         public string $method = 'GET',
         public string $path = '/',
     ) {
-        if (filter_var($ip, FILTER_VALIDATE_IP) === false) {
-            throw new InvalidArgumentException(sprintf('"%s" is not a valid IP address.', $ip));
-        }
+        $this->ip = IpAddress::canonical($ip)
+            ?? throw new InvalidArgumentException(sprintf('"%s" is not a valid IP address.', $ip));
 
         $this->headers = array_change_key_case($headers, CASE_LOWER);
     }
