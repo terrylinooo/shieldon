@@ -219,9 +219,9 @@ return [
     | (an office, a mobile carrier's NAT). Social media crawlers that fetch
     | a link several times are caught the same way.
     |
-    | Bans are read by the "rule_list" stage. Without that stage in
-    | "stages", temporary bans are still stored but nothing acts on them,
-    | so set "temporary_seconds" to null as well.
+    | Bans are read by the RuleListRule stage. Without it in "stages",
+    | temporary bans are still stored but nothing acts on them, so set
+    | "temporary_seconds" to null as well.
     |
     */
 
