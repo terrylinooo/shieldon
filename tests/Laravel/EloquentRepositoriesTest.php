@@ -40,8 +40,12 @@ foreach (TestConnections::NAMES as $connection) {
             $this->settings = new EloquentSettingsRepository($connection, $options->table('settings'));
         });
 
-        afterEach(function () {
+        // Close the connection too: otherwise every MySQL and PostgreSQL
+        // test leaves one open until the file finishes, and the five
+        // combinations sharing one server run out of connections.
+        afterEach(function () use ($connection) {
             $this->migration?->down();
+            DB::purge($connection);
         });
 
         describe('rules', fn () => ruleRepositoryContract());
@@ -67,6 +71,7 @@ describe('a connection with a table prefix', function () {
 
     afterEach(function () {
         $this->migration?->down();
+        DB::purge('prefixed');
     });
 
     it('creates its tables under the prefix', function () {

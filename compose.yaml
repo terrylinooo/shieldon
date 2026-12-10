@@ -45,6 +45,9 @@ x-database-env: &database-env
 services:
   mysql:
     image: mysql:8.0
+    # Headroom for five combinations running at once; the tests close their
+    # connections, this only guards against a burst.
+    command: --max-connections=500
     environment:
       MYSQL_DATABASE: shieldon
       MYSQL_USER: shieldon
