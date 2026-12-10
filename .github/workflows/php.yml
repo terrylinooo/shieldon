@@ -6,6 +6,13 @@ on:
   pull_request:
     branches: [ 3.x ]
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -27,7 +34,7 @@ jobs:
     # The PDO storage contract tests run against these; SQLite needs no server.
     services:
       mysql:
-        image: mysql:8.0
+        image: mysql:8.4
         env:
           MYSQL_DATABASE: shieldon
           MYSQL_USER: shieldon
@@ -57,7 +64,7 @@ jobs:
       SHIELDON_TEST_PGSQL_PASSWORD: shieldon
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: shivammathur/setup-php@v2
         with:
@@ -79,7 +86,7 @@ jobs:
     name: Lint & static analysis
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: shivammathur/setup-php@v2
         with:
@@ -103,9 +110,9 @@ jobs:
         working-directory: resources/panel
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '22'
           cache: npm
