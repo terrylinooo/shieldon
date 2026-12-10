@@ -70,9 +70,16 @@ function settingsRepositoryContract(): void
         $this->settings->get($key);
     })->throws(InvalidArgumentException::class)->with(['', '1abc', "abc\n", 'with space', 'semi;colon', str_repeat('k', 192)]);
 
-    it('rejects an invalid key when forgetting', function () {
-        $this->settings->forget('ok', 'not ok');
-    })->throws(InvalidArgumentException::class);
+    it('forgets nothing when one key is invalid', function () {
+        $this->settings->put(['ok' => 1]);
+
+        try {
+            $this->settings->forget('ok', 'not ok');
+            $this->fail('No exception thrown.');
+        } catch (InvalidArgumentException) {
+            expect($this->settings->all())->toBe(['ok' => 1]);
+        }
+    });
 
     it('writes nothing when one value is invalid', function (mixed $invalid) {
         try {

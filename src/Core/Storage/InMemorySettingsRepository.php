@@ -40,8 +40,8 @@ final class InMemorySettingsRepository implements SettingsRepository
 
     public function forget(string ...$keys): void
     {
-        foreach ($keys as $key) {
-            unset($this->values[SettingValues::assertKey($key)]);
+        foreach (array_map(SettingValues::assertKey(...), $keys) as $key) {
+            unset($this->values[$key]);
         }
     }
 }
