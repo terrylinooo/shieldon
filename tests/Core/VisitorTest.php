@@ -1,0 +1,21 @@
+<?php
+
+declare(strict_types=1);
+
+use Shieldon\Core\Inspection\Visitor;
+
+it('normalizes header names to lower case', function () {
+    $visitor = new Visitor('203.0.113.7', headers: ['User-Agent' => 'curl/8', 'X-Custom' => 'yes']);
+
+    expect($visitor->header('user-agent'))->toBe('curl/8')
+        ->and($visitor->header('X-CUSTOM'))->toBe('yes')
+        ->and($visitor->header('missing'))->toBeNull();
+});
+
+it('accepts IPv6 addresses', function () {
+    expect((new Visitor('2001:db8::1'))->ip)->toBe('2001:db8::1');
+});
+
+it('rejects an invalid IP address', function () {
+    new Visitor('not-an-ip');
+})->throws(InvalidArgumentException::class);
