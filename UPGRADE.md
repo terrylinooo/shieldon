@@ -49,7 +49,11 @@ code, configuration and the database together.
    `shieldon.stages`, options that are static in `config/shieldon.php`,
    keys to put in `.env`, and features that were not ported. It copies no
    password, API key or webhook URL. The stored settings replace the values
-   in `config/shieldon.php` until you reset them in the admin panel.
+   in `config/shieldon.php` until you reset them in the admin panel. What
+   the file turns off is stored off, so running the command again after
+   editing the file updates the stored values. reCAPTCHA is stored only
+   once its keys are in `.env`; until then the command stores the rest and
+   says so.
 
 4. Add the middleware (see the README) and run `php artisan shieldon:doctor`.
 
@@ -74,6 +78,7 @@ code, configuration and the database together.
 | `ip_manager` (per URL prefix) | `rules.ip.allow` and `rules.ip.deny`, for the whole site. Put URL-specific rules in route middleware |
 | `filters.frequency` | `filters.frequency.per_second` … `per_day`; `null` turns one limit off |
 | `filters.cookie`, `filters.referer` | The same filters, with a limit and a window. `time_buffer` is gone |
+| `filters.cookie.config.cookie_domain` | Gone: the cookie is set for the host that serves the page |
 | `filters.session` (sessions per IP) | `Filters\MultiSessionFilter` |
 | `online_session_limit` | `Filters\SessionLimitFilter`; `unique_only` is gone |
 | `events.failed_attempts_in_a_row.data_circle`, `record_attempt` | `bans.escalation.*` |
@@ -86,6 +91,7 @@ code, configuration and the database together.
 | `loggers.action` | The `shieldon_logs` table, written by a queued job |
 | `cronjob.reset_circle` | Counters expire on their own; `shieldon:prune` deletes expired rules and old logs |
 | `driver_type`, `drivers` | The app's database (`shieldon.database`) and cache (`shieldon.counters`) |
+| `channel_id` (several sites in one store) | Gone: give each site its own tables (`shieldon.database.tables`) and cache store or cache prefix |
 
 ## Not ported
 
@@ -109,6 +115,10 @@ code, configuration and the database together.
 - A challenged visitor is banned for `bans.temporary_seconds` (an hour by
   default) and sees the CAPTCHA on every request until they solve it or the
   ban ends. Solving it also starts their filter counts over.
-- Escalation to a permanent ban is off by default, as in 2.x.
+- Escalation to a permanent ban (`bans.escalation.enabled`) is off in
+  `config/shieldon.php`, as it was in the 2.x Kernel. The `config.json`
+  2.x shipped turned it on (`data_circle.enable`), so on a site that used
+  the 2.x panel it was usually on, and `shieldon:migrate-config` keeps it
+  on, with a note. Read its note in `config/shieldon.php` before keeping it.
 - Pages and JSON answers show no reason code unless `pages.show_reason` is
   on, and send `Retry-After` when the block ends.

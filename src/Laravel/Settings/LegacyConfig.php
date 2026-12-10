@@ -20,6 +20,10 @@ use Shieldon\Core\Settings\SettingsSchema;
  * run, credentials, storage, features that were not ported) becomes a note
  * saying what to do in config/shieldon.php, .env or the app instead. A
  * missing section keeps the 3.x value: only what the file says is moved.
+ * What the file says is moved both ways: a filter, strict mode or option
+ * the file turns off is stored off, and the IP lists are stored even when
+ * empty. The one exception is the CAPTCHA: with none on in 2.x no driver
+ * is stored, so a driver stored by an earlier run (or in the panel) stays.
  *
  * Secrets in the file (passwords, API keys, webhook URLs) never appear in
  * the settings or the notes.
@@ -141,6 +145,12 @@ final class LegacyConfig
             $name = $this->get('filters.cookie.config.cookie_name');
             $value = $this->get('filters.cookie.config.cookie_value');
 
+            $domain = $this->get('filters.cookie.config.cookie_domain');
+
+            if (is_string($domain) && $domain !== '') {
+                $this->note('filters.cookie.config.cookie_domain has no 3.x equivalent: the script sets the cookie for the current host, so include <x-shieldon::cookie-script /> on every host the filter protects.');
+            }
+
             if (($name !== null && $name !== 'ssjd') || ($value !== null && (string) $value !== '1')) {
                 $this->note('filters.cookie: the cookie name and value are static; set shieldon.filters.cookie.name and .value in config/shieldon.php.');
             }
@@ -172,23 +182,27 @@ final class LegacyConfig
             $this->note('components.rdns was on: add Rules\RdnsRule::class to shieldon.stages (read the note on DNS lookups in config/shieldon.php first).');
         }
 
-        if ($this->flag('components.ip.enable')) {
+        if ($this->flag('components.ip.enable') && $this->has('ip_manager')) {
             $this->ipManager();
         } elseif (is_array($this->get('ip_manager')) && $this->get('ip_manager') !== []) {
             $this->note('ip_manager was not moved: 2.x ignored it while components.ip was off.');
         }
 
-        if ($this->flag('components.header.enable') && $this->flag('components.header.strict_mode')) {
-            $this->set('rules.header.require', self::STRICT_HEADERS, 'components.header.strict_mode');
+        // A strict mode the file states is moved either way, so turning it
+        // off in 2.x also turns the 3.x options off.
+        if ($this->flag('components.header.enable') && $this->has('components.header.strict_mode')) {
+            $strict = $this->flag('components.header.strict_mode');
+            $this->set('rules.header.require', $strict ? self::STRICT_HEADERS : [], 'components.header.strict_mode');
         }
 
-        if ($this->flag('components.user_agent.enable') && $this->flag('components.user_agent.strict_mode')) {
-            $this->set('rules.user_agent.deny_empty', true, 'components.user_agent.strict_mode');
+        if ($this->flag('components.user_agent.enable') && $this->has('components.user_agent.strict_mode')) {
+            $this->set('rules.user_agent.deny_empty', $this->flag('components.user_agent.strict_mode'), 'components.user_agent.strict_mode');
         }
 
-        if ($this->flag('components.rdns.enable') && $this->flag('components.rdns.strict_mode')) {
-            $this->set('rules.rdns.require_hostname', true, 'components.rdns.strict_mode');
-            $this->set('rules.rdns.require_forward_match', true, 'components.rdns.strict_mode');
+        if ($this->flag('components.rdns.enable') && $this->has('components.rdns.strict_mode')) {
+            $strict = $this->flag('components.rdns.strict_mode');
+            $this->set('rules.rdns.require_hostname', $strict, 'components.rdns.strict_mode');
+            $this->set('rules.rdns.require_forward_match', $strict, 'components.rdns.strict_mode');
         }
 
         $bots = $this->get('components.trusted_bot.allowed_list');
@@ -236,10 +250,10 @@ final class LegacyConfig
             $lists[$rule][] = $ip;
         }
 
+        // Both lists are stored, empty ones too, so an entry removed from
+        // the file is removed from the stored list on the next run.
         foreach ($lists as $rule => $ips) {
-            if ($ips !== []) {
-                $this->set('rules.ip.'.$rule, array_values(array_unique($ips)), 'ip_manager');
-            }
+            $this->set('rules.ip.'.$rule, array_values(array_unique($ips)), 'ip_manager');
         }
 
         if ($scoped > 0) {
@@ -298,6 +312,10 @@ final class LegacyConfig
 
         if ($this->has("$circle.enable")) {
             $this->set('bans.escalation.enabled', $this->flag("$circle.enable"), "$circle.enable");
+
+            if ($this->flag("$circle.enable")) {
+                $this->note(sprintf('%s.enable was on, so bans.escalation.enabled is stored on: a visitor who keeps requesting while banned is banned for good. Read its note in config/shieldon.php (shared IPs, reloads of the challenge page) and turn it off in the panel if that is too strict.', $circle));
+            }
         }
 
         if ($this->has("$circle.buffer")) {
@@ -312,6 +330,9 @@ final class LegacyConfig
             $this->set('bans.escalation.reset_after', $this->get('record_attempt.time_to_reset'), 'record_attempt.time_to_reset');
         }
 
+        // 2.x sent a message only on this event, so the file's choice is
+        // the whole list: messenger off stores no events at all, which
+        // also replaces events listed in config/shieldon.php.
         if ($this->has("$circle.messenger")) {
             $this->set('notifications.events', $this->flag("$circle.messenger") ? ['ban_escalated'] : [], "$circle.messenger");
         }
@@ -373,6 +394,12 @@ final class LegacyConfig
             $this->note('admin: the panel has no password of its own; it lets in the users the viewShieldon gate allows (see shieldon.panel).');
         }
 
+        $channel = $this->get('channel_id');
+
+        if (is_string($channel) && $channel !== '') {
+            $this->note(sprintf('channel_id (%s): 3.x has no channels; give each site its own tables (shieldon.database.tables) and its own cache store or cache prefix (shieldon.counters.cache_store, config/cache.php).', $channel));
+        }
+
         if ($this->has('driver_type') || $this->has('drivers')) {
             $this->note('driver_type, drivers: rules, logs and settings live in the app\'s database (shieldon.database) and counters in its cache (shieldon.counters); 2.x data is not imported.');
         }
@@ -422,10 +449,6 @@ final class LegacyConfig
      */
     private function set(string $key, mixed $value, string $from): void
     {
-        if (! $this->schema->has($key)) {
-            return;
-        }
-
         try {
             $this->settings[$key] = $this->schema->setting($key)->normalize($value, sprintf('%s (from %s)', $key, $from));
         } catch (InvalidSetting $e) {

@@ -43,6 +43,11 @@ it('converts the config.json 2.x shipped', function () {
         'filters.frequency.per_hour' => 30,
         'filters.frequency.per_day' => 60,
         'rules.ip.allow' => ['127.0.0.1'],
+        'rules.ip.deny' => [],
+        'rules.header.require' => [],
+        'rules.user_agent.deny_empty' => false,
+        'rules.rdns.require_hostname' => false,
+        'rules.rdns.require_forward_match' => false,
         'bans.escalation.enabled' => true,
         'bans.escalation.attempts' => 10,
         'bans.escalation.within' => 5,
@@ -59,6 +64,8 @@ it('converts the config.json 2.x shipped', function () {
         ->toContain('excluded_urls')
         ->toContain('daemon was off')
         ->toContain('no CAPTCHA was on')
+        ->toContain('bans.escalation.enabled is stored on')
+        ->not->toContain('channel_id')
         ->not->toContain('$2y$10$')
         ->not->toContain('shieldon_pass');
 });
@@ -67,7 +74,7 @@ it('stores the converted settings from the command line', function () {
     $this->artisan('shieldon:migrate-config', ['path' => shippedLegacyConfig()])
         ->expectsOutputToContain('filters.frequency.per_minute')
         ->expectsOutputToContain('To do by hand')
-        ->expectsOutputToContain('Stored 11 settings.')
+        ->expectsOutputToContain('Stored 16 settings.')
         ->assertSuccessful();
 
     $settings = Shieldon::settings();
@@ -263,4 +270,128 @@ it('names the proxy headers 2.x read the client IP from', function () {
     $legacy = convertLegacy(['ip_variable_source' => ['REMOTE_ADDR' => false, 'HTTP_CF_CONNECTING_IP' => true]]);
 
     expect(implode("\n", $legacy->notes()))->toContain('ip_variable_source (HTTP_CF_CONNECTING_IP)');
+});
+
+it('turns strict modes off again when the file turns them off', function () {
+    Shieldon::updateSettings([
+        'rules.header.require' => ['Accept', 'Accept-Language', 'Accept-Encoding'],
+        'rules.user_agent.deny_empty' => true,
+        'rules.rdns.require_hostname' => true,
+        'rules.rdns.require_forward_match' => true,
+    ]);
+
+    $path = legacyConfigFile(['components' => [
+        'header' => ['enable' => true, 'strict_mode' => false],
+        'user_agent' => ['enable' => true, 'strict_mode' => false],
+        'rdns' => ['enable' => true, 'strict_mode' => false],
+    ]]);
+
+    $this->artisan('shieldon:migrate-config', ['path' => $path])->assertSuccessful();
+
+    $settings = Shieldon::settings();
+
+    expect($settings->get('rules.header.require'))->toBe([])
+        ->and($settings->get('rules.user_agent.deny_empty'))->toBeFalse()
+        ->and($settings->get('rules.rdns.require_hostname'))->toBeFalse()
+        ->and($settings->get('rules.rdns.require_forward_match'))->toBeFalse();
+});
+
+it('leaves a strict mode alone when the file does not state it or its rule was off', function () {
+    $legacy = convertLegacy(['components' => [
+        'header' => ['enable' => true],
+        'user_agent' => ['enable' => false, 'strict_mode' => true],
+    ]]);
+
+    expect($legacy->settings())->toBe([]);
+});
+
+it('empties the stored IP lists when the file has no site-wide entries', function () {
+    Shieldon::updateSettings(['rules.ip.deny' => ['192.0.2.1']]);
+
+    $path = legacyConfigFile(['components' => ['ip' => ['enable' => true]], 'ip_manager' => []]);
+
+    $this->artisan('shieldon:migrate-config', ['path' => $path])->assertSuccessful();
+
+    expect(Shieldon::settings()->get('rules.ip.deny'))->toBe([])
+        ->and(Shieldon::settings()->get('rules.ip.allow'))->toBe([]);
+});
+
+it('stores the other settings when reCAPTCHA has no keys yet', function () {
+    config()->set('shieldon.captcha.drivers.recaptcha.site_key', '');
+    config()->set('shieldon.captcha.drivers.recaptcha.secret_key', '');
+
+    $path = legacyConfigFile([
+        'captcha_modules' => ['recaptcha' => ['enable' => true, 'config' => ['version' => 'v2']]],
+        'dialog_info_disclosure' => ['reason_code' => true],
+    ]);
+
+    $this->artisan('shieldon:migrate-config', ['path' => $path])
+        ->expectsOutputToContain('Left out: captcha.driver.')
+        ->expectsOutputToContain('Stored 1 setting.')
+        ->assertSuccessful();
+
+    expect(Shieldon::settings()->isStored('captcha.driver'))->toBeFalse()
+        ->and(Shieldon::settings()->get('pages.show_reason'))->toBeTrue();
+});
+
+it('stores reCAPTCHA once its keys are set', function () {
+    config()->set('shieldon.captcha.drivers.recaptcha.site_key', 'site');
+    config()->set('shieldon.captcha.drivers.recaptcha.secret_key', 'secret');
+
+    $path = legacyConfigFile(['captcha_modules' => ['recaptcha' => ['enable' => true, 'config' => ['version' => 'v2']]]]);
+
+    $this->artisan('shieldon:migrate-config', ['path' => $path])
+        ->expectsOutputToContain('Stored 1 setting.')
+        ->assertSuccessful();
+
+    expect(Shieldon::settings()->get('captcha.driver'))->toBe('recaptcha');
+});
+
+it('stores no notification events when the 2.x messenger was off', function () {
+    $legacy = convertLegacy(['events' => ['failed_attempts_in_a_row' => ['data_circle' => ['enable' => false, 'messenger' => false]]]]);
+
+    expect($legacy->settings())->toBe([
+        'bans.escalation.enabled' => false,
+        'notifications.events' => [],
+    ])->and(implode("\n", $legacy->notes()))->not->toContain('bans.escalation.enabled is stored on');
+});
+
+it('reads 2.x flags written as strings', function () {
+    $legacy = convertLegacy([
+        'events' => ['failed_attempts_in_a_row' => ['data_circle' => ['enable' => 'true', 'messenger' => '0']]],
+        'dialog_info_disclosure' => ['reason_code' => '1'],
+    ]);
+
+    expect($legacy->settings())->toBe([
+        'bans.escalation.enabled' => true,
+        'notifications.events' => [],
+        'pages.show_reason' => true,
+    ]);
+});
+
+it('says what to do instead of the features that were not ported', function () {
+    $legacy = convertLegacy([
+        'channel_id' => 'blog',
+        'driver_type' => 'redis',
+        'filters' => ['cookie' => ['enable' => true, 'config' => ['cookie_domain' => '.example.com', 'quota' => 5]]],
+        'dialog_ui' => ['lang' => 'en'],
+        'loggers' => ['action' => ['enable' => true]],
+        'cronjob' => ['reset_circle' => ['enable' => true]],
+        'xss_protection' => ['post' => true, 'get' => false],
+        'csrf_protection' => ['enable' => true],
+        'iptables' => ['enable' => true],
+        'events' => ['failed_attempts_in_a_row' => ['system_firewall' => ['enable' => true]]],
+    ]);
+
+    expect(implode("\n", $legacy->notes()))
+        ->toContain('channel_id (blog): 3.x has no channels')
+        ->toContain('driver_type, drivers: rules, logs and settings live in the app\'s database')
+        ->toContain('cookie_domain has no 3.x equivalent')
+        ->toContain('dialog_ui: the pages are Blade views')
+        ->toContain('loggers.action: blocked requests are logged')
+        ->toContain('cronjob.reset_circle: schedule php artisan shieldon:prune')
+        ->toContain('xss_protection: not ported')
+        ->toContain('csrf_protection: not ported')
+        ->toContain('iptables, ip6tables: the system firewall bridge was not ported')
+        ->toContain('system_firewall: the iptables bridge was not ported');
 });

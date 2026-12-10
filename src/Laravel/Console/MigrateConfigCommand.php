@@ -7,6 +7,7 @@ namespace Shieldon\Laravel\Console;
 use Illuminate\Console\Command;
 use InvalidArgumentException;
 use Shieldon\Core\Settings\SettingsSchema;
+use Shieldon\Laravel\Captcha\CaptchaManager;
 use Shieldon\Laravel\Settings\LegacyConfig;
 use Shieldon\Laravel\Shieldon;
 
@@ -16,7 +17,10 @@ use Shieldon\Laravel\Shieldon;
  *
  * The settings are stored in one change through UpdateSettings, so they are
  * checked together and either all stored or none. Run it again after
- * editing the file: it stores the same values again.
+ * editing the file: it stores the same values again. A CAPTCHA driver that
+ * cannot be used yet (reCAPTCHA before its keys are in .env) is left out
+ * with a note, so it does not keep the other settings from being stored;
+ * set the keys and run the command again to store it.
  */
 final class MigrateConfigCommand extends Command
 {
@@ -28,7 +32,7 @@ final class MigrateConfigCommand extends Command
     /** @var string */
     protected $description = 'Convert a Shieldon 2.x config.json into 3.x settings';
 
-    public function handle(Shieldon $shieldon, SettingsSchema $schema): int
+    public function handle(Shieldon $shieldon, SettingsSchema $schema, CaptchaManager $captcha): int
     {
         $path = $this->argument('path');
         $path = is_string($path) ? $path : '';
@@ -49,6 +53,17 @@ final class MigrateConfigCommand extends Command
         }
 
         $settings = $legacy->settings();
+        $notes = $legacy->notes();
+        $driver = $settings['captcha.driver'] ?? null;
+
+        if (is_string($driver)) {
+            try {
+                $captcha->assertUsable($driver);
+            } catch (InvalidArgumentException $e) {
+                unset($settings['captcha.driver']);
+                $notes[] = sprintf('Left out: captcha.driver. %s. Set the driver up and run the command again to store it.', rtrim($e->getMessage(), '.'));
+            }
+        }
 
         if ($settings === []) {
             $this->components->info('Nothing in the file maps to a 3.x setting.');
@@ -59,9 +74,9 @@ final class MigrateConfigCommand extends Command
             ));
         }
 
-        if ($legacy->notes() !== []) {
+        if ($notes !== []) {
             $this->components->warn('To do by hand:');
-            $this->components->bulletList($legacy->notes());
+            $this->components->bulletList($notes);
         }
 
         if ($settings === []) {
