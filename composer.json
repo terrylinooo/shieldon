@@ -1,7 +1,14 @@
 {
     "name": "shieldon/shieldon",
     "description": "Web application firewall for PHP, with first-class Laravel integration.",
-    "keywords": ["firewall", "web-application-firewall", "anti-scraping", "rate-limiting", "laravel", "web-security"],
+    "keywords": [
+        "firewall",
+        "web-application-firewall",
+        "anti-scraping",
+        "rate-limiting",
+        "laravel",
+        "web-security"
+    ],
     "homepage": "https://github.com/terrylinooo/shieldon",
     "license": "MIT",
     "authors": [
@@ -60,6 +67,14 @@
         "sort-packages": true,
         "allow-plugins": {
             "pestphp/pest-plugin": true
+        },
+        "policy": {
+            "advisories": {
+                "ignore-id": {
+                    "PKSA-4hy6-m98j-dz9f": "Malformed range \">=12.45.0|<13.27.0\" on Packagist matches every Laravel release. Remove once fixed upstream.",
+                    "PKSA-8qx3-n5y5-vvnd": "Malformed range \"<11.44.1|>=12|<12.1.1\" on Packagist matches every Laravel release. Remove once fixed upstream."
+                }
+            }
         }
     },
     "scripts": {

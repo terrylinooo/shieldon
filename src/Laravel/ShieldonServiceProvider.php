@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Shieldon\Laravel;
 
+use Illuminate\Contracts\Config\Repository as Config;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Routing\Router;
 use Illuminate\Support\ServiceProvider;
@@ -22,7 +23,7 @@ final class ShieldonServiceProvider extends ServiceProvider
 
         $this->app->singleton(InspectionPipeline::class, function (Application $app): InspectionPipeline {
             /** @var list<class-string> $classes */
-            $classes = $app['config']->get('shieldon.stages', []);
+            $classes = $app->make(Config::class)->get('shieldon.stages', []);
 
             $stages = array_map(static function (string $class) use ($app): Stage {
                 $stage = $app->make($class);
