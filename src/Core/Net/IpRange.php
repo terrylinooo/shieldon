@@ -43,7 +43,7 @@ final readonly class IpRange
         $prefix = $bits;
 
         if (isset($parts[1])) {
-            if (preg_match('/^(0|[1-9][0-9]{0,2})$/', $parts[1]) !== 1 || (int) $parts[1] > $bits) {
+            if (preg_match('/^(0|[1-9][0-9]{0,2})\z/', $parts[1]) !== 1 || (int) $parts[1] > $bits) {
                 throw self::invalid($notation);
             }
 

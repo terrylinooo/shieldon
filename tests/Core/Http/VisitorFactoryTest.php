@@ -176,6 +176,7 @@ it('rejects invalid configuration', function (array $proxies, string $header) {
 })->throws(InvalidArgumentException::class)->with([
     'bad proxy' => [['10.0.0.0/33'], 'X-Forwarded-For'],
     'bad header' => [[], "X-Forwarded-For\r\n"],
+    'header with a trailing newline' => [[], "X-Forwarded-For\n"],
 ]);
 
 it('builds a visitor from a PSR-7 request', function () {

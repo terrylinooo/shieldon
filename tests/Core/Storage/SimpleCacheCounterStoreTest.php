@@ -45,4 +45,4 @@ it('treats a corrupt entry as missing', function () {
 
 it('rejects a prefix that could break cache keys', function (string $prefix) {
     new SimpleCacheCounterStore(new ArrayCache, prefix: $prefix);
-})->throws(InvalidArgumentException::class)->with(['a:b', 'a/b', str_repeat('p', 17)]);
+})->throws(InvalidArgumentException::class)->with(['a:b', 'a/b', "app\n", str_repeat('p', 17)]);

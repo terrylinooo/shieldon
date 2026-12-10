@@ -12,7 +12,7 @@ it('accepts an empty or identifier prefix', function (string $prefix) {
 
 it('rejects a prefix that is not an identifier', function (string $prefix) {
     new Database(new PDO('sqlite::memory:'), $prefix);
-})->throws(InvalidArgumentException::class)->with(['1x', 'a-b', 'a b', 'x"; DROP TABLE users; --', str_repeat('p', 33)]);
+})->throws(InvalidArgumentException::class)->with(['1x', "shieldon_\n", 'a-b', 'a b', 'x"; DROP TABLE users; --', str_repeat('p', 33)]);
 
 it('rejects an unsupported driver', function () {
     $pdo = new class('sqlite::memory:') extends PDO

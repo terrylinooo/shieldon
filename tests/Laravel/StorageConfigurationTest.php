@@ -56,6 +56,7 @@ it('rejects an invalid database configuration', function (string $key, mixed $va
     expect(fn () => app(RuleRepository::class))->toThrow(InvalidArgumentException::class, $message);
 })->with([
     'table name with SQL' => ['shieldon.database.tables.rules', 'rules; DROP TABLE users', 'shieldon.database.tables.rules must be a table name'],
+    'table name with a trailing newline' => ['shieldon.database.tables.rules', "rules\n", 'shieldon.database.tables.rules must be a table name'],
     'table name not a string' => ['shieldon.database.tables.rules', 5, 'shieldon.database.tables.rules must be a string.'],
     'connection not a name' => ['shieldon.database.connection', ['mysql'], 'shieldon.database.connection must be a connection name or null.'],
 ]);
@@ -145,6 +146,7 @@ it('rejects invalid ban options', function (string $key, mixed $value, string $m
 })->with([
     'zero ban' => ['shieldon.bans.temporary_seconds', 0, 'A temporary ban must last at least one second, 0 given.'],
     'ban as text' => ['shieldon.bans.temporary_seconds', 'long', 'shieldon.bans.temporary_seconds must be an integer or null.'],
+    'ban with a trailing newline' => ['shieldon.bans.temporary_seconds', "60\n", 'shieldon.bans.temporary_seconds must be an integer or null.'],
     'zero attempts' => ['shieldon.bans.escalation.attempts', 0, 'Escalation attempts must be at least 1, 0 given.'],
     'escalation flag' => ['shieldon.bans.escalation.enabled', 'sometimes', 'shieldon.bans.escalation.enabled must be true or false.'],
 ]);

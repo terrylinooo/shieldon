@@ -26,7 +26,7 @@ use Shieldon\Core\Net\IpAddress;
  */
 final readonly class CookieFilter implements Stage
 {
-    private const TOKEN = '/^[A-Za-z0-9_-]{1,64}$/';
+    private const TOKEN = '/^[A-Za-z0-9_-]{1,64}\z/';
 
     private Window $window;
 

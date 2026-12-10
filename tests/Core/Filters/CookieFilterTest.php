@@ -58,7 +58,7 @@ it('renders the script that sets the cookie', function () {
 it('only accepts plain tokens as the cookie name and value', function (string $name, string $value) {
     new CookieFilter(new InMemoryCounterStore, new FrozenClock, name: $name, value: $value);
 })->throws(InvalidArgumentException::class)->with([
-    ['', '1'], ['a b', '1'], ['ssjd', '";alert(1);"'], ['ssjd', ''], ['a=b', '1'], ['ssjd', str_repeat('x', 65)],
+    ['', '1'], ['a b', '1'], ['ssjd', '";alert(1);"'], ['ssjd', ''], ['a=b', '1'], ['ssjd', str_repeat('x', 65)], ["ssjd\n", '1'], ['ssjd', "1\n"],
 ]);
 
 it('rejects a limit or window below one', function (int $limit, int $window) {

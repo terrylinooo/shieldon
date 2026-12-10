@@ -27,7 +27,7 @@ use Shieldon\Core\Storage\Pool;
  */
 final readonly class SimpleCacheCounterStore implements CounterStore
 {
-    private const PREFIX = '/^[A-Za-z0-9_.]{0,16}$/';
+    private const PREFIX = '/^[A-Za-z0-9_.]{0,16}\z/';
 
     /**
      * @throws InvalidArgumentException when the prefix is longer than 16 or has characters other than [A-Za-z0-9_.].

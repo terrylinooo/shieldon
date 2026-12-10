@@ -26,7 +26,7 @@ final readonly class Database
      */
     public const TABLES = ['rules', 'logs', 'settings', 'counters', 'pool_members'];
 
-    private const PREFIX = '/^([A-Za-z_][A-Za-z0-9_]{0,31})?$/';
+    private const PREFIX = '/^([A-Za-z_][A-Za-z0-9_]{0,31})?\z/';
 
     public Dialect $dialect;
 

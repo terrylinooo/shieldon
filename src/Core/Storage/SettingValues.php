@@ -17,7 +17,7 @@ use JsonException;
  */
 final class SettingValues
 {
-    private const KEY = '/^[A-Za-z][A-Za-z0-9_.-]{0,190}$/';
+    private const KEY = '/^[A-Za-z][A-Za-z0-9_.-]{0,190}\z/';
 
     private const MAX_DEPTH = 32;
 

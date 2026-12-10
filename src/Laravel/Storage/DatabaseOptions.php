@@ -23,7 +23,7 @@ final readonly class DatabaseOptions
         'settings' => 'shieldon_settings',
     ];
 
-    private const IDENTIFIER = '/^[A-Za-z_][A-Za-z0-9_]{0,62}$/';
+    private const IDENTIFIER = '/^[A-Za-z_][A-Za-z0-9_]{0,62}\z/';
 
     /**
      * @param  array<string, string>  $tables

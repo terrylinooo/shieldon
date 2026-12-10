@@ -35,7 +35,7 @@ final readonly class VisitorFactory
      */
     public function __construct(iterable $trustedProxies = [], string $forwardedHeader = 'X-Forwarded-For')
     {
-        if (preg_match('/^[A-Za-z0-9-]+$/', $forwardedHeader) !== 1) {
+        if (preg_match('/^[A-Za-z0-9-]+\z/', $forwardedHeader) !== 1) {
             throw new InvalidArgumentException(sprintf('"%s" is not a valid header name.', $forwardedHeader));
         }
 
@@ -198,9 +198,9 @@ final readonly class VisitorFactory
      */
     private static function address(string $value): ?string
     {
-        if (preg_match('/^\[([^\]]+)\](?::\d+)?$/', $value, $matches) === 1) {
+        if (preg_match('/^\[([^\]]+)\](?::\d+)?\z/', $value, $matches) === 1) {
             $value = $matches[1];
-        } elseif (preg_match('/^([0-9.]+):\d+$/', $value, $matches) === 1) {
+        } elseif (preg_match('/^([0-9.]+):\d+\z/', $value, $matches) === 1) {
             $value = $matches[1];
         }
 

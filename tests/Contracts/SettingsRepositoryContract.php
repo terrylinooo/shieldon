@@ -68,7 +68,7 @@ function settingsRepositoryContract(): void
 
     it('rejects an invalid key', function (string $key) {
         $this->settings->get($key);
-    })->throws(InvalidArgumentException::class)->with(['', '1abc', 'with space', 'semi;colon', str_repeat('k', 192)]);
+    })->throws(InvalidArgumentException::class)->with(['', '1abc', "abc\n", 'with space', 'semi;colon', str_repeat('k', 192)]);
 
     it('rejects an invalid key when forgetting', function () {
         $this->settings->forget('ok', 'not ok');
