@@ -42,6 +42,13 @@ final readonly class RuleListRule implements Stage
      */
     public const STORED_RULE = 'stored_rule';
 
+    /**
+     * The context key holding the attempt count on the verdict of a request
+     * that turned a temporary ban permanent, so the Firewall can announce
+     * the escalation. Internal, like STORED_RULE.
+     */
+    public const ESCALATED = 'escalated_after';
+
     public function __construct(
         private RuleRepository $rules,
         private Clock $clock,
@@ -72,7 +79,7 @@ final readonly class RuleListRule implements Stage
                 return Verdict::deny(
                     $rule->reason,
                     sprintf('rule list, escalated after %d attempts', $attempts),
-                    [self::STORED_RULE => RuleType::Deny->value],
+                    [self::STORED_RULE => RuleType::Deny->value, self::ESCALATED => $attempts],
                 );
             }
         }

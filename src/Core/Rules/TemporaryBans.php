@@ -48,34 +48,50 @@ final readonly class TemporaryBans
 
     /**
      * Ban the visitor when the verdict challenges them, and return the
-     * verdict the visitor should get. A challenge from a stored rule
-     * (RuleListRule) costs nothing; any other costs one lookup, and one
-     * write for a visitor not banned yet.
-     *
-     * A new ban outlasts the filter window that tripped, so the returned
-     * verdict's `retry_after` becomes the ban's length (or stays the
-     * window's, when that is longer): the visitor and a client honouring
-     * Retry-After learn when the challenge really ends. Every other
-     * verdict is returned as given.
+     * verdict the visitor should get; see ban() and announce().
      */
     public function record(Visitor $visitor, Verdict $verdict): Verdict
     {
+        $ban = $this->ban($visitor, $verdict);
+
+        return $ban === null ? $verdict : $this->announce($verdict, $ban);
+    }
+
+    /**
+     * Ban the visitor when the verdict challenges them, and return the new
+     * ban, or null when none was stored. A challenge from a stored rule
+     * (RuleListRule) costs nothing; any other costs one lookup, and one
+     * write for a visitor not banned yet.
+     */
+    public function ban(Visitor $visitor, Verdict $verdict): ?Rule
+    {
         if ($verdict->action !== Action::Challenge || $verdict->reason === null) {
-            return $verdict;
+            return null;
         }
 
         if (isset($verdict->context[RuleListRule::STORED_RULE]) || $this->rules->find($visitor->ip) !== null) {
-            return $verdict;
+            return null;
         }
 
         $now = $this->clock->now();
         $ban = Rule::temporaryDeny($visitor->ip, $verdict->reason, $now, $now->modify(sprintf('+%d seconds', $this->seconds)));
         $this->rules->save($ban);
 
+        return $ban;
+    }
+
+    /**
+     * The verdict for a visitor just banned. The ban outlasts the filter
+     * window that tripped, so `retry_after` becomes the ban's length (or
+     * stays the window's, when that is longer): the visitor and a client
+     * honouring Retry-After learn when the challenge really ends.
+     */
+    public function announce(Verdict $verdict, Rule $ban): Verdict
+    {
         $window = $verdict->context['retry_after'] ?? 0;
 
         return $verdict->withContext([
-            'retry_after' => max(is_int($window) ? $window : 0, $ban->secondsLeft($now) ?? $this->seconds),
+            'retry_after' => max(is_int($window) ? $window : 0, $ban->secondsLeft($this->clock->now()) ?? $this->seconds),
         ]);
     }
 }

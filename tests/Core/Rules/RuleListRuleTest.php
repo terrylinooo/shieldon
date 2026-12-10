@@ -88,7 +88,7 @@ it('escalates a temporary ban to a permanent one after rapid attempts', function
         ->action->toBe(Action::Deny)
         ->reason->toBe(Reason::MinutelyLimit)
         ->detail->toBe('rule list, escalated after 3 attempts')
-        ->context->toBe(['stored_rule' => 'deny'])
+        ->context->toBe(['stored_rule' => 'deny', 'escalated_after' => 3])
         ->and($this->rules->find('192.0.2.1'))
         ->type->toBe(RuleType::Deny)
         ->expiresAt->toBeNull()

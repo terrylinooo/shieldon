@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 use Psr\EventDispatcher\EventDispatcherInterface;
 use Shieldon\Core\Clock\FrozenClock;
+use Shieldon\Core\Events\BanEscalated;
+use Shieldon\Core\Events\IpBanned;
 use Shieldon\Core\Events\VisitorBlocked;
 use Shieldon\Core\Firewall;
 use Shieldon\Core\Inspection\Action;
@@ -14,6 +16,8 @@ use Shieldon\Core\Inspection\Rules\RuleListRule;
 use Shieldon\Core\Inspection\Stage;
 use Shieldon\Core\Inspection\Verdict;
 use Shieldon\Core\Inspection\Visitor;
+use Shieldon\Core\Rules\Escalation;
+use Shieldon\Core\Rules\Rule;
 use Shieldon\Core\Rules\TemporaryBans;
 use Shieldon\Core\Storage\InMemoryRuleRepository;
 
@@ -140,5 +144,63 @@ it('returns and dispatches the verdict with the temporary ban\'s length', functi
     $verdict = $firewall->inspect(new Visitor('203.0.113.7'));
 
     expect($verdict->visibleContext())->toBe(['retry_after' => 3600])
-        ->and($events->events[0]->verdict)->toBe($verdict);
+        ->and($events->events[1]->verdict)->toBe($verdict);
+});
+
+it('announces a new temporary ban, then the blocked visitor, with the time of the request', function () {
+    $clock = new FrozenClock(1_700_000_000);
+    $rules = new InMemoryRuleRepository($clock);
+    $events = recordingDispatcher();
+    $visitor = new Visitor('203.0.113.7');
+    $firewall = new Firewall(
+        new InspectionPipeline([new RuleListRule($rules, $clock), stage(Verdict::challenge(Reason::MinutelyLimit))]),
+        $events,
+        new TemporaryBans($rules, $clock, 600),
+        $clock,
+    );
+
+    $firewall->inspect($visitor);
+
+    expect($events->events)->toHaveCount(2)
+        ->and($events->events[0])->toBeInstanceOf(IpBanned::class)
+        ->and($events->events[0]->manual)->toBeFalse()
+        ->and($events->events[0]->rule)->toEqual($rules->find('203.0.113.7'))
+        ->and($events->events[1])->toBeInstanceOf(VisitorBlocked::class)
+        ->and($events->events[1]->verdict->context['retry_after'])->toBe(600)
+        ->and($events->events[1]->occurredAt)->toEqual($clock->now());
+
+    // The stored ban challenges the next request; no second ban is announced.
+    $firewall->inspect($visitor);
+
+    expect($events->events)->toHaveCount(3)
+        ->and($events->events[2])->toBeInstanceOf(VisitorBlocked::class);
+});
+
+it('announces a ban that escalated', function () {
+    $clock = new FrozenClock(1_700_000_000);
+    $rules = new InMemoryRuleRepository($clock);
+    $events = recordingDispatcher();
+    $visitor = new Visitor('203.0.113.7');
+    $now = $clock->now();
+    $rules->save(Rule::temporaryDeny('203.0.113.7', Reason::HourlyLimit, $now, $now->modify('+600 seconds')));
+    $firewall = new Firewall(
+        new InspectionPipeline([new RuleListRule($rules, $clock, new Escalation(attempts: 2))]),
+        $events,
+        null,
+        $clock,
+    );
+
+    $firewall->inspect($visitor);
+    $clock->advance(1);
+    $verdict = $firewall->inspect($visitor);
+
+    $escalated = array_values(array_filter($events->events, fn (object $e) => $e instanceof BanEscalated));
+
+    expect($verdict->action)->toBe(Action::Deny)
+        ->and($escalated)->toHaveCount(1)
+        ->and($escalated[0]->visitor)->toBe($visitor)
+        ->and($escalated[0]->reason)->toBe(Reason::HourlyLimit)
+        ->and($escalated[0]->attempts)->toBe(2)
+        ->and($escalated[0]->occurredAt)->toEqual($clock->now())
+        ->and($verdict->visibleContext())->toBe([]);
 });
