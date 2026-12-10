@@ -8,6 +8,9 @@ RUN apk add --no-cache rsync git unzip \
     && apk del .build-deps
 
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+# Composer 2.9+ refuses every Laravel 12 release because of malformed
+# advisory ranges on Packagist; the Laravel 12 services install with 2.8.
+COPY --from=composer:2.8 /usr/bin/composer /usr/bin/composer-2.8
 COPY docker/php/run.sh /usr/local/bin/run
 
 ENV COMPOSER_HOME=/composer \

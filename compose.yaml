@@ -7,6 +7,10 @@
 #
 # The source is mounted read-only; each service installs into its own
 # vendor volume, so the host's vendor/ and composer.lock are never touched.
+#
+# Laravel 12 services install with Composer 2.8: Composer 2.9+ blocks every
+# Laravel 12 release because of malformed advisory ranges on Packagist.
+# Switch them back to the default composer once Packagist fixes the data.
 
 x-php82: &php82
   build: { context: ., dockerfile: docker/php/Dockerfile, args: { PHP_VERSION: "8.2" } }
@@ -23,12 +27,12 @@ x-php84: &php84
 services:
   php82-l12:
     <<: *php82
-    environment: { LARAVEL_VERSION: "12" }
+    environment: { LARAVEL_VERSION: "12", COMPOSER_BIN: composer-2.8 }
     volumes: [".:/src:ro", "composer-cache:/composer/cache", "vendor-php82-l12:/work/vendor"]
 
   php83-l12:
     <<: *php83
-    environment: { LARAVEL_VERSION: "12" }
+    environment: { LARAVEL_VERSION: "12", COMPOSER_BIN: composer-2.8 }
     volumes: [".:/src:ro", "composer-cache:/composer/cache", "vendor-php83-l12:/work/vendor"]
 
   php83-l13:
@@ -38,7 +42,7 @@ services:
 
   php84-l12:
     <<: *php84
-    environment: { LARAVEL_VERSION: "12" }
+    environment: { LARAVEL_VERSION: "12", COMPOSER_BIN: composer-2.8 }
     volumes: [".:/src:ro", "composer-cache:/composer/cache", "vendor-php84-l12:/work/vendor"]
 
   php84-l13:

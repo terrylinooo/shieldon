@@ -17,6 +17,11 @@ jobs:
         exclude:
           - php: '8.2'
             laravel: '13'
+        include:
+          # Composer 2.9+ blocks every Laravel 12 release because of malformed
+          # advisory ranges on Packagist. Back to v2 once the data is fixed.
+          - laravel: '12'
+            composer: '2.8'
     name: PHP ${{ matrix.php }} / Laravel ${{ matrix.laravel }}
 
     steps:
@@ -25,6 +30,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php }}
+          tools: composer:${{ matrix.composer || 'v2' }}
           coverage: none
 
       - name: Install dependencies
