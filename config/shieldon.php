@@ -2,6 +2,9 @@
 
 declare(strict_types=1);
 
+use Shieldon\Core\Inspection\Filters;
+use Shieldon\Core\Inspection\Rules;
+
 return [
 
     /*
@@ -22,12 +25,158 @@ return [
     |
     | Classes implementing Shieldon\Core\Inspection\Stage, resolved from the
     | container and run in this order. The first stage that returns a verdict
-    | decides; a visitor that passes every stage is allowed.
+    | decides; a visitor that passes every stage is allowed. An allowed IP or
+    | a verified search engine skips every stage after its rule, so keep the
+    | rules before the filters.
+    |
+    | The built-in stages read their options from the sections below. Add
+    | your own classes anywhere in the list.
     |
     */
 
     'stages' => [
-        //
+        Rules\IpRule::class,
+        Rules\TrustedBotRule::class,
+        Rules\UserAgentRule::class,
+        Rules\HeaderRule::class,
+        // Rules\RdnsRule::class,
+        Filters\FrequencyFilter::class,
+        // Filters\CookieFilter::class,
+        // Filters\RefererFilter::class,
+        // Filters\MultiSessionFilter::class,
+        // Filters\SessionLimitFilter::class,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Rules
+    |--------------------------------------------------------------------------
+    |
+    | Allow and deny decisions from what the request looks like. Lists are
+    | checked when the application boots; a malformed entry throws instead
+    | of being ignored.
+    |
+    */
+
+    'rules' => [
+
+        // IPv4 and IPv6 addresses or CIDR ranges. The allow list wins and
+        // skips every later stage. "deny_all" denies everyone not allowed.
+        'ip' => [
+            'allow' => [],
+            'deny' => [],
+            'deny_all' => false,
+        ],
+
+        // Crawlers verified by reverse and forward DNS are allowed and skip
+        // every later stage; impostors using their user agent are denied.
+        // "defaults" are Google, Bing, Yahoo, Yandex, Facebook and Twitter.
+        // Add your own as 'name' => ['user_agents' => [...], 'domains' => [...]].
+        'trusted_bots' => [
+            'defaults' => true,
+            'bots' => [],
+            'deny_impostors' => true,
+        ],
+
+        // Case-insensitive fragments of User-Agent headers to deny.
+        'user_agent' => [
+            'deny' => [
+                'Ahrefs',     // https://ahrefs.com/robot
+                'roger',      // rogerbot (Moz)
+                'moz.com',    // Moz crawlers
+                'MJ12bot',    // Majestic
+                'findlinks',  // https://wortschatz.uni-leipzig.de/findlinks
+                'Semrush',    // https://www.semrush.com/bot/
+                'domain',     // Domain name information crawlers
+                'copyright',  // Copyright information crawlers
+                'archive',    // Wayback Machine and other archivers
+            ],
+            'deny_empty' => false,
+        ],
+
+        // "deny" maps a header name to fragments that deny the request.
+        // "require" lists headers every browser sends; for example
+        // ['Accept', 'Accept-Language', 'Accept-Encoding'] (2.x strict mode).
+        'header' => [
+            'deny' => [],
+            'require' => [],
+        ],
+
+        // Needs a DNS lookup on every request (cached, see "dns" below).
+        'rdns' => [
+            'deny' => ['webcrawler.link'],
+            'require_hostname' => false,
+            'require_forward_match' => false,
+        ],
+
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Filters
+    |--------------------------------------------------------------------------
+    |
+    | Behaviour checks that count requests per client. A client is an IPv4
+    | address or an IPv6 network of "ipv6_prefix" bits. Visitors over a
+    | limit are challenged; the session limit queues them instead.
+    |
+    | Windows are in seconds. Set a frequency limit to null to turn it off.
+    |
+    */
+
+    'ipv6_prefix' => 64,
+
+    'filters' => [
+
+        'frequency' => [
+            'per_second' => 5,
+            'per_minute' => 60,
+            'per_hour' => 1000,
+            'per_day' => 5000,
+        ],
+
+        // Pages must include <x-shieldon::cookie-script />.
+        'cookie' => [
+            'name' => 'ssjd',
+            'value' => '1',
+            'limit' => 5,
+            'window' => 3600,
+        ],
+
+        'referer' => [
+            'limit' => 10,
+            'window' => 3600,
+        ],
+
+        // Distinct sessions per client. Needs the session middleware to
+        // run before Shieldon's.
+        'multi_session' => [
+            'limit' => 5,
+            'window' => 3600,
+        ],
+
+        // Visitors online at once; a visitor stays online "period" seconds
+        // after their last request.
+        'session_limit' => [
+            'limit' => 1000,
+            'period' => 300,
+        ],
+
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | DNS
+    |--------------------------------------------------------------------------
+    |
+    | Reverse and forward lookups for the rDNS and trusted bot rules are
+    | cached in this cache store (null for the default store).
+    |
+    */
+
+    'dns' => [
+        'cache_store' => null,
+        'cache_ttl' => 3600,
     ],
 
 ];

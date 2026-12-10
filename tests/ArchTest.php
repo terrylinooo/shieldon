@@ -2,13 +2,41 @@
 
 declare(strict_types=1);
 
+use Shieldon\Core\Inspection\Stage;
+
 arch('core stays framework-agnostic')
     ->expect('Shieldon\Core')
     ->not->toUse(['Illuminate', 'Laravel', 'Symfony', 'Shieldon\Laravel']);
 
+arch('new code never uses the legacy 2.x code')
+    ->expect(['Shieldon\Core', 'Shieldon\Laravel'])
+    ->not->toUse('Shieldon\Firewall');
+
 arch('core and laravel layers use strict types')
     ->expect(['Shieldon\Core', 'Shieldon\Laravel'])
     ->toUseStrictTypes();
+
+arch('contracts are interfaces')
+    ->expect('Shieldon\Core\Contracts')
+    ->toBeInterfaces();
+
+arch('rules and filters are final stages')
+    ->expect(['Shieldon\Core\Inspection\Rules', 'Shieldon\Core\Inspection\Filters'])
+    ->classes()
+    ->toBeFinal();
+
+arch('filters are stages')
+    ->expect('Shieldon\Core\Inspection\Filters')
+    ->classes()
+    ->toImplement(Stage::class)->ignoring('Shieldon\Core\Inspection\Filters\Window');
+
+arch('rules are stages')
+    ->expect('Shieldon\Core\Inspection\Rules')
+    ->classes()
+    ->toImplement(Stage::class)->ignoring([
+        'Shieldon\Core\Inspection\Rules\TrustedBot',
+        'Shieldon\Core\Inspection\Rules\Fragments',
+    ]);
 
 arch('no debugging leftovers')
     ->expect(['dd', 'dump', 'var_dump', 'print_r', 'ray'])
