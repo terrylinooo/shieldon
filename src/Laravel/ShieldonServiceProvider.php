@@ -61,6 +61,7 @@ use Shieldon\Laravel\Console\BanCommand;
 use Shieldon\Laravel\Console\DoctorCommand;
 use Shieldon\Laravel\Console\InstallCommand;
 use Shieldon\Laravel\Console\ListCommand;
+use Shieldon\Laravel\Console\MigrateConfigCommand;
 use Shieldon\Laravel\Console\PruneCommand;
 use Shieldon\Laravel\Console\UnbanCommand;
 use Shieldon\Laravel\Events\LaravelEventDispatcher;
@@ -176,6 +177,7 @@ final class ShieldonServiceProvider extends ServiceProvider
                 UnbanCommand::class,
                 ListCommand::class,
                 PruneCommand::class,
+                MigrateConfigCommand::class,
             ]);
         }
     }
