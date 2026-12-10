@@ -19,3 +19,14 @@ it('accepts IPv6 addresses', function () {
 it('rejects an invalid IP address', function () {
     new Visitor('not-an-ip');
 })->throws(InvalidArgumentException::class);
+
+it('reads cookies from the raw Cookie header', function () {
+    $visitor = new Visitor('203.0.113.7', headers: ['Cookie' => 'a=1; ssjd = 2 ;b=x=y; ssjd=3; flag']);
+
+    expect($visitor->cookie('ssjd'))->toBe('2')
+        ->and($visitor->cookie('b'))->toBe('x=y')
+        ->and($visitor->cookie('flag'))->toBeNull()
+        ->and($visitor->cookie('missing'))->toBeNull()
+        ->and($visitor->cookie(''))->toBeNull()
+        ->and((new Visitor('203.0.113.7'))->cookie('a'))->toBeNull();
+});

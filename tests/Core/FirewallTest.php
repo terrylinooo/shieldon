@@ -54,25 +54,25 @@ it('stops at the first stage that returns a verdict', function () {
     $log = [];
     $pipeline = new InspectionPipeline([
         stage(null, $log, 'first'),
-        stage(Verdict::deny(Reason::Denylisted), $log, 'second'),
+        stage(Verdict::deny(Reason::IpDenied), $log, 'second'),
         stage(Verdict::allow(), $log, 'third'),
     ]);
 
     $verdict = $pipeline->inspect(new Visitor('203.0.113.7'));
 
     expect($verdict->action)->toBe(Action::Deny)
-        ->and($verdict->reason)->toBe(Reason::Denylisted)
+        ->and($verdict->reason)->toBe(Reason::IpDenied)
         ->and($log)->toBe(['first', 'second']);
 });
 
 it('lets an allowlist stage short-circuit later stages', function () {
     $log = [];
     $pipeline = new InspectionPipeline([
-        stage(Verdict::allow(Reason::Allowlisted), $log, 'allowlist'),
-        stage(Verdict::deny(Reason::TooManyRequests), $log, 'rate'),
+        stage(Verdict::allow(Reason::IpAllowed), $log, 'allowlist'),
+        stage(Verdict::deny(Reason::SecondlyLimit), $log, 'rate'),
     ]);
 
-    expect($pipeline->inspect(new Visitor('203.0.113.7'))->reason)->toBe(Reason::Allowlisted)
+    expect($pipeline->inspect(new Visitor('203.0.113.7'))->reason)->toBe(Reason::IpAllowed)
         ->and($log)->toBe(['allowlist']);
 });
 

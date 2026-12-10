@@ -13,6 +13,6 @@ final class DenyEveryone implements Stage
 {
     public function inspect(Visitor $visitor): ?Verdict
     {
-        return Verdict::deny(Reason::Denylisted);
+        return Verdict::deny(Reason::IpDenied);
     }
 }

@@ -41,4 +41,30 @@ final readonly class Visitor
     {
         return $this->headers[strtolower($name)] ?? null;
     }
+
+    /**
+     * Read a cookie from the raw Cookie header.
+     *
+     * The raw header is used on purpose: framework cookie handling (Laravel
+     * decrypts cookies, for instance) must not hide cookies set by scripts.
+     * The first occurrence wins; values are returned as sent, not decoded.
+     */
+    public function cookie(string $name): ?string
+    {
+        $header = $this->header('cookie');
+
+        if ($header === null || $name === '') {
+            return null;
+        }
+
+        foreach (explode(';', $header) as $pair) {
+            $parts = explode('=', $pair, 2);
+
+            if (count($parts) === 2 && trim($parts[0]) === $name) {
+                return trim($parts[1]);
+            }
+        }
+
+        return null;
+    }
 }
