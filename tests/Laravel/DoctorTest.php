@@ -44,8 +44,8 @@ it('reports a database configuration it cannot use, and skips what needs the tab
     config()->set('shieldon.database.tables.rules', 'rules; DROP TABLE users');
 
     $this->artisan('shieldon:doctor')
-        ->expectsOutputToContain('Database configuration')
-        ->expectsOutputToContain('shieldon.database.tables.rules must be a table name')
+        // Only the start: Laravel 12 cuts the line at the terminal width.
+        ->expectsOutputToContain('Database configuration shieldon.database.tables.rules must be')
         ->expectsOutputToContain('needs the settings table')
         ->expectsOutputToContain('Shieldon is not ready.')
         ->assertFailed();
