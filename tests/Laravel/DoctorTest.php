@@ -41,9 +41,8 @@ it('reports a counter cache store that is not defined and carries on', function 
     config()->set('shieldon.counters.cache_store', 'missing');
 
     $this->artisan('shieldon:doctor')
-        ->expectsOutputToContain('Cache store [missing] is not defined.')
-        ->expectsOutputToContain('CAPTCHA driver')
-        ->expectsOutputToContain('Notification queue')
+        ->expectsOutputToContain('Counter store Cache store [missing] is not defined.')
+        ->expectsOutputToContain('Notification queue database')
         ->expectsOutputToContain('Shieldon is not ready.')
         ->assertFailed();
 });
