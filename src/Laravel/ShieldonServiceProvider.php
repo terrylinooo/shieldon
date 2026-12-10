@@ -11,6 +11,7 @@ use Illuminate\Contracts\Events\Dispatcher as Events;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Contracts\Foundation\CachesRoutes;
 use Illuminate\Contracts\Routing\UrlGenerator;
+use Illuminate\Foundation\Console\AboutCommand;
 use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Routing\Router;
 use Illuminate\Support\ServiceProvider;
@@ -149,6 +150,8 @@ final class ShieldonServiceProvider extends ServiceProvider
         });
 
         if ($this->app->runningInConsole()) {
+            AboutCommand::add('Shieldon', static fn (): array => ['Version' => Firewall::VERSION]);
+
             $this->publishes([
                 __DIR__.'/../../config/shieldon.php' => config_path('shieldon.php'),
             ], 'shieldon-config');

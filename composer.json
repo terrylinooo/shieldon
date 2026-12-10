@@ -7,7 +7,9 @@
         "anti-scraping",
         "rate-limiting",
         "laravel",
-        "web-security"
+        "web-security",
+        "captcha",
+        "ip-blocking"
     ],
     "homepage": "https://github.com/terrylinooo/shieldon",
     "license": "MIT",
@@ -19,6 +21,11 @@
             "role": "Developer"
         }
     ],
+    "support": {
+        "issues": "https://github.com/terrylinooo/shieldon/issues",
+        "source": "https://github.com/terrylinooo/shieldon",
+        "docs": "https://github.com/terrylinooo/shieldon/blob/3.x/README.md"
+    },
     "minimum-stability": "stable",
     "prefer-stable": true,
     "require": {

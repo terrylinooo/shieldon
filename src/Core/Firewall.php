@@ -29,6 +29,11 @@ use Shieldon\Core\Rules\TemporaryBans;
  */
 final readonly class Firewall
 {
+    /**
+     * The release of this package, as tagged and listed in CHANGELOG.md.
+     */
+    public const VERSION = '3.0.0';
+
     public function __construct(
         private InspectionPipeline $pipeline,
         private ?EventDispatcherInterface $events = null,
