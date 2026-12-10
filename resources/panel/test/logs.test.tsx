@@ -1,0 +1,84 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+import type { LogEntry } from '../src/api/types';
+import { fakeFetch, renderPanel } from './helpers';
+
+const entry: LogEntry = {
+  id: 7,
+  ip: '192.0.2.1',
+  action: 'challenge',
+  reason: 'minutely_limit',
+  detail: '61 requests in 60 seconds',
+  method: 'POST',
+  path: '/login',
+  user_agent: 'curl/8',
+  occurred_at: '2026-12-11T10:00:00+00:00',
+};
+
+describe('LogsPage', () => {
+  it('lists what the firewall stopped', async () => {
+    const { fetcher } = fakeFetch({
+      'GET /shieldon/api/logs': { body: { data: [entry], meta: { total: 1, page: 1, per_page: 25, last_page: 1 } } },
+    });
+    renderPanel('/logs', fetcher);
+
+    const row = within(await screen.findByRole('table', { name: 'Log entries' })).getAllByRole('row')[1] as HTMLElement;
+
+    expect(row).toHaveTextContent('192.0.2.1');
+    expect(row).toHaveTextContent('Challenged');
+    expect(row).toHaveTextContent('Too many requests per minute');
+    expect(row).toHaveTextContent('61 requests in 60 seconds');
+    expect(row).toHaveTextContent('POST /login');
+    expect(row).toHaveTextContent('curl/8');
+  });
+
+  it('sends the filters, with times in ISO 8601, and clears them', async () => {
+    const { fetcher, calls } = fakeFetch({
+      'GET /shieldon/api/logs': ({ url }) => {
+        const data = url.searchParams.has('ip') ? [] : [entry];
+        return { body: { data, meta: { total: data.length, page: 1, per_page: 25, last_page: 1 } } };
+      },
+    });
+    renderPanel('/logs', fetcher);
+
+    await screen.findByText('curl/8');
+    await userEvent.type(screen.getByRole('textbox', { name: 'IP address' }), '2001:db8::1');
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Action' }), 'deny');
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Reason' }), 'fake_trusted_bot');
+    await userEvent.type(screen.getByLabelText('From'), '2026-12-01T08:30');
+    await userEvent.click(screen.getByRole('button', { name: 'Apply' }));
+
+    await waitFor(() => {
+      const params = calls.at(-1)?.url.searchParams;
+      expect(params?.get('ip')).toBe('2001:db8::1');
+      expect(params?.get('action')).toBe('deny');
+      expect(params?.get('reason')).toBe('fake_trusted_bot');
+      expect(params?.get('since')).toBe(new Date('2026-12-01T08:30').toISOString());
+      expect(params?.has('until')).toBe(false);
+    });
+
+    expect(await screen.findByText('Nothing logged.')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Clear' }));
+
+    expect(await screen.findByText('curl/8')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'IP address' })).toHaveValue('');
+  });
+
+  it('shows the filters the server refused', async () => {
+    const { fetcher } = fakeFetch({
+      'GET /shieldon/api/logs': ({ url }) =>
+        url.searchParams.has('ip')
+          ? { status: 422, body: { message: 'Invalid.', errors: { ip: ['The ip field must be a valid IP address.'] } } }
+          : { body: { data: [], meta: { total: 0, page: 1, per_page: 25, last_page: 1 } } },
+    });
+    renderPanel('/logs', fetcher);
+
+    await screen.findByText('Nothing logged.');
+    await userEvent.type(screen.getByRole('textbox', { name: 'IP address' }), 'nope');
+    await userEvent.click(screen.getByRole('button', { name: 'Apply' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('The ip field must be a valid IP address.');
+  });
+});

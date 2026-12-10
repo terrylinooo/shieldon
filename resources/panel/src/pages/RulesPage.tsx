@@ -1,0 +1,420 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useId, useRef, useState, type SyntheticEvent } from 'react';
+import { ApiError } from '../api/client';
+import { useApi } from '../api/context';
+import { keys, useRules } from '../api/queries';
+import type { Rule, RuleInput, RuleType } from '../api/types';
+import { PageHeading } from '../components/Layout';
+import {
+  Badge,
+  Button,
+  Card,
+  ErrorNotice,
+  inputClass,
+  labelClass,
+  Loading,
+  Notice,
+  Pagination,
+  tableClass,
+  tdClass,
+  thClass,
+  useErrorMessage,
+} from '../components/ui';
+import { formatDateTime } from '../format';
+import { useI18n } from '../i18n';
+import type { MessageKey } from '../i18n/en';
+
+const DURATIONS: { seconds: number | null; label: MessageKey }[] = [
+  { seconds: null, label: 'rules.forever' },
+  { seconds: 3_600, label: 'rules.hour' },
+  { seconds: 86_400, label: 'rules.day' },
+  { seconds: 604_800, label: 'rules.week' },
+  { seconds: 2_592_000, label: 'rules.month' },
+];
+
+const TYPE_TONE = { allow: 'good', deny: 'bad', temporary_deny: 'warn' } as const;
+
+type Message = { tone: 'success' | 'error'; text: string } | null;
+
+function RuleForm({
+  editing,
+  onDone,
+  onCancel,
+}: {
+  editing: Rule | null;
+  onDone: (message: Message) => void;
+  onCancel: () => void;
+}) {
+  const { t } = useI18n();
+  const api = useApi();
+  const queries = useQueryClient();
+  const errorMessage = useErrorMessage();
+  const id = useId();
+  const [ip, setIp] = useState(editing?.ip ?? '');
+  const [type, setType] = useState<RuleInput['type']>(editing?.type === 'allow' ? 'allow' : 'deny');
+  const [duration, setDuration] = useState('');
+  const [errors, setErrors] = useState<Partial<Record<'ip' | 'type' | 'seconds', string>>>({});
+  const [failure, setFailure] = useState<string | null>(null);
+  const ipField = useRef<HTMLInputElement>(null);
+
+  const save = useMutation({
+    mutationFn: (input: RuleInput) => (editing === null ? api.createRule(ip.trim(), input) : api.updateRule(editing.ip, input)),
+    onSuccess: async (result) => {
+      await queries.invalidateQueries({ queryKey: keys.allRules });
+      await queries.invalidateQueries({ queryKey: keys.dashboard });
+      setIp('');
+      setDuration('');
+      setErrors({});
+      setFailure(null);
+      onDone({ tone: 'success', text: t('rules.saved', { ip: result.data.ip }) });
+    },
+    onError: (error) => {
+      if (error instanceof ApiError && error.status === 422) {
+        const fields: Partial<Record<'ip' | 'type' | 'seconds', string>> = {};
+
+        for (const field of ['ip', 'type', 'seconds'] as const) {
+          const text = error.field(field);
+
+          if (text !== undefined) {
+            fields[field] = text;
+          }
+        }
+
+        setErrors(fields);
+        setFailure(null);
+        ipField.current?.focus();
+      } else if (error instanceof ApiError && error.status === 409) {
+        setErrors({});
+        setFailure(t('rules.exists', { ip: ip.trim() }));
+      } else {
+        setErrors({});
+        setFailure(errorMessage(error));
+      }
+    },
+  });
+
+  const submit = (event: SyntheticEvent) => {
+    event.preventDefault();
+    save.mutate({ type, seconds: duration === '' ? null : Number(duration) });
+  };
+
+  const describedBy = (field: 'ip' | 'type' | 'seconds', hint?: string) =>
+    [hint, errors[field] === undefined ? undefined : `${id}-${field}-error`].filter(Boolean).join(' ') || undefined;
+
+  return (
+    <Card title={editing === null ? t('rules.add') : t('rules.edit', { ip: editing.ip })}>
+      <form onSubmit={submit} noValidate className="grid items-start gap-3 sm:grid-cols-4">
+        <div>
+          <label htmlFor={`${id}-ip`} className={labelClass}>
+            {t('rules.ip')}
+          </label>
+          <input
+            ref={ipField}
+            id={`${id}-ip`}
+            className={inputClass}
+            value={editing?.ip ?? ip}
+            readOnly={editing !== null}
+            required
+            autoComplete="off"
+            spellCheck={false}
+            aria-invalid={errors.ip !== undefined}
+            aria-describedby={describedBy('ip', `${id}-ip-hint`)}
+            onChange={(event) => {
+              setIp(event.target.value);
+            }}
+          />
+          <p id={`${id}-ip-hint`} className="mt-1 text-xs text-slate-600 dark:text-slate-400">
+            {t('rules.ipHint')}
+          </p>
+          {errors.ip !== undefined && (
+            <p id={`${id}-ip-error`} className="mt-1 text-sm text-red-700 dark:text-red-300">
+              {errors.ip}
+            </p>
+          )}
+        </div>
+        <div>
+          <label htmlFor={`${id}-type`} className={labelClass}>
+            {t('rules.type')}
+          </label>
+          <select
+            id={`${id}-type`}
+            className={inputClass}
+            value={type}
+            aria-invalid={errors.type !== undefined}
+            aria-describedby={describedBy('type')}
+            onChange={(event) => {
+              setType(event.target.value === 'allow' ? 'allow' : 'deny');
+            }}
+          >
+            <option value="deny">{t('rules.typeDeny')}</option>
+            <option value="allow">{t('rules.typeAllow')}</option>
+          </select>
+          {errors.type !== undefined && (
+            <p id={`${id}-type-error`} className="mt-1 text-sm text-red-700 dark:text-red-300">
+              {errors.type}
+            </p>
+          )}
+        </div>
+        <div>
+          <label htmlFor={`${id}-seconds`} className={labelClass}>
+            {t('rules.duration')}
+          </label>
+          <select
+            id={`${id}-seconds`}
+            className={inputClass}
+            value={duration}
+            aria-invalid={errors.seconds !== undefined}
+            aria-describedby={describedBy('seconds')}
+            onChange={(event) => {
+              setDuration(event.target.value);
+            }}
+          >
+            {DURATIONS.map((option) => (
+              <option key={option.label} value={option.seconds === null ? '' : String(option.seconds)}>
+                {t(option.label)}
+              </option>
+            ))}
+          </select>
+          {errors.seconds !== undefined && (
+            <p id={`${id}-seconds-error`} className="mt-1 text-sm text-red-700 dark:text-red-300">
+              {errors.seconds}
+            </p>
+          )}
+        </div>
+        <div className="flex gap-2 sm:pt-6">
+          <Button type="submit" variant="primary" disabled={save.isPending}>
+            {editing === null ? t('rules.create') : t('rules.update')}
+          </Button>
+          {editing !== null && <Button onClick={onCancel}>{t('common.cancel')}</Button>}
+        </div>
+      </form>
+      {failure !== null && (
+        <div className="mt-3">
+          <Notice tone="error">{failure}</Notice>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+function DeleteButton({ rule, onDone }: { rule: Rule; onDone: (message: Message) => void }) {
+  const { t } = useI18n();
+  const api = useApi();
+  const queries = useQueryClient();
+  const errorMessage = useErrorMessage();
+  const [confirming, setConfirming] = useState(false);
+  const label = rule.type === 'allow' ? t('rules.revoke') : t('rules.lift');
+
+  const remove = useMutation({
+    mutationFn: () => api.deleteRule(rule.ip),
+    onSettled: async () => {
+      await queries.invalidateQueries({ queryKey: keys.allRules });
+      await queries.invalidateQueries({ queryKey: keys.dashboard });
+    },
+    onSuccess: () => {
+      onDone({ tone: 'success', text: t('rules.deleted', { ip: rule.ip }) });
+    },
+    onError: (error) => {
+      onDone({
+        tone: 'error',
+        text: error instanceof ApiError && error.status === 404 ? t('errors.notFound') : errorMessage(error),
+      });
+    },
+  });
+
+  if (!confirming) {
+    return (
+      <Button
+        onClick={() => {
+          setConfirming(true);
+        }}
+      >
+        {label}
+      </Button>
+    );
+  }
+
+  return (
+    <span role="group" aria-label={label} className="inline-flex flex-wrap items-center gap-2">
+      <span>{t(rule.type === 'allow' ? 'rules.confirmRevoke' : 'rules.confirmLift', { ip: rule.ip })}</span>
+      <Button
+        variant="danger"
+        autoFocus
+        disabled={remove.isPending}
+        onClick={() => {
+          remove.mutate();
+        }}
+      >
+        {t('common.confirm')}
+      </Button>
+      <Button
+        onClick={() => {
+          setConfirming(false);
+        }}
+      >
+        {t('common.cancel')}
+      </Button>
+    </span>
+  );
+}
+
+export function RulesPage() {
+  const { t, tag } = useI18n();
+  const [type, setType] = useState<RuleType | undefined>(undefined);
+  const [search, setSearch] = useState('');
+  const [ip, setIp] = useState<string | undefined>(undefined);
+  const [page, setPage] = useState(1);
+  const [editing, setEditing] = useState<Rule | null>(null);
+  const [message, setMessage] = useState<Message>(null);
+  const rules = useRules({ type, ip, page });
+  const filterId = useId();
+
+  const done = (next: Message) => {
+    setEditing(null);
+    setMessage(next);
+  };
+
+  return (
+    <>
+      <PageHeading title={t('rules.title')} intro={t('rules.intro')} />
+      <div className="mb-4" aria-live="polite">
+        {message !== null && <Notice tone={message.tone}>{message.text}</Notice>}
+      </div>
+      <RuleForm
+        key={editing?.ip ?? 'new'}
+        editing={editing}
+        onDone={done}
+        onCancel={() => {
+          setEditing(null);
+        }}
+      />
+      <Card className="mt-4">
+        <form
+          role="search"
+          className="mb-3 flex flex-wrap items-end gap-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            setIp(search.trim() === '' ? undefined : search.trim());
+            setPage(1);
+          }}
+        >
+          <div>
+            <label htmlFor={`${filterId}-type`} className={labelClass}>
+              {t('rules.show')}
+            </label>
+            <select
+              id={`${filterId}-type`}
+              className={inputClass}
+              value={type ?? ''}
+              onChange={(event) => {
+                setType(event.target.value === '' ? undefined : (event.target.value as RuleType));
+                setPage(1);
+              }}
+            >
+              <option value="">{t('rules.all')}</option>
+              <option value="allow">{t('ruleType.allow')}</option>
+              <option value="deny">{t('ruleType.deny')}</option>
+              <option value="temporary_deny">{t('ruleType.temporary_deny')}</option>
+            </select>
+          </div>
+          <div>
+            <label htmlFor={`${filterId}-ip`} className={labelClass}>
+              {t('rules.search')}
+            </label>
+            <input
+              id={`${filterId}-ip`}
+              type="search"
+              className={inputClass}
+              value={search}
+              spellCheck={false}
+              onChange={(event) => {
+                setSearch(event.target.value);
+              }}
+            />
+          </div>
+          <Button type="submit">{t('rules.find')}</Button>
+        </form>
+        {rules.isPending && <Loading />}
+        {rules.isError && (
+          <ErrorNotice
+            error={rules.error}
+            onRetry={() => {
+              void rules.refetch();
+            }}
+          />
+        )}
+        {rules.data !== undefined && rules.data.data.length === 0 && <p className="text-sm">{t('rules.empty')}</p>}
+        {rules.data !== undefined && rules.data.data.length > 0 && (
+          <>
+            <div className="overflow-x-auto">
+              <table className={tableClass}>
+                <caption className="sr-only">{t('rules.caption')}</caption>
+                <thead>
+                  <tr>
+                    <th scope="col" className={thClass}>
+                      {t('rules.colIp')}
+                    </th>
+                    <th scope="col" className={thClass}>
+                      {t('rules.colType')}
+                    </th>
+                    <th scope="col" className={thClass}>
+                      {t('rules.colReason')}
+                    </th>
+                    <th scope="col" className={thClass}>
+                      {t('rules.colCreated')}
+                    </th>
+                    <th scope="col" className={thClass}>
+                      {t('rules.colExpires')}
+                    </th>
+                    <th scope="col" className={thClass}>
+                      {t('rules.colAttempts')}
+                    </th>
+                    <th scope="col" className={thClass}>
+                      {t('rules.colActions')}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rules.data.data.map((rule) => (
+                    <tr key={rule.ip}>
+                      <th scope="row" className={`${tdClass} font-mono font-normal`}>
+                        {rule.ip}
+                      </th>
+                      <td className={tdClass}>
+                        <Badge tone={TYPE_TONE[rule.type]}>{t(`ruleType.${rule.type}`)}</Badge>
+                      </td>
+                      <td className={tdClass}>{t(`reason.${rule.reason}`)}</td>
+                      <td className={tdClass}>{formatDateTime(rule.created_at, tag)}</td>
+                      <td className={tdClass}>{formatDateTime(rule.expires_at, tag) ?? t('common.never')}</td>
+                      <td className={tdClass}>{rule.attempts}</td>
+                      <td className={`${tdClass} whitespace-nowrap`}>
+                        <span className="inline-flex flex-wrap gap-2">
+                          <Button
+                            onClick={() => {
+                              setEditing(rule);
+                              setMessage(null);
+                            }}
+                            aria-label={`${t('common.edit')} ${rule.ip}`}
+                          >
+                            {t('common.edit')}
+                          </Button>
+                          <DeleteButton rule={rule} onDone={done} />
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <Pagination
+              page={rules.data.meta.page}
+              lastPage={rules.data.meta.last_page}
+              total={rules.data.meta.total}
+              onPage={setPage}
+            />
+          </>
+        )}
+      </Card>
+    </>
+  );
+}
