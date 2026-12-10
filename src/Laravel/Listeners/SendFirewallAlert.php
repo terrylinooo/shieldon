@@ -7,15 +7,17 @@ namespace Shieldon\Laravel\Listeners;
 use DateTimeImmutable;
 use DateTimeZone;
 use Illuminate\Contracts\Config\Repository as Config;
+use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Contracts\Notifications\Dispatcher as Notifications;
 use Illuminate\Contracts\Translation\Translator;
 use Illuminate\Notifications\AnonymousNotifiable;
 use InvalidArgumentException;
 use Shieldon\Core\Events\BanEscalated;
 use Shieldon\Core\Events\IpBanned;
-use Shieldon\Core\Settings\Settings;
 use Shieldon\Laravel\Notifications\FirewallAlert;
+use Shieldon\Laravel\Settings\SettingsLoader;
 use Shieldon\Laravel\Support\Options;
+use Throwable;
 
 /**
  * Sends a FirewallAlert to the routes in shieldon.notifications when one
@@ -25,17 +27,35 @@ use Shieldon\Laravel\Support\Options;
  * notification; mail and webhooks are sent by a queue worker. The text is
  * written here, in the configured locale, so a visitor's locale never
  * leaks into an administrator's notification.
+ *
+ * The listener is synchronous so it can pick the notification's connection
+ * and queue from the configuration. It runs inside the firewall, so a
+ * failure here (a wrong notification class, a queue that is down) is
+ * reported to the exception handler instead of thrown: the visitor still
+ * gets the block page, the ban is still stored. The events to notify
+ * about are read when a ban happens, not when the listener is built, so a
+ * long-running worker sees a change.
  */
 final readonly class SendFirewallAlert
 {
     public function __construct(
         private Config $config,
-        private Settings $settings,
+        private SettingsLoader $settings,
         private Notifications $notifications,
         private Translator $translator,
+        private ExceptionHandler $exceptions,
     ) {}
 
     public function handle(IpBanned|BanEscalated $event): void
+    {
+        try {
+            $this->notify($event);
+        } catch (Throwable $e) {
+            $this->exceptions->report($e);
+        }
+    }
+
+    private function notify(IpBanned|BanEscalated $event): void
     {
         $kind = match (true) {
             $event instanceof BanEscalated => FirewallAlert::BAN_ESCALATED,
@@ -126,7 +146,7 @@ final readonly class SendFirewallAlert
      */
     private function events(): array
     {
-        return $this->settings->strings('notifications.events');
+        return $this->settings->load()->strings('notifications.events');
     }
 
     private function site(string $app): string

@@ -2,9 +2,12 @@
 
 declare(strict_types=1);
 
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Schema;
 use Shieldon\Core\Contracts\LogRepository;
 use Shieldon\Core\Inspection\Action;
 use Shieldon\Core\Inspection\Reason;
@@ -74,4 +77,14 @@ it('logs nothing when logging is off', function () {
     $this->get('/page')->assertForbidden();
 
     Bus::assertNotDispatched(StoreLogEntry::class);
+});
+
+it('still shows the block page when the entry cannot be queued or written', function () {
+    Exceptions::fake();
+    config()->set('queue.default', 'sync');
+    Schema::drop('shieldon_logs');
+
+    $this->get('/page')->assertForbidden();
+
+    Exceptions::assertReported(QueryException::class);
 });

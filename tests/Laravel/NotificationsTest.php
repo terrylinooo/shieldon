@@ -7,6 +7,7 @@ use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Notifications\ChannelManager;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Route;
@@ -99,12 +100,28 @@ it('queues the notification on the configured queue, in the configured locale', 
         && $alert->details['到期時間'] === '永不');
 });
 
-it('refuses a notification class that is not a FirewallAlert', function () {
+it('reports a notification class that is not a FirewallAlert, and bans all the same', function () {
+    Exceptions::fake();
     config()->set('shieldon.notifications.events', ['manual_ban']);
     config()->set('shieldon.notifications.notification', stdClass::class);
 
     Shieldon::ban('192.0.2.1');
-})->throws(InvalidArgumentException::class, 'shieldon.notifications.notification');
+
+    Exceptions::assertReported(fn (InvalidArgumentException $e) => str_contains($e->getMessage(), 'shieldon.notifications.notification'));
+    expect(Shieldon::rule('192.0.2.1'))->not->toBeNull();
+    Notification::assertNothingSent();
+});
+
+it('still shows the block page when the notification fails', function () {
+    Exceptions::fake();
+    config()->set('shieldon.notifications.events', ['temporary_ban']);
+    config()->set('shieldon.notifications.notification', stdClass::class);
+
+    $this->get('/page')->assertOk();
+    $this->get('/page')->assertForbidden();
+
+    Exceptions::assertReported(InvalidArgumentException::class);
+});
 
 it('posts to a Slack incoming webhook', function () {
     Http::fake(['hooks.slack.test/*' => Http::response('ok')]);
