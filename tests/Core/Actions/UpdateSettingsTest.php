@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Shieldon\Core\Actions\UpdateSettings;
 use Shieldon\Core\Events\SettingsUpdated;
+use Shieldon\Core\Settings\InvalidSetting;
 use Shieldon\Core\Settings\Settings;
 use Shieldon\Core\Settings\SettingsSchema;
 use Shieldon\Core\Storage\InMemorySettingsRepository;
@@ -37,19 +38,25 @@ it('forgets keys so the static value applies again', function () {
         ->and($settings->get('bans.escalation.within'))->toBe(5);
 });
 
-it('writes nothing when a value is refused', function (array $values, array $forget) {
+it('writes nothing when a value is refused, naming the setting at fault', function (array $values, array $forget, ?string $key) {
     $this->store->put(['filters.cookie.limit' => 3]);
 
-    expect(fn () => ($this->update)($values, $forget))->toThrow(InvalidArgumentException::class)
-        ->and($this->store->all())->toBe(['filters.cookie.limit' => 3])
+    try {
+        ($this->update)($values, $forget);
+        $this->fail('The change was accepted.');
+    } catch (InvalidSetting $e) {
+        expect($e->key)->toBe($key);
+    }
+
+    expect($this->store->all())->toBe(['filters.cookie.limit' => 3])
         ->and($this->events->events)->toBe([]);
 })->with([
-    'not editable' => [['stages' => ['Evil']], []],
-    'out of range' => [['filters.cookie.limit' => 2, 'filters.cookie.window' => 0], []],
-    'inconsistent with the static value' => [['bans.escalation.within' => 3600], []],
-    'forget an unknown key' => [[], ['database.connection']],
-    'store and forget' => [['filters.cookie.limit' => 4], ['filters.cookie.limit']],
-    'a retention beyond a hundred years' => [['logs.retention_days' => 36_501], []],
+    'not editable' => [['stages' => ['Evil']], [], null],
+    'out of range' => [['filters.cookie.limit' => 2, 'filters.cookie.window' => 0], [], 'filters.cookie.window'],
+    'inconsistent with the static value' => [['bans.escalation.within' => 3600], [], 'bans.escalation.within'],
+    'forget an unknown key' => [[], ['database.connection'], null],
+    'store and forget' => [['filters.cookie.limit' => 4], ['filters.cookie.limit'], 'filters.cookie.limit'],
+    'a retention beyond a hundred years' => [['logs.retention_days' => 36_501], [], 'logs.retention_days'],
 ]);
 
 it('writes nothing and announces nothing when nothing changes', function () {

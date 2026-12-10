@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Shieldon\Core\Settings;
 
-use InvalidArgumentException;
 use Shieldon\Core\Actions\PruneExpired;
 
 /**
@@ -106,12 +105,12 @@ final readonly class SettingsSchema
     }
 
     /**
-     * @throws InvalidArgumentException when the key is not an editable setting.
+     * @throws InvalidSetting when the key is not an editable setting; it has no key, as there is no such setting.
      */
     public function setting(string $key): Setting
     {
         return $this->settings[$key]
-            ?? throw new InvalidArgumentException(sprintf('"%s" is not a setting that can be changed at run time.', $key));
+            ?? throw new InvalidSetting(sprintf('"%s" is not a setting that can be changed at run time.', $key));
     }
 
     /**
@@ -127,7 +126,7 @@ final readonly class SettingsSchema
      *
      * @param  callable(string): mixed  $value  Reads the resolved value of a key.
      *
-     * @throws InvalidArgumentException when a rule is broken.
+     * @throws InvalidSetting when a rule is broken, keyed by the lower setting.
      */
     public function assertConsistent(callable $value): void
     {
@@ -136,7 +135,7 @@ final readonly class SettingsSchema
             $high = $value($upper);
 
             if (is_int($low) && is_int($high) && $low > $high) {
-                throw new InvalidArgumentException(sprintf('Setting "%s" must not be greater than "%s".', $lower, $upper));
+                throw new InvalidSetting(sprintf('Setting "%s" must not be greater than "%s".', $lower, $upper), $lower);
             }
         }
     }

@@ -11,6 +11,7 @@ use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use Shieldon\Core\Actions\UpdateSettings;
+use Shieldon\Core\Settings\InvalidSetting;
 use Shieldon\Core\Settings\Settings;
 use Shieldon\Core\Settings\SettingsSchema;
 use Shieldon\Laravel\Settings\SettingsLoader;
@@ -40,7 +41,8 @@ final readonly class SettingsController
     /**
      * PUT settings {values: {key: value}, forget: [key]}: one change, all
      * of it applied or none. A refused value answers 422 with the message
-     * under its key when the message names one.
+     * under the key of the setting at fault (InvalidSetting::$key), or
+     * under "values" when no one setting is.
      */
     public function update(Request $request, Validation $validation, UpdateSettings $update): JsonResponse
     {
@@ -58,9 +60,7 @@ final readonly class SettingsController
         try {
             $settings = $update($values, $forget);
         } catch (InvalidArgumentException $e) {
-            $key = preg_match('/"([A-Za-z][A-Za-z0-9_.-]*)"/', $e->getMessage(), $match) === 1 && $this->schema->has($match[1])
-                ? $match[1]
-                : 'values';
+            $key = $e instanceof InvalidSetting && $e->key !== null && $this->schema->has($e->key) ? $e->key : 'values';
 
             throw ValidationException::withMessages([$key => $e->getMessage()]);
         }

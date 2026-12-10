@@ -46,7 +46,7 @@ final readonly class Setting
      *
      * @param  string|null  $name  How error messages name the setting, such as "shieldon.filters.cookie.limit"; by default 'Setting "<key>"'.
      *
-     * @throws InvalidArgumentException when the value does not fit the setting.
+     * @throws InvalidSetting when the value does not fit the setting.
      */
     public function normalize(mixed $value, ?string $name = null): mixed
     {
@@ -86,7 +86,7 @@ final readonly class Setting
         }
 
         if (($this->min !== null && $value < $this->min) || ($this->max !== null && $value > $this->max)) {
-            throw new InvalidArgumentException(sprintf('%s must be %s, %d given.', $this->name(), $this->range(), $value));
+            throw new InvalidSetting(sprintf('%s must be %s, %d given.', $this->name(), $this->range(), $value), $this->key);
         }
 
         return $value;
@@ -100,7 +100,7 @@ final readonly class Setting
 
         if (($this->pattern !== null && preg_match($this->pattern, $value) !== 1)
             || ($this->choices !== [] && ! in_array($value, $this->choices, true))) {
-            throw new InvalidArgumentException(sprintf('%s does not accept "%s".', $this->name(), $value));
+            throw new InvalidSetting(sprintf('%s does not accept "%s".', $this->name(), $value), $this->key);
         }
 
         return $value;
@@ -129,7 +129,7 @@ final readonly class Setting
             try {
                 IpRange::parse($range);
             } catch (InvalidArgumentException $e) {
-                throw new InvalidArgumentException(sprintf('%s: %s', $this->name(), $e->getMessage()), 0, $e);
+                throw new InvalidSetting(sprintf('%s: %s', $this->name(), $e->getMessage()), $this->key, $e);
             }
         }
 
@@ -150,8 +150,8 @@ final readonly class Setting
         return $this->name ?? sprintf('Setting "%s"', $this->key);
     }
 
-    private function invalid(string $expected): InvalidArgumentException
+    private function invalid(string $expected): InvalidSetting
     {
-        return new InvalidArgumentException(sprintf('%s must be %s.', $this->name(), $expected));
+        return new InvalidSetting(sprintf('%s must be %s.', $this->name(), $expected), $this->key);
     }
 }

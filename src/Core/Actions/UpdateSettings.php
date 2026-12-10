@@ -9,6 +9,7 @@ use InvalidArgumentException;
 use Psr\EventDispatcher\EventDispatcherInterface;
 use Shieldon\Core\Contracts\SettingsRepository;
 use Shieldon\Core\Events\SettingsUpdated;
+use Shieldon\Core\Settings\InvalidSetting;
 use Shieldon\Core\Settings\Settings;
 use Shieldon\Core\Settings\SettingsSchema;
 
@@ -44,7 +45,8 @@ final readonly class UpdateSettings
      * @param  array<array-key, mixed>  $values  New values by dotted key.
      * @param  list<string>  $forget  Keys to remove from the store.
      *
-     * @throws InvalidArgumentException when a key is not editable, a value does not fit, or the result is inconsistent.
+     * @throws InvalidArgumentException when a key is not editable, a value does not fit, or the result is inconsistent
+     *                                  (an InvalidSetting naming the setting at fault when there is one), or $check refuses the change.
      */
     public function __invoke(array $values, array $forget = []): Settings
     {
@@ -59,7 +61,7 @@ final readonly class UpdateSettings
             $this->schema->setting($key);
 
             if (array_key_exists($key, $normalized)) {
-                throw new InvalidArgumentException(sprintf('Setting "%s" cannot be both stored and forgotten.', $key));
+                throw new InvalidSetting(sprintf('Setting "%s" cannot be both stored and forgotten.', $key), $key);
             }
         }
 
