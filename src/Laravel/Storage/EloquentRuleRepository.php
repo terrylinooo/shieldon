@@ -56,28 +56,33 @@ final readonly class EloquentRuleRepository implements RuleRepository
     {
         $now = $this->now();
         $records = $this->records();
-        $connection = $records->getConnection();
+        $connection = $records->getModel()->getConnection();
         $table = $records->getQuery()->getGrammar()->wrapTable($this->table);
 
-        return (int) $connection->transaction(function () use ($connection, $table, $ip, $within, $resetAfter, $now): mixed {
-            // One statement decides from the stored values, so concurrent
-            // attempts each count; the query builder cannot bind values
-            // inside a SET expression, hence plain SQL. Attempts comes
-            // first: MySQL evaluates SET left to right.
-            $connection->update(
-                "UPDATE {$table} SET
-                    attempts = CASE
-                        WHEN ? - COALESCE(last_attempt_at, created_at) <= ? THEN attempts + 1
-                        WHEN ? - COALESCE(last_attempt_at, created_at) > ? THEN 0
-                        ELSE attempts
-                    END,
-                    last_attempt_at = ?
-                WHERE ip = ? AND (expires_at IS NULL OR expires_at > ?)",
-                [$now, $within, $now, $resetAfter, $now, $ip, $now],
-            );
+        // One statement decides from the stored values, so concurrent
+        // attempts each count; the query builder cannot bind values inside a
+        // SET expression, hence plain SQL. Attempts comes first: MySQL
+        // evaluates SET left to right.
+        $update = "UPDATE {$table} SET
+                attempts = CASE
+                    WHEN ? - COALESCE(last_attempt_at, created_at) <= ? THEN attempts + 1
+                    WHEN ? - COALESCE(last_attempt_at, created_at) > ? THEN 0
+                    ELSE attempts
+                END,
+                last_attempt_at = ?
+            WHERE ip = ? AND (expires_at IS NULL OR expires_at > ?)";
+        $params = [$now, $within, $now, $resetAfter, $now, $ip, $now];
 
-            // The update holds the row lock until commit, so this reads its result.
-            return $this->active()->whereKey($ip)->value('attempts');
+        if ($connection->getDriverName() === 'pgsql') {
+            return (int) $connection->scalar($update.' RETURNING attempts', $params);
+        }
+
+        return (int) $connection->transaction(function () use ($connection, $update, $params, $ip, $now): mixed {
+            $connection->update($update, $params);
+
+            // The update holds the row lock until commit, so this reads its
+            // result, judged at the same $now as the update.
+            return $this->active($now)->whereKey($ip)->value('attempts');
         });
     }
 
@@ -119,9 +124,9 @@ final readonly class EloquentRuleRepository implements RuleRepository
     /**
      * @return Builder<RuleRecord>
      */
-    private function active(): Builder
+    private function active(?int $now = null): Builder
     {
-        $now = $this->now();
+        $now ??= $this->now();
 
         return $this->records()->where(
             fn (Builder $query) => $query->whereNull('expires_at')->orWhere('expires_at', '>', $now),

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Shieldon\Core\Clock\FrozenClock;
+use Shieldon\Core\Inspection\Reason;
 use Shieldon\Core\Rules\Rule;
 use Shieldon\Core\Storage\Pdo\Database;
 use Shieldon\Core\Storage\Pdo\PdoCounterStore;
@@ -85,6 +86,30 @@ foreach (TestDatabases::DIALECTS as $dialect) {
                 expect($two->touch('p', 'alice', 60))->toBe(1)
                     ->and($one->touch('p', 'bob', 60))->toBe(2)
                     ->and($two->touch('p', 'alice', 60))->toBe(1);
+            } finally {
+                if ($file !== null) {
+                    unlink($file);
+                }
+            }
+        });
+
+        it('counts each attempt once across connections', function () use ($dialect) {
+            $file = $dialect === 'sqlite' ? tempnam(sys_get_temp_dir(), 'shieldon') : null;
+            $connect = fn (): PDO => $file === null ? TestDatabases::pdo($dialect) : new PDO('sqlite:'.$file);
+
+            try {
+                $first = new Database($connect(), $this->db->prefix);
+                (new PdoSchema($first))->create();
+                $one = new PdoRuleRepository($first, $this->clock);
+                $two = new PdoRuleRepository(new Database($connect(), $this->db->prefix), $this->clock);
+                $now = $this->clock->now();
+                $one->save(Rule::temporaryDeny('192.0.2.1', Reason::MinutelyLimit, $now, $now->modify('+3600 seconds')));
+
+                for ($i = 1; $i <= 10; $i++) {
+                    expect(($i % 2 === 0 ? $one : $two)->recordAttempt('192.0.2.1', 5, 1800))->toBe($i);
+                }
+
+                expect($one->find('192.0.2.1')?->attempts)->toBe(10);
             } finally {
                 if ($file !== null) {
                     unlink($file);
