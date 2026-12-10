@@ -89,9 +89,19 @@ final readonly class CacheCounterStore implements CounterStore
         });
     }
 
+    /**
+     * Under the pool's lock too, so a touch() that read the pool before
+     * it was forgotten cannot write it back.
+     */
     public function forgetPool(string $pool): void
     {
-        $this->cache->forget(self::poolKey($pool));
+        $key = self::poolKey($pool);
+
+        $this->locked($key, function () use ($key): null {
+            $this->cache->forget($key);
+
+            return null;
+        });
     }
 
     private static function poolKey(string $pool): string
@@ -105,9 +115,12 @@ final readonly class CacheCounterStore implements CounterStore
      * only misplaces a visitor in the queue, while failing would take the
      * site down with the lock holder.
      *
-     * @param  callable(): int  $callback
+     * @template T
+     *
+     * @param  callable(): T  $callback
+     * @return T
      */
-    private function locked(string $key, callable $callback): int
+    private function locked(string $key, callable $callback): mixed
     {
         $store = $this->cache->getStore();
 
