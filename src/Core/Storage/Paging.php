@@ -9,7 +9,8 @@ use InvalidArgumentException;
 /**
  * Bounds for the limit and offset of list methods.
  *
- * @internal
+ * Public API for store implementations (Shieldon's own and third-party
+ * ones), covered by semantic versioning.
  */
 final class Paging
 {

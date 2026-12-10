@@ -9,7 +9,8 @@ namespace Shieldon\Core\Storage;
  * as one array of members in the order they joined, mapped to when they
  * were last seen.
  *
- * @internal
+ * Public API for store implementations (Shieldon's own and third-party
+ * ones), covered by semantic versioning.
  */
 final class Pool
 {

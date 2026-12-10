@@ -59,7 +59,8 @@ Notifications instead of `shieldon/messenger`.
 - Events and queued listeners: logging to `LogRepository`, notifications through
   Laravel Notifications (mail, Slack; others via standard channels).
 - Artisan: `shieldon:install` (publishes config, migrations, assets),
-  `shieldon:doctor` (checks storage, cache, config), `shieldon:ban`,
+  `shieldon:doctor` (checks storage, cache, config, and that the Shieldon
+  tables exist and are migrated), `shieldon:ban`,
   `shieldon:unban`, `shieldon:list`, `shieldon:prune` (schedulable).
 - Facade `Shieldon`.
 - Settings: `config/shieldon.php` merged with `SettingsRepository` into a typed,

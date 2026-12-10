@@ -17,7 +17,10 @@ namespace Shieldon\Core\Contracts;
  * counter per request (Redis INCR + EXPIRE, cache add + increment, an
  * UPSERT). touch() orders members by when they joined but expires them by
  * when they were last seen; in Redis that is one Lua script over two sorted
- * sets (join time, last seen), in SQL one transaction.
+ * sets (join time, last seen); in SQL a few single-row statements per
+ * member, each atomic on its own. Concurrent touches of the same member
+ * stay correct; while other members join or leave at the same moment, a
+ * position may be off by one until the next touch.
  *
  * Every request that can trip a limit must see the same store. A store kept
  * in the PHP process starts empty on each PHP-FPM request.

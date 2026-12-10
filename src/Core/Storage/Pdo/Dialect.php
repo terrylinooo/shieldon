@@ -55,6 +55,9 @@ enum Dialect: string
         );
 
         if ($this === self::MySql) {
+            // VALUES(col) is deprecated since MySQL 8.0.20 but still works,
+            // and MariaDB and MySQL 5.7 have no row alias (INSERT ... AS new).
+            // Switch to the alias once those are no longer supported.
             return $sql.' ON DUPLICATE KEY UPDATE '.implode(', ', array_map(
                 static fn (string $column): string => sprintf('%1$s = VALUES(%1$s)', $column), $update,
             ));

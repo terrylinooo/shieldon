@@ -229,10 +229,18 @@ return [
     | Database
     |--------------------------------------------------------------------------
     |
-    | Stored rules, logs and settings live in these tables (publish and run
-    | the migrations: php artisan vendor:publish --tag=shieldon-migrations).
-    | "connection" is a connection from config/database.php, null for the
-    | default one. Table names may only use letters, digits and underscores.
+    | Stored rules, logs and settings live in these tables. Create them before
+    | enabling the middleware, and again after upgrading Shieldon:
+    |
+    |     php artisan vendor:publish --tag=shieldon-migrations
+    |     php artisan migrate
+    |
+    | The default stages read the rules table on every request, so until it
+    | exists every request fails with a database error. A database outage
+    | fails the same way: the firewall does not let requests through
+    | unchecked. "connection" is a connection from config/database.php, null
+    | for the default one. Table names may only use letters, digits and
+    | underscores.
     |
     */
 

@@ -42,6 +42,7 @@ final readonly class PdoCounterStore implements CounterStore
         if ($this->db->dialect === Dialect::MySql) {
             // LAST_INSERT_ID(expr) hands the value to this connection's next
             // LAST_INSERT_ID() call, so the upsert and its result stay atomic.
+            // VALUES(col): see Dialect::upsert().
             $this->db->run(
                 "INSERT INTO {$table} (name, value, expires_at) VALUES (?, LAST_INSERT_ID(1), ?)
                 ON DUPLICATE KEY UPDATE
@@ -93,6 +94,11 @@ final readonly class PdoCounterStore implements CounterStore
         $pool = self::name($pool);
         $member = hash('sha256', $member);
 
+        // Three statements, deliberately not one transaction: on MySQL two
+        // members joining the same pool would take gap locks on the DELETE
+        // and deadlock on the INSERT. Each statement is atomic, so the only
+        // race is a position off by one while others join (see CounterStore).
+        //
         // A member back after expiring joins at the end: drop its old row,
         // so the upsert below inserts a new one with a new id.
         $this->db->run(

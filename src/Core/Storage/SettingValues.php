@@ -13,7 +13,8 @@ use JsonException;
  * Values are stored as JSON. Zero fractions are kept, so 1.0 reads back as
  * a float, and arrays read back as arrays.
  *
- * @internal
+ * Public API for store implementations (Shieldon's own and third-party
+ * ones), covered by semantic versioning.
  */
 final class SettingValues
 {
