@@ -17,6 +17,19 @@ describe('DashboardPage', () => {
     expect(screen.getByText('1 hour')).toBeInTheDocument();
   });
 
+  it('names each daily bar after the day its 24 hours end', async () => {
+    const { fetcher } = fakeFetch({ 'GET /shieldon/api/dashboard': { body: dashboard } });
+    renderPanel('/', fetcher);
+
+    const chart = (await screen.findByRole('heading', { name: 'Blocked requests per day' })).closest('section') as HTMLElement;
+    const bars = within(chart).getAllByRole('listitem');
+
+    expect(bars).toHaveLength(7);
+    expect(bars.at(-1)).toHaveTextContent('Dec 11');
+    expect(bars.at(-1)?.getAttribute('title')).toMatch(/^Dec 10, 2026.* – Dec 11, 2026.*: 18$/);
+    expect(bars[0]).toHaveTextContent('Dec 5');
+  });
+
   it('says what went wrong and offers to try again', async () => {
     const { fetcher } = fakeFetch({ 'GET /shieldon/api/dashboard': { status: 403, body: { message: 'Forbidden' } } });
     renderPanel('/', fetcher);

@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import type { ButtonHTMLAttributes, ReactNode, Ref } from 'react';
 import { ApiError } from '../api/client';
 import { useI18n } from '../i18n';
 
@@ -30,12 +30,27 @@ export const inputClass =
 
 export const labelClass = 'mb-1 block text-sm font-semibold';
 
-export function Card({ title, children, className = '' }: { title?: ReactNode; children: ReactNode; className?: string }) {
+export function Card({
+  title,
+  children,
+  className = '',
+  headingRef,
+}: {
+  title?: ReactNode;
+  children: ReactNode;
+  className?: string;
+  /** Makes the heading focusable, so focus can be moved to the card. */
+  headingRef?: Ref<HTMLHeadingElement>;
+}) {
   return (
     <section
       className={`rounded-lg border border-slate-300 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900 ${className}`}
     >
-      {title !== undefined && <h2 className="mb-3 text-base font-semibold">{title}</h2>}
+      {title !== undefined && (
+        <h2 ref={headingRef} tabIndex={headingRef === undefined ? undefined : -1} className="mb-3 text-base font-semibold focus:outline-none">
+          {title}
+        </h2>
+      )}
       {children}
     </section>
   );

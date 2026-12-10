@@ -187,4 +187,77 @@ describe('RulesPage', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('That rule is no longer there.');
   });
+
+  it('takes focus to the form of the rule edited', async () => {
+    const { fetcher } = fakeFetch({ 'GET /shieldon/api/rules': page([rule('192.0.2.1', 'deny')]) });
+    renderPanel('/rules', fetcher);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit 192.0.2.1' }));
+
+    expect(screen.getByRole('heading', { name: 'Change the rule of 192.0.2.1' })).toHaveFocus();
+  });
+
+  it('keeps the expiry of a rule that has one unless another duration is picked', async () => {
+    const expiring = rule('192.0.2.1', 'temporary_deny', { expires_at: '2026-12-11T11:00:00+00:00', seconds_left: 1_234 });
+    const { fetcher, calls } = fakeFetch({
+      'GET /shieldon/api/rules': page([expiring]),
+      'PUT /shieldon/api/rules/192.0.2.1': { body: { data: rule('192.0.2.1', 'allow') } },
+    });
+    renderPanel('/rules', fetcher);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit 192.0.2.1' }));
+
+    const duration = screen.getByRole('combobox', { name: 'Duration' });
+    expect(duration).toHaveDisplayValue(/^As it is, until /);
+
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Rule' }), 'allow');
+    await userEvent.click(screen.getByRole('button', { name: 'Save rule' }));
+
+    await screen.findByRole('status');
+    expect(calls.find((call) => call.method === 'PUT')?.body).toEqual({ type: 'allow', seconds: 1234 });
+  });
+
+  it('refuses an address that is not valid in the search', async () => {
+    const { fetcher } = fakeFetch({
+      'GET /shieldon/api/rules': ({ url }) =>
+        url.searchParams.has('ip')
+          ? { status: 422, body: { message: 'Invalid.', errors: { ip: ['The ip field must be a valid IP address.'] } } }
+          : page([]),
+    });
+    renderPanel('/rules', fetcher);
+
+    await screen.findByText('No rules.');
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Find an IP address' }), 'nonsense');
+    await userEvent.click(screen.getByRole('button', { name: 'Find' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('The ip field must be a valid IP address.');
+  });
+
+  it('goes back a page when the only rule of the last one is removed, and focuses the message', async () => {
+    let rules = [rule('192.0.2.26', 'deny')];
+    const { fetcher, calls } = fakeFetch({
+      'GET /shieldon/api/rules': ({ url }) =>
+        url.searchParams.get('page') === '2'
+          ? page(rules, { total: 25 + rules.length, page: 2, last_page: rules.length === 0 ? 1 : 2 })
+          : page([rule('192.0.2.1', 'deny')], { total: 25 + rules.length, last_page: rules.length === 0 ? 1 : 2 }),
+      'DELETE /shieldon/api/rules/192.0.2.26': () => {
+        rules = [];
+        return { status: 204 };
+      },
+    });
+    renderPanel('/rules', fetcher);
+
+    await screen.findByText('192.0.2.1');
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Lift ban' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+
+    const status = await screen.findByRole('status');
+    expect(status).toHaveTextContent('The rule of 192.0.2.26 is removed.');
+    await waitFor(() => {
+      expect(status.parentElement).toHaveFocus();
+    });
+    expect(await screen.findByText('192.0.2.1')).toBeInTheDocument();
+    expect(calls.at(-1)?.url.searchParams.get('page')).toBe('1');
+  });
 });

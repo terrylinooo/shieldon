@@ -90,6 +90,7 @@ const ja: Messages = {
   'rules.day': '1 日',
   'rules.week': '7 日',
   'rules.month': '30 日',
+  'rules.keep': '変更しない（{time} まで）',
   'rules.create': '追加',
   'rules.update': 'ルールを保存',
   'rules.saved': '{ip} のルールを保存しました。',

@@ -89,6 +89,7 @@ const zhCN: Messages = {
   'rules.day': '1 天',
   'rules.week': '7 天',
   'rules.month': '30 天',
+  'rules.keep': '维持原样，到 {time}',
   'rules.create': '添加',
   'rules.update': '保存规则',
   'rules.saved': '{ip} 的规则已保存。',

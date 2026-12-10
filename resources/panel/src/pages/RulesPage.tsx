@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useId, useRef, useState, type SyntheticEvent } from 'react';
+import { useEffect, useId, useRef, useState, type SyntheticEvent } from 'react';
 import { ApiError } from '../api/client';
 import { useApi } from '../api/context';
 import { keys, useRules } from '../api/queries';
@@ -45,17 +45,29 @@ function RuleForm({
   onDone: (message: Message) => void;
   onCancel: () => void;
 }) {
-  const { t } = useI18n();
+  const { t, tag } = useI18n();
   const api = useApi();
   const queries = useQueryClient();
   const errorMessage = useErrorMessage();
   const id = useId();
   const [ip, setIp] = useState(editing?.ip ?? '');
   const [type, setType] = useState<RuleInput['type']>(editing?.type === 'allow' ? 'allow' : 'deny');
-  const [duration, setDuration] = useState('');
+  // A rule that expires keeps about the time it has left unless another
+  // duration is picked, so changing only its type does not make it last
+  // for good.
+  const left = editing !== null && editing.expires_at !== null && (editing.seconds_left ?? 0) > 0 ? editing.seconds_left : null;
+  const [duration, setDuration] = useState(left === null ? '' : String(left));
   const [errors, setErrors] = useState<Partial<Record<'ip' | 'type' | 'seconds', string>>>({});
   const [failure, setFailure] = useState<string | null>(null);
   const ipField = useRef<HTMLInputElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+
+  // The form is mounted again for each rule edited: take the keyboard to it.
+  useEffect(() => {
+    if (editing !== null) {
+      heading.current?.focus();
+    }
+  }, [editing]);
 
   const save = useMutation({
     mutationFn: (input: RuleInput) => (editing === null ? api.createRule(ip.trim(), input) : api.updateRule(editing.ip, input)),
@@ -102,7 +114,7 @@ function RuleForm({
     [hint, errors[field] === undefined ? undefined : `${id}-${field}-error`].filter(Boolean).join(' ') || undefined;
 
   return (
-    <Card title={editing === null ? t('rules.add') : t('rules.edit', { ip: editing.ip })}>
+    <Card title={editing === null ? t('rules.add') : t('rules.edit', { ip: editing.ip })} headingRef={heading}>
       <form onSubmit={submit} noValidate className="grid items-start gap-3 sm:grid-cols-4">
         <div>
           <label htmlFor={`${id}-ip`} className={labelClass}>
@@ -169,6 +181,7 @@ function RuleForm({
               setDuration(event.target.value);
             }}
           >
+            {left !== null && <option value={String(left)}>{t('rules.keep', { time: formatDateTime(editing?.expires_at ?? null, tag) ?? '' })}</option>}
             {DURATIONS.map((option) => (
               <option key={option.label} value={option.seconds === null ? '' : String(option.seconds)}>
                 {t(option.label)}
@@ -197,7 +210,15 @@ function RuleForm({
   );
 }
 
-function DeleteButton({ rule, onDone }: { rule: Rule; onDone: (message: Message) => void }) {
+function DeleteButton({
+  rule,
+  onDone,
+  onRemoved,
+}: {
+  rule: Rule;
+  onDone: (message: Message) => void;
+  onRemoved: (message: Message) => void;
+}) {
   const { t } = useI18n();
   const api = useApi();
   const queries = useQueryClient();
@@ -212,7 +233,7 @@ function DeleteButton({ rule, onDone }: { rule: Rule; onDone: (message: Message)
       await queries.invalidateQueries({ queryKey: keys.dashboard });
     },
     onSuccess: () => {
-      onDone({ tone: 'success', text: t('rules.deleted', { ip: rule.ip }) });
+      onRemoved({ tone: 'success', text: t('rules.deleted', { ip: rule.ip }) });
     },
     onError: (error) => {
       onDone({
@@ -268,16 +289,36 @@ export function RulesPage() {
   const [message, setMessage] = useState<Message>(null);
   const rules = useRules({ type, ip, page });
   const filterId = useId();
+  const notice = useRef<HTMLDivElement>(null);
+  const invalid = rules.error instanceof ApiError && rules.error.status === 422 ? rules.error : null;
 
   const done = (next: Message) => {
     setEditing(null);
     setMessage(next);
   };
 
+  // A row removed or a form closed takes the focused button with it: put
+  // focus on the message that says what happened instead of the page.
+  useEffect(() => {
+    if (message !== null && (document.activeElement === null || document.activeElement === document.body)) {
+      notice.current?.focus();
+    }
+  }, [message]);
+
+  // Removing the only rule of a page would leave that page empty, with no
+  // way to page back: go to the page before it.
+  const removed = (next: Message) => {
+    done(next);
+
+    if (rules.data?.data.length === 1 && page > 1) {
+      setPage(page - 1);
+    }
+  };
+
   return (
     <>
       <PageHeading title={t('rules.title')} intro={t('rules.intro')} />
-      <div className="mb-4" aria-live="polite">
+      <div ref={notice} tabIndex={-1} className="mb-4 focus:outline-none" aria-live="polite">
         {message !== null && <Notice tone={message.tone}>{message.text}</Notice>}
       </div>
       <RuleForm
@@ -335,7 +376,8 @@ export function RulesPage() {
           <Button type="submit">{t('rules.find')}</Button>
         </form>
         {rules.isPending && <Loading />}
-        {rules.isError && (
+        {invalid !== null && <Notice tone="error">{Object.values(invalid.errors).flat().join(' ')}</Notice>}
+        {rules.isError && invalid === null && (
           <ErrorNotice
             error={rules.error}
             onRetry={() => {
@@ -398,7 +440,7 @@ export function RulesPage() {
                           >
                             {t('common.edit')}
                           </Button>
-                          <DeleteButton rule={rule} onDone={done} />
+                          <DeleteButton rule={rule} onDone={done} onRemoved={removed} />
                         </span>
                       </td>
                     </tr>

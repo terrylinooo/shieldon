@@ -25,6 +25,8 @@ function Counts({ title, counts }: { title: string; counts: ActionCounts }) {
   );
 }
 
+const DAY = 86_400_000;
+
 function Daily({ daily }: { daily: Dashboard['stats']['daily'] }) {
   const { tag } = useI18n();
   const max = Math.max(1, ...daily.map((day) => day.count));
@@ -32,10 +34,13 @@ function Daily({ daily }: { daily: Dashboard['stats']['daily'] }) {
   return (
     <ol className="flex h-40 items-end gap-2">
       {daily.map((day) => {
-        const label = `${formatDate(day.since, tag)}: ${formatNumber(day.count, tag)}`;
+        // Each bar is the 24 hours from `since`, the last one ending now,
+        // so it is named after the day it ends.
+        const until = new Date(Date.parse(day.since) + DAY).toISOString();
+        const label = `${formatDateTime(day.since, tag) ?? ''} – ${formatDateTime(until, tag) ?? ''}: ${formatNumber(day.count, tag)}`;
 
         return (
-          <li key={day.since} className="flex h-full flex-1 flex-col items-center justify-end gap-1">
+          <li key={day.since} title={label} className="flex h-full flex-1 flex-col items-center justify-end gap-1">
             <span className="sr-only">{label}</span>
             <span aria-hidden="true" className="text-xs">
               {formatNumber(day.count, tag)}
@@ -46,7 +51,7 @@ function Daily({ daily }: { daily: Dashboard['stats']['daily'] }) {
               style={{ height: `${Math.max(2, (day.count / max) * 100)}%` }}
             />
             <span aria-hidden="true" className="text-xs text-slate-600 dark:text-slate-400">
-              {formatDate(day.since, tag)}
+              {formatDate(until, tag)}
             </span>
           </li>
         );

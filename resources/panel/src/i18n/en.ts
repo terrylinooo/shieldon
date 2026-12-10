@@ -88,6 +88,7 @@ const en = {
   'rules.day': '1 day',
   'rules.week': '7 days',
   'rules.month': '30 days',
+  'rules.keep': 'As it is, until {time}',
   'rules.create': 'Add rule',
   'rules.update': 'Save rule',
   'rules.saved': 'The rule of {ip} is saved.',

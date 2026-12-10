@@ -169,7 +169,7 @@ describe('rules', function () {
         $this->actingAs($this->admin)->getJson('/shieldon/api/rules?ip=2001:db8::1&type=allow')
             ->assertOk()->assertJsonPath('meta.total', 0);
         $this->actingAs($this->admin)->getJson('/shieldon/api/rules?ip=nonsense')
-            ->assertOk()->assertJsonPath('data', []);
+            ->assertUnprocessable()->assertJsonValidationErrors('ip');
 
         $this->actingAs($this->admin)->getJson('/shieldon/api/rules/2001:DB8::1')
             ->assertOk()->assertJsonPath('data.type', 'deny');

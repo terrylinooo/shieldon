@@ -89,6 +89,7 @@ const zhTW: Messages = {
   'rules.day': '1 天',
   'rules.week': '7 天',
   'rules.month': '30 天',
+  'rules.keep': '維持原樣，到 {time}',
   'rules.create': '新增',
   'rules.update': '儲存規則',
   'rules.saved': '{ip} 的規則已儲存。',

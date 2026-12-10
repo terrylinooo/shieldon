@@ -42,12 +42,13 @@ final readonly class RuleController
     ) {}
 
     /**
-     * GET rules?type=&page=&per_page=, or rules?ip= for one address.
+     * GET rules?type=&page=&per_page=, or rules?ip= for one address; an
+     * address that is not valid answers 422, as the logs' filter does.
      */
     public function index(Request $request): JsonResponse
     {
         $input = $this->validation->make($request->query(), [
-            'ip' => ['nullable', 'string', 'max:64'],
+            'ip' => ['nullable', 'string', 'ip'],
             'type' => ['nullable', Valid::enum(RuleType::class)],
             'page' => ['nullable', 'integer', 'min:1', 'max:1000000'],
             'per_page' => ['nullable', 'integer', 'min:1', 'max:'.self::MAX_PER_PAGE],
@@ -59,8 +60,9 @@ final readonly class RuleController
         $perPage = (int) ($input['per_page'] ?? 25);
 
         if (isset($input['ip']) && $input['ip'] !== '') {
-            $ip = IpAddress::canonical((string) $input['ip']);
-            $rule = $ip === null ? null : $this->rules->find($ip);
+            $ip = IpAddress::canonical((string) $input['ip'])
+                ?? throw $this->invalid('ip', sprintf('"%s" is not a valid IP address.', $input['ip']));
+            $rule = $this->rules->find($ip);
             $rules = $rule === null || ($type !== null && $rule->type !== $type) ? [] : [$rule];
 
             return new JsonResponse([
@@ -97,6 +99,9 @@ final readonly class RuleController
         $ip = IpAddress::canonical($input['ip'])
             ?? throw $this->invalid('ip', sprintf('"%s" is not a valid IP address.', $input['ip']));
 
+        // Not atomic: two requests at once can both find no rule, and the
+        // later save wins. Both are an administrator's own choice for the
+        // same address, so the panel lives with it rather than locking.
         if ($this->rules->find($ip) !== null) {
             return new JsonResponse(['message' => sprintf('%s already has a rule.', $ip)], 409);
         }
