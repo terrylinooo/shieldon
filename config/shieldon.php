@@ -74,12 +74,19 @@ return [
         // Add your own as 'name' => ['user_agents' => [...], 'domains' => [...]].
         //
         // Anyone can send a crawler's user agent, and a DNS lookup holds the
-        // worker until the system resolver gives up (resolv.conf, seconds).
-        // So each outcome is remembered per address ("remember_*", seconds),
-        // and new addresses are verified at most "lookups_per_client" times a
-        // minute per client and "lookups_total" times a minute in all (null:
-        // no total). Claims over that are neither verified nor denied: they
-        // go on to the filters like any visitor.
+        // worker until the system resolver gives up. So each outcome is
+        // remembered per address ("remember_*", seconds), and new addresses
+        // are verified at most "lookups_per_client" times a minute per client
+        // and "lookups_total" times a minute in all (null: no total). Claims
+        // over that are neither verified nor denied: they go on to the
+        // filters like any visitor. These budgets are kept in the "counters"
+        // cache store below, which must be shared by every worker.
+        //
+        // A lookup an attacker leaves unanswered can take the resolver's
+        // whole timeout: glibc waits 5 seconds per try, with retries and per
+        // nameserver. Size "lookups_total" for the workers you can spare,
+        // and set "options timeout:1 attempts:1" in /etc/resolv.conf or use
+        // a local caching resolver to keep each stall short.
         'trusted_bots' => [
             'defaults' => true,
             'bots' => [],
@@ -139,10 +146,7 @@ return [
     |
     | Windows are in seconds. Set a frequency limit to null to turn it off.
     |
-    | Counters live in the bound Shieldon\Core\Contracts\CounterStore. Until
-    | the shared stores arrive, the default one is kept in the PHP process:
-    | under PHP-FPM every request starts from zero and these filters never
-    | trip. They count under Octane, or once you bind a shared store.
+    | Counters are kept in the "counters" cache store below.
     |
     */
 
@@ -186,6 +190,26 @@ return [
             'period' => 300,
         ],
 
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Counters
+    |--------------------------------------------------------------------------
+    |
+    | The filters and the trusted bot lookup budgets count in this Laravel
+    | cache store (null for the default store). It must be shared by every
+    | worker that serves the site: redis, memcached or database, or file on
+    | a single server. The array store forgets everything after each request,
+    | so under PHP-FPM nothing would ever trip.
+    |
+    | To keep counters somewhere else, bind your own
+    | Shieldon\Core\Contracts\CounterStore in a service provider.
+    |
+    */
+
+    'counters' => [
+        'cache_store' => null,
     ],
 
     /*

@@ -2,8 +2,10 @@
 
 declare(strict_types=1);
 
+use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Testing\TestResponse;
 use Shieldon\Core\Contracts\Clock;
 use Shieldon\Core\Contracts\HostnameResolver;
 use Shieldon\Core\Dns\CachedResolver;
@@ -20,6 +22,7 @@ use Shieldon\Core\Inspection\Rules\UserAgentRule;
 use Shieldon\Core\Inspection\Stage;
 use Shieldon\Tests\Core\Fakes\FakeResolver;
 use Shieldon\Tests\Laravel\Fixtures\DenyEveryone;
+use Shieldon\Tests\Laravel\TestCase;
 
 beforeEach(function () {
     Route::middleware('shieldon')->get('/page', fn () => 'page');
@@ -106,6 +109,68 @@ it('rations DNS lookups for clients claiming to be crawlers', function () {
     }
 
     expect($resolver->lookups)->toHaveCount(2);
+});
+
+/**
+ * Serve one request from a freshly booted application, as PHP-FPM does,
+ * sharing only the file cache in $cachePath with earlier requests.
+ *
+ * @param  array<string, mixed>  $config
+ */
+function requestFromFreshApp(TestCase $test, string $cachePath, array $config, array $server, array $headers = [], ?HostnameResolver $resolver = null): TestResponse
+{
+    (fn () => $this->refreshApplication())->call($test);
+
+    config()->set('cache.default', 'file');
+    config()->set('cache.stores.file.path', $cachePath);
+
+    foreach ($config as $key => $value) {
+        config()->set($key, $value);
+    }
+
+    if ($resolver !== null) {
+        app()->instance(HostnameResolver::class, $resolver);
+    }
+
+    Route::middleware('shieldon')->get('/page', fn () => 'page');
+
+    return $test->withServerVariables($server)->withHeaders($headers)->getJson('/page');
+}
+
+it('keeps the trusted bot lookup budget across PHP-FPM requests', function () {
+    $resolver = new FakeResolver;
+    $cachePath = sys_get_temp_dir().'/shieldon-fpm-'.uniqid();
+    $this->freezeTime();
+
+    try {
+        for ($i = 1; $i <= 6; $i++) {
+            requestFromFreshApp($this, $cachePath, [
+                'shieldon.stages' => [TrustedBotRule::class],
+                'shieldon.rules.trusted_bots.lookups_per_client' => 2,
+            ], ['REMOTE_ADDR' => '2001:db8:1:2::'.$i], ['User-Agent' => 'Googlebot/2.1'], $resolver);
+        }
+    } finally {
+        (new Filesystem)->deleteDirectory($cachePath);
+    }
+
+    expect(array_filter($resolver->lookups, fn (string $lookup): bool => str_starts_with($lookup, 'ptr ')))
+        ->toHaveCount(2);
+});
+
+it('counts the frequency limit across PHP-FPM requests', function () {
+    $cachePath = sys_get_temp_dir().'/shieldon-fpm-'.uniqid();
+    $this->freezeTime();
+    $config = ['shieldon.filters.frequency' => ['per_second' => 2, 'per_minute' => null]];
+    $server = ['REMOTE_ADDR' => '192.0.2.10'];
+
+    try {
+        requestFromFreshApp($this, $cachePath, $config, $server)->assertOk();
+        requestFromFreshApp($this, $cachePath, $config, $server)->assertOk();
+        requestFromFreshApp($this, $cachePath, $config, $server)
+            ->assertForbidden()->assertJson(['reason' => 'secondly_limit']);
+    } finally {
+        (new Filesystem)->deleteDirectory($cachePath);
+    }
 });
 
 it('adds custom trusted bots from the config', function () {
