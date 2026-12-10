@@ -13,6 +13,7 @@ use Shieldon\Core\Inspection\Reason;
 use Shieldon\Core\Rules\Rule;
 use Shieldon\Core\Rules\RuleType;
 use Shieldon\Core\Storage\Paging;
+use Shieldon\Core\Storage\Pdo\RuleSql;
 use Shieldon\Laravel\Storage\Models\RuleRecord;
 
 /**
@@ -57,21 +58,11 @@ final readonly class EloquentRuleRepository implements RuleRepository
         $now = $this->now();
         $records = $this->records();
         $connection = $records->getModel()->getConnection();
-        $table = $records->getQuery()->getGrammar()->wrapTable($this->table);
-
-        // One statement decides from the stored values, so concurrent
-        // attempts each count; the query builder cannot bind values inside a
-        // SET expression, hence plain SQL. Attempts comes first: MySQL
-        // evaluates SET left to right.
-        $update = "UPDATE {$table} SET
-                attempts = CASE
-                    WHEN ? - COALESCE(last_attempt_at, created_at) <= ? THEN attempts + 1
-                    WHEN ? - COALESCE(last_attempt_at, created_at) > ? THEN 0
-                    ELSE attempts
-                END,
-                last_attempt_at = ?
-            WHERE ip = ? AND (expires_at IS NULL OR expires_at > ?)";
-        $params = [$now, $within, $now, $resetAfter, $now, $ip, $now];
+        // The query builder cannot bind values inside a SET expression,
+        // hence plain SQL, shared with PdoRuleRepository. wrapTable() adds
+        // the connection's table prefix.
+        $update = RuleSql::recordAttempt($records->getQuery()->getGrammar()->wrapTable($this->table));
+        $params = RuleSql::recordAttemptParams($ip, $now, $within, $resetAfter);
 
         if ($connection->getDriverName() === 'pgsql') {
             return (int) $connection->scalar($update.' RETURNING attempts', $params);
@@ -84,6 +75,23 @@ final readonly class EloquentRuleRepository implements RuleRepository
             // result, judged at the same $now as the update.
             return $this->active($now)->whereKey($ip)->value('attempts');
         });
+    }
+
+    public function escalate(string $ip): bool
+    {
+        $now = $this->now();
+
+        // The same conditional update as RuleSql::escalate().
+        return $this->active($now)
+            ->whereKey($ip)
+            ->where('type', RuleType::TemporaryDeny->value)
+            ->update([
+                'type' => RuleType::Deny->value,
+                'expires_at' => null,
+                'created_at' => $now,
+                'attempts' => 0,
+                'last_attempt_at' => $now,
+            ]) > 0;
     }
 
     public function list(?RuleType $type = null, int $limit = 50, int $offset = 0): array

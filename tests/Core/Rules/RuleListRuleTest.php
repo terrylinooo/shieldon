@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use Shieldon\Core\Clock\FrozenClock;
+use Shieldon\Core\Clock\Timestamp;
+use Shieldon\Core\Contracts\RuleRepository;
 use Shieldon\Core\Inspection\Action;
 use Shieldon\Core\Inspection\Reason;
 use Shieldon\Core\Inspection\Rules\RuleListRule;
@@ -119,4 +121,62 @@ it('never escalates without an escalation policy, the default as in 2.x', functi
     }
 
     expect($this->rules->find('192.0.2.1')?->lastAttemptAt)->toBeNull();
+});
+
+it('leaves a rule replaced while the attempt was recorded as it is', function () {
+    // An admin allows the address between find() and the escalation.
+    $inner = $this->rules;
+    $racing = new class($inner) implements RuleRepository
+    {
+        public function __construct(private readonly InMemoryRuleRepository $inner) {}
+
+        public function find(string $ip): ?Rule
+        {
+            return $this->inner->find($ip);
+        }
+
+        public function save(Rule $rule): void
+        {
+            $this->inner->save($rule);
+        }
+
+        public function delete(string $ip): bool
+        {
+            return $this->inner->delete($ip);
+        }
+
+        public function recordAttempt(string $ip, int $within, int $resetAfter): int
+        {
+            $attempts = $this->inner->recordAttempt($ip, $within, $resetAfter);
+            $this->inner->save(Rule::allow($ip, Timestamp::at(1_700_000_000)));
+
+            return $attempts;
+        }
+
+        public function escalate(string $ip): bool
+        {
+            return $this->inner->escalate($ip);
+        }
+
+        public function list(?RuleType $type = null, int $limit = 50, int $offset = 0): array
+        {
+            return $this->inner->list($type, $limit, $offset);
+        }
+
+        public function count(?RuleType $type = null): int
+        {
+            return $this->inner->count($type);
+        }
+
+        public function prune(DateTimeImmutable $cutoff): int
+        {
+            return $this->inner->prune($cutoff);
+        }
+    };
+    $stage = new RuleListRule($racing, $this->clock, new Escalation(attempts: 1, within: 5, resetAfter: 1800));
+    $now = $this->clock->now();
+    $this->rules->save(Rule::temporaryDeny('192.0.2.1', Reason::MinutelyLimit, $now, $now->modify('+3600 seconds')));
+
+    expect($stage->inspect($this->visitor)?->action)->toBe(Action::Challenge)
+        ->and($this->rules->find('192.0.2.1')?->type)->toBe(RuleType::Allow);
 });

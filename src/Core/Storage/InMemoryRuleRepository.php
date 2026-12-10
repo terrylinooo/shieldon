@@ -58,6 +58,19 @@ final class InMemoryRuleRepository implements RuleRepository
         return $rule->attempts;
     }
 
+    public function escalate(string $ip): bool
+    {
+        $rule = $this->find($ip);
+
+        if ($rule?->type !== RuleType::TemporaryDeny) {
+            return false;
+        }
+
+        $this->rules[$ip] = $rule->escalated($this->clock->now());
+
+        return true;
+    }
+
     public function list(?RuleType $type = null, int $limit = 50, int $offset = 0): array
     {
         Paging::assert($limit, $offset);

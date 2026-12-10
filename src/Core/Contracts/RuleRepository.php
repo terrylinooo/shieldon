@@ -47,6 +47,15 @@ interface RuleRepository
     public function recordAttempt(string $ip, int $within, int $resetAfter): int;
 
     /**
+     * Turn the active temporary ban of an IP address into a permanent one,
+     * Rule::escalated() at the current time, in one conditional write.
+     * Returns false and changes nothing when the address has no active
+     * temporary ban, for instance because it was lifted or replaced since
+     * it was read: a rule saved meanwhile is never overwritten.
+     */
+    public function escalate(string $ip): bool;
+
+    /**
      * Active rules, newest first, optionally of one type.
      *
      * @return list<Rule>

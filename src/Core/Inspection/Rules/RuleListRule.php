@@ -53,9 +53,10 @@ final readonly class RuleListRule implements Stage
         if ($this->escalation !== null) {
             $attempts = $this->rules->recordAttempt($rule->ip, $this->escalation->within, $this->escalation->resetAfter);
 
-            if ($attempts >= $this->escalation->attempts) {
-                $this->rules->save($rule->escalated($this->clock->now()));
-
+            // escalate() only turns a temporary ban that is still stored
+            // into a permanent one: a rule lifted or replaced since find()
+            // stays as it is, and this request is only challenged.
+            if ($attempts >= $this->escalation->attempts && $this->rules->escalate($rule->ip)) {
                 return Verdict::deny($rule->reason, sprintf('rule list, escalated after %d attempts', $attempts));
             }
         }

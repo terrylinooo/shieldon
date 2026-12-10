@@ -109,6 +109,34 @@ function ruleRepositoryContract(): void
             ->and($this->rules->find('192.0.2.1'))->toBeNull();
     });
 
+    it('escalates an active temporary ban to a permanent one', function () use ($at) {
+        $this->rules->save($ban = new Rule('192.0.2.1', RuleType::TemporaryDeny, Reason::MinutelyLimit, $at(-10), $at(3600), 9, $at(-1)));
+
+        expect($this->rules->escalate('192.0.2.1'))->toBeTrue()
+            ->and($this->rules->find('192.0.2.1'))->toEqual($ban->escalated($at()))
+            ->and($this->rules->escalate('192.0.2.1'))->toBeFalse();
+
+        $this->clock->advance(10 * 365 * 86400);
+        expect($this->rules->find('192.0.2.1')?->type)->toBe(RuleType::Deny);
+    });
+
+    it('escalates nothing but an active temporary ban', function () use ($at) {
+        $this->rules->save($allow = Rule::allow('192.0.2.1', $at(-10)));
+        $this->rules->save($deny = Rule::deny('192.0.2.2', Reason::ManualBan, $at(-10), $at(60)));
+        $this->rules->save($expired = Rule::temporaryDeny('192.0.2.3', Reason::MinutelyLimit, $at(-10), $at()));
+
+        expect($this->rules->escalate('192.0.2.1'))->toBeFalse()
+            ->and($this->rules->escalate('192.0.2.2'))->toBeFalse()
+            ->and($this->rules->escalate('192.0.2.3'))->toBeFalse()
+            ->and($this->rules->escalate('192.0.2.4'))->toBeFalse()
+            ->and($this->rules->find('192.0.2.1'))->toEqual($allow)
+            ->and($this->rules->find('192.0.2.2'))->toEqual($deny)
+            ->and($this->rules->find('192.0.2.4'))->toBeNull();
+
+        $this->clock->advance(-1);
+        expect($this->rules->find('192.0.2.3'))->toEqual($expired);
+    });
+
     it('lists active rules newest first, then by address', function () use ($at) {
         $this->rules->save($b = Rule::deny('192.0.2.2', Reason::ManualBan, $at(-10)));
         $this->rules->save($a = Rule::deny('192.0.2.1', Reason::ManualBan, $at(-10)));

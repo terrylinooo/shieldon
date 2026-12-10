@@ -21,8 +21,6 @@ final readonly class PdoRuleRepository implements RuleRepository
 {
     private const COLUMNS = ['ip', 'type', 'reason', 'created_at', 'expires_at', 'attempts', 'last_attempt_at'];
 
-    private const ACTIVE = '(expires_at IS NULL OR expires_at > ?)';
-
     public function __construct(
         private Database $db,
         private Clock $clock = new SystemClock,
@@ -31,7 +29,7 @@ final readonly class PdoRuleRepository implements RuleRepository
     public function find(string $ip): ?Rule
     {
         $row = $this->db->run(
-            sprintf('SELECT %s FROM %s WHERE ip = ? AND %s', implode(', ', self::COLUMNS), $this->table(), self::ACTIVE),
+            sprintf('SELECT %s FROM %s WHERE ip = ? AND %s', implode(', ', self::COLUMNS), $this->table(), RuleSql::ACTIVE),
             [$ip, $this->now()],
         )->fetch();
 
@@ -62,21 +60,8 @@ final readonly class PdoRuleRepository implements RuleRepository
     public function recordAttempt(string $ip, int $within, int $resetAfter): int
     {
         $now = $this->now();
-        // One statement decides from the stored values, so concurrent
-        // attempts each count. MySQL evaluates SET left to right, so
-        // attempts must come before last_attempt_at changes.
-        $update = sprintf(
-            'UPDATE %s SET
-                attempts = CASE
-                    WHEN ? - COALESCE(last_attempt_at, created_at) <= ? THEN attempts + 1
-                    WHEN ? - COALESCE(last_attempt_at, created_at) > ? THEN 0
-                    ELSE attempts
-                END,
-                last_attempt_at = ?
-            WHERE ip = ? AND %s',
-            $this->table(), self::ACTIVE,
-        );
-        $params = [$now, $within, $now, $resetAfter, $now, $ip, $now];
+        $update = RuleSql::recordAttempt($this->table());
+        $params = RuleSql::recordAttemptParams($ip, $now, $within, $resetAfter);
 
         if ($this->db->dialect === Dialect::PostgreSql) {
             return (int) $this->db->value($update.' RETURNING attempts', $params);
@@ -87,10 +72,15 @@ final readonly class PdoRuleRepository implements RuleRepository
 
             // The update holds the row lock until commit, so this reads its result.
             return $this->db->value(
-                sprintf('SELECT attempts FROM %s WHERE ip = ? AND %s', $this->table(), self::ACTIVE),
+                sprintf('SELECT attempts FROM %s WHERE ip = ? AND %s', $this->table(), RuleSql::ACTIVE),
                 [$ip, $now],
             );
         });
+    }
+
+    public function escalate(string $ip): bool
+    {
+        return $this->db->run(RuleSql::escalate($this->table()), RuleSql::escalateParams($ip, $this->now()))->rowCount() > 0;
     }
 
     public function list(?RuleType $type = null, int $limit = 50, int $offset = 0): array
@@ -127,8 +117,8 @@ final readonly class PdoRuleRepository implements RuleRepository
     private function filter(?RuleType $type): array
     {
         return $type === null
-            ? [self::ACTIVE, [$this->now()]]
-            : [self::ACTIVE.' AND type = ?', [$this->now(), $type->value]];
+            ? [RuleSql::ACTIVE, [$this->now()]]
+            : [RuleSql::ACTIVE.' AND type = ?', [$this->now(), $type->value]];
     }
 
     /**
