@@ -12,6 +12,10 @@ use Shieldon\Core\Rules\RuleType;
  * cannot drift apart. Every value is a bound parameter; the table name
  * comes already quoted (and prefixed) from the caller.
  *
+ * Internal to the Shieldon packages: not covered by semantic versioning
+ * for third-party code, and released in step with shieldon/laravel, which
+ * uses it. An architecture test keeps every other caller out.
+ *
  * @internal
  */
 final class RuleSql

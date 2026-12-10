@@ -18,6 +18,11 @@ use Shieldon\Core\Contracts\CounterStore;
  * SQLite reads it back in the upsert's transaction. touch() is three short
  * statements; none of them scans more than the pool it touches.
  *
+ * On MySQL, increment() leaves its value as the connection's
+ * LAST_INSERT_ID(). Give the store a connection of its own, or read
+ * lastInsertId() right after your own insert, when application code shares
+ * the PDO.
+ *
  * Members are stored as SHA-256 hashes, so session ids never reach the
  * database. Keys and pool names longer than a column are hashed too.
  * Expired rows are skipped when read and deleted by prune(), which belongs

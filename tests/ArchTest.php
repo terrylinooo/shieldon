@@ -50,3 +50,7 @@ arch('storage implementations are final')
     ->expect(['Shieldon\Core\Storage', 'Shieldon\Laravel\Storage'])
     ->classes()
     ->toBeFinal();
+
+arch('the shared rule SQL stays inside the Shieldon storage layers')
+    ->expect('Shieldon\Core\Storage\Pdo\RuleSql')
+    ->toOnlyBeUsedIn(['Shieldon\Core\Storage\Pdo', 'Shieldon\Laravel\Storage']);

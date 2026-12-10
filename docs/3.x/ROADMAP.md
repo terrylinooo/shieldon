@@ -45,7 +45,11 @@ Notifications instead of `shieldon/messenger`.
 - `CaptchaInterface` with reCAPTCHA v2/v3, Cloudflare Turnstile, and an image
   CAPTCHA (GD) in Core; `CaptchaManager` in Laravel.
 - Challenge flow: a `challenge` verdict shows a CAPTCHA page; passing it lifts
-  the temporary ban (Action `ResolveChallenge`).
+  the temporary ban (Action `ResolveChallenge`). Acceptance: a test proves that
+  passing the challenge deletes the visitor's `TemporaryDeny` rule and the next
+  request is allowed. Until then, a visitor who trips a filter stays challenged
+  for `bans.temporary_seconds` (an hour by default) with no way out, as in 2.x
+  without a CAPTCHA.
 - Publishable Blade views: challenge, rejection, queue (online limit). Accessible
   (labels, `alt`, `aria-live`, focus, contrast), dark mode, no internal reason
   codes by default, an optional contact link for false positives.
@@ -88,3 +92,6 @@ Notifications instead of `shieldon/messenger`.
   WordPress / plain PHP usage of Core), `UPGRADE.md`, `CHANGELOG.md`.
 - Everything green on the full matrix; version constant and composer metadata
   updated.
+- Revisit `Dialect::upsert()`: MySQL's `VALUES(col)` is deprecated since 8.0.20;
+  move to the row alias (`INSERT ... AS new`) if MySQL 5.7 and MariaDB are no
+  longer supported by then.
