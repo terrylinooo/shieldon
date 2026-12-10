@@ -47,7 +47,7 @@ it('starts a new window when the period rolls over', function () {
     expect($filter->inspect(new Visitor('192.0.2.1')))->toBeNull();
 });
 
-it('uses the reason of the shortest window that tripped', function (string $unit, int $advance, Reason $reason) {
+it('uses the reason of the window that tripped', function (string $unit, int $advance, Reason $reason) {
     $limits = ['perSecond' => 100, 'perMinute' => 100, 'perHour' => 100, 'perDay' => 100];
     $limits[$unit] = 2;
     $filter = new FrequencyFilter($this->store, $this->clock, ...$limits);
@@ -75,6 +75,19 @@ it('keeps counting every window while a client is over a limit', function () {
 
     // 8 requests today: the day limit trips even though this second is fresh.
     expect($filter->inspect(new Visitor('192.0.2.1'))?->reason)->toBe(Reason::DailyLimit);
+});
+
+it('reports the tripped window that blocks the client longest', function () {
+    $filter = new FrequencyFilter($this->store, $this->clock, perSecond: 1, perMinute: 100, perDay: 2);
+    hits($filter, 2);
+
+    // Ten seconds later, the second request of that second is over both the second and the day limit.
+    $this->clock->advance(10);
+    hits($filter, 1);
+    $verdict = $filter->inspect(new Visitor('192.0.2.1'));
+
+    expect($verdict?->reason)->toBe(Reason::DailyLimit)
+        ->and($verdict?->context)->toBe(['limit' => 2, 'period' => 86400, 'retry_after' => 86390]);
 });
 
 it('counts each client separately', function () {

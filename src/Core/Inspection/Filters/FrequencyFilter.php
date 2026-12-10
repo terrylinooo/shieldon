@@ -21,8 +21,11 @@ use Shieldon\Core\Net\IpAddress;
  * turns a limit off. Every request is counted in every window, so the
  * cost is one atomic increment per enabled limit.
  *
- * Context: `limit`, `period` (seconds) and `retry_after` (seconds until the
- * window that tripped closes).
+ * When several limits trip, the verdict reports the one that blocks the
+ * client longest, so its `retry_after` is when every tripped window has
+ * closed. Windows share the epoch as their origin, so that is the longest
+ * tripped window. Context: `limit`, `period` (seconds) and `retry_after`
+ * (seconds until that window closes).
  */
 final readonly class FrequencyFilter implements Stage
 {
@@ -70,20 +73,27 @@ final readonly class FrequencyFilter implements Stage
     public function inspect(Visitor $visitor): ?Verdict
     {
         $client = IpAddress::clientKey($visitor->ip, $this->ipv6Prefix);
-        $verdict = null;
+        $tripped = null;
 
+        // Every window is counted, even after one trips, so each stays accurate.
         foreach ($this->limits as [$window, $limit, $reason]) {
             [$hits, $retryAfter] = $window->hit('frequency', $client);
 
-            if ($verdict === null && $hits > $limit) {
-                $verdict = Verdict::challenge($reason, null, [
-                    'limit' => $limit,
-                    'period' => $window->seconds,
-                    'retry_after' => $retryAfter,
-                ]);
+            if ($hits > $limit && ($tripped === null || $retryAfter >= $tripped[3])) {
+                $tripped = [$reason, $limit, $window->seconds, $retryAfter];
             }
         }
 
-        return $verdict;
+        if ($tripped === null) {
+            return null;
+        }
+
+        [$reason, $limit, $period, $retryAfter] = $tripped;
+
+        return Verdict::challenge($reason, null, [
+            'limit' => $limit,
+            'period' => $period,
+            'retry_after' => $retryAfter,
+        ]);
     }
 }
