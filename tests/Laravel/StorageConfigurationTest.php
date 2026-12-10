@@ -73,8 +73,9 @@ it('applies manual bans and allows stored in the database', function () {
     $this->withHeader('User-Agent', '')->get('/page')->assertOk();
 });
 
-it('bans a client that trips a filter, then for good when it keeps hammering', function () {
+it('bans a client that trips a filter, then for good when it keeps hammering with escalation on', function () {
     $this->freezeTime();
+    config()->set('shieldon.bans.escalation.enabled', true);
     config()->set('shieldon.filters.frequency', ['per_second' => 2, 'per_minute' => null]);
 
     $this->get('/page')->assertOk();
@@ -114,10 +115,13 @@ it('follows the configured ban and escalation options', function () {
     $this->getJson('/page')->assertJson(['action' => 'deny']);
 });
 
-it('never escalates when escalation is off', function () {
+it('only challenges a visitor who hammers on by default, as 2.x did', function (?array $bans) {
     $this->freezeTime();
-    config()->set('shieldon.bans.escalation.enabled', false);
     config()->set('shieldon.filters.frequency', ['per_second' => 1, 'per_minute' => null]);
+
+    if ($bans !== null) {
+        config()->set('shieldon.bans', $bans);
+    }
 
     $this->get('/page')->assertOk();
 
@@ -126,7 +130,10 @@ it('never escalates when escalation is off', function () {
     }
 
     expect(app(RuleRepository::class)->find('127.0.0.1')?->type)->toBe(RuleType::TemporaryDeny);
-});
+})->with([
+    'published config' => [null],
+    'no escalation section' => [['temporary_seconds' => 3600]],
+]);
 
 it('stores no ban when temporary bans are off', function () {
     $this->freezeTime();
@@ -140,6 +147,7 @@ it('stores no ban when temporary bans are off', function () {
 });
 
 it('rejects invalid ban options', function (string $key, mixed $value, string $message) {
+    config()->set('shieldon.bans.escalation.enabled', true);
     config()->set($key, $value);
 
     expect(fn () => $this->withoutExceptionHandling()->get('/page'))->toThrow(InvalidArgumentException::class, $message);

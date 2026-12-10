@@ -206,18 +206,29 @@ return [
     | the ban expires or they pass the challenge. Null turns this off: the
     | challenge then lasts only as long as the window that tripped.
     |
-    | A temporarily banned visitor that keeps sending requests, each at most
-    | "within" seconds after the last, is a script: after "attempts" such
-    | requests the ban becomes permanent. A pause longer than "reset_after"
-    | seconds starts the count over. This costs one database write per
-    | request from a banned visitor.
+    | Escalation (off by default, as in 2.x): a temporarily banned visitor
+    | that keeps sending requests, each at most "within" seconds after the
+    | last, is taken for a script, and after "attempts" such requests the
+    | ban becomes permanent. A pause longer than "reset_after" seconds starts
+    | the count over. This costs one database write per request from a
+    | banned visitor.
+    |
+    | Turn it on with care. A permanent ban never expires, and people trip
+    | it too: someone reloading the challenge page, a single-page app that
+    | fires several requests per view, or many users behind one shared IP
+    | (an office, a mobile carrier's NAT). Social media crawlers that fetch
+    | a link several times are caught the same way.
+    |
+    | Bans are read by the "rule_list" stage. Without that stage in
+    | "stages", temporary bans are still stored but nothing acts on them,
+    | so set "temporary_seconds" to null as well.
     |
     */
 
     'bans' => [
         'temporary_seconds' => 3600,
         'escalation' => [
-            'enabled' => true,
+            'enabled' => false,
             'attempts' => 10,
             'within' => 5,
             'reset_after' => 1800,

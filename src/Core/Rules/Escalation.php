@@ -14,7 +14,17 @@ use InvalidArgumentException;
  * $within seconds after the previous one, is a script rather than a person
  * reading a challenge page. After $attempts such requests the ban becomes
  * permanent. A pause longer than $resetAfter seconds starts the count over.
- * 2.x defaults: 10 attempts, 5 seconds, 1800 seconds.
+ * 2.x defaults: 10 attempts, 5 seconds, 1800 seconds; 2.x left escalation
+ * off unless configured, and so does 3.x.
+ *
+ * $attempts includes the request that triggers the escalation: with 10,
+ * the 10th quick request after the ban is denied. 2.x compared its buffer
+ * with the count before the current request, so its buffer of 10 denied
+ * the 11th; set 11 here for the exact 2.x threshold.
+ *
+ * A permanent ban has no expiry. Shared IP addresses (NAT, offices,
+ * mobile carriers) and pages that fire many requests at once can reach
+ * the threshold without any script involved.
  */
 final readonly class Escalation
 {

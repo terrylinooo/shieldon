@@ -109,8 +109,8 @@ it('does not escalate a visitor who waits between attempts', function () {
     expect($this->rules->find('192.0.2.1')?->attempts)->toBe(0);
 });
 
-it('never escalates without an escalation policy', function () {
-    $stage = new RuleListRule($this->rules, $this->clock, null);
+it('never escalates without an escalation policy, the default as in 2.x', function () {
+    $stage = new RuleListRule($this->rules, $this->clock);
     $now = $this->clock->now();
     $this->rules->save(Rule::temporaryDeny('192.0.2.1', Reason::MinutelyLimit, $now, $now->modify('+3600 seconds')));
 

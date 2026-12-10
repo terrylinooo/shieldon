@@ -21,7 +21,8 @@ use Shieldon\Core\Rules\RuleType;
  * An allowed IP skips every later stage. A banned IP is denied. A
  * temporarily banned IP is challenged; with an Escalation, each request it
  * sends while banned counts as an attempt, and enough attempts in quick
- * succession turn the ban permanent (2.x behaviour).
+ * succession turn the ban permanent (2.x "failed attempts in a row").
+ * Without one, the default as in 2.x, a temporary ban never escalates.
  *
  * Cost: one primary key lookup per request, plus one write per request
  * from a temporarily banned visitor when escalation is on. Context:
@@ -32,7 +33,7 @@ final readonly class RuleListRule implements Stage
     public function __construct(
         private RuleRepository $rules,
         private Clock $clock,
-        private ?Escalation $escalation = new Escalation,
+        private ?Escalation $escalation = null,
     ) {}
 
     public function inspect(Visitor $visitor): ?Verdict

@@ -47,7 +47,7 @@ final readonly class StageFactory
     {
         $options = $this->options('bans')->section('escalation');
 
-        $escalation = $options->bool('enabled', true) ? new Escalation(
+        $escalation = $options->bool('enabled', false) ? new Escalation(
             attempts: $options->int('attempts', 10),
             within: $options->int('within', 5),
             resetAfter: $options->int('reset_after', 1800),
