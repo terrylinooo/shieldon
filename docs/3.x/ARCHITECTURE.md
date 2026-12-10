@@ -87,6 +87,7 @@ src/Core/
   Logs/         LogEntry, LogQuery
   Storage/      in-memory fakes; Pdo/ (MySQL, PostgreSQL, SQLite), SimpleCache/ (PSR-16)
   Actions/      BanIp, UnbanIp, UpdateSettings, ...
+  Queries/      read models for the panel: Dashboard (DashboardStats, DailyCount)
   Events/       VisitorBlocked, IpBanned, CaptchaPassed, ...
 src/Laravel/
   ShieldonServiceProvider.php, Facades/
