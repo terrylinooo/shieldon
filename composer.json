@@ -27,6 +27,7 @@
         "psr/event-dispatcher": "^1.0",
         "psr/http-factory": "*",
         "psr/http-message": "*",
+        "psr/simple-cache": "^1.0 || ^2.0 || ^3.0",
         "shieldon/event-dispatcher": "^1",
         "shieldon/messenger": "^1",
         "shieldon/psr-http": "^1.2",
