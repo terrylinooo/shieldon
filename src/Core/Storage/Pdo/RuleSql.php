@@ -7,9 +7,9 @@ namespace Shieldon\Core\Storage\Pdo;
 use Shieldon\Core\Rules\RuleType;
 
 /**
- * The SQL that the rule repositories cannot build from simple queries,
- * shared by PdoRuleRepository and the Laravel EloquentRuleRepository so the
- * two cannot drift apart. Every value is a bound parameter; the table name
+ * The SQL of the rule repositories' atomic writes, shared by
+ * PdoRuleRepository and the Laravel EloquentRuleRepository so the two
+ * cannot drift apart. Every value is a bound parameter; the table name
  * comes already quoted (and prefixed) from the caller.
  *
  * @internal

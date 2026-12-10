@@ -79,19 +79,13 @@ final readonly class EloquentRuleRepository implements RuleRepository
 
     public function escalate(string $ip): bool
     {
-        $now = $this->now();
+        $records = $this->records();
+        $table = $records->getQuery()->getGrammar()->wrapTable($this->table);
 
-        // The same conditional update as RuleSql::escalate().
-        return $this->active($now)
-            ->whereKey($ip)
-            ->where('type', RuleType::TemporaryDeny->value)
-            ->update([
-                'type' => RuleType::Deny->value,
-                'expires_at' => null,
-                'created_at' => $now,
-                'attempts' => 0,
-                'last_attempt_at' => $now,
-            ]) > 0;
+        return $records->getModel()->getConnection()->update(
+            RuleSql::escalate($table),
+            RuleSql::escalateParams($ip, $this->now()),
+        ) > 0;
     }
 
     public function list(?RuleType $type = null, int $limit = 50, int $offset = 0): array
