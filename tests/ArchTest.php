@@ -8,7 +8,8 @@ arch('core stays framework-agnostic')
     ->expect('Shieldon\Core')
     ->not->toUse(['Illuminate', 'Laravel', 'Symfony', 'Shieldon\Laravel']);
 
-arch('new code never uses the legacy 2.x code')
+// The 2.x namespace is gone; this keeps it from coming back.
+arch('nothing uses the removed 2.x code')
     ->expect(['Shieldon\Core', 'Shieldon\Laravel'])
     ->not->toUse('Shieldon\Firewall');
 

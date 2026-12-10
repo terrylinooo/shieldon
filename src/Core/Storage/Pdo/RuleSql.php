@@ -13,7 +13,7 @@ use Shieldon\Core\Rules\RuleType;
  * comes already quoted (and prefixed) from the caller.
  *
  * Internal to the Shieldon packages: not covered by semantic versioning
- * for third-party code, and released in step with shieldon/laravel, which
+ * for third-party code, and released in step with Shieldon\Laravel, which
  * uses it. An architecture test keeps every other caller out.
  *
  * @internal

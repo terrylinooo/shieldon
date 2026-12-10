@@ -49,6 +49,7 @@
         "ext-pdo": "Required for the PDO stores of Shieldon\\Core (MySQL, PostgreSQL, SQLite).",
         "laravel/framework": "Required for the Laravel integration (^12.0 || ^13.0).",
         "psr/http-client": "For Shieldon\\Core\\Captcha\\Psr18FormPoster, which sends CAPTCHA checks through a PSR-18 client outside Laravel.",
+        "psr/http-factory": "For Shieldon\\Core\\Captcha\\Psr18FormPoster, which builds its requests with PSR-17 factories.",
         "psr/http-message": "For Shieldon\\Core\\Http\\VisitorFactory::fromServerRequest() (PSR-7) outside Laravel."
     },
     "conflict": {
@@ -66,6 +67,9 @@
         }
     },
     "extra": {
+        "branch-alias": {
+            "dev-3.x": "3.x-dev"
+        },
         "laravel": {
             "providers": [
                 "Shieldon\\Laravel\\ShieldonServiceProvider"
