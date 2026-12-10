@@ -24,12 +24,45 @@ jobs:
             composer: '2.8'
     name: PHP ${{ matrix.php }} / Laravel ${{ matrix.laravel }}
 
+    # The PDO storage contract tests run against these; SQLite needs no server.
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_DATABASE: shieldon
+          MYSQL_USER: shieldon
+          MYSQL_PASSWORD: shieldon
+          MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -ushieldon -pshieldon"
+          --health-interval=2s --health-timeout=5s --health-retries=90
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: shieldon
+          POSTGRES_USER: shieldon
+          POSTGRES_PASSWORD: shieldon
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd="pg_isready -U shieldon -d shieldon"
+          --health-interval=2s --health-timeout=5s --health-retries=90
+
+    env:
+      SHIELDON_TEST_MYSQL_DSN: "mysql:host=127.0.0.1;port=3306;dbname=shieldon;charset=utf8mb4"
+      SHIELDON_TEST_MYSQL_USER: shieldon
+      SHIELDON_TEST_MYSQL_PASSWORD: shieldon
+      SHIELDON_TEST_PGSQL_DSN: "pgsql:host=127.0.0.1;port=5432;dbname=shieldon"
+      SHIELDON_TEST_PGSQL_USER: shieldon
+      SHIELDON_TEST_PGSQL_PASSWORD: shieldon
+
     steps:
       - uses: actions/checkout@v4
 
       - uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php }}
+          extensions: pdo_mysql, pdo_pgsql, pdo_sqlite
           tools: composer:${{ matrix.composer || 'v2' }}
           coverage: none
 

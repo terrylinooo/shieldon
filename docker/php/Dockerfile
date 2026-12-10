@@ -1,8 +1,11 @@
 ARG PHP_VERSION=8.4
 FROM php:${PHP_VERSION}-cli-alpine
 
-RUN apk add --no-cache rsync git unzip \
-    && apk add --no-cache --virtual .build-deps $PHPIZE_DEPS linux-headers \
+# pdo_sqlite is built in; pdo_mysql and pdo_pgsql run the storage contract
+# tests against the mysql and postgres services.
+RUN apk add --no-cache rsync git unzip libpq \
+    && apk add --no-cache --virtual .build-deps $PHPIZE_DEPS linux-headers postgresql-dev \
+    && docker-php-ext-install pdo_mysql pdo_pgsql \
     && pecl install pcov \
     && docker-php-ext-enable pcov \
     && apk del .build-deps

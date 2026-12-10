@@ -8,6 +8,11 @@
 # The source is mounted read-only; each service installs into its own
 # vendor volume, so the host's vendor/ and composer.lock are never touched.
 #
+# The mysql and postgres services run the PDO storage contract tests. Each
+# test creates its own randomly prefixed tables, so the five combinations
+# share them safely. test.sh starts them first; `docker compose down` stops
+# them. Without SHIELDON_TEST_*_DSN those tests are skipped.
+#
 # Laravel 12 services install with Composer 2.8: Composer 2.9+ blocks every
 # Laravel 12 release because of malformed advisory ranges on Packagist.
 # Switch them back to the default composer once Packagist fixes the data.
@@ -15,39 +20,79 @@
 x-php82: &php82
   build: { context: ., dockerfile: docker/php/Dockerfile, args: { PHP_VERSION: "8.2" } }
   image: shieldon-test:php8.2
+  depends_on: &databases
+    mysql: { condition: service_healthy }
+    postgres: { condition: service_healthy }
 
 x-php83: &php83
   build: { context: ., dockerfile: docker/php/Dockerfile, args: { PHP_VERSION: "8.3" } }
   image: shieldon-test:php8.3
+  depends_on: *databases
 
 x-php84: &php84
   build: { context: ., dockerfile: docker/php/Dockerfile, args: { PHP_VERSION: "8.4" } }
   image: shieldon-test:php8.4
+  depends_on: *databases
+
+x-database-env: &database-env
+  SHIELDON_TEST_MYSQL_DSN: "mysql:host=mysql;dbname=shieldon;charset=utf8mb4"
+  SHIELDON_TEST_MYSQL_USER: shieldon
+  SHIELDON_TEST_MYSQL_PASSWORD: shieldon
+  SHIELDON_TEST_PGSQL_DSN: "pgsql:host=postgres;dbname=shieldon"
+  SHIELDON_TEST_PGSQL_USER: shieldon
+  SHIELDON_TEST_PGSQL_PASSWORD: shieldon
 
 services:
+  mysql:
+    image: mysql:8.0
+    environment:
+      MYSQL_DATABASE: shieldon
+      MYSQL_USER: shieldon
+      MYSQL_PASSWORD: shieldon
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+    tmpfs: [/var/lib/mysql]
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-ushieldon", "-pshieldon"]
+      interval: 2s
+      timeout: 5s
+      retries: 90
+
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: shieldon
+      POSTGRES_USER: shieldon
+      POSTGRES_PASSWORD: shieldon
+    tmpfs: [/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "shieldon", "-d", "shieldon"]
+      interval: 2s
+      timeout: 5s
+      retries: 90
+
   php82-l12:
     <<: *php82
-    environment: { LARAVEL_VERSION: "12", COMPOSER_BIN: composer-2.8 }
+    environment: { <<: *database-env, LARAVEL_VERSION: "12", COMPOSER_BIN: composer-2.8 }
     volumes: [".:/src:ro", "composer-cache:/composer/cache", "vendor-php82-l12:/work/vendor"]
 
   php83-l12:
     <<: *php83
-    environment: { LARAVEL_VERSION: "12", COMPOSER_BIN: composer-2.8 }
+    environment: { <<: *database-env, LARAVEL_VERSION: "12", COMPOSER_BIN: composer-2.8 }
     volumes: [".:/src:ro", "composer-cache:/composer/cache", "vendor-php83-l12:/work/vendor"]
 
   php83-l13:
     <<: *php83
-    environment: { LARAVEL_VERSION: "13" }
+    environment: { <<: *database-env, LARAVEL_VERSION: "13" }
     volumes: [".:/src:ro", "composer-cache:/composer/cache", "vendor-php83-l13:/work/vendor"]
 
   php84-l12:
     <<: *php84
-    environment: { LARAVEL_VERSION: "12", COMPOSER_BIN: composer-2.8 }
+    environment: { <<: *database-env, LARAVEL_VERSION: "12", COMPOSER_BIN: composer-2.8 }
     volumes: [".:/src:ro", "composer-cache:/composer/cache", "vendor-php84-l12:/work/vendor"]
 
   php84-l13:
     <<: *php84
-    environment: { LARAVEL_VERSION: "13" }
+    environment: { <<: *database-env, LARAVEL_VERSION: "13" }
     volumes: [".:/src:ro", "composer-cache:/composer/cache", "vendor-php84-l13:/work/vendor"]
 
 volumes:
