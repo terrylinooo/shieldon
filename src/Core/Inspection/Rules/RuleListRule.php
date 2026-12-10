@@ -1,0 +1,74 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Shieldon\Core\Inspection\Rules;
+
+use Shieldon\Core\Contracts\Clock;
+use Shieldon\Core\Contracts\RuleRepository;
+use Shieldon\Core\Inspection\Reason;
+use Shieldon\Core\Inspection\Stage;
+use Shieldon\Core\Inspection\Verdict;
+use Shieldon\Core\Inspection\Visitor;
+use Shieldon\Core\Rules\Escalation;
+use Shieldon\Core\Rules\Rule;
+use Shieldon\Core\Rules\RuleType;
+
+/**
+ * Applies the rules stored in a RuleRepository (2.x rule table): manual
+ * allows and bans, and the temporary bans of challenged visitors.
+ *
+ * An allowed IP skips every later stage. A banned IP is denied. A
+ * temporarily banned IP is challenged; with an Escalation, each request it
+ * sends while banned counts as an attempt, and enough attempts in quick
+ * succession turn the ban permanent (2.x behaviour).
+ *
+ * Cost: one primary key lookup per request, plus one write per request
+ * from a temporarily banned visitor when escalation is on. Context:
+ * `retry_after` (seconds) for bans that expire.
+ */
+final readonly class RuleListRule implements Stage
+{
+    public function __construct(
+        private RuleRepository $rules,
+        private Clock $clock,
+        private ?Escalation $escalation = new Escalation,
+    ) {}
+
+    public function inspect(Visitor $visitor): ?Verdict
+    {
+        $rule = $this->rules->find($visitor->ip);
+
+        return match ($rule?->type) {
+            null => null,
+            RuleType::Allow => Verdict::allow(Reason::IpAllowed, 'rule list'),
+            RuleType::Deny => Verdict::deny($rule->reason, 'rule list', $this->retryAfter($rule)),
+            RuleType::TemporaryDeny => $this->temporaryDeny($rule),
+        };
+    }
+
+    private function temporaryDeny(Rule $rule): Verdict
+    {
+        if ($this->escalation !== null) {
+            $attempts = $this->rules->recordAttempt($rule->ip, $this->escalation->within, $this->escalation->resetAfter);
+
+            if ($attempts >= $this->escalation->attempts) {
+                $this->rules->save($rule->escalated($this->clock->now()));
+
+                return Verdict::deny($rule->reason, sprintf('rule list, escalated after %d attempts', $attempts));
+            }
+        }
+
+        return Verdict::challenge($rule->reason, 'rule list', $this->retryAfter($rule));
+    }
+
+    /**
+     * @return array<string, int>
+     */
+    private function retryAfter(Rule $rule): array
+    {
+        $seconds = $rule->secondsLeft($this->clock->now());
+
+        return $seconds === null ? [] : ['retry_after' => $seconds];
+    }
+}

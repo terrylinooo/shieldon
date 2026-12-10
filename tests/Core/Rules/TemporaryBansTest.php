@@ -1,0 +1,93 @@
+<?php
+
+declare(strict_types=1);
+
+use Shieldon\Core\Clock\FrozenClock;
+use Shieldon\Core\Firewall;
+use Shieldon\Core\Inspection\Action;
+use Shieldon\Core\Inspection\Filters\FrequencyFilter;
+use Shieldon\Core\Inspection\InspectionPipeline;
+use Shieldon\Core\Inspection\Reason;
+use Shieldon\Core\Inspection\Rules\RuleListRule;
+use Shieldon\Core\Inspection\Verdict;
+use Shieldon\Core\Inspection\Visitor;
+use Shieldon\Core\Rules\Escalation;
+use Shieldon\Core\Rules\Rule;
+use Shieldon\Core\Rules\RuleType;
+use Shieldon\Core\Rules\TemporaryBans;
+use Shieldon\Core\Storage\InMemoryCounterStore;
+use Shieldon\Core\Storage\InMemoryRuleRepository;
+
+beforeEach(function () {
+    $this->clock = new FrozenClock(1_700_000_000);
+    $this->rules = new InMemoryRuleRepository($this->clock);
+    $this->bans = new TemporaryBans($this->rules, $this->clock, 600);
+    $this->visitor = new Visitor('192.0.2.1');
+});
+
+it('bans a challenged visitor for the reason they were challenged', function () {
+    $this->bans->record($this->visitor, Verdict::challenge(Reason::HourlyLimit));
+
+    expect($this->rules->find('192.0.2.1'))->toEqual(
+        Rule::temporaryDeny('192.0.2.1', Reason::HourlyLimit, $this->clock->now(), $this->clock->now()->modify('+600 seconds')),
+    );
+});
+
+it('ignores verdicts that are not challenges', function (Verdict $verdict) {
+    $this->bans->record($this->visitor, $verdict);
+
+    expect($this->rules->count())->toBe(0);
+})->with([
+    'allow' => fn () => Verdict::allow(),
+    'deny' => fn () => Verdict::deny(Reason::IpDenied),
+    'queue' => fn () => Verdict::queue(),
+]);
+
+it('keeps a rule the visitor already has', function () {
+    $now = $this->clock->now();
+    $this->rules->save($existing = new Rule('192.0.2.1', RuleType::TemporaryDeny, Reason::MinutelyLimit, $now, $now->modify('+60 seconds'), 4));
+    $this->clock->advance(10);
+
+    $this->bans->record($this->visitor, Verdict::challenge(Reason::HourlyLimit));
+
+    expect($this->rules->find('192.0.2.1'))->toEqual($existing);
+});
+
+it('replaces an expired rule', function () {
+    $now = $this->clock->now();
+    $this->rules->save(Rule::temporaryDeny('192.0.2.1', Reason::MinutelyLimit, $now, $now->modify('+60 seconds')));
+    $this->clock->advance(60);
+
+    $this->bans->record($this->visitor, Verdict::challenge(Reason::HourlyLimit));
+
+    expect($this->rules->find('192.0.2.1')?->reason)->toBe(Reason::HourlyLimit);
+});
+
+it('rejects a ban shorter than a second', function () {
+    new TemporaryBans($this->rules, $this->clock, 0);
+})->throws(InvalidArgumentException::class);
+
+it('keeps a visitor who tripped a filter challenged, then bans them for good when they hammer on', function () {
+    $firewall = new Firewall(new InspectionPipeline([
+        new RuleListRule($this->rules, $this->clock, new Escalation(attempts: 10, within: 5, resetAfter: 1800)),
+        new FrequencyFilter(new InMemoryCounterStore($this->clock), $this->clock, perSecond: 2),
+    ]), temporaryBans: $this->bans);
+
+    expect($firewall->inspect($this->visitor)->action)->toBe(Action::Allow)
+        ->and($firewall->inspect($this->visitor)->action)->toBe(Action::Allow)
+        ->and($firewall->inspect($this->visitor)->action)->toBe(Action::Challenge)
+        ->and($this->rules->find('192.0.2.1')?->type)->toBe(RuleType::TemporaryDeny);
+
+    // The second window has closed, but the ban keeps the challenge.
+    $this->clock->advance(1);
+    expect($firewall->inspect($this->visitor)->reason)->toBe(Reason::SecondlyLimit);
+
+    for ($i = 2; $i < 10; $i++) {
+        expect($firewall->inspect($this->visitor)->action)->toBe(Action::Challenge);
+    }
+
+    expect($firewall->inspect($this->visitor))
+        ->action->toBe(Action::Deny)
+        ->reason->toBe(Reason::SecondlyLimit)
+        ->and($this->rules->find('192.0.2.1')?->type)->toBe(RuleType::Deny);
+});

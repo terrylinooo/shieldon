@@ -9,15 +9,20 @@ use Shieldon\Core\Events\VisitorBlocked;
 use Shieldon\Core\Inspection\InspectionPipeline;
 use Shieldon\Core\Inspection\Verdict;
 use Shieldon\Core\Inspection\Visitor;
+use Shieldon\Core\Rules\TemporaryBans;
 
 /**
  * The entry point every platform calls once per request.
+ *
+ * With TemporaryBans, a challenged visitor is also banned for a while, so
+ * the stored rule (RuleListRule) keeps challenging them on later requests.
  */
 final readonly class Firewall
 {
     public function __construct(
         private InspectionPipeline $pipeline,
         private ?EventDispatcherInterface $events = null,
+        private ?TemporaryBans $temporaryBans = null,
     ) {}
 
     public function inspect(Visitor $visitor): Verdict
@@ -25,6 +30,7 @@ final readonly class Firewall
         $verdict = $this->pipeline->inspect($visitor);
 
         if (! $verdict->isAllowed()) {
+            $this->temporaryBans?->record($visitor, $verdict);
             $this->events?->dispatch(new VisitorBlocked($visitor, $verdict));
         }
 

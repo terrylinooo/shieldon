@@ -1,0 +1,61 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Shieldon\Core\Rules;
+
+use InvalidArgumentException;
+use Shieldon\Core\Contracts\Clock;
+use Shieldon\Core\Contracts\RuleRepository;
+use Shieldon\Core\Inspection\Action;
+use Shieldon\Core\Inspection\Verdict;
+use Shieldon\Core\Inspection\Visitor;
+
+/**
+ * Bans challenged visitors for a while, as 2.x did when a filter tripped.
+ *
+ * Without it a challenge lasts only as long as the filter window that
+ * tripped (a second, a minute). With it the visitor stays challenged until
+ * the ban expires or they pass the challenge, and RuleListRule can escalate
+ * the ban when they keep hammering.
+ *
+ * A visitor that already has an active rule keeps it: a temporarily banned
+ * visitor is challenged by RuleListRule itself, and its ban must not be
+ * extended or its attempt count reset by being saved again.
+ */
+final readonly class TemporaryBans
+{
+    /**
+     * @throws InvalidArgumentException when $seconds is below one.
+     */
+    public function __construct(
+        private RuleRepository $rules,
+        private Clock $clock,
+        private int $seconds = 3600,
+    ) {
+        if ($seconds < 1) {
+            throw new InvalidArgumentException(sprintf('A temporary ban must last at least one second, %d given.', $seconds));
+        }
+    }
+
+    /**
+     * Ban the visitor when the verdict challenges them. Costs one lookup,
+     * and one write for a visitor not banned yet, on challenged requests only.
+     */
+    public function record(Visitor $visitor, Verdict $verdict): void
+    {
+        if ($verdict->action !== Action::Challenge || $verdict->reason === null) {
+            return;
+        }
+
+        if ($this->rules->find($visitor->ip) !== null) {
+            return;
+        }
+
+        $now = $this->clock->now();
+
+        $this->rules->save(Rule::temporaryDeny(
+            $visitor->ip, $verdict->reason, $now, $now->modify(sprintf('+%d seconds', $this->seconds)),
+        ));
+    }
+}
