@@ -34,10 +34,25 @@ it('bans a challenged visitor for the reason they were challenged', function () 
     );
 });
 
-it('ignores verdicts that are not challenges', function (Verdict $verdict) {
-    $this->bans->record($this->visitor, $verdict);
+it('tells the visitor the ban lasts longer than the window that tripped', function () {
+    $verdict = $this->bans->record($this->visitor, Verdict::challenge(Reason::MinutelyLimit, 'per minute', ['limit' => 60, 'retry_after' => 40]));
 
-    expect($this->rules->count())->toBe(0);
+    expect($verdict)
+        ->action->toBe(Action::Challenge)
+        ->reason->toBe(Reason::MinutelyLimit)
+        ->detail->toBe('per minute')
+        ->context->toBe(['retry_after' => 600, 'limit' => 60]);
+});
+
+it('keeps a window that outlasts the ban', function () {
+    $verdict = $this->bans->record($this->visitor, Verdict::challenge(Reason::DailyLimit, null, ['retry_after' => 80_000]));
+
+    expect($verdict->context['retry_after'])->toBe(80_000);
+});
+
+it('ignores verdicts that are not challenges', function (Verdict $verdict) {
+    expect($this->bans->record($this->visitor, $verdict))->toBe($verdict)
+        ->and($this->rules->count())->toBe(0);
 })->with([
     'allow' => fn () => Verdict::allow(),
     'deny' => fn () => Verdict::deny(Reason::IpDenied),
@@ -49,9 +64,10 @@ it('keeps a rule the visitor already has', function () {
     $this->rules->save($existing = new Rule('192.0.2.1', RuleType::TemporaryDeny, Reason::MinutelyLimit, $now, $now->modify('+60 seconds'), 4));
     $this->clock->advance(10);
 
-    $this->bans->record($this->visitor, Verdict::challenge(Reason::HourlyLimit));
+    $verdict = Verdict::challenge(Reason::HourlyLimit, null, ['retry_after' => 30]);
 
-    expect($this->rules->find('192.0.2.1'))->toEqual($existing);
+    expect($this->bans->record($this->visitor, $verdict))->toBe($verdict)
+        ->and($this->rules->find('192.0.2.1'))->toEqual($existing);
 });
 
 it('does not look the visitor up again when a stored rule challenged them', function () {
@@ -84,12 +100,16 @@ it('keeps a visitor who tripped a filter challenged, then bans them for good whe
 
     expect($firewall->inspect($this->visitor)->action)->toBe(Action::Allow)
         ->and($firewall->inspect($this->visitor)->action)->toBe(Action::Allow)
-        ->and($firewall->inspect($this->visitor)->action)->toBe(Action::Challenge)
+        ->and($firewall->inspect($this->visitor))
+        ->action->toBe(Action::Challenge)
+        ->context->retry_after->toBe(600)
         ->and($this->rules->find('192.0.2.1')?->type)->toBe(RuleType::TemporaryDeny);
 
     // The second window has closed, but the ban keeps the challenge.
     $this->clock->advance(1);
-    expect($firewall->inspect($this->visitor)->reason)->toBe(Reason::SecondlyLimit);
+    expect($firewall->inspect($this->visitor))
+        ->reason->toBe(Reason::SecondlyLimit)
+        ->context->retry_after->toBe(599);
 
     for ($i = 2; $i < 10; $i++) {
         expect($firewall->inspect($this->visitor)->action)->toBe(Action::Challenge);

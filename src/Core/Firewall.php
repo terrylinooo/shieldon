@@ -15,7 +15,8 @@ use Shieldon\Core\Rules\TemporaryBans;
  * The entry point every platform calls once per request.
  *
  * With TemporaryBans, a challenged visitor is also banned for a while, so
- * the stored rule (RuleListRule) keeps challenging them on later requests.
+ * the stored rule (RuleListRule) keeps challenging them on later requests,
+ * and the verdict returned says how long that ban lasts (`retry_after`).
  */
 final readonly class Firewall
 {
@@ -30,7 +31,7 @@ final readonly class Firewall
         $verdict = $this->pipeline->inspect($visitor);
 
         if (! $verdict->isAllowed()) {
-            $this->temporaryBans?->record($visitor, $verdict);
+            $verdict = $this->temporaryBans?->record($visitor, $verdict) ?? $verdict;
             $this->events?->dispatch(new VisitorBlocked($visitor, $verdict));
         }
 

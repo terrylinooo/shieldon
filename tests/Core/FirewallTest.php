@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Psr\EventDispatcher\EventDispatcherInterface;
+use Shieldon\Core\Clock\FrozenClock;
 use Shieldon\Core\Events\VisitorBlocked;
 use Shieldon\Core\Firewall;
 use Shieldon\Core\Inspection\Action;
@@ -13,6 +14,8 @@ use Shieldon\Core\Inspection\Rules\RuleListRule;
 use Shieldon\Core\Inspection\Stage;
 use Shieldon\Core\Inspection\Verdict;
 use Shieldon\Core\Inspection\Visitor;
+use Shieldon\Core\Rules\TemporaryBans;
+use Shieldon\Core\Storage\InMemoryRuleRepository;
 
 function stage(?Verdict $verdict, ?array &$log = null, string $name = ''): Stage
 {
@@ -123,4 +126,19 @@ it('shows visitors only the whitelisted context keys', function () {
 
     expect($verdict->visibleContext())->toBe(['retry_after' => 42])
         ->and(Verdict::queue(context: ['position' => 3, 'limit' => 10])->visibleContext())->toBe(['position' => 3]);
+});
+
+it('returns and dispatches the verdict with the temporary ban\'s length', function () {
+    $clock = new FrozenClock(1_700_000_000);
+    $events = recordingDispatcher();
+    $firewall = new Firewall(
+        new InspectionPipeline([stage(Verdict::challenge(Reason::MinutelyLimit, null, ['retry_after' => 40]))]),
+        $events,
+        new TemporaryBans(new InMemoryRuleRepository($clock), $clock, 3600),
+    );
+
+    $verdict = $firewall->inspect(new Visitor('203.0.113.7'));
+
+    expect($verdict->visibleContext())->toBe(['retry_after' => 3600])
+        ->and($events->events[0]->verdict)->toBe($verdict);
 });

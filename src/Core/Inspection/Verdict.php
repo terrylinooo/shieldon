@@ -62,6 +62,16 @@ final readonly class Verdict
     }
 
     /**
+     * This verdict with $context merged over its own.
+     *
+     * @param  array<string, int|string>  $context
+     */
+    public function withContext(array $context): self
+    {
+        return new self($this->action, $this->reason, $this->detail, $context + $this->context);
+    }
+
+    /**
      * The part of the context a responder may show to the visitor.
      *
      * @return array<string, int|string>
