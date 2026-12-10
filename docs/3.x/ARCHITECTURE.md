@@ -58,7 +58,7 @@ The core never reads superglobals, never sends headers, never exits.
 | Behaviour filters (frequency, JS cookie, referer, session) | Strategy implementing `Stage` | State through `CounterStore`, never through globals. |
 | CAPTCHA | Driver manager | Core: `CaptchaInterface` + drivers (reCAPTCHA, Turnstile, image). Laravel: `CaptchaManager extends Illuminate\Support\Manager` so apps can `extend()`. |
 | Results | Value objects + enums | `Visitor`, `Verdict`, `Rule` etc. are `readonly`. `Action`, `Reason` are backed enums. |
-| Persistence | Repository interfaces in `Shieldon\Core\Contracts` | Core ships PDO and PSR-16 implementations; Laravel ships Eloquent and Cache implementations. Repositories return Core DTOs, never Eloquent models. |
+| Persistence | Repository interfaces in `Shieldon\Core\Contracts` | Core ships PDO implementations of every contract and a PSR-16 `CounterStore`; rules, logs and settings have no PSR-16 store because a cache may evict them. Laravel ships Eloquent repositories and a cache `CounterStore`. Repositories return Core DTOs, never Eloquent models. |
 | State-changing use cases | Action classes in `Shieldon\Core\Actions` | One class per use case (`BanIp`, `UnbanIp`, `UpdateSettings`, ...), invokable. Laravel controllers, Artisan commands and a WordPress admin all call the same Action. Actions depend only on Core contracts and PSR interfaces. |
 | Reads for the panel | Query objects or repository read methods | No Action needed for reads. |
 | Side effects | Domain events (PSR-14) | Actions and the Firewall dispatch events; logging, notifications and cache busting are listeners (queued in Laravel). |
@@ -78,12 +78,14 @@ reading superglobals in Core (except in an explicit `fromGlobals()` factory),
 src/Core/
   Firewall.php
   Inspection/   Visitor, Verdict, Action, Reason, Stage, InspectionPipeline
-  Inspection/Rules/     IpRule, UserAgentRule, HeaderRule, RdnsRule, TrustedBotRule
+  Inspection/Rules/     IpRule, RuleListRule, UserAgentRule, HeaderRule, RdnsRule, TrustedBotRule
   Inspection/Filters/   FrequencyFilter, CookieFilter, RefererFilter, SessionLimitFilter
   Http/         Visitor factories: fromGlobals() with trusted proxies, from PSR-7
   Captcha/      CaptchaInterface, drivers
   Contracts/    RuleRepository, CounterStore, LogRepository, SettingsRepository, Clock
-  Storage/      PDO and PSR-16 implementations, in-memory fakes for tests
+  Rules/        Rule, RuleType (stored decisions), Escalation, TemporaryBans
+  Logs/         LogEntry, LogQuery
+  Storage/      in-memory fakes; Pdo/ (MySQL, PostgreSQL, SQLite), SimpleCache/ (PSR-16)
   Actions/      BanIp, UnbanIp, UpdateSettings, ...
   Events/       VisitorBlocked, IpBanned, CaptchaPassed, ...
 src/Laravel/
