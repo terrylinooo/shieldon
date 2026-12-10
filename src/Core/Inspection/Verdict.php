@@ -10,10 +10,18 @@ namespace Shieldon\Core\Inspection;
  * `detail` is a short, human-readable note for logs (the matched pattern,
  * the bot name). `context` carries machine-readable facts a responder may
  * use, such as `retry_after` (seconds) or a queue `position`. Neither is
- * meant to be shown to visitors as is.
+ * meant to be shown to visitors as is: responders show only
+ * visibleContext().
  */
 final readonly class Verdict
 {
+    /**
+     * The context keys a visitor may see: `retry_after` (seconds until the
+     * block ends) and `position` (place in the queue). Every other key, such
+     * as RuleListRule::STORED_RULE or a filter's `limit`, stays internal.
+     */
+    public const VISIBLE_CONTEXT = ['retry_after', 'position'];
+
     /**
      * @param  array<string, int|string>  $context
      */
@@ -51,6 +59,16 @@ final readonly class Verdict
     public static function queue(Reason $reason = Reason::OnlineLimitReached, array $context = []): self
     {
         return new self(Action::Queue, $reason, null, $context);
+    }
+
+    /**
+     * The part of the context a responder may show to the visitor.
+     *
+     * @return array<string, int|string>
+     */
+    public function visibleContext(): array
+    {
+        return array_intersect_key($this->context, array_flip(self::VISIBLE_CONTEXT));
     }
 
     public function isAllowed(): bool

@@ -9,6 +9,7 @@ use Shieldon\Core\Inspection\Action;
 use Shieldon\Core\Inspection\InspectionPipeline;
 use Shieldon\Core\Inspection\Reason;
 use Shieldon\Core\Inspection\Resettable;
+use Shieldon\Core\Inspection\Rules\RuleListRule;
 use Shieldon\Core\Inspection\Stage;
 use Shieldon\Core\Inspection\Verdict;
 use Shieldon\Core\Inspection\Visitor;
@@ -110,4 +111,16 @@ it('resets only the stages that keep counts', function () {
     (new InspectionPipeline([stage(null), $resettable]))->reset(new Visitor('203.0.113.7'));
 
     expect($resettable->reset)->toBe(['203.0.113.7']);
+});
+
+it('shows visitors only the whitelisted context keys', function () {
+    $verdict = Verdict::challenge(Reason::MinutelyLimit, 'internal note', [
+        'limit' => 60,
+        'period' => 60,
+        'retry_after' => 42,
+        RuleListRule::STORED_RULE => 'temporary_deny',
+    ]);
+
+    expect($verdict->visibleContext())->toBe(['retry_after' => 42])
+        ->and(Verdict::queue(context: ['position' => 3, 'limit' => 10])->visibleContext())->toBe(['position' => 3]);
 });
