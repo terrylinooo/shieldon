@@ -10,7 +10,6 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Validation\Rule as Valid;
 use Illuminate\Validation\ValidationException;
-use InvalidArgumentException;
 use Shieldon\Core\Actions\AllowIp;
 use Shieldon\Core\Actions\BanIp;
 use Shieldon\Core\Actions\ResetCounters;
@@ -48,7 +47,7 @@ final readonly class RuleController
     public function index(Request $request): JsonResponse
     {
         $input = $this->validation->make($request->query(), [
-            'ip' => ['nullable', 'string', 'ip'],
+            'ip' => ['nullable', 'string'],
             'type' => ['nullable', Valid::enum(RuleType::class)],
             'page' => ['nullable', 'integer', 'min:1', 'max:1000000'],
             'per_page' => ['nullable', 'integer', 'min:1', 'max:'.self::MAX_PER_PAGE],
@@ -151,13 +150,11 @@ final readonly class RuleController
      */
     private function save(string $ip, array $input, AllowIp $allow, BanIp $ban): Rule
     {
-        try {
-            return $input['type'] === RuleType::Allow->value
-                ? $allow($ip, $input['seconds'])
-                : $ban($ip, $input['seconds']);
-        } catch (InvalidArgumentException $e) {
-            throw $this->invalid('seconds', $e->getMessage());
-        }
+        // The address is canonical and validate() holds the seconds to the
+        // range both actions take, so neither throws.
+        return $input['type'] === RuleType::Allow->value
+            ? $allow($ip, $input['seconds'])
+            : $ban($ip, $input['seconds']);
     }
 
     /**
@@ -166,7 +163,9 @@ final readonly class RuleController
     private function validate(Request $request, bool $withIp): array
     {
         $input = $this->validation->make($request->all(), [
-            'ip' => $withIp ? ['required', 'string', 'ip'] : ['prohibited'],
+            // The address itself is checked by IpAddress, not the "ip"
+            // rule, so the panel accepts exactly what Core calls an address.
+            'ip' => $withIp ? ['required', 'string'] : ['prohibited'],
             'type' => ['required', Valid::in([RuleType::Allow->value, RuleType::Deny->value])],
             'seconds' => ['nullable', 'integer', 'min:1', 'max:'.BanIp::MAX_SECONDS],
         ])->validate();

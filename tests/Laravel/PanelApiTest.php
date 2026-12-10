@@ -169,7 +169,7 @@ describe('rules', function () {
         $this->actingAs($this->admin)->getJson('/shieldon/api/rules?ip=2001:db8::1&type=allow')
             ->assertOk()->assertJsonPath('meta.total', 0);
         $this->actingAs($this->admin)->getJson('/shieldon/api/rules?ip=nonsense')
-            ->assertUnprocessable()->assertJsonValidationErrors('ip');
+            ->assertUnprocessable()->assertJsonValidationErrors(['ip' => '"nonsense" is not a valid IP address.']);
 
         $this->actingAs($this->admin)->getJson('/shieldon/api/rules/2001:DB8::1')
             ->assertOk()->assertJsonPath('data.type', 'deny');
@@ -221,6 +221,7 @@ describe('rules', function () {
     })->with([
         [['type' => 'deny'], 'ip'],
         [['ip' => 'example.com', 'type' => 'deny'], 'ip'],
+        [['ip' => '192.0.2.0/24', 'type' => 'deny'], 'ip'],
         [['ip' => '192.0.2.1'], 'type'],
         [['ip' => '192.0.2.1', 'type' => 'temporary_deny'], 'type'],
         [['ip' => '192.0.2.1', 'type' => 'deny', 'seconds' => 0], 'seconds'],
@@ -286,6 +287,64 @@ describe('rules', function () {
 
         expect($this->rules->count())->toBe(0);
     });
+
+    it('answers 404 when the rule is lifted between finding and deleting it', function () {
+        $this->rules->save(Rule::deny('192.0.2.1', Reason::ManualBan, $this->now));
+
+        // A repository that finds the rule, but whose delete finds none,
+        // as when another request lifts it in between.
+        $this->app->instance(RuleRepository::class, new class($this->rules) implements RuleRepository
+        {
+            public function __construct(private RuleRepository $inner) {}
+
+            public function find(string $ip): ?Rule
+            {
+                return $this->inner->find($ip);
+            }
+
+            public function save(Rule $rule): void
+            {
+                $this->inner->save($rule);
+            }
+
+            public function delete(string $ip, RuleType ...$types): bool
+            {
+                return false;
+            }
+
+            public function recordAttempt(string $ip, int $within, int $resetAfter): int
+            {
+                return $this->inner->recordAttempt($ip, $within, $resetAfter);
+            }
+
+            public function escalate(string $ip): bool
+            {
+                return $this->inner->escalate($ip);
+            }
+
+            public function lift(string $ip): bool
+            {
+                return $this->inner->lift($ip);
+            }
+
+            public function list(?RuleType $type = null, int $limit = 50, int $offset = 0): array
+            {
+                return $this->inner->list($type, $limit, $offset);
+            }
+
+            public function count(?RuleType $type = null): int
+            {
+                return $this->inner->count($type);
+            }
+
+            public function prune(DateTimeImmutable $cutoff): int
+            {
+                return $this->inner->prune($cutoff);
+            }
+        });
+
+        $this->actingAs($this->admin)->deleteJson('/shieldon/api/rules/192.0.2.1')->assertNotFound();
+    });
 });
 
 describe('logs', function () {
@@ -335,6 +394,11 @@ describe('logs', function () {
         'by everything' => ['ip=192.0.2.1&action=challenge&since=2023-11-01', ['192.0.2.1']],
     ]);
 
+    it('names the address it refuses', function () {
+        $this->actingAs($this->admin)->getJson('/shieldon/api/logs?ip=192.0.2.0/24')
+            ->assertUnprocessable()->assertJsonValidationErrors(['ip' => '"192.0.2.0/24" is not a valid IP address.']);
+    });
+
     it('refuses filters it does not know', function (string $query, string $field) {
         $this->actingAs($this->admin)->getJson('/shieldon/api/logs?'.$query)
             ->assertUnprocessable()->assertJsonValidationErrors($field);
@@ -346,6 +410,9 @@ describe('logs', function () {
         ['since=tomorrow', 'since'],
         ['until=%2B1%20day', 'until'],
         ['until=2023-11-14%2022:13', 'until'],
+        ['since=2023-02-30', 'since'],
+        ['until=2023-11-14T25:00Z', 'until'],
+        ['ip=192.0.2.01', 'ip'],
         ['per_page=0', 'per_page'],
     ]);
 });

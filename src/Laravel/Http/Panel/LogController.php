@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Shieldon\Laravel\Http\Panel;
 
 use DateTimeImmutable;
-use Exception;
 use Illuminate\Contracts\Validation\Factory as Validation;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -42,7 +41,7 @@ final readonly class LogController
     public function __invoke(Request $request): JsonResponse
     {
         $input = $this->validation->make($request->query(), [
-            'ip' => ['nullable', 'string', 'ip'],
+            'ip' => ['nullable', 'string'],
             'action' => ['nullable', Valid::enum(Action::class)],
             'reason' => ['nullable', Valid::enum(Reason::class)],
             'since' => ['nullable', 'string', 'regex:'.self::ISO_8601, 'date'],
@@ -55,16 +54,20 @@ final readonly class LogController
         $perPage = (int) ($input['per_page'] ?? 25);
         $ip = isset($input['ip']) ? (string) $input['ip'] : null;
 
+        // The address is checked here rather than by the "ip" rule, so the
+        // panel accepts exactly what Core calls an address.
         if ($ip !== null && IpAddress::canonical($ip) === null) {
             throw ValidationException::withMessages(['ip' => sprintf('"%s" is not a valid IP address.', $ip)]);
         }
 
+        // The "date" rule above is strtotime()'s test, the parser
+        // DateTimeImmutable uses, so these never fail to parse.
         $query = new LogQuery(
             ip: $ip,
             action: isset($input['action']) ? Action::from((string) $input['action']) : null,
             reason: isset($input['reason']) ? Reason::from((string) $input['reason']) : null,
-            since: self::time('since', $input['since'] ?? null),
-            until: self::time('until', $input['until'] ?? null),
+            since: self::time($input['since'] ?? null),
+            until: self::time($input['until'] ?? null),
             limit: $perPage,
             offset: ($page - 1) * $perPage,
         );
@@ -75,16 +78,8 @@ final readonly class LogController
         ]);
     }
 
-    private static function time(string $field, mixed $value): ?DateTimeImmutable
+    private static function time(mixed $value): ?DateTimeImmutable
     {
-        if (! is_string($value) || $value === '') {
-            return null;
-        }
-
-        try {
-            return new DateTimeImmutable($value);
-        } catch (Exception) {
-            throw ValidationException::withMessages([$field => sprintf('The %s field must be a valid date.', $field)]);
-        }
+        return is_string($value) && $value !== '' ? new DateTimeImmutable($value) : null;
     }
 }
