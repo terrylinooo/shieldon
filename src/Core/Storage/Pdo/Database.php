@@ -17,7 +17,10 @@ use Throwable;
  * SQL. The connection must throw on errors (PDO::ERRMODE_EXCEPTION, the
  * default since PHP 8).
  *
- * Supported: MySQL 5.7+ and MariaDB 10.3+, PostgreSQL 10+, SQLite 3.24+.
+ * Tested on MySQL 8.0, PostgreSQL 17 and the SQLite bundled with PHP. The
+ * SQL is meant to run on MySQL 5.7+, MariaDB 10.3+, PostgreSQL 10+ and
+ * SQLite 3.24+ (the first versions with the upserts it uses), but those
+ * older servers and MariaDB are not part of the test suite.
  */
 final readonly class Database
 {

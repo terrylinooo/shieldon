@@ -251,7 +251,9 @@ return [
     | fails the same way: the firewall does not let requests through
     | unchecked. "connection" is a connection from config/database.php, null
     | for the default one. Table names may only use letters, digits and
-    | underscores.
+    | underscores. The migration creates the tables under the names set
+    | here when it runs: after changing a name, rename the table or roll
+    | the migration back and run it again.
     |
     */
 

@@ -107,11 +107,11 @@ final readonly class EloquentRuleRepository implements RuleRepository
         return $this->filtered($type)->count();
     }
 
-    public function prune(DateTimeImmutable $now): int
+    public function prune(DateTimeImmutable $cutoff): int
     {
         return $this->records()
             ->whereNotNull('expires_at')
-            ->where('expires_at', '<=', $now->getTimestamp())
+            ->where('expires_at', '<=', $cutoff->getTimestamp())
             ->delete();
     }
 

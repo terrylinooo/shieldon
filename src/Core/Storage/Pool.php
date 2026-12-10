@@ -21,7 +21,7 @@ final class Pool
      * Entries that are not timestamps (a corrupt cache entry) are dropped.
      *
      * @param  array<array-key, mixed>  $members
-     * @return array{array<string, int>, int}
+     * @return array{array<array-key, int>, int}
      */
     public static function touch(array $members, string $member, int $now, int $ttl): array
     {

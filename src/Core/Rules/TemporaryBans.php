@@ -22,6 +22,13 @@ use Shieldon\Core\Inspection\Visitor;
  * A visitor that already has an active rule keeps it: a temporarily banned
  * visitor is challenged by RuleListRule itself, and its ban must not be
  * extended or its attempt count reset by being saved again.
+ *
+ * The lookup and the save are two statements, not one atomic insert. Two
+ * challenged requests from the same visitor at the same moment may both
+ * save a ban, the later one restarting it; and a rule stored for the
+ * visitor in between (an admin's allow, say) can be replaced by the ban.
+ * Both need a challenge and a rule change within the same instant, and
+ * cost at most one ban too many or a rule to store again.
  */
 final readonly class TemporaryBans
 {

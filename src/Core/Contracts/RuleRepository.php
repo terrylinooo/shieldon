@@ -68,8 +68,9 @@ interface RuleRepository
     public function count(?RuleType $type = null): int;
 
     /**
-     * Delete every rule that expired at or before $now. Returns how many
-     * were deleted. Meant for a scheduled clean-up, not the request path.
+     * Delete every rule that expired at or before $cutoff, usually the
+     * current time. Returns how many were deleted. Meant for a scheduled
+     * clean-up, not the request path.
      */
-    public function prune(DateTimeImmutable $now): int;
+    public function prune(DateTimeImmutable $cutoff): int;
 }

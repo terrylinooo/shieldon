@@ -103,11 +103,11 @@ final readonly class PdoRuleRepository implements RuleRepository
         return (int) $this->db->value("SELECT COUNT(*) FROM {$this->table()} WHERE {$where}", $params);
     }
 
-    public function prune(DateTimeImmutable $now): int
+    public function prune(DateTimeImmutable $cutoff): int
     {
         return $this->db->run(
             "DELETE FROM {$this->table()} WHERE expires_at IS NOT NULL AND expires_at <= ?",
-            [$now->getTimestamp()],
+            [$cutoff->getTimestamp()],
         )->rowCount();
     }
 

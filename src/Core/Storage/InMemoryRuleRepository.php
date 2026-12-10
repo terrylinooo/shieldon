@@ -87,10 +87,10 @@ final class InMemoryRuleRepository implements RuleRepository
         return count($this->active($type));
     }
 
-    public function prune(DateTimeImmutable $now): int
+    public function prune(DateTimeImmutable $cutoff): int
     {
         $before = count($this->rules);
-        $this->rules = array_filter($this->rules, static fn (Rule $rule): bool => $rule->isActiveAt($now));
+        $this->rules = array_filter($this->rules, static fn (Rule $rule): bool => $rule->isActiveAt($cutoff));
 
         return $before - count($this->rules);
     }
