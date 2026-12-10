@@ -36,6 +36,18 @@ const TYPE_TONE = { allow: 'good', deny: 'bad', temporary_deny: 'warn' } as cons
 
 type Message = { tone: 'success' | 'error'; text: string } | null;
 
+/** The duration option that keeps the expiry of the rule edited. */
+const KEEP = 'keep';
+
+/**
+ * The seconds from now to an expiry, counted when the form is sent rather
+ * than when the rules were loaded, so a form left open does not push the
+ * expiry back. At least one: the server refuses a duration of zero.
+ */
+function secondsUntil(expiresAt: string | null): number | null {
+  return expiresAt === null ? null : Math.max(1, Math.ceil((Date.parse(expiresAt) - Date.now()) / 1000));
+}
+
 function RuleForm({
   editing,
   onDone,
@@ -52,11 +64,10 @@ function RuleForm({
   const id = useId();
   const [ip, setIp] = useState(editing?.ip ?? '');
   const [type, setType] = useState<RuleInput['type']>(editing?.type === 'allow' ? 'allow' : 'deny');
-  // A rule that expires keeps about the time it has left unless another
-  // duration is picked, so changing only its type does not make it last
-  // for good.
-  const left = editing !== null && editing.expires_at !== null && (editing.seconds_left ?? 0) > 0 ? editing.seconds_left : null;
-  const [duration, setDuration] = useState(left === null ? '' : String(left));
+  // A rule that expires keeps its expiry unless another duration is
+  // picked, so changing only its type does not make it last for good.
+  const keepUntil = editing !== null && (editing.seconds_left ?? 0) > 0 ? editing.expires_at : null;
+  const [duration, setDuration] = useState(keepUntil === null ? '' : KEEP);
   const [errors, setErrors] = useState<Partial<Record<'ip' | 'type' | 'seconds', string>>>({});
   const [failure, setFailure] = useState<string | null>(null);
   const ipField = useRef<HTMLInputElement>(null);
@@ -107,7 +118,7 @@ function RuleForm({
 
   const submit = (event: SyntheticEvent) => {
     event.preventDefault();
-    save.mutate({ type, seconds: duration === '' ? null : Number(duration) });
+    save.mutate({ type, seconds: duration === KEEP ? secondsUntil(keepUntil) : duration === '' ? null : Number(duration) });
   };
 
   const describedBy = (field: 'ip' | 'type' | 'seconds', hint?: string) =>
@@ -153,7 +164,7 @@ function RuleForm({
             className={inputClass}
             value={type}
             aria-invalid={errors.type !== undefined}
-            aria-describedby={describedBy('type')}
+            aria-describedby={describedBy('type', editing?.type === 'temporary_deny' ? `${id}-type-hint` : undefined)}
             onChange={(event) => {
               setType(event.target.value === 'allow' ? 'allow' : 'deny');
             }}
@@ -161,6 +172,11 @@ function RuleForm({
             <option value="deny">{t('rules.typeDeny')}</option>
             <option value="allow">{t('rules.typeAllow')}</option>
           </select>
+          {editing?.type === 'temporary_deny' && (
+            <p id={`${id}-type-hint`} className="mt-1 text-xs text-slate-600 dark:text-slate-400">
+              {t('rules.temporaryHint')}
+            </p>
+          )}
           {errors.type !== undefined && (
             <p id={`${id}-type-error`} className="mt-1 text-sm text-red-700 dark:text-red-300">
               {errors.type}
@@ -181,7 +197,7 @@ function RuleForm({
               setDuration(event.target.value);
             }}
           >
-            {left !== null && <option value={String(left)}>{t('rules.keep', { time: formatDateTime(editing?.expires_at ?? null, tag) ?? '' })}</option>}
+            {keepUntil !== null && <option value={KEEP}>{t('rules.keep', { time: formatDateTime(keepUntil, tag) ?? '' })}</option>}
             {DURATIONS.map((option) => (
               <option key={option.label} value={option.seconds === null ? '' : String(option.seconds)}>
                 {t(option.label)}

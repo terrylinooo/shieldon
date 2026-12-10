@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { Rule } from '../src/api/types';
 import { fakeFetch, renderPanel } from './helpers';
 
@@ -199,6 +199,9 @@ describe('RulesPage', () => {
 
   it('keeps the expiry of a rule that has one unless another duration is picked', async () => {
     const expiring = rule('192.0.2.1', 'temporary_deny', { expires_at: '2026-12-11T11:00:00+00:00', seconds_left: 1_234 });
+    // The time left is counted when the form is sent, not when the rules
+    // were loaded.
+    const now = vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-11T10:40:00Z'));
     const { fetcher, calls } = fakeFetch({
       'GET /shieldon/api/rules': page([expiring]),
       'PUT /shieldon/api/rules/192.0.2.1': { body: { data: rule('192.0.2.1', 'allow') } },
@@ -209,12 +212,16 @@ describe('RulesPage', () => {
 
     const duration = screen.getByRole('combobox', { name: 'Duration' });
     expect(duration).toHaveDisplayValue(/^As it is, until /);
+    expect(screen.getByRole('combobox', { name: 'Rule' })).toHaveAccessibleDescription(
+      'Saving replaces this temporary ban: passing the CAPTCHA will no longer lift it.',
+    );
 
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Rule' }), 'allow');
     await userEvent.click(screen.getByRole('button', { name: 'Save rule' }));
 
     await screen.findByRole('status');
-    expect(calls.find((call) => call.method === 'PUT')?.body).toEqual({ type: 'allow', seconds: 1234 });
+    expect(calls.find((call) => call.method === 'PUT')?.body).toEqual({ type: 'allow', seconds: 1_200 });
+    now.mockRestore();
   });
 
   it('refuses an address that is not valid in the search', async () => {

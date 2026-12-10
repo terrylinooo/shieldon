@@ -91,6 +91,7 @@ const ja: Messages = {
   'rules.week': '7 日',
   'rules.month': '30 日',
   'rules.keep': '変更しない（{time} まで）',
+  'rules.temporaryHint': '保存するとこの一時ブロックは置き換えられ、CAPTCHA を通過しても解除されなくなります。',
   'rules.create': '追加',
   'rules.update': 'ルールを保存',
   'rules.saved': '{ip} のルールを保存しました。',

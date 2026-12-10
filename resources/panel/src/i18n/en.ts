@@ -89,6 +89,7 @@ const en = {
   'rules.week': '7 days',
   'rules.month': '30 days',
   'rules.keep': 'As it is, until {time}',
+  'rules.temporaryHint': 'Saving replaces this temporary ban: passing the CAPTCHA will no longer lift it.',
   'rules.create': 'Add rule',
   'rules.update': 'Save rule',
   'rules.saved': 'The rule of {ip} is saved.',

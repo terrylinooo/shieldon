@@ -90,6 +90,7 @@ const zhTW: Messages = {
   'rules.week': '7 天',
   'rules.month': '30 天',
   'rules.keep': '維持原樣，到 {time}',
+  'rules.temporaryHint': '儲存後會取代這個暫時封鎖，之後通過 CAPTCHA 也不會解除。',
   'rules.create': '新增',
   'rules.update': '儲存規則',
   'rules.saved': '{ip} 的規則已儲存。',
