@@ -48,6 +48,54 @@ it('caches the stored settings and drops the cache when they change', function (
         ->and(Shieldon::settings()->get('filters.cookie.limit'))->toBe(3);
 });
 
+it('keeps a change when a request that read the store before it caches afterwards', function () {
+    $inner = app(SettingsRepository::class);
+    // The first read stands for a slow request: the change lands between
+    // its read of the store and its write to the cache.
+    $repository = new class($inner) implements SettingsRepository
+    {
+        public ?Closure $between = null;
+
+        public function __construct(private SettingsRepository $inner) {}
+
+        public function all(): array
+        {
+            $all = $this->inner->all();
+            $between = $this->between;
+            $this->between = null;
+
+            if ($between !== null) {
+                $between();
+            }
+
+            return $all;
+        }
+
+        public function get(string $key, mixed $default = null): mixed
+        {
+            return $this->inner->get($key, $default);
+        }
+
+        public function put(array $values): void
+        {
+            $this->inner->put($values);
+        }
+
+        public function forget(string ...$keys): void
+        {
+            $this->inner->forget(...$keys);
+        }
+    };
+    $this->app->instance(SettingsRepository::class, $repository);
+    $repository->between = fn () => Shieldon::updateSettings(['filters.frequency.per_minute' => 1]);
+
+    $slow = app(SettingsLoader::class)->load();
+
+    expect($slow->get('filters.frequency.per_minute'))->toBe(5)
+        ->and(app(SettingsLoader::class)->load()->get('filters.frequency.per_minute'))->toBe(1)
+        ->and(Cache::get(SettingsLoader::CACHE_KEY))->toBe(['filters.frequency.per_minute' => 1]);
+});
+
 it('keeps the settings in the configured cache store', function () {
     config()->set('shieldon.settings.cache_store', 'file');
     Cache::store('file')->forget(SettingsLoader::CACHE_KEY);

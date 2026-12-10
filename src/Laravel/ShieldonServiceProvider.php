@@ -62,7 +62,7 @@ use Shieldon\Laravel\Events\LaravelEventDispatcher;
 use Shieldon\Laravel\Http\Controllers\ChallengeController;
 use Shieldon\Laravel\Http\Middleware\FirewallMiddleware;
 use Shieldon\Laravel\Inspection\StageFactory;
-use Shieldon\Laravel\Listeners\ForgetCachedSettings;
+use Shieldon\Laravel\Listeners\RefreshCachedSettings;
 use Shieldon\Laravel\Listeners\QueueLogEntry;
 use Shieldon\Laravel\Listeners\SendFirewallAlert;
 use Shieldon\Laravel\Settings\SettingsLoader;
@@ -181,7 +181,7 @@ final class ShieldonServiceProvider extends ServiceProvider
     {
         $events->listen(VisitorBlocked::class, QueueLogEntry::class);
         $events->listen([IpBanned::class, BanEscalated::class], SendFirewallAlert::class);
-        $events->listen(SettingsUpdated::class, ForgetCachedSettings::class);
+        $events->listen(SettingsUpdated::class, RefreshCachedSettings::class);
     }
 
     /**

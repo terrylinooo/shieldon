@@ -12,12 +12,19 @@ use Shieldon\Core\Contracts\SettingsRepository;
 use Shieldon\Core\Settings\Settings;
 use Shieldon\Core\Settings\SettingsSchema;
 use Shieldon\Laravel\Support\Options;
+use Throwable;
 
 /**
  * Builds the Settings in force from config/shieldon.php and the stored
  * settings, which it keeps in the cache so a request costs no database
  * read for them. UpdateSettings dispatches SettingsUpdated, whose listener
- * calls forget().
+ * calls refresh().
+ *
+ * A request that misses the cache only adds what it read, never replaces
+ * an entry, and a change writes the new settings over the entry instead of
+ * dropping it. A slow request that read the store before a change can so
+ * not put the old settings back for the whole cache lifetime: whichever of
+ * the two writes the cache first, the change's settings are the ones kept.
  */
 final readonly class SettingsLoader
 {
@@ -48,9 +55,28 @@ final readonly class SettingsLoader
         return Options::root($this->config)->all();
     }
 
-    public function forget(): void
+    /**
+     * Read the stored settings again and put them in the cache, over what
+     * a request may have added meanwhile. Should that fail, the entry is
+     * dropped so the next request reads the store itself.
+     */
+    public function refresh(): void
     {
-        $this->cache()->forget(self::CACHE_KEY);
+        $ttl = $this->ttl();
+
+        if ($ttl < 1) {
+            return;
+        }
+
+        $cache = $this->cache();
+
+        try {
+            $cache->put(self::CACHE_KEY, $this->repository->all(), $ttl);
+        } catch (Throwable $e) {
+            $cache->forget(self::CACHE_KEY);
+
+            throw $e;
+        }
     }
 
     /**
@@ -58,7 +84,7 @@ final readonly class SettingsLoader
      */
     private function stored(): array
     {
-        $ttl = $this->options()->int('cache_ttl', 3600);
+        $ttl = $this->ttl();
 
         if ($ttl < 1) {
             return $this->repository->all();
@@ -67,13 +93,19 @@ final readonly class SettingsLoader
         $cache = $this->cache();
         $stored = $cache->get(self::CACHE_KEY);
 
-        // Anything but the array written below (a corrupt entry) is read again.
+        // Anything but the array written below (a corrupt entry) is read
+        // again. add() leaves an entry a change wrote meanwhile in place.
         if (! is_array($stored)) {
             $stored = $this->repository->all();
-            $cache->put(self::CACHE_KEY, $stored, $ttl);
+            $cache->add(self::CACHE_KEY, $stored, $ttl);
         }
 
         return array_filter($stored, is_string(...), ARRAY_FILTER_USE_KEY);
+    }
+
+    private function ttl(): int
+    {
+        return $this->options()->int('cache_ttl', 3600);
     }
 
     private function cache(): Cache
