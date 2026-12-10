@@ -1,0 +1,101 @@
+<?php
+
+declare(strict_types=1);
+
+use Illuminate\Support\Facades\Schema;
+use Shieldon\Core\Contracts\RuleRepository;
+use Shieldon\Core\Inspection\Rules\RuleListRule;
+use Shieldon\Core\Storage\InMemoryRuleRepository;
+use Shieldon\Laravel\Captcha\CaptchaManager;
+use Shieldon\Tests\Core\Fakes\FakeCaptcha;
+
+beforeEach(function () {
+    // The array store is what tests use; production must not.
+    config()->set('cache.default', 'file');
+    config()->set('queue.default', 'database');
+});
+
+it('passes on a working setup', function () {
+    $this->artisan('shieldon:doctor')
+        ->expectsOutputToContain('Table shieldon_rules (rules)')
+        ->expectsOutputToContain('CAPTCHA driver')
+        ->expectsOutputToContain('Shieldon is ready.')
+        ->assertSuccessful();
+});
+
+it('reports missing tables plainly, and that requests fail closed', function () {
+    Schema::drop('shieldon_rules');
+    Schema::drop('shieldon_settings');
+    config()->set('shieldon.stages', [RuleListRule::class]);
+
+    $this->artisan('shieldon:doctor')
+        ->expectsOutputToContain('missing: run "php artisan migrate"')
+        ->expectsOutputToContain('every request fails with a database error')
+        ->expectsOutputToContain('needs the settings table')
+        ->expectsOutputToContain('Shieldon is not ready.')
+        ->assertFailed();
+});
+
+it('reports a table that is not fully migrated', function () {
+    config()->set('shieldon.stages', [RuleListRule::class]);
+    Schema::table('shieldon_logs', fn ($table) => $table->dropColumn('user_agent'));
+
+    // The settings table works, so what depends on it is still checked.
+    $this->artisan('shieldon:doctor')
+        ->expectsOutputToContain('not migrated: columns user_agent are missing')
+        ->expectsOutputToContain('1 built')
+        ->assertFailed();
+});
+
+it('reads a custom repository instead of checking its table', function () {
+    $this->app->instance(RuleRepository::class, new InMemoryRuleRepository);
+    Schema::drop('shieldon_rules');
+
+    $this->artisan('shieldon:doctor')
+        ->expectsOutputToContain('custom '.InMemoryRuleRepository::class.', readable')
+        ->assertSuccessful();
+});
+
+it('builds the CAPTCHA driver, so missing keys show up here and not for the first visitor', function (string $driver, ?string $appKey, string $message) {
+    config()->set('shieldon.captcha.driver', $driver);
+    config()->set('app.key', $appKey);
+
+    $this->artisan('shieldon:doctor')
+        ->expectsOutputToContain($message)
+        ->assertFailed();
+})->with([
+    'image without APP_KEY' => ['image', null, 'The image CAPTCHA needs APP_KEY'],
+    'reCAPTCHA without keys' => ['recaptcha', 'base64:'.base64_encode(str_repeat('k', 32)), 'The CAPTCHA site key must not be empty.'],
+    'unknown driver' => ['nope', 'base64:'.base64_encode(str_repeat('k', 32)), 'Driver [nope] not supported.'],
+]);
+
+it('accepts a driver an app added', function () {
+    config()->set('shieldon.captcha.driver', 'fake');
+    $this->app->make(CaptchaManager::class)->extend('fake', fn () => new FakeCaptcha);
+
+    $this->artisan('shieldon:doctor')->assertSuccessful();
+});
+
+it('reports invalid configuration', function () {
+    config()->set('shieldon.filters.frequency.per_minute', 0);
+
+    $this->artisan('shieldon:doctor')
+        ->expectsOutputToContain('shieldon.filters.frequency.per_minute must be at least 1, 0 given.')
+        ->assertFailed();
+});
+
+it('warns about counters in the array store and a sync queue, without failing', function () {
+    config()->set('cache.default', 'array');
+    config()->set('queue.default', 'sync');
+
+    $this->artisan('shieldon:doctor')
+        ->expectsOutputToContain('uses the array driver')
+        ->expectsOutputToContain('runs jobs during the request')
+        ->assertSuccessful();
+});
+
+it('fails on a Slack route that is not https', function () {
+    config()->set('shieldon.notifications.routes.slack', 'http://hooks.slack.test/x');
+
+    $this->artisan('shieldon:doctor')->expectsOutputToContain('must be an https webhook URL')->assertFailed();
+});

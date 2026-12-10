@@ -14,6 +14,7 @@ use Shieldon\Core\Captcha\Turnstile;
 use Shieldon\Core\Contracts\Clock;
 use Shieldon\Core\Contracts\CounterStore;
 use Shieldon\Core\Contracts\FormPoster;
+use Shieldon\Core\Settings\Settings;
 use Shieldon\Laravel\Support\Options;
 use UnexpectedValueException;
 
@@ -31,9 +32,12 @@ use UnexpectedValueException;
  */
 final class CaptchaManager extends Manager
 {
+    /**
+     * shieldon.captcha.driver, which may be changed at run time.
+     */
     public function getDefaultDriver(): string
     {
-        return $this->options()->string('driver', 'image');
+        return Options::of($this->container->make(Settings::class), 'captcha')->string('driver', 'image');
     }
 
     /**

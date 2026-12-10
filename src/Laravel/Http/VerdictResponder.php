@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Shieldon\Laravel\Http;
 
-use Illuminate\Contracts\Config\Repository as Config;
 use Illuminate\Contracts\Routing\UrlGenerator;
 use Illuminate\Contracts\Translation\Translator;
 use Illuminate\Contracts\View\Factory as ViewFactory;
@@ -16,6 +15,7 @@ use Psr\Log\LoggerInterface;
 use Shieldon\Core\Captcha\FormOptions;
 use Shieldon\Core\Inspection\Action;
 use Shieldon\Core\Inspection\Verdict;
+use Shieldon\Core\Settings\Settings;
 use Shieldon\Laravel\Captcha\CaptchaManager;
 use Shieldon\Laravel\Support\Options;
 use Symfony\Component\HttpFoundation\Response;
@@ -42,7 +42,7 @@ final readonly class VerdictResponder
     public function __construct(
         private ViewFactory $views,
         private Translator $translator,
-        private Config $config,
+        private Settings $settings,
         private CaptchaManager $captchas,
         private VisitorFactory $visitors,
         private UrlGenerator $urls,
@@ -224,6 +224,6 @@ final readonly class VerdictResponder
 
     private function options(): Options
     {
-        return Options::from($this->config, 'pages');
+        return Options::of($this->settings, 'pages');
     }
 }

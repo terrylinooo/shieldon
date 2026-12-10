@@ -65,7 +65,10 @@
         "laravel": {
             "providers": [
                 "Shieldon\\Laravel\\ShieldonServiceProvider"
-            ]
+            ],
+            "aliases": {
+                "Shieldon": "Shieldon\\Laravel\\Facades\\Shieldon"
+            }
         }
     },
     "config": {

@@ -6,6 +6,7 @@ namespace Shieldon\Laravel\Support;
 
 use Illuminate\Contracts\Config\Repository as Config;
 use InvalidArgumentException;
+use Shieldon\Core\Settings\Settings;
 
 /**
  * Typed access to one section of config/shieldon.php.
@@ -41,6 +42,17 @@ final readonly class Options
         $values = $config->get('shieldon', []);
 
         return new self('shieldon', is_array($values) ? $values : []);
+    }
+
+    /**
+     * A section of the settings in force (config/shieldon.php with the
+     * stored settings over it), or their top level.
+     */
+    public static function of(Settings $settings, ?string $section = null): self
+    {
+        return $section === null
+            ? new self('shieldon', $settings->all())
+            : new self('shieldon.'.$section, $settings->section($section));
     }
 
     public function section(string $key): self

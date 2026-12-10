@@ -1,0 +1,154 @@
+<?php
+
+declare(strict_types=1);
+
+use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Http\Client\Request as HttpRequest;
+use Illuminate\Notifications\AnonymousNotifiable;
+use Illuminate\Notifications\ChannelManager;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Route;
+use Shieldon\Core\Inspection\Filters\FrequencyFilter;
+use Shieldon\Core\Inspection\Rules\RuleListRule;
+use Shieldon\Laravel\Facades\Shieldon;
+use Shieldon\Laravel\Notifications\FirewallAlert;
+use Shieldon\Laravel\Notifications\SlackWebhookChannel;
+
+beforeEach(function () {
+    Carbon::setTestNow(Carbon::createFromTimestamp(1_700_000_000));
+    Route::middleware('shieldon')->get('/page', fn () => 'page');
+    config()->set('app.name', 'Shop');
+    config()->set('shieldon.stages', [RuleListRule::class, FrequencyFilter::class]);
+    config()->set('shieldon.filters.frequency', ['per_second' => null, 'per_minute' => 1, 'per_hour' => null, 'per_day' => null]);
+    config()->set('shieldon.bans.escalation', ['enabled' => true, 'attempts' => 2, 'within' => 5, 'reset_after' => 1800]);
+    config()->set('shieldon.notifications.routes', ['mail' => 'ops@example.com', 'slack' => null]);
+    Notification::fake();
+});
+
+afterEach(function () {
+    Carbon::setTestNow();
+});
+
+it('notifies when a temporary ban becomes permanent, as 2.x did', function () {
+    $this->get('/page')->assertOk();
+    $this->get('/page')->assertForbidden(); // banned for a while
+    $this->get('/page')->assertForbidden(); // attempt 1
+    $this->get('/page')->assertForbidden(); // attempt 2: escalated
+
+    Notification::assertSentOnDemandTimes(FirewallAlert::class, 1);
+    Notification::assertSentOnDemand(FirewallAlert::class, function (FirewallAlert $alert, array $channels, AnonymousNotifiable $notifiable) {
+        $mail = $alert->toMail($notifiable);
+
+        return $alert->kind === FirewallAlert::BAN_ESCALATED
+            && $channels === ['mail']
+            && $notifiable->routes === ['mail' => 'ops@example.com']
+            && $mail->subject === 'Shop: 127.0.0.1 is now banned for good'
+            && in_array('Reason: minutely_limit', $mail->introLines, true)
+            && in_array('Requests in a row: 2', $mail->introLines, true);
+    });
+});
+
+it('says nothing about temporary and manual bans by default', function () {
+    $this->get('/page');
+    $this->get('/page')->assertForbidden();
+    Shieldon::ban('192.0.2.1');
+
+    Notification::assertNothingSent();
+});
+
+it('notifies about temporary and manual bans when the stored settings ask for it', function () {
+    Shieldon::updateSettings(['notifications.events' => ['temporary_ban', 'manual_ban']]);
+
+    Shieldon::ban('192.0.2.2', 600);
+    $this->get('/page');
+    $this->get('/page')->assertForbidden();
+
+    $kinds = [];
+    Notification::assertSentOnDemand(FirewallAlert::class, function (FirewallAlert $alert) use (&$kinds) {
+        $kinds[] = $alert->kind.' '.$alert->ip;
+
+        return true;
+    });
+
+    expect($kinds)->toBe(['manual_ban 192.0.2.2', 'temporary_ban 127.0.0.1']);
+});
+
+it('sends nothing without routes', function () {
+    config()->set('shieldon.notifications.routes', ['mail' => '', 'slack' => null]);
+    config()->set('shieldon.notifications.events', ['manual_ban']);
+
+    Shieldon::ban('192.0.2.1');
+
+    Notification::assertNothingSent();
+});
+
+it('queues the notification on the configured queue, in the configured locale', function () {
+    config()->set('shieldon.notifications.events', ['manual_ban']);
+    config()->set('shieldon.notifications.queue', ['connection' => 'redis', 'name' => 'alerts']);
+    config()->set('shieldon.notifications.locale', 'zh_TW');
+    app()->setLocale('ja');
+
+    Shieldon::ban('192.0.2.1');
+
+    Notification::assertSentOnDemand(FirewallAlert::class, fn (FirewallAlert $alert) => $alert instanceof ShouldQueue
+        && $alert->connection === 'redis'
+        && $alert->queue === 'alerts'
+        && $alert->subject === 'Shop：管理員封鎖了 192.0.2.1'
+        && $alert->details['到期時間'] === '永不');
+});
+
+it('refuses a notification class that is not a FirewallAlert', function () {
+    config()->set('shieldon.notifications.events', ['manual_ban']);
+    config()->set('shieldon.notifications.notification', stdClass::class);
+
+    Shieldon::ban('192.0.2.1');
+})->throws(InvalidArgumentException::class, 'shieldon.notifications.notification');
+
+it('posts to a Slack incoming webhook', function () {
+    Http::fake(['hooks.slack.test/*' => Http::response('ok')]);
+    $alert = new FirewallAlert('manual_ban', '192.0.2.1', 'A <b> & c', 'Intro', ['IP address' => '192.0.2.1']);
+    $notifiable = (new AnonymousNotifiable)->route('slack', 'https://hooks.slack.test/services/x');
+
+    expect($alert->via($notifiable))->toBe([SlackWebhookChannel::class]);
+
+    app(SlackWebhookChannel::class)->send($notifiable, $alert);
+
+    Http::assertSent(fn (HttpRequest $request) => $request->url() === 'https://hooks.slack.test/services/x'
+        && $request['text'] === "*A &lt;b&gt; &amp; c*\nIntro\nIP address: 192.0.2.1");
+});
+
+it('refuses a Slack route that is not https', function () {
+    Http::fake();
+    $alert = new FirewallAlert('manual_ban', '192.0.2.1', 'Subject', 'Intro', []);
+
+    app(SlackWebhookChannel::class)->send((new AnonymousNotifiable)->route('slack', 'http://hooks.slack.test/x'), $alert);
+})->throws(InvalidArgumentException::class);
+
+it('describes itself for the database and broadcast channels', function () {
+    $alert = new FirewallAlert('ban_escalated', '192.0.2.1', 'Subject', 'Intro', ['Reason' => 'daily_limit']);
+
+    expect($alert->toArray(new AnonymousNotifiable))->toBe([
+        'kind' => 'ban_escalated',
+        'ip' => '192.0.2.1',
+        'subject' => 'Subject',
+        'intro' => 'Intro',
+        'details' => ['Reason' => 'daily_limit'],
+    ]);
+});
+
+it('sends the mail through the queue for real', function () {
+    Notification::swap(new ChannelManager($this->app));
+    config()->set('mail.default', 'array');
+    config()->set('queue.default', 'sync');
+    config()->set('shieldon.notifications.events', ['manual_ban']);
+
+    Shieldon::ban('192.0.2.1');
+
+    $messages = app('mail.manager')->mailer('array')->getSymfonyTransport()->messages();
+
+    expect($messages)->toHaveCount(1)
+        ->and($messages[0]->getOriginalMessage()->getSubject())->toBe('Shop: 192.0.2.1 was banned by an administrator')
+        ->and($messages[0]->getOriginalMessage()->getTo()[0]->getAddress())->toBe('ops@example.com');
+});

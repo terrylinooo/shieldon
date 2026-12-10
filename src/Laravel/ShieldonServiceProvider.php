@@ -6,6 +6,7 @@ namespace Shieldon\Laravel;
 
 use Illuminate\Contracts\Cache\Factory as CacheFactory;
 use Illuminate\Contracts\Config\Repository as Config;
+use Illuminate\Contracts\Events\Dispatcher as Events;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Contracts\Foundation\CachesRoutes;
 use Illuminate\Http\Client\Factory as HttpFactory;
@@ -13,7 +14,12 @@ use Illuminate\Routing\Router;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\View\Compilers\BladeCompiler;
 use InvalidArgumentException;
+use Shieldon\Core\Actions\BanIp;
+use Shieldon\Core\Actions\PruneExpired;
+use Shieldon\Core\Actions\ResetCounters;
 use Shieldon\Core\Actions\ResolveChallenge;
+use Shieldon\Core\Actions\UnbanIp;
+use Shieldon\Core\Actions\UpdateSettings;
 use Shieldon\Core\Contracts\Clock;
 use Shieldon\Core\Contracts\CounterStore;
 use Shieldon\Core\Contracts\FormPoster;
@@ -23,6 +29,10 @@ use Shieldon\Core\Contracts\RuleRepository;
 use Shieldon\Core\Contracts\SettingsRepository;
 use Shieldon\Core\Dns\CachedResolver;
 use Shieldon\Core\Dns\SystemResolver;
+use Shieldon\Core\Events\BanEscalated;
+use Shieldon\Core\Events\IpBanned;
+use Shieldon\Core\Events\SettingsUpdated;
+use Shieldon\Core\Events\VisitorBlocked;
 use Shieldon\Core\Firewall;
 use Shieldon\Core\Inspection\Filters\CookieFilter;
 use Shieldon\Core\Inspection\Filters\FrequencyFilter;
@@ -38,12 +48,24 @@ use Shieldon\Core\Inspection\Rules\TrustedBotRule;
 use Shieldon\Core\Inspection\Rules\UserAgentRule;
 use Shieldon\Core\Inspection\Stage;
 use Shieldon\Core\Rules\TemporaryBans;
+use Shieldon\Core\Settings\Settings;
+use Shieldon\Core\Settings\SettingsSchema;
 use Shieldon\Laravel\Captcha\CaptchaManager;
 use Shieldon\Laravel\Captcha\HttpFormPoster;
+use Shieldon\Laravel\Console\BanCommand;
+use Shieldon\Laravel\Console\DoctorCommand;
+use Shieldon\Laravel\Console\InstallCommand;
+use Shieldon\Laravel\Console\ListCommand;
+use Shieldon\Laravel\Console\PruneCommand;
+use Shieldon\Laravel\Console\UnbanCommand;
 use Shieldon\Laravel\Events\LaravelEventDispatcher;
 use Shieldon\Laravel\Http\Controllers\ChallengeController;
 use Shieldon\Laravel\Http\Middleware\FirewallMiddleware;
 use Shieldon\Laravel\Inspection\StageFactory;
+use Shieldon\Laravel\Listeners\ForgetCachedSettings;
+use Shieldon\Laravel\Listeners\QueueLogEntry;
+use Shieldon\Laravel\Listeners\SendFirewallAlert;
+use Shieldon\Laravel\Settings\SettingsLoader;
 use Shieldon\Laravel\Storage\CacheCounterStore;
 use Shieldon\Laravel\Storage\DatabaseOptions;
 use Shieldon\Laravel\Storage\EloquentLogRepository;
@@ -85,16 +107,20 @@ final class ShieldonServiceProvider extends ServiceProvider
         });
 
         $this->app->singleton(Firewall::class, function (Application $app): Firewall {
-            $seconds = Options::from($app->make(Config::class), 'bans')->nullableInt('temporary_seconds', 3600);
+            $seconds = Options::of($app->make(Settings::class), 'bans')->nullableInt('temporary_seconds', 3600);
 
             return new Firewall(
                 $app->make(InspectionPipeline::class),
                 $app->make(LaravelEventDispatcher::class),
                 $seconds === null ? null : new TemporaryBans($app->make(RuleRepository::class), $app->make(Clock::class), $seconds),
+                $app->make(Clock::class),
             );
         });
 
         $this->registerChallenges();
+        $this->registerActions();
+
+        $this->app->singleton(Shieldon::class);
     }
 
     public function boot(Router $router): void
@@ -104,6 +130,8 @@ final class ShieldonServiceProvider extends ServiceProvider
         $this->loadViewsFrom(__DIR__.'/../../resources/views', 'shieldon');
         $this->loadTranslationsFrom(__DIR__.'/../../resources/lang', 'shieldon');
         $this->registerChallengeRoute($router);
+
+        $this->registerListeners($this->app->make(Events::class));
 
         // <x-shieldon::cookie-script />
         $this->callAfterResolving(BladeCompiler::class, static function (BladeCompiler $blade): void {
@@ -126,7 +154,67 @@ final class ShieldonServiceProvider extends ServiceProvider
             $this->publishes([
                 __DIR__.'/../../resources/lang' => lang_path('vendor/shieldon'),
             ], 'shieldon-lang');
+
+            // The admin panel's built assets, from phase 5 on.
+            if (is_dir(__DIR__.'/../../public')) {
+                $this->publishes([
+                    __DIR__.'/../../public' => public_path('vendor/shieldon'),
+                ], 'shieldon-assets');
+            }
+
+            $this->commands([
+                InstallCommand::class,
+                DoctorCommand::class,
+                BanCommand::class,
+                UnbanCommand::class,
+                ListCommand::class,
+                PruneCommand::class,
+            ]);
         }
+    }
+
+    /**
+     * Logging, notifications and cache busting listen to Core's events.
+     * The first two only queue work; the cache flush must be immediate.
+     */
+    private function registerListeners(Events $events): void
+    {
+        $events->listen(VisitorBlocked::class, QueueLogEntry::class);
+        $events->listen([IpBanned::class, BanEscalated::class], SendFirewallAlert::class);
+        $events->listen(SettingsUpdated::class, ForgetCachedSettings::class);
+    }
+
+    /**
+     * The state-changing use cases the facade, the Artisan commands and the
+     * panel share.
+     */
+    private function registerActions(): void
+    {
+        $this->app->singleton(BanIp::class, fn (Application $app): BanIp => new BanIp(
+            $app->make(RuleRepository::class), $app->make(Clock::class), $app->make(LaravelEventDispatcher::class),
+        ));
+
+        $this->app->singleton(UnbanIp::class, fn (Application $app): UnbanIp => new UnbanIp(
+            $app->make(RuleRepository::class), $app->make(LaravelEventDispatcher::class),
+        ));
+
+        $this->app->singleton(ResetCounters::class, fn (Application $app): ResetCounters => new ResetCounters(
+            $app->make(InspectionPipeline::class), $app->make(LaravelEventDispatcher::class),
+        ));
+
+        $this->app->singleton(UpdateSettings::class, fn (Application $app): UpdateSettings => new UpdateSettings(
+            $app->make(SettingsRepository::class),
+            $app->make(SettingsSchema::class),
+            $app->make(SettingsLoader::class)->static(),
+            $app->make(LaravelEventDispatcher::class),
+        ));
+
+        $this->app->singleton(PruneExpired::class, fn (Application $app): PruneExpired => new PruneExpired(
+            $app->make(RuleRepository::class),
+            $app->make(LogRepository::class),
+            $app->make(Clock::class),
+            $app->make(LaravelEventDispatcher::class),
+        ));
     }
 
     /**
@@ -204,6 +292,12 @@ final class ShieldonServiceProvider extends ServiceProvider
 
             return new EloquentSettingsRepository($database->connection, $database->table('settings'));
         });
+
+        // config/shieldon.php with the settings stored at run time over it.
+        // Bind your own SettingsSchema (SettingsSchema::defaults()->with(...))
+        // to add settings.
+        $this->app->singletonIf(SettingsSchema::class, static fn (): SettingsSchema => SettingsSchema::defaults());
+        $this->app->singleton(Settings::class, static fn (Application $app): Settings => $app->make(SettingsLoader::class)->load());
 
         $this->app->singletonIf(HostnameResolver::class, function (Application $app): HostnameResolver {
             $options = Options::from($app->make(Config::class), 'dns');

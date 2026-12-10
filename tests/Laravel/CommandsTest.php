@@ -1,0 +1,198 @@
+<?php
+
+declare(strict_types=1);
+
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Route;
+use Shieldon\Core\Contracts\CounterStore;
+use Shieldon\Core\Contracts\LogRepository;
+use Shieldon\Core\Contracts\RuleRepository;
+use Shieldon\Core\Inspection\Action;
+use Shieldon\Core\Inspection\Filters\FrequencyFilter;
+use Shieldon\Core\Inspection\Reason;
+use Shieldon\Core\Inspection\Rules\RuleListRule;
+use Shieldon\Core\Logs\LogEntry;
+use Shieldon\Core\Logs\LogQuery;
+use Shieldon\Core\Rules\Rule;
+use Shieldon\Core\Rules\RuleType;
+use Shieldon\Core\Storage\Pdo\Database;
+use Shieldon\Core\Storage\Pdo\PdoCounterStore;
+use Shieldon\Core\Storage\Pdo\PdoSchema;
+use Shieldon\Laravel\Facades\Shieldon;
+use Shieldon\Laravel\Shieldon as ShieldonService;
+
+beforeEach(function () {
+    Carbon::setTestNow(Carbon::createFromTimestamp(1_700_000_000));
+    Route::middleware('shieldon')->get('/page', fn () => 'page');
+    config()->set('shieldon.stages', [RuleListRule::class, FrequencyFilter::class]);
+    config()->set('shieldon.filters.frequency', ['per_second' => null, 'per_minute' => 1, 'per_hour' => null, 'per_day' => null]);
+    $this->rules = app(RuleRepository::class);
+});
+
+afterEach(function () {
+    Carbon::setTestNow();
+});
+
+it('bans an address for good from the command line', function () {
+    $this->artisan('shieldon:ban', ['ip' => '2001:DB8::1'])
+        ->expectsOutputToContain('2001:db8::1 is banned for good.')
+        ->assertSuccessful();
+
+    expect($this->rules->find('2001:db8::1'))
+        ->type->toBe(RuleType::Deny)
+        ->reason->toBe(Reason::ManualBan)
+        ->expiresAt->toBeNull();
+});
+
+it('bans an address for a number of seconds', function () {
+    $this->artisan('shieldon:ban', ['ip' => '192.0.2.1', '--seconds' => '600'])
+        ->expectsOutputToContain('192.0.2.1 is banned until 2023-11-14 22:23:20')
+        ->assertSuccessful();
+
+    expect($this->rules->find('192.0.2.1')?->expiresAt?->getTimestamp())->toBe(1_700_000_600);
+});
+
+it('refuses a bad address or length', function (array $arguments, string $message) {
+    $this->artisan('shieldon:ban', $arguments)->expectsOutputToContain($message)->assertFailed();
+
+    expect($this->rules->count())->toBe(0);
+})->with([
+    [['ip' => 'example.com'], '"example.com" is not a valid IP address.'],
+    [['ip' => '192.0.2.1', '--seconds' => 'soon'], '--seconds must be a whole number of seconds.'],
+    [['ip' => '192.0.2.1', '--seconds' => '0'], 'A ban must last at least one second, 0 given.'],
+]);
+
+it('unbans an address and starts its counts over, so its next request goes through', function () {
+    $this->get('/page')->assertOk();
+    $this->get('/page')->assertForbidden();
+
+    expect($this->rules->find('127.0.0.1')?->type)->toBe(RuleType::TemporaryDeny);
+
+    $this->artisan('shieldon:unban', ['ip' => '127.0.0.1'])
+        ->expectsOutputToContain('The ban of 127.0.0.1 is lifted. Its filter counts start over.')
+        ->assertSuccessful();
+
+    $this->get('/page')->assertOk();
+});
+
+it('can keep the counts of an unbanned address', function () {
+    $this->get('/page');
+    $this->get('/page');
+
+    $this->artisan('shieldon:unban', ['ip' => '127.0.0.1', '--keep-counters' => true])->assertSuccessful();
+
+    // The minute that tripped is not over: the filter challenges again.
+    $this->get('/page')->assertForbidden();
+});
+
+it('says so when an address was not banned', function () {
+    $this->artisan('shieldon:unban', ['ip' => '192.0.2.9'])
+        ->expectsOutputToContain('192.0.2.9 was not banned.')
+        ->assertSuccessful();
+
+    $this->artisan('shieldon:unban', ['ip' => 'nope'])->assertFailed();
+});
+
+it('lists the stored rules, newest first, by type and page', function () {
+    $now = Carbon::now()->toDateTimeImmutable();
+    $this->rules->save(Rule::deny('192.0.2.1', Reason::ManualBan, $now->modify('-2 minutes')));
+    $this->rules->save(Rule::temporaryDeny('192.0.2.2', Reason::MinutelyLimit, $now->modify('-1 minute'), $now->modify('+1 hour')));
+    $this->rules->save(Rule::allow('192.0.2.3', $now));
+
+    $this->artisan('shieldon:list')
+        ->expectsTable(['IP', 'Type', 'Reason', 'Created', 'Expires', 'Attempts'], [
+            ['192.0.2.3', 'allow', 'ip_allowed', '2023-11-14 22:13:20 UTC', 'never', '0'],
+            ['192.0.2.2', 'temporary_deny', 'minutely_limit', '2023-11-14 22:12:20 UTC', '2023-11-14 23:13:20 UTC', '0'],
+            ['192.0.2.1', 'deny', 'manual_ban', '2023-11-14 22:11:20 UTC', 'never', '0'],
+        ])
+        ->expectsOutputToContain('Page 1: rules 1 to 3 of 3.')
+        ->assertSuccessful();
+
+    $this->artisan('shieldon:list', ['--type' => 'deny'])
+        ->expectsTable(['IP', 'Type', 'Reason', 'Created', 'Expires', 'Attempts'], [
+            ['192.0.2.1', 'deny', 'manual_ban', '2023-11-14 22:11:20 UTC', 'never', '0'],
+        ])
+        ->assertSuccessful();
+
+    $this->artisan('shieldon:list', ['--limit' => '2', '--page' => '2'])
+        ->expectsOutputToContain('Page 2: rules 3 to 3 of 3.')
+        ->assertSuccessful();
+});
+
+it('lists nothing gracefully and refuses bad options', function () {
+    $this->artisan('shieldon:list')->expectsOutputToContain('There are no rules.')->assertSuccessful();
+    $this->artisan('shieldon:list', ['--type' => 'ban'])->assertFailed();
+    $this->artisan('shieldon:list', ['--limit' => '0'])->assertFailed();
+    $this->artisan('shieldon:list', ['--page' => '-1'])->assertFailed();
+});
+
+it('prunes expired rules and logs older than the retention', function () {
+    $now = Carbon::now()->toDateTimeImmutable();
+    $this->rules->save(Rule::temporaryDeny('192.0.2.1', Reason::MinutelyLimit, $now->modify('-2 hours'), $now->modify('-1 hour')));
+    $this->rules->save(Rule::deny('192.0.2.2', Reason::ManualBan, $now));
+    $logs = app(LogRepository::class);
+
+    foreach ([40, 10] as $daysAgo) {
+        $logs->append(new LogEntry('192.0.2.9', Action::Deny, Reason::IpDenied, $now->modify(sprintf('-%d days', $daysAgo))));
+    }
+
+    $this->artisan('shieldon:prune')
+        ->expectsOutputToContain('Deleted 1 expired rule and 1 log entry older than 30 days.')
+        ->assertSuccessful();
+
+    $this->artisan('shieldon:prune', ['--log-days' => '5'])
+        ->expectsOutputToContain('Deleted 0 expired rules and 1 log entry older than 5 days.')
+        ->assertSuccessful();
+
+    expect($logs->count(new LogQuery))->toBe(0)
+        ->and($this->rules->count())->toBe(1);
+
+    $this->artisan('shieldon:prune', ['--log-days' => '0'])->assertFailed();
+});
+
+it('keeps every log entry when the retention is off', function () {
+    config()->set('shieldon.logs.retention_days', null);
+
+    $this->artisan('shieldon:prune')->expectsOutputToContain('Deleted 0 expired rules and 0 log entries.')->assertSuccessful();
+});
+
+it('also prunes a database counter store', function () {
+    $pdo = new PDO('sqlite::memory:');
+    $database = new Database($pdo);
+    (new PdoSchema($database))->create();
+    $this->app->instance(CounterStore::class, new PdoCounterStore($database));
+
+    $this->artisan('shieldon:prune')->expectsOutputToContain('Deleted 0 expired counter rows.')->assertSuccessful();
+});
+
+it('publishes the config and the migrations on install', function () {
+    $config = config_path('shieldon.php');
+    $before = glob(database_path('migrations/*_create_shieldon_tables.php')) ?: [];
+
+    try {
+        $this->artisan('shieldon:install')
+            ->expectsOutputToContain('php artisan migrate')
+            ->assertSuccessful();
+
+        expect(file_exists($config))->toBeTrue()
+            ->and(glob(database_path('migrations/*_create_shieldon_tables.php')))->not->toBe($before);
+    } finally {
+        @unlink($config);
+
+        foreach (array_diff(glob(database_path('migrations/*_create_shieldon_tables.php')) ?: [], $before) as $file) {
+            @unlink($file);
+        }
+    }
+});
+
+it('reaches the actions through the facade', function () {
+    expect(Shieldon::getFacadeRoot())->toBeInstanceOf(ShieldonService::class)
+        ->and(Shieldon::ban('192.0.2.1')->type)->toBe(RuleType::Deny)
+        ->and(Shieldon::rule('192.0.2.1')?->reason)->toBe(Reason::ManualBan)
+        ->and(Shieldon::unban('192.0.2.1')?->ip)->toBe('192.0.2.1')
+        ->and(Shieldon::rule('192.0.2.1'))->toBeNull();
+
+    Shieldon::resetCounters('192.0.2.1');
+
+    expect(Shieldon::prune(30)->rules)->toBe(0);
+});

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Shieldon\Core\Inspection\Filters;
 use Shieldon\Core\Inspection\Rules;
+use Shieldon\Laravel\Notifications\FirewallAlert;
 
 return [
 
@@ -335,6 +336,97 @@ return [
     'pages' => [
         'contact_url' => env('SHIELDON_CONTACT_URL'),
         'show_reason' => false,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Settings edited at run time
+    |--------------------------------------------------------------------------
+    |
+    | Some options can be changed without a deploy, from the admin panel or
+    | with Shieldon::updateSettings(): the lists of the rules, the filter
+    | limits and windows, bans and escalation, the CAPTCHA driver, the page
+    | options, the log retention and the notification events (see
+    | Shieldon\Core\Settings\SettingsSchema for the exact keys). A stored
+    | value replaces the one in this file; forgetting it brings this file's
+    | value back. The stage list, connections, credentials and routes are
+    | only ever read from this file.
+    |
+    | Stored settings are read from the "settings" table once and cached in
+    | this cache store (null for the default store) for "cache_ttl" seconds;
+    | a change clears the cache at once on the server that made it. Under
+    | Octane a worker keeps the settings it started with until it restarts.
+    |
+    */
+
+    'settings' => [
+        'cache_store' => null,
+        'cache_ttl' => 3600,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Logs
+    |--------------------------------------------------------------------------
+    |
+    | Every blocked request is written to the "logs" table by a queued job,
+    | never while the visitor waits, so run a queue worker. On the "sync"
+    | connection the write happens during the request after all. "queue"
+    | picks the connection and queue (null for the defaults). During an
+    | attack that is one job per blocked request: give it a queue of its own
+    | if your other jobs must not wait behind it.
+    |
+    | "retention_days" is how long shieldon:prune keeps entries (null keeps
+    | them forever). Schedule it in routes/console.php:
+    |
+    |     Schedule::command('shieldon:prune')->daily();
+    |
+    */
+
+    'logs' => [
+        'enabled' => env('SHIELDON_LOGS_ENABLED', true),
+        'retention_days' => 30,
+        'queue' => [
+            'connection' => env('SHIELDON_QUEUE_CONNECTION'),
+            'name' => env('SHIELDON_QUEUE'),
+        ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Notifications
+    |--------------------------------------------------------------------------
+    |
+    | Laravel Notifications sent to "routes" when one of "events" happens:
+    |
+    |   ban_escalated  a temporary ban became permanent (escalation, above)
+    |   temporary_ban  a challenged visitor was banned for a while; on a busy
+    |                  site this is frequent
+    |   manual_ban     an administrator banned an address
+    |
+    | "routes" maps a channel to its route: "mail" to an address (or a list),
+    | "slack" to an incoming webhook URL (https://hooks.slack.com/...). Other
+    | channels work too: add the channel's route here and set "notification"
+    | to your subclass of Shieldon\Laravel\Notifications\FirewallAlert with
+    | its to<Channel>() method. Nothing is sent while "routes" is empty.
+    |
+    | Notifications are queued on "queue" (null for the defaults) and
+    | written in "locale" (null for the app's locale).
+    |
+    */
+
+    'notifications' => [
+        'events' => ['ban_escalated'],
+        'routes' => [
+            'mail' => env('SHIELDON_NOTIFY_MAIL'),
+            'slack' => env('SHIELDON_NOTIFY_SLACK_WEBHOOK'),
+        ],
+        'notification' => FirewallAlert::class,
+        'locale' => null,
+        'queue' => [
+            'connection' => env('SHIELDON_QUEUE_CONNECTION'),
+            'name' => env('SHIELDON_QUEUE'),
+        ],
     ],
 
     /*

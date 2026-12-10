@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Shieldon\Laravel\Inspection;
 
-use Illuminate\Contracts\Config\Repository as Config;
 use InvalidArgumentException;
 use Shieldon\Core\Contracts\Clock;
 use Shieldon\Core\Contracts\CounterStore;
@@ -23,14 +22,16 @@ use Shieldon\Core\Inspection\Rules\TrustedBot;
 use Shieldon\Core\Inspection\Rules\TrustedBotRule;
 use Shieldon\Core\Inspection\Rules\UserAgentRule;
 use Shieldon\Core\Rules\Escalation;
+use Shieldon\Core\Settings\Settings;
 use Shieldon\Laravel\Support\Options;
 
 /**
- * Builds the built-in stages from their sections of config/shieldon.php.
+ * Builds the built-in stages from their sections of the settings in force:
+ * config/shieldon.php with the settings stored at run time over it.
  */
 final readonly class StageFactory
 {
-    public function __construct(private Config $config) {}
+    public function __construct(private Settings $settings) {}
 
     public function ipRule(): IpRule
     {
@@ -190,7 +191,7 @@ final readonly class StageFactory
 
     private function options(string $section): Options
     {
-        return Options::from($this->config, $section);
+        return Options::of($this->settings, $section);
     }
 
     /**
@@ -198,6 +199,6 @@ final readonly class StageFactory
      */
     private function ipv6Prefix(): int
     {
-        return Options::root($this->config)->int('ipv6_prefix', 64);
+        return Options::of($this->settings)->int('ipv6_prefix', 64);
     }
 }
