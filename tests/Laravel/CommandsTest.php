@@ -173,7 +173,19 @@ it('also prunes a database counter store', function () {
 it('publishes the config, the migrations and the panel on install', function () {
     $config = config_path('shieldon.php');
     $assets = public_path('vendor/shieldon');
-    $before = glob(database_path('migrations/*_create_shieldon_tables.php')) ?: [];
+
+    // The paths are fixed when the provider boots, so this writes into the
+    // shared testbench skeleton. The skeleton never ships a Shieldon
+    // migration, so every copy is removed before and after, whatever an
+    // earlier, interrupted run may have left: a leftover would be migrated
+    // next to loadMigrationsFrom() and break every database test.
+    $removeMigrations = static function (): void {
+        foreach (glob(database_path('migrations/*_create_shieldon_tables.php')) ?: [] as $file) {
+            @unlink($file);
+        }
+    };
+
+    $removeMigrations();
 
     try {
         $this->artisan('shieldon:install')
@@ -181,15 +193,12 @@ it('publishes the config, the migrations and the panel on install', function () 
             ->assertSuccessful();
 
         expect(file_exists($config))->toBeTrue()
-            ->and(glob(database_path('migrations/*_create_shieldon_tables.php')))->not->toBe($before)
+            ->and(glob(database_path('migrations/*_create_shieldon_tables.php')))->toHaveCount(1)
             ->and(file_get_contents($assets.'/manifest.json'))->toBe(file_get_contents(__DIR__.'/../../public/manifest.json'));
     } finally {
         @unlink($config);
         (new Filesystem)->deleteDirectory($assets);
-
-        foreach (array_diff(glob(database_path('migrations/*_create_shieldon_tables.php')) ?: [], $before) as $file) {
-            @unlink($file);
-        }
+        $removeMigrations();
     }
 });
 
