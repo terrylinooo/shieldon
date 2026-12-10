@@ -14,6 +14,9 @@ use InvalidArgumentException;
 use Shieldon\Core\Contracts\Clock;
 use Shieldon\Core\Contracts\CounterStore;
 use Shieldon\Core\Contracts\HostnameResolver;
+use Shieldon\Core\Contracts\LogRepository;
+use Shieldon\Core\Contracts\RuleRepository;
+use Shieldon\Core\Contracts\SettingsRepository;
 use Shieldon\Core\Dns\CachedResolver;
 use Shieldon\Core\Dns\SystemResolver;
 use Shieldon\Core\Firewall;
@@ -26,13 +29,19 @@ use Shieldon\Core\Inspection\InspectionPipeline;
 use Shieldon\Core\Inspection\Rules\HeaderRule;
 use Shieldon\Core\Inspection\Rules\IpRule;
 use Shieldon\Core\Inspection\Rules\RdnsRule;
+use Shieldon\Core\Inspection\Rules\RuleListRule;
 use Shieldon\Core\Inspection\Rules\TrustedBotRule;
 use Shieldon\Core\Inspection\Rules\UserAgentRule;
 use Shieldon\Core\Inspection\Stage;
+use Shieldon\Core\Rules\TemporaryBans;
 use Shieldon\Laravel\Events\LaravelEventDispatcher;
 use Shieldon\Laravel\Http\Middleware\FirewallMiddleware;
 use Shieldon\Laravel\Inspection\StageFactory;
 use Shieldon\Laravel\Storage\CacheCounterStore;
+use Shieldon\Laravel\Storage\DatabaseOptions;
+use Shieldon\Laravel\Storage\EloquentLogRepository;
+use Shieldon\Laravel\Storage\EloquentRuleRepository;
+use Shieldon\Laravel\Storage\EloquentSettingsRepository;
 use Shieldon\Laravel\Support\CarbonClock;
 use Shieldon\Laravel\Support\Options;
 use UnexpectedValueException;
@@ -68,10 +77,15 @@ final class ShieldonServiceProvider extends ServiceProvider
             return new InspectionPipeline($stages);
         });
 
-        $this->app->singleton(Firewall::class, fn (Application $app): Firewall => new Firewall(
-            $app->make(InspectionPipeline::class),
-            $app->make(LaravelEventDispatcher::class),
-        ));
+        $this->app->singleton(Firewall::class, function (Application $app): Firewall {
+            $seconds = Options::from($app->make(Config::class), 'bans')->nullableInt('temporary_seconds', 3600);
+
+            return new Firewall(
+                $app->make(InspectionPipeline::class),
+                $app->make(LaravelEventDispatcher::class),
+                $seconds === null ? null : new TemporaryBans($app->make(RuleRepository::class), $app->make(Clock::class), $seconds),
+            );
+        });
     }
 
     public function boot(Router $router): void
@@ -87,6 +101,10 @@ final class ShieldonServiceProvider extends ServiceProvider
             $this->publishes([
                 __DIR__.'/../../config/shieldon.php' => config_path('shieldon.php'),
             ], 'shieldon-config');
+
+            $this->publishesMigrations([
+                __DIR__.'/../../database/migrations' => database_path('migrations'),
+            ], 'shieldon-migrations');
         }
     }
 
@@ -108,6 +126,27 @@ final class ShieldonServiceProvider extends ServiceProvider
             ),
             $app->make(Clock::class),
         ));
+
+        // Rules, logs and settings must persist, so they live in the
+        // database (run the published migrations). Bind your own
+        // implementation of a contract to keep it elsewhere.
+        $this->app->singletonIf(RuleRepository::class, function (Application $app): RuleRepository {
+            $database = DatabaseOptions::from($app->make(Config::class));
+
+            return new EloquentRuleRepository($app->make(Clock::class), $database->connection, $database->table('rules'));
+        });
+
+        $this->app->singletonIf(LogRepository::class, function (Application $app): LogRepository {
+            $database = DatabaseOptions::from($app->make(Config::class));
+
+            return new EloquentLogRepository($database->connection, $database->table('logs'));
+        });
+
+        $this->app->singletonIf(SettingsRepository::class, function (Application $app): SettingsRepository {
+            $database = DatabaseOptions::from($app->make(Config::class));
+
+            return new EloquentSettingsRepository($database->connection, $database->table('settings'));
+        });
 
         $this->app->singletonIf(HostnameResolver::class, function (Application $app): HostnameResolver {
             $options = Options::from($app->make(Config::class), 'dns');
@@ -141,6 +180,9 @@ final class ShieldonServiceProvider extends ServiceProvider
         $factory = static fn (Application $app): StageFactory => $app->make(StageFactory::class);
 
         $this->app->singletonIf(IpRule::class, fn (Application $app): IpRule => $factory($app)->ipRule());
+        $this->app->singletonIf(RuleListRule::class, fn (Application $app): RuleListRule => $factory($app)->ruleListRule(
+            $app->make(RuleRepository::class), $app->make(Clock::class),
+        ));
         $this->app->singletonIf(UserAgentRule::class, fn (Application $app): UserAgentRule => $factory($app)->userAgentRule());
         $this->app->singletonIf(HeaderRule::class, fn (Application $app): HeaderRule => $factory($app)->headerRule());
         $this->app->singletonIf(RdnsRule::class, fn (Application $app): RdnsRule => $factory($app)->rdnsRule(

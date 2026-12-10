@@ -41,3 +41,12 @@ arch('rules are stages')
 arch('no debugging leftovers')
     ->expect(['dd', 'dump', 'var_dump', 'print_r', 'ray'])
     ->not->toBeUsed();
+
+arch('Eloquent models stay inside the Laravel storage layer')
+    ->expect('Shieldon\Laravel\Storage\Models')
+    ->toOnlyBeUsedIn('Shieldon\Laravel\Storage');
+
+arch('storage implementations are final')
+    ->expect(['Shieldon\Core\Storage', 'Shieldon\Laravel\Storage'])
+    ->classes()
+    ->toBeFinal();

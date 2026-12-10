@@ -17,6 +17,7 @@ use Shieldon\Core\Inspection\Filters\SessionLimitFilter;
 use Shieldon\Core\Inspection\Rules\HeaderRule;
 use Shieldon\Core\Inspection\Rules\IpRule;
 use Shieldon\Core\Inspection\Rules\RdnsRule;
+use Shieldon\Core\Inspection\Rules\RuleListRule;
 use Shieldon\Core\Inspection\Rules\TrustedBotRule;
 use Shieldon\Core\Inspection\Rules\UserAgentRule;
 use Shieldon\Core\Inspection\Stage;
@@ -31,6 +32,7 @@ beforeEach(function () {
 it('enables the rules and the frequency filter by default', function () {
     expect(config('shieldon.stages'))->toBe([
         IpRule::class,
+        RuleListRule::class,
         TrustedBotRule::class,
         UserAgentRule::class,
         HeaderRule::class,
@@ -43,7 +45,7 @@ it('enables the rules and the frequency filter by default', function () {
 it('builds every built-in stage from the default config', function (string $class) {
     expect(app($class))->toBeInstanceOf($class)->toBeInstanceOf(Stage::class);
 })->with([
-    IpRule::class, TrustedBotRule::class, UserAgentRule::class, HeaderRule::class, RdnsRule::class,
+    IpRule::class, RuleListRule::class, TrustedBotRule::class, UserAgentRule::class, HeaderRule::class, RdnsRule::class,
     FrequencyFilter::class, CookieFilter::class, RefererFilter::class, MultiSessionFilter::class, SessionLimitFilter::class,
 ]);
 
@@ -132,6 +134,9 @@ function requestFromFreshApp(TestCase $test, string $cachePath, array $config, a
         app()->instance(HostnameResolver::class, $resolver);
     }
 
+    // The fresh application has a fresh in-memory database.
+    (require __DIR__.'/../../database/migrations/2026_12_11_000000_create_shieldon_tables.php')->up();
+
     Route::middleware('shieldon')->get('/page', fn () => 'page');
 
     return $test->withServerVariables($server)->withHeaders($headers)->getJson('/page');
@@ -184,8 +189,9 @@ it('adds custom trusted bots from the config', function () {
     $this->withHeader('User-Agent', 'Googlebot/2.1')->get('/page')->assertOk();
 });
 
-it('challenges a client over the frequency limit until the window passes', function () {
+it('challenges a client over the frequency limit until the window passes, without temporary bans', function () {
     $this->freezeTime();
+    config()->set('shieldon.bans.temporary_seconds', null);
     config()->set('shieldon.filters.frequency', ['per_second' => 2, 'per_minute' => null]);
 
     $this->get('/page')->assertOk();

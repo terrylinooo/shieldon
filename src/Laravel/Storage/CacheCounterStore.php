@@ -10,6 +10,7 @@ use Illuminate\Contracts\Cache\Repository;
 use InvalidArgumentException;
 use Shieldon\Core\Contracts\Clock;
 use Shieldon\Core\Contracts\CounterStore;
+use Shieldon\Core\Storage\Pool;
 
 /**
  * A CounterStore kept in a Laravel cache store, so counters are shared by
@@ -74,32 +75,16 @@ final readonly class CacheCounterStore implements CounterStore
         $key = 'shieldon:pool:'.$pool;
 
         return $this->locked($key, function () use ($key, $member, $ttl): int {
-            $now = $this->clock->now()->getTimestamp();
             $stored = $this->cache->get($key);
-            $members = [];
-            $position = 0;
-            $found = 0;
+            [$members, $position] = Pool::touch(
+                is_array($stored) ? $stored : [], $member, $this->clock->now()->getTimestamp(), $ttl,
+            );
 
-            foreach (is_array($stored) ? $stored : [] as $id => $seen) {
-                if (! is_int($seen) || $now - $seen > $ttl) {
-                    continue;
-                }
-
-                $members[$id] = $seen;
-                $position++;
-
-                if ((string) $id === $member) {
-                    $found = $position;
-                }
-            }
-
-            // Updating an existing key keeps its place, so order stays by arrival.
-            $members[$member] = $now;
             // One second longer than a member's idle limit, so a member idle
             // exactly $ttl is still found, as the contract says.
             $this->cache->put($key, $members, $ttl + 1);
 
-            return $found > 0 ? $found : $position + 1;
+            return $position;
         });
     }
 

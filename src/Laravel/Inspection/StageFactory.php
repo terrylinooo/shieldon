@@ -9,6 +9,7 @@ use InvalidArgumentException;
 use Shieldon\Core\Contracts\Clock;
 use Shieldon\Core\Contracts\CounterStore;
 use Shieldon\Core\Contracts\HostnameResolver;
+use Shieldon\Core\Contracts\RuleRepository;
 use Shieldon\Core\Inspection\Filters\CookieFilter;
 use Shieldon\Core\Inspection\Filters\FrequencyFilter;
 use Shieldon\Core\Inspection\Filters\MultiSessionFilter;
@@ -17,9 +18,11 @@ use Shieldon\Core\Inspection\Filters\SessionLimitFilter;
 use Shieldon\Core\Inspection\Rules\HeaderRule;
 use Shieldon\Core\Inspection\Rules\IpRule;
 use Shieldon\Core\Inspection\Rules\RdnsRule;
+use Shieldon\Core\Inspection\Rules\RuleListRule;
 use Shieldon\Core\Inspection\Rules\TrustedBot;
 use Shieldon\Core\Inspection\Rules\TrustedBotRule;
 use Shieldon\Core\Inspection\Rules\UserAgentRule;
+use Shieldon\Core\Rules\Escalation;
 use Shieldon\Laravel\Support\Options;
 
 /**
@@ -38,6 +41,19 @@ final readonly class StageFactory
             deny: $options->strings('deny'),
             denyAll: $options->bool('deny_all', false),
         );
+    }
+
+    public function ruleListRule(RuleRepository $rules, Clock $clock): RuleListRule
+    {
+        $options = $this->options('bans')->section('escalation');
+
+        $escalation = $options->bool('enabled', true) ? new Escalation(
+            attempts: $options->int('attempts', 10),
+            within: $options->int('within', 5),
+            resetAfter: $options->int('reset_after', 1800),
+        ) : null;
+
+        return new RuleListRule($rules, $clock, $escalation);
     }
 
     public function trustedBotRule(HostnameResolver $resolver, CounterStore $counters, Clock $clock): TrustedBotRule

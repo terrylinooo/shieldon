@@ -84,8 +84,8 @@
     "scripts": {
         "test": "pest",
         "analyse": "phpstan analyse --memory-limit=1G",
-        "lint": "pint --test src/Core src/Laravel config tests/Contracts tests/Core tests/Laravel tests/Pest.php tests/ArchTest.php",
-        "format": "pint src/Core src/Laravel config tests/Contracts tests/Core tests/Laravel tests/Pest.php tests/ArchTest.php",
+        "lint": "pint --test src/Core src/Laravel config database tests/Contracts tests/Core tests/Laravel tests/Pest.php tests/ArchTest.php",
+        "format": "pint src/Core src/Laravel config database tests/Contracts tests/Core tests/Laravel tests/Pest.php tests/ArchTest.php",
         "check": [
             "@lint",
             "@analyse",

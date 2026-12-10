@@ -32,10 +32,14 @@ return [
     | The built-in stages read their options from the sections below. Add
     | your own classes anywhere in the list.
     |
+    | RuleListRule applies the rules stored in the database (manual allows
+    | and bans, temporary bans); see "bans" and "database" below.
+    |
     */
 
     'stages' => [
         Rules\IpRule::class,
+        Rules\RuleListRule::class,
         Rules\TrustedBotRule::class,
         Rules\UserAgentRule::class,
         Rules\HeaderRule::class,
@@ -190,6 +194,55 @@ return [
             'period' => 300,
         ],
 
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Bans
+    |--------------------------------------------------------------------------
+    |
+    | A visitor that a stage challenges (a filter limit, for instance) is
+    | banned for "temporary_seconds" and challenged on every request until
+    | the ban expires or they pass the challenge. Null turns this off: the
+    | challenge then lasts only as long as the window that tripped.
+    |
+    | A temporarily banned visitor that keeps sending requests, each at most
+    | "within" seconds after the last, is a script: after "attempts" such
+    | requests the ban becomes permanent. A pause longer than "reset_after"
+    | seconds starts the count over. This costs one database write per
+    | request from a banned visitor.
+    |
+    */
+
+    'bans' => [
+        'temporary_seconds' => 3600,
+        'escalation' => [
+            'enabled' => true,
+            'attempts' => 10,
+            'within' => 5,
+            'reset_after' => 1800,
+        ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Database
+    |--------------------------------------------------------------------------
+    |
+    | Stored rules, logs and settings live in these tables (publish and run
+    | the migrations: php artisan vendor:publish --tag=shieldon-migrations).
+    | "connection" is a connection from config/database.php, null for the
+    | default one. Table names may only use letters, digits and underscores.
+    |
+    */
+
+    'database' => [
+        'connection' => env('SHIELDON_DB_CONNECTION'),
+        'tables' => [
+            'rules' => 'shieldon_rules',
+            'logs' => 'shieldon_logs',
+            'settings' => 'shieldon_settings',
+        ],
     ],
 
     /*

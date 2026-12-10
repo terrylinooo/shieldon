@@ -6,3 +6,4 @@ parameters:
     paths:
         - src/Core
         - src/Laravel
+        - database
