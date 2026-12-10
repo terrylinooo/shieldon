@@ -12,7 +12,12 @@ Rebuild and commit `public/` whenever you change anything here.
     npm run lint
     npm run typecheck
     npm test
+    npm run coverage
     npm run build
+
+`npm run coverage` fails below 100% statements, branches, functions or
+lines; CI runs it. Cover a new branch with a test, or remove it if no
+input can reach it.
 
 Translations live in `src/i18n`: `en.ts` defines the keys, and the type
 checker refuses a language that misses one.

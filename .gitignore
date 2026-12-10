@@ -5,4 +5,5 @@ composer.lock
 .phpunit.cache
 .phpunit.result.cache
 resources/panel/node_modules
+resources/panel/coverage
 test.sh

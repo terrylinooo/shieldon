@@ -121,7 +121,8 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
-      - run: npm test
+      # Runs the tests and fails below 100% coverage (see vite.config.ts).
+      - run: npm run coverage
       - run: npm run build
 
       # The package ships the built panel; a source change without a
