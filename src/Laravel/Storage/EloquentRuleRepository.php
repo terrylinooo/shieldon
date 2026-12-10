@@ -65,7 +65,13 @@ final readonly class EloquentRuleRepository implements RuleRepository
         $params = RuleSql::recordAttemptParams($ip, $now, $within, $resetAfter);
 
         if ($connection->getDriverName() === 'pgsql') {
-            return (int) $connection->scalar($update.' RETURNING attempts', $params);
+            // scalar() runs on the read PDO by default, a replica on a
+            // connection with read and write hosts: this is a write, so it
+            // goes to the write PDO, and counts as one for "sticky".
+            $attempts = (int) $connection->scalar($update.' RETURNING attempts', $params, false);
+            $connection->recordsHaveBeenModified();
+
+            return $attempts;
         }
 
         return (int) $connection->transaction(function () use ($connection, $update, $params, $ip, $now): mixed {
