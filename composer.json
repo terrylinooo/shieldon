@@ -23,6 +23,7 @@
     "prefer-stable": true,
     "require": {
         "php": "^8.2",
+        "psr/clock": "^1.0",
         "psr/event-dispatcher": "^1.0",
         "psr/http-factory": "*",
         "psr/http-message": "*",
