@@ -7,6 +7,7 @@ namespace Shieldon\Core\Inspection\Filters;
 use InvalidArgumentException;
 use Shieldon\Core\Contracts\CounterStore;
 use Shieldon\Core\Inspection\Reason;
+use Shieldon\Core\Inspection\Resettable;
 use Shieldon\Core\Inspection\Stage;
 use Shieldon\Core\Inspection\Verdict;
 use Shieldon\Core\Inspection\Visitor;
@@ -23,12 +24,12 @@ use Shieldon\Core\Net\IpAddress;
  * Many people behind one NAT share an address, so keep the limit generous
  * or leave this filter off for such audiences.
  *
- * Unlike the counting filters it is not Resettable: a CounterStore cannot
- * take one member out of a pool, so passing a challenge does not clear it,
- * and a client over the limit stays challenged until enough of its
- * sessions have been idle for $window seconds.
+ * Passing a challenge empties the client's pool (reset()), as it starts
+ * the counting filters over: the session that solved the CAPTCHA joins
+ * first, and a client that keeps dropping its cookie is challenged again
+ * after $limit more sessions.
  */
-final readonly class MultiSessionFilter implements Stage
+final readonly class MultiSessionFilter implements Resettable, Stage
 {
     /**
      * @throws InvalidArgumentException when a number is below one.
@@ -52,11 +53,7 @@ final readonly class MultiSessionFilter implements Stage
             return null;
         }
 
-        $position = $this->counters->touch(
-            'shieldon:sessions:'.IpAddress::clientKey($visitor->ip, $this->ipv6Prefix),
-            $visitor->sessionId,
-            $this->window,
-        );
+        $position = $this->counters->touch($this->pool($visitor), $visitor->sessionId, $this->window);
 
         if ($position <= $this->limit) {
             return null;
@@ -66,5 +63,15 @@ final readonly class MultiSessionFilter implements Stage
             'limit' => $this->limit,
             'period' => $this->window,
         ]);
+    }
+
+    public function reset(Visitor $visitor): void
+    {
+        $this->counters->forgetPool($this->pool($visitor));
+    }
+
+    private function pool(Visitor $visitor): string
+    {
+        return 'shieldon:sessions:'.IpAddress::clientKey($visitor->ip, $this->ipv6Prefix);
     }
 }

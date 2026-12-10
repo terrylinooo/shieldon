@@ -52,3 +52,18 @@ it('ignores visitors without a session', function () {
 it('rejects a limit or window below one', function () {
     new MultiSessionFilter(new InMemoryCounterStore, limit: 0);
 })->throws(InvalidArgumentException::class);
+
+it('starts the client over after a passed challenge, and only that client', function () {
+    foreach (['s1', 's2', 's3'] as $session) {
+        $this->filter->inspect(new Visitor('192.0.2.1', sessionId: $session));
+    }
+
+    $this->filter->inspect(new Visitor('192.0.2.2', sessionId: 'o1'));
+    $this->filter->inspect(new Visitor('192.0.2.2', sessionId: 'o2'));
+    $this->filter->reset(new Visitor('192.0.2.1'));
+
+    expect($this->filter->inspect(new Visitor('192.0.2.1', sessionId: 's3')))->toBeNull()
+        ->and($this->filter->inspect(new Visitor('192.0.2.1', sessionId: 's4')))->toBeNull()
+        ->and($this->filter->inspect(new Visitor('192.0.2.1', sessionId: 's5'))?->reason)->toBe(Reason::TooManySessions)
+        ->and($this->filter->inspect(new Visitor('192.0.2.2', sessionId: 'o3'))?->reason)->toBe(Reason::TooManySessions);
+});

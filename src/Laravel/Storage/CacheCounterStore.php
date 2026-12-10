@@ -73,7 +73,7 @@ final readonly class CacheCounterStore implements CounterStore
     public function touch(string $pool, string $member, int $ttl): int
     {
         $this->assertTtl($ttl);
-        $key = 'shieldon:pool:'.$pool;
+        $key = self::poolKey($pool);
 
         return $this->locked($key, function () use ($key, $member, $ttl): int {
             $stored = $this->cache->get($key);
@@ -87,6 +87,16 @@ final readonly class CacheCounterStore implements CounterStore
 
             return $position;
         });
+    }
+
+    public function forgetPool(string $pool): void
+    {
+        $this->cache->forget(self::poolKey($pool));
+    }
+
+    private static function poolKey(string $pool): string
+    {
+        return 'shieldon:pool:'.$pool;
     }
 
     /**

@@ -76,10 +76,10 @@ Notifications instead of `shieldon/messenger`.
   first challenged visitor), `shieldon:ban`,
   `shieldon:unban`, `shieldon:list`, `shieldon:prune` (schedulable).
 - `ResetCounters` resets stages through `InspectionPipeline::reset()`, as
-  `ResolveChallenge` does. `MultiSessionFilter` is not `Resettable`: a
-  `CounterStore` cannot remove one pool member, so a client over the session
-  limit stays challenged after a solved CAPTCHA until its sessions idle out.
-  Decide whether to add a pool removal to the contract.
+  `ResolveChallenge` does. Decided: `CounterStore::forgetPool()` empties a
+  pool, so `MultiSessionFilter` is `Resettable` and a solved CAPTCHA starts
+  the client's session count over. (Removing one member would not help: the
+  client's other sessions still hold the places before it.)
 - Facade `Shieldon`.
 - Settings: `config/shieldon.php` merged with `SettingsRepository` into a typed,
   validated `Settings` object.

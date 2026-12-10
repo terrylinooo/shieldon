@@ -125,6 +125,11 @@ final readonly class PdoCounterStore implements CounterStore
         );
     }
 
+    public function forgetPool(string $pool): void
+    {
+        $this->db->run("DELETE FROM {$this->db->table('pool_members')} WHERE pool = ?", [self::name($pool)]);
+    }
+
     /**
      * Delete expired counters and pool members. Returns how many rows were
      * deleted. A pool member expires $ttl seconds after its last touch.

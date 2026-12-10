@@ -82,6 +82,11 @@ final readonly class SimpleCacheCounterStore implements CounterStore
         return $position;
     }
 
+    public function forgetPool(string $pool): void
+    {
+        $this->cache->delete($this->key('p', $pool));
+    }
+
     /**
      * The live value and expiry of a counter, or null when it is missing,
      * expired or corrupt. The expiry is checked here as well as by the

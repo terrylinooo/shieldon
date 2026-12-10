@@ -94,6 +94,11 @@ final class InMemoryCounterStore implements CounterStore
         return $position;
     }
 
+    public function forgetPool(string $pool): void
+    {
+        unset($this->pools[$pool], $this->poolTtls[$pool]);
+    }
+
     private function countWrite(int $now): void
     {
         if (++$this->writes % self::SWEEP_EVERY === 0) {

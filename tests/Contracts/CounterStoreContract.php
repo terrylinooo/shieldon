@@ -100,4 +100,24 @@ function counterStoreContract(): void
             ->and($this->store->touch('p', '123', 60))->toBe(1)
             ->and($this->store->touch('p', "a:b/c d\0é{}", 60))->toBe(2);
     });
+
+    it('forgets a whole pool and leaves the others', function () {
+        $this->store->touch('p', 'alice', 60);
+        $this->store->touch('p', 'bob', 60);
+        $this->store->touch('other', 'carol', 60);
+        $this->store->forgetPool('p');
+        $this->store->forgetPool('missing');
+
+        expect($this->store->touch('p', 'bob', 60))->toBe(1)
+            ->and($this->store->touch('p', 'alice', 60))->toBe(2)
+            ->and($this->store->touch('other', 'dave', 60))->toBe(2);
+    });
+
+    it('forgets a pool with a long name', function () {
+        $long = str_repeat('p', 300);
+        $this->store->touch($long, 'alice', 60);
+        $this->store->forgetPool($long);
+
+        expect($this->store->touch($long, 'bob', 60))->toBe(1);
+    });
 }

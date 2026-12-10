@@ -54,4 +54,10 @@ interface CounterStore
      * the pool; when it comes back it joins at the end.
      */
     public function touch(string $pool, string $member, int $ttl): int;
+
+    /**
+     * Remove every member of a pool, so each joins it anew on its next
+     * touch(). Forgetting a missing pool is not an error.
+     */
+    public function forgetPool(string $pool): void;
 }

@@ -179,9 +179,7 @@ return [
         ],
 
         // Distinct sessions per client. Needs the session middleware to
-        // run before Shieldon's. A solved CAPTCHA does not clear this count:
-        // a client over the limit stays challenged until its sessions idle
-        // out ("window").
+        // run before Shieldon's. A solved CAPTCHA starts the count over.
         'multi_session' => [
             'limit' => 5,
             'window' => 3600,
