@@ -61,7 +61,7 @@ The core never reads superglobals, never sends headers, never exits.
 | Persistence | Repository interfaces in `Shieldon\Core\Contracts` | Core ships PDO implementations of every contract and a PSR-16 `CounterStore`; rules, logs and settings have no PSR-16 store because a cache may evict them. Laravel ships Eloquent repositories and a cache `CounterStore`. Repositories return Core DTOs, never Eloquent models. |
 | State-changing use cases | Action classes in `Shieldon\Core\Actions` | One class per use case (`BanIp`, `UnbanIp`, `UpdateSettings`, ...), invokable. Laravel controllers, Artisan commands and a WordPress admin all call the same Action. Actions depend only on Core contracts and PSR interfaces. |
 | Reads for the panel | Query objects or repository read methods | No Action needed for reads. |
-| Side effects | Domain events (PSR-14) | Actions and the Firewall dispatch events; logging, notifications and cache busting are listeners (queued in Laravel). |
+| Side effects | Domain events (PSR-14) | Actions and the Firewall dispatch events; logging, notifications and cache busting are listeners. In Laravel the logging and notification listeners run synchronously but only queue the work (a job, a queued notification) on the connection and queue named in config, and they never throw into the request; the settings cache refresh runs synchronously on purpose. |
 | Settings | Layered resolution | Laravel: `config/shieldon.php` for static settings, a `SettingsRepository` for values edited in the panel, merged into a typed, validated `Settings` object. |
 | Responses | Responder per platform | Laravel: publishable Blade views for HTML, JSON for `expectsJson()` requests. |
 | Facade | Thin, Laravel only | `Shieldon::ban($ip)` resolves from the container; no static state. |
@@ -123,7 +123,10 @@ tests/Core  tests/Laravel  tests/ArchTest.php
 - Hot path: at most one read and one atomic write per counter per request
   where the store allows it (Redis `INCR` + `EXPIRE`, cache `increment`).
 - No full scans on the request path. Clean-up runs on a schedule.
-- Logging happens in queued listeners, never synchronously in the middleware.
+- Logging is queued (a listener dispatches a job), never written synchronously
+  in the middleware.
+- The settings in force are one cache read per request (the settings table
+  on a miss) and are resolved over the static configuration once per request.
 
 ## Frontend (admin panel)
 
