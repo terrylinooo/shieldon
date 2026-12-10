@@ -99,4 +99,9 @@ it('creates prefixed tables and indexes for every dialect', function (Dialect $d
 
     expect($sql)->toContain('app_rules', 'app_logs', 'app_settings', 'app_counters', 'app_pool_members', 'app_pool_members_pool_member_unique')
         ->not->toContain('shieldon_');
+
+    // Hex hashes need one byte per character, not the four utf8mb4 reserves.
+    $dialect === Dialect::MySql
+        ? expect($sql)->toContain('member CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL')
+        : expect($sql)->toContain('member CHAR(64) NOT NULL')->not->toContain('ascii');
 })->with(Dialect::cases());

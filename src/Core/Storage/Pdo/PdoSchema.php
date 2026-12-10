@@ -104,7 +104,7 @@ final readonly class PdoSchema
             'pool_members' => [[
                 $id,
                 'pool '.$key(191).' NOT NULL',
-                'member CHAR(64) NOT NULL',
+                'member CHAR(64)'.$this->ascii().' NOT NULL',
                 "seen_at {$bigint} NOT NULL",
                 "expires_at {$bigint} NOT NULL",
             ], [
@@ -149,6 +149,17 @@ final readonly class PdoSchema
         }
 
         return $statements;
+    }
+
+    /**
+     * Pool members are hex SHA-256 hashes. On MySQL, utf8mb4 would reserve
+     * four bytes per character, so the column is ASCII: the unique index on
+     * (pool, member) stays small and within the index length limit of older
+     * row formats.
+     */
+    private function ascii(): string
+    {
+        return $this->db->dialect === Dialect::MySql ? ' CHARACTER SET ascii COLLATE ascii_bin' : '';
     }
 
     /**
