@@ -33,6 +33,16 @@ final readonly class Options
         return new self($path, $values);
     }
 
+    /**
+     * The top level of config/shieldon.php, for options outside a section.
+     */
+    public static function root(Config $config): self
+    {
+        $values = $config->get('shieldon', []);
+
+        return new self('shieldon', is_array($values) ? $values : []);
+    }
+
     public function section(string $key): self
     {
         $value = $this->values[$key] ?? [];

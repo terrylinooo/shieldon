@@ -182,7 +182,6 @@ final readonly class StageFactory
      */
     private function ipv6Prefix(): int
     {
-        return (new Options('shieldon', ['ipv6_prefix' => $this->config->get('shieldon.ipv6_prefix', 64)]))
-            ->int('ipv6_prefix', 64);
+        return Options::root($this->config)->int('ipv6_prefix', 64);
     }
 }
