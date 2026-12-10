@@ -24,7 +24,6 @@ are judged against it. Change it only deliberately, in its own commit.
 ```
 src/Core      Shieldon\Core      framework-agnostic, depends only on PHP and psr/*
 src/Laravel   Shieldon\Laravel   Laravel integration, depends on Core and illuminate/*
-src/Firewall  Shieldon\Firewall  legacy 2.x code, reference only, deleted by phase 6
 ```
 
 Rules, enforced by `tests/ArchTest.php`:
@@ -33,7 +32,7 @@ Rules, enforced by `tests/ArchTest.php`:
   `Shieldon\Laravel`. Core may depend on `psr/*` interfaces only.
 - `Shieldon\Laravel` may depend on Core. Core never depends back.
 - Every file declares `strict_types=1`.
-- No new code may use `Shieldon\Firewall` (legacy).
+- Nothing may use `Shieldon\Firewall`: the 2.x code was removed in phase 6, and `tests/ArchTest.php` keeps it out.
 
 ## Request flow
 
