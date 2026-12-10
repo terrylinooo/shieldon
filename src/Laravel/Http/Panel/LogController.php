@@ -27,6 +27,13 @@ final readonly class LogController
 {
     public const MAX_PER_PAGE = 100;
 
+    /**
+     * A date, or a date and time with an optional offset: "since" and
+     * "until" are ISO 8601, not the relative words ("tomorrow", "+1 day")
+     * PHP's date parser would also take.
+     */
+    private const ISO_8601 = '/^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d{1,6})?)?(Z|[+-]\d{2}:?\d{2})?)?$/';
+
     public function __construct(
         private LogRepository $logs,
         private Validation $validation,
@@ -38,8 +45,8 @@ final readonly class LogController
             'ip' => ['nullable', 'string', 'ip'],
             'action' => ['nullable', Valid::enum(Action::class)],
             'reason' => ['nullable', Valid::enum(Reason::class)],
-            'since' => ['nullable', 'string', 'date'],
-            'until' => ['nullable', 'string', 'date'],
+            'since' => ['nullable', 'string', 'regex:'.self::ISO_8601, 'date'],
+            'until' => ['nullable', 'string', 'regex:'.self::ISO_8601, 'date'],
             'page' => ['nullable', 'integer', 'min:1', 'max:1000000'],
             'per_page' => ['nullable', 'integer', 'min:1', 'max:'.self::MAX_PER_PAGE],
         ])->validate();

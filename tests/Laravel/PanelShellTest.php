@@ -7,6 +7,8 @@ use Illuminate\Filesystem\Filesystem;
 use Illuminate\Foundation\Vite;
 use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\Gate;
+use Shieldon\Laravel\Http\Middleware\AuthorizePanel;
+use Shieldon\Laravel\Http\Middleware\PanelHeaders;
 use Shieldon\Laravel\Http\Panel\PanelAssets;
 use Shieldon\Laravel\ShieldonServiceProvider;
 
@@ -128,7 +130,7 @@ it('puts the panel at the configured path and domain, or nowhere', function () {
     expect($routes->getByName('shieldon.panel.shell')?->uri())->toBe('admin/firewall/{page?}')
         ->and($routes->getByName('shieldon.panel.api.rules.update')?->uri())->toBe('admin/firewall/api/rules/{ip}')
         ->and($routes->getByName('shieldon.panel.api.dashboard')?->getDomain())->toBe('admin.example.com')
-        ->and($routes->getByName('shieldon.panel.api.logs')?->gatherMiddleware())->toContain('web', 'auth')
+        ->and($routes->getByName('shieldon.panel.api.logs')?->gatherMiddleware())->toBe([PanelHeaders::class, 'web', 'auth', AuthorizePanel::class])
         ->and($register(['domain' => ''])->getRoutes()->getByName('shieldon.panel.shell')?->getDomain())->toBeNull()
         ->and($register(['enabled' => false])->getRoutes()->getByName('shieldon.panel.shell'))->toBeNull();
 

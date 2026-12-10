@@ -319,7 +319,9 @@ final class ShieldonServiceProvider extends ServiceProvider
         $router->group([
             'prefix' => $prefix,
             'domain' => $domain === '' ? null : $domain,
-            'middleware' => [...$options->strings('middleware'), PanelHeaders::class, AuthorizePanel::class],
+            // PanelHeaders goes first, so even the app middleware's answers,
+            // such as the redirect of a guest to the login page, carry it.
+            'middleware' => [PanelHeaders::class, ...$options->strings('middleware'), AuthorizePanel::class],
             'as' => 'shieldon.panel.',
         ], static function (Router $router): void {
             $router->prefix('api')->name('api.')->group(static function (Router $router): void {

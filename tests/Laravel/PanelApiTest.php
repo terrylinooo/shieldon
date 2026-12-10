@@ -331,6 +331,7 @@ describe('logs', function () {
         'by action' => ['action=challenge', ['192.0.2.1', '192.0.2.2']],
         'by reason' => ['reason=online_limit_reached', ['2001:db8::1']],
         'by time' => ['since=2023-11-12T22:13:20Z&until=2023-11-14T07:13:20%2B08:00', ['192.0.2.1', '192.0.2.2']],
+        'by time, as the panel sends it' => ['since=2023-11-12T22:13:20.000Z&until=2023-11-13T23:13:20.000Z', ['192.0.2.1', '192.0.2.2']],
         'by everything' => ['ip=192.0.2.1&action=challenge&since=2023-11-01', ['192.0.2.1']],
     ]);
 
@@ -342,6 +343,9 @@ describe('logs', function () {
         ['action=allowlist', 'action'],
         ['reason=nope', 'reason'],
         ['since=yesterday-ish', 'since'],
+        ['since=tomorrow', 'since'],
+        ['until=%2B1%20day', 'until'],
+        ['until=2023-11-14%2022:13', 'until'],
         ['per_page=0', 'per_page'],
     ]);
 });

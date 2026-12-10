@@ -21,8 +21,9 @@ use Shieldon\Core\Rules\RuleType;
  * Days are the 24-hour spans ending with the current second, not calendar
  * days, so no time zone is involved: the panel labels them in the reader's
  * own. Every
- * figure is one count on the stores (about twenty in all), so this belongs
- * in the panel, never on the request path.
+ * figure is one count on the stores, 3 + 2 x actions + $days in all (about
+ * twenty for a week, a hundred and more for MAX_DAYS), so this belongs in
+ * the panel, never on the request path.
  */
 final readonly class Dashboard
 {
