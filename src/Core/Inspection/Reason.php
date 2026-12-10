@@ -61,4 +61,11 @@ enum Reason: string
 
     /** The online visitor cap is reached; the visitor waits in a queue. 2.x: session limit. */
     case OnlineLimitReached = 'online_limit_reached';
+
+    /**
+     * A stage of your own reached the verdict; its `detail` says which rule
+     * matched. New in 3.x, for the stages you add to shieldon.stages, so
+     * their blocks are not mistaken for one of the built-in reasons.
+     */
+    case CustomRule = 'custom_rule';
 }

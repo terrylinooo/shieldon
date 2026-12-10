@@ -13,6 +13,7 @@ use Shieldon\Core\Inspection\Action;
 use Shieldon\Core\Inspection\Reason;
 use Shieldon\Core\Logs\LogQuery;
 use Shieldon\Laravel\Jobs\StoreLogEntry;
+use Shieldon\Tests\Laravel\Fixtures\BlockWpLoginProbes;
 use Shieldon\Tests\Laravel\Fixtures\DenyEveryone;
 
 beforeEach(function () {
@@ -39,6 +40,23 @@ it('logs every blocked request with the time of the request', function () {
         ->path->toBe('/page')
         ->userAgent->toBe('curl/8')
         ->occurredAt->getTimestamp()->toBe(1_700_000_000);
+});
+
+it('logs a block by a stage of your own as a custom rule with its detail', function () {
+    config()->set('shieldon.stages', [BlockWpLoginProbes::class]);
+    Route::middleware('shieldon')->get('/wp-login.php', fn () => 'login');
+
+    $this->get('/page')->assertOk();
+    $this->get('/wp-login.php')->assertForbidden();
+
+    $entries = app(LogRepository::class)->query(new LogQuery);
+
+    expect($entries)->toHaveCount(1)
+        ->and($entries[0])
+        ->action->toBe(Action::Deny)
+        ->reason->toBe(Reason::CustomRule)
+        ->detail->toBe('probe for WordPress')
+        ->path->toBe('/wp-login.php');
 });
 
 it('logs nothing for a visitor let through', function () {

@@ -73,6 +73,7 @@ const zhTW: Messages = {
   'reason.missing_referer': '沒有 referer',
   'reason.too_many_sessions': 'Session 太多',
   'reason.online_limit_reached': '線上人數已滿',
+  'reason.custom_rule': '自訂規則',
 
   'rules.title': '規則',
   'rules.intro': '允許或封鎖 IP 位址。暫時封鎖來自過濾器；解除後訪客可以馬上進入，計數也會重新開始。',

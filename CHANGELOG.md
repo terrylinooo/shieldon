@@ -64,6 +64,9 @@ permanent; an admin panel; notifications) on a new code base. See
 - `psr/http-message`, `psr/http-factory` and `psr/http-client` are only
   suggested: Core names them in `VisitorFactory::fromServerRequest()` and
   `Psr18FormPoster`, whose callers have them already.
+- Reasons are named codes (`Shieldon\Core\Inspection\Reason`) instead of
+  numbers; a stage of your own reports `Reason::CustomRule` with its own
+  detail.
 
 ### Removed
 

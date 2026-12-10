@@ -18,6 +18,7 @@ export const REASONS = [
   'missing_referer',
   'too_many_sessions',
   'online_limit_reached',
+  'custom_rule',
 ] as const;
 
 export type Reason = (typeof REASONS)[number];

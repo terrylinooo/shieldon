@@ -212,6 +212,9 @@ event dispatcher, so you can listen to them like to any other event.
 class to `shieldon.stages`; it is resolved from the container, so its
 constructor can ask for anything Laravel can build. Implement `Resettable`
 too if it counts per visitor, so a solved CAPTCHA starts its count over.
+Give its verdicts `Reason::CustomRule` and say which rule matched in the
+detail: the logs and the panel show both, and the built-in reasons stay
+for the built-in stages.
 
 ```php
 use Shieldon\Core\Inspection\Reason;
@@ -224,7 +227,7 @@ final class BlockWpLoginProbes implements Stage
     public function inspect(Visitor $visitor): ?Verdict
     {
         return str_starts_with($visitor->path, '/wp-login.php')
-            ? Verdict::deny(Reason::ManualBan, 'probe for WordPress')
+            ? Verdict::deny(Reason::CustomRule, 'probe for WordPress')
             : null;
     }
 }

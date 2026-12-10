@@ -73,6 +73,7 @@ const zhCN: Messages = {
   'reason.missing_referer': '没有 referer',
   'reason.too_many_sessions': 'Session 过多',
   'reason.online_limit_reached': '在线人数已满',
+  'reason.custom_rule': '自定义规则',
 
   'rules.title': '规则',
   'rules.intro': '允许或封禁 IP 地址。临时封禁来自过滤器；解除后访客可以立即进入，计数也会重新开始。',

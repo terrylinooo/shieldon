@@ -73,6 +73,7 @@ const ja: Messages = {
   'reason.missing_referer': 'Referer がない',
   'reason.too_many_sessions': 'セッションが多すぎる',
   'reason.online_limit_reached': '同時接続数の上限に達した',
+  'reason.custom_rule': '独自のルール',
 
   'rules.title': 'ルール',
   'rules.intro':

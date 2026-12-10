@@ -71,6 +71,7 @@ const en = {
   'reason.missing_referer': 'No referer',
   'reason.too_many_sessions': 'Too many sessions',
   'reason.online_limit_reached': 'Online visitor limit reached',
+  'reason.custom_rule': 'Custom rule',
 
   'rules.title': 'Rules',
   'rules.intro':
