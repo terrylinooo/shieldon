@@ -1,5 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { renderHook } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
 import { ApiClient, ApiError } from '../src/api/client';
+import { useApi } from '../src/api/context';
 import { readConfig } from '../src/config';
 import { fakeFetch } from './helpers';
 
@@ -40,6 +42,35 @@ describe('ApiClient', () => {
     expect(error).toMatchObject({ status: 422, message: 'Invalid.' });
     expect((error as ApiError).field('filters.cookie.limit')).toBe('Must be at least 1.');
   });
+
+  it('falls back to the status text when the error is not JSON', async () => {
+    const fetcher = vi.fn(() =>
+      Promise.resolve(new Response('<h1>Bad Gateway</h1>', { status: 502, statusText: 'Bad Gateway', headers: { 'Content-Type': 'text/html' } })),
+    );
+
+    const error: unknown = await new ApiClient('/shieldon/api', null, fetcher).dashboard().catch((e: unknown) => e);
+    expect(error).toMatchObject({ status: 502, message: 'Bad Gateway', errors: {} });
+  });
+
+  it('ignores error fields that are not a map of messages', async () => {
+    const { fetcher } = fakeFetch({ 'GET /shieldon/api/settings': { status: 500, body: { message: 42, errors: 'nope' } } });
+
+    const error: unknown = await new ApiClient('/shieldon/api', null, fetcher).settings().catch((e: unknown) => e);
+    expect(error).toMatchObject({ status: 500, errors: {} });
+    expect((error as ApiError).field('values')).toBeUndefined();
+  });
+
+  it('uses the browser fetch when none is given', async () => {
+    const fetcher = vi.fn(() => Promise.resolve(new Response(JSON.stringify({ settings: [] }), { status: 200 })));
+    vi.stubGlobal('fetch', fetcher);
+
+    try {
+      await expect(new ApiClient('/shieldon/api', null).settings()).resolves.toEqual({ settings: [] });
+      expect(fetcher).toHaveBeenCalledWith('/shieldon/api/settings', expect.objectContaining({ credentials: 'same-origin' }));
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });
 
 describe('readConfig', () => {
@@ -52,5 +83,19 @@ describe('readConfig', () => {
     document.body.innerHTML = '<script type="application/json" id="shieldon-panel-config">nonsense</script>';
 
     expect(readConfig()).toEqual({ basePath: '/shieldon', apiPath: '/shieldon/api', csrfToken: null, locale: 'en' });
+  });
+
+  it('uses the defaults when the shell wrote no config', () => {
+    document.body.innerHTML = '';
+
+    expect(readConfig()).toEqual({ basePath: '/shieldon', apiPath: '/shieldon/api', csrfToken: null, locale: 'en' });
+  });
+});
+
+describe('useApi', () => {
+  it('says what is missing when no client is provided', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    expect(() => renderHook(() => useApi())).toThrow('useApi() needs an <ApiContext.Provider>.');
   });
 });

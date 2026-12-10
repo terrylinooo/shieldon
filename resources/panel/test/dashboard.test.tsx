@@ -1,5 +1,7 @@
 import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
+import type { Dashboard } from '../src/api/types';
 import { dashboard, fakeFetch, renderPanel } from './helpers';
 
 describe('DashboardPage', () => {
@@ -38,5 +40,47 @@ describe('DashboardPage', () => {
       'You are not allowed to use the Shieldon panel.',
     );
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+  });
+
+  it('loads again when asked to try again', async () => {
+    let answer: { status: number; body: unknown } = { status: 419, body: { message: 'CSRF token mismatch.' } };
+    const { fetcher } = fakeFetch({ 'GET /shieldon/api/dashboard': () => answer });
+    renderPanel('/', fetcher);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Your session has expired.');
+
+    answer = { status: 200, body: dashboard };
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+
+    expect(await screen.findByRole('heading', { name: 'Active rules' })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('shows a firewall that is off and has blocked nothing', async () => {
+    const quiet: Dashboard = {
+      stats: { ...dashboard.stats, daily: dashboard.stats.daily.map((day) => ({ ...day, count: 0 })) },
+      status: {
+        enabled: false,
+        stages: [],
+        captcha_driver: null,
+        temporary_ban_seconds: null,
+        escalation: true,
+        logs: false,
+      },
+    };
+    const { fetcher } = fakeFetch({ 'GET /shieldon/api/dashboard': { body: quiet } });
+    renderPanel('/', fetcher);
+
+    const chart = (await screen.findByRole('heading', { name: 'Blocked requests per day' })).closest('section') as HTMLElement;
+    expect(chart).toHaveTextContent('Nothing was blocked in this period.');
+    expect(within(chart).queryAllByRole('listitem')).toHaveLength(0);
+
+    const setup = screen.getByRole('heading', { name: 'Setup' }).closest('section') as HTMLElement;
+    const value = (term: string) => within(setup).getByText(term).nextElementSibling;
+    expect(value('Firewall')).toHaveTextContent('Off');
+    expect(value('Logging')).toHaveTextContent('Off');
+    expect(value('Temporary ban')).toHaveTextContent('Off');
+    expect(value('Escalation to permanent bans')).toHaveTextContent('On');
+    expect(value('CAPTCHA driver')).toHaveTextContent('—');
   });
 });

@@ -81,4 +81,47 @@ describe('LogsPage', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('The ip field must be a valid IP address.');
   });
+
+  it('lists an entry with no id, reason or detail', async () => {
+    const bare: LogEntry = { ...entry, id: null, action: 'deny', reason: null, detail: null };
+    const { fetcher } = fakeFetch({
+      'GET /shieldon/api/logs': { body: { data: [bare, { ...bare, ip: '192.0.2.2' }], meta: { total: 2, page: 1, per_page: 25, last_page: 1 } } },
+    });
+    renderPanel('/logs', fetcher);
+
+    const rows = within(await screen.findByRole('table', { name: 'Log entries' })).getAllByRole('row');
+
+    expect(rows).toHaveLength(3);
+    expect(rows[1]).toHaveTextContent('Denied');
+    expect(rows[1]?.children[3]).toHaveTextContent(/^—$/);
+  });
+
+  it('sends a time range without an address', async () => {
+    const { fetcher, calls } = fakeFetch({
+      'GET /shieldon/api/logs': { body: { data: [], meta: { total: 0, page: 1, per_page: 25, last_page: 1 } } },
+    });
+    renderPanel('/logs', fetcher);
+
+    await screen.findByText('Nothing logged.');
+    await userEvent.type(screen.getByRole('textbox', { name: 'IP address' }), '   ');
+    await userEvent.type(screen.getByLabelText('Until'), '2026-12-02T18:00');
+    await userEvent.click(screen.getByRole('button', { name: 'Apply' }));
+
+    await waitFor(() => {
+      expect(calls.at(-1)?.url.search).toBe(`?until=${encodeURIComponent(new Date('2026-12-02T18:00').toISOString())}&page=1&per_page=25`);
+    });
+  });
+
+  it('says what went wrong and loads again when asked', async () => {
+    let answer: { status: number; body: unknown } = { status: 403, body: { message: 'Forbidden' } };
+    const { fetcher } = fakeFetch({ 'GET /shieldon/api/logs': () => answer });
+    renderPanel('/logs', fetcher);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('You are not allowed to use the Shieldon panel.');
+
+    answer = { status: 200, body: { data: [entry], meta: { total: 1, page: 1, per_page: 25, last_page: 1 } } };
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+
+    expect(await screen.findByText('curl/8')).toBeInTheDocument();
+  });
 });
