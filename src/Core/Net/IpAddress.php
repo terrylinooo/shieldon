@@ -21,11 +21,9 @@ final class IpAddress
      */
     public static function pack(string $ip): ?string
     {
-        if (filter_var($ip, FILTER_VALIDATE_IP) === false) {
-            return null;
-        }
-
-        $packed = inet_pton($ip);
+        // filter_var() decides what an address is, the same on every C
+        // library; inet_pton() only converts what it accepted.
+        $packed = filter_var($ip, FILTER_VALIDATE_IP) === false ? false : inet_pton($ip);
 
         if ($packed === false) {
             return null;

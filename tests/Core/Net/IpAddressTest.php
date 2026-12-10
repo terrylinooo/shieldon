@@ -23,4 +23,5 @@ it('keys clients by IPv4 address or IPv6 network', function (string $ip, int $pr
     'IPv6 /64' => ['2001:db8:1:2:3:4:5:6', 64, '2001:db8:1:2::/64'],
     'IPv6 /48' => ['2001:db8:1:2:3:4:5:6', 48, '2001:db8:1::/48'],
     'IPv6 whole' => ['2001:DB8::1', 128, '2001:db8::1'],
+    'not an address, kept as given' => ['unknown', 64, 'unknown'],
 ]);
