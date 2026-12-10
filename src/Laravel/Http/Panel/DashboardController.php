@@ -8,6 +8,7 @@ use Illuminate\Contracts\Config\Repository as Config;
 use Illuminate\Http\JsonResponse;
 use Shieldon\Core\Queries\Dashboard;
 use Shieldon\Core\Settings\Settings;
+use Shieldon\Laravel\Support\Options;
 
 /**
  * GET shieldon.panel.api.dashboard: the figures of the Dashboard query and
@@ -28,7 +29,7 @@ final readonly class DashboardController
         return new JsonResponse([
             'stats' => Json::dashboard(($this->dashboard)()),
             'status' => [
-                'enabled' => (bool) filter_var($this->config->get('shieldon.enabled', true), FILTER_VALIDATE_BOOL),
+                'enabled' => Options::root($this->config)->bool('enabled', true),
                 'stages' => array_values(array_map(
                     static fn (mixed $class): string => is_string($class) ? class_basename($class) : get_debug_type($class),
                     is_array($stages) ? $stages : [],
@@ -36,7 +37,7 @@ final readonly class DashboardController
                 'captcha_driver' => $this->settings->get('captcha.driver'),
                 'temporary_ban_seconds' => $this->settings->get('bans.temporary_seconds'),
                 'escalation' => $this->settings->get('bans.escalation.enabled'),
-                'logs' => (bool) filter_var($this->config->get('shieldon.logs.enabled', true), FILTER_VALIDATE_BOOL),
+                'logs' => Options::from($this->config, 'logs')->bool('enabled', true),
             ],
         ]);
     }

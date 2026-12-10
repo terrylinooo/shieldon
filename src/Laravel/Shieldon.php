@@ -44,7 +44,7 @@ final readonly class Shieldon
     /**
      * Refuse an address, for good or for $seconds.
      *
-     * @throws InvalidArgumentException when the IP is not valid or $seconds is below one.
+     * @throws InvalidArgumentException when the IP is not valid or $seconds is not between one and BanIp::MAX_SECONDS (a hundred years).
      */
     public function ban(string $ip, ?int $seconds = null): Rule
     {
@@ -72,7 +72,7 @@ final readonly class Shieldon
     /**
      * Let an address skip the later stages, for good or for $seconds.
      *
-     * @throws InvalidArgumentException when the IP is not valid or $seconds is below one.
+     * @throws InvalidArgumentException when the IP is not valid or $seconds is not between one and BanIp::MAX_SECONDS (a hundred years).
      */
     public function allow(string $ip, ?int $seconds = null): Rule
     {

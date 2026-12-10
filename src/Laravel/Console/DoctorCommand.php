@@ -10,6 +10,7 @@ use Illuminate\Contracts\Config\Repository as Config;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Database\ConnectionResolverInterface;
 use Illuminate\Database\Schema\Builder;
+use InvalidArgumentException;
 use RuntimeException;
 use Shieldon\Core\Captcha\FormOptions;
 use Shieldon\Core\Contracts\CounterStore;
@@ -20,6 +21,7 @@ use Shieldon\Core\Inspection\InspectionPipeline;
 use Shieldon\Core\Inspection\Rules\RuleListRule;
 use Shieldon\Core\Inspection\Visitor;
 use Shieldon\Core\Logs\LogQuery;
+use Shieldon\Core\Queries\Dashboard;
 use Shieldon\Laravel\Captcha\CaptchaManager;
 use Shieldon\Laravel\Http\Panel\PanelAssets;
 use Shieldon\Laravel\Notifications\FirewallAlert;
@@ -253,6 +255,16 @@ final class DoctorCommand extends Command
 
             return;
         }
+
+        $this->check('Admin panel dashboard', function () use ($config): string {
+            $days = Options::from($config, 'panel')->int('dashboard_days', 7);
+
+            if ($days < 1 || $days > Dashboard::MAX_DAYS) {
+                throw new InvalidArgumentException(sprintf('shieldon.panel.dashboard_days must be between 1 and %d, %d given', Dashboard::MAX_DAYS, $days));
+            }
+
+            return sprintf('counts %d %s', $days, $days === 1 ? 'day' : 'days');
+        });
 
         $assets = $app->make(PanelAssets::class);
         $publish = 'run "php artisan vendor:publish --tag=shieldon-assets --force"';

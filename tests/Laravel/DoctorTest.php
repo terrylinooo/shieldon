@@ -146,3 +146,17 @@ it('says when the panel files are missing or out of date, without failing', func
         $files->deleteDirectory($published);
     }
 });
+
+it('fails on a dashboard that would count no days or too many', function (int $days) {
+    config()->set('shieldon.panel.dashboard_days', $days);
+
+    $this->artisan('shieldon:doctor')
+        ->expectsOutputToContain(sprintf('shieldon.panel.dashboard_days must be between 1 and 90, %d given', $days))
+        ->assertFailed();
+})->with([0, 91]);
+
+it('says how many days the dashboard counts', function () {
+    config()->set('shieldon.panel.dashboard_days', 30);
+
+    $this->artisan('shieldon:doctor')->expectsOutputToContain('Admin panel dashboard counts 30 days');
+});
