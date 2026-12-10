@@ -140,7 +140,8 @@ function SettingField({
       </div>
     );
   } else if (isList(setting) && setting.choices.length > 0) {
-    const ticked = Array.isArray(shown) ? shown : [];
+    // toRaw gives a list with choices as an array, and its boxes keep it one.
+    const ticked = shown as string[];
 
     input = (
       <fieldset aria-describedby={describedBy}>
@@ -162,7 +163,8 @@ function SettingField({
       </fieldset>
     );
   } else {
-    const text = typeof shown === 'string' ? shown : '';
+    // Any other setting is text in toRaw and in its input.
+    const text = shown as string;
 
     input = (
       <>
@@ -245,8 +247,10 @@ export function SettingsPage() {
   const settings = useSettings();
   const [drafts, setDrafts] = useState<Record<string, Raw>>({});
   const [forget, setForget] = useState<string[]>([]);
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [invalid, setInvalid] = useState<ApiError | null>(null);
   const [message, setMessage] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
+
+  const all = settings.data?.settings ?? [];
 
   const save = useMutation({
     mutationFn: (change: { values: Record<string, SettingValue>; forget: string[] }) =>
@@ -256,12 +260,12 @@ export function SettingsPage() {
       await queries.invalidateQueries({ queryKey: keys.dashboard });
       setDrafts({});
       setForget([]);
-      setErrors({});
+      setInvalid(null);
       setMessage({ tone: 'success', text: t('settings.saved') });
     },
     onError: (error) => {
       if (error instanceof ApiError && error.status === 422) {
-        setErrors(Object.fromEntries(Object.entries(error.errors).map(([key, list]) => [key, list[0] ?? ''])));
+        setInvalid(error);
         setMessage({ tone: 'error', text: error.field('values') ?? t('settings.errors') });
       } else {
         setMessage({ tone: 'error', text: errorMessage(error) });
@@ -274,7 +278,7 @@ export function SettingsPage() {
 
     const values: Record<string, SettingValue> = {};
 
-    for (const setting of settings.data?.settings ?? []) {
+    for (const setting of all) {
       const raw = drafts[setting.key];
 
       if (raw === undefined || forget.includes(setting.key)) {
@@ -299,7 +303,7 @@ export function SettingsPage() {
 
   const groups = new Map<string, Setting[]>();
 
-  for (const setting of settings.data?.settings ?? []) {
+  for (const setting of all) {
     const group = groupOf(setting.key);
     groups.set(group, [...(groups.get(group) ?? []), setting]);
   }
@@ -330,7 +334,7 @@ export function SettingsPage() {
                     setting={setting}
                     raw={drafts[setting.key] ?? toRaw(setting, setting.value)}
                     forgotten={forget.includes(setting.key)}
-                    error={errors[setting.key]}
+                    error={invalid?.field(setting.key)}
                     onChange={(raw) => {
                       setDrafts({ ...drafts, [setting.key]: raw });
                     }}

@@ -44,8 +44,8 @@ const KEEP = 'keep';
  * than when the rules were loaded, so a form left open does not push the
  * expiry back. At least one: the server refuses a duration of zero.
  */
-function secondsUntil(expiresAt: string | null): number | null {
-  return expiresAt === null ? null : Math.max(1, Math.ceil((Date.parse(expiresAt) - Date.now()) / 1000));
+function secondsUntil(expiresAt: string): number {
+  return Math.max(1, Math.ceil((Date.parse(expiresAt) - Date.now()) / 1000));
 }
 
 function RuleForm({
@@ -118,7 +118,8 @@ function RuleForm({
 
   const submit = (event: SyntheticEvent) => {
     event.preventDefault();
-    save.mutate({ type, seconds: duration === KEEP ? secondsUntil(keepUntil) : duration === '' ? null : Number(duration) });
+    const seconds = keepUntil !== null && duration === KEEP ? secondsUntil(keepUntil) : duration === '' ? null : Number(duration);
+    save.mutate({ type, seconds });
   };
 
   const describedBy = (field: 'ip' | 'type' | 'seconds', hint?: string) =>
@@ -197,7 +198,7 @@ function RuleForm({
               setDuration(event.target.value);
             }}
           >
-            {keepUntil !== null && <option value={KEEP}>{t('rules.keep', { time: formatDateTime(keepUntil, tag) ?? '' })}</option>}
+            {keepUntil !== null && <option value={KEEP}>{t('rules.keep', { time: formatDateTime(keepUntil, tag) })}</option>}
             {DURATIONS.map((option) => (
               <option key={option.label} value={option.seconds === null ? '' : String(option.seconds)}>
                 {t(option.label)}
@@ -443,7 +444,7 @@ export function RulesPage() {
                       </td>
                       <td className={tdClass}>{t(`reason.${rule.reason}`)}</td>
                       <td className={tdClass}>{formatDateTime(rule.created_at, tag)}</td>
-                      <td className={tdClass}>{formatDateTime(rule.expires_at, tag) ?? t('common.never')}</td>
+                      <td className={tdClass}>{rule.expires_at === null ? t('common.never') : formatDateTime(rule.expires_at, tag)}</td>
                       <td className={tdClass}>{rule.attempts}</td>
                       <td className={`${tdClass} whitespace-nowrap`}>
                         <span className="inline-flex flex-wrap gap-2">

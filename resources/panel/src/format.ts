@@ -1,11 +1,7 @@
 /**
  * Dates and durations in the reader's language and time zone.
  */
-export function formatDateTime(iso: string | null, tag: string): string | null {
-  if (iso === null) {
-    return null;
-  }
-
+export function formatDateTime(iso: string, tag: string): string {
   return new Intl.DateTimeFormat(tag, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso));
 }
 

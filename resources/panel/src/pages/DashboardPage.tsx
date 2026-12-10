@@ -37,7 +37,7 @@ function Daily({ daily }: { daily: Dashboard['stats']['daily'] }) {
         // Each bar is the 24 hours from `since`, the last one ending now,
         // so it is named after the day it ends.
         const until = new Date(Date.parse(day.since) + DAY).toISOString();
-        const label = `${formatDateTime(day.since, tag) ?? ''} – ${formatDateTime(until, tag) ?? ''}: ${formatNumber(day.count, tag)}`;
+        const label = `${formatDateTime(day.since, tag)} – ${formatDateTime(until, tag)}: ${formatNumber(day.count, tag)}`;
 
         return (
           <li key={day.since} title={label} className="flex h-full flex-1 flex-col items-center justify-end gap-1">
@@ -147,7 +147,7 @@ export function DashboardPage() {
               </div>
             </dl>
             <p className="mt-4 text-xs text-slate-600 dark:text-slate-400">
-              {t('dashboard.updated', { time: formatDateTime(dashboard.data.stats.generated_at, tag) ?? '' })}
+              {t('dashboard.updated', { time: formatDateTime(dashboard.data.stats.generated_at, tag) })}
             </p>
           </Card>
         </div>
