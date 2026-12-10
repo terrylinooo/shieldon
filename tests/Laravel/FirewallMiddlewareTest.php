@@ -1,0 +1,46 @@
+<?php
+
+declare(strict_types=1);
+
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Route;
+use Shieldon\Core\Events\VisitorBlocked;
+use Shieldon\Tests\Laravel\Fixtures\DenyEveryone;
+
+beforeEach(function () {
+    Route::middleware('shieldon')->get('/protected', fn () => 'welcome');
+});
+
+it('lets visitors through when no stage objects', function () {
+    $this->get('/protected')->assertOk()->assertSee('welcome');
+});
+
+it('blocks visitors denied by a configured stage', function () {
+    config()->set('shieldon.stages', [DenyEveryone::class]);
+    Event::fake([VisitorBlocked::class]);
+
+    $this->get('/protected')->assertForbidden();
+
+    Event::assertDispatched(VisitorBlocked::class);
+});
+
+it('answers JSON clients with the verdict', function () {
+    config()->set('shieldon.stages', [DenyEveryone::class]);
+
+    $this->getJson('/protected')
+        ->assertForbidden()
+        ->assertJson(['action' => 'deny', 'reason' => 'denylisted']);
+});
+
+it('does nothing when disabled', function () {
+    config()->set('shieldon.enabled', false);
+    config()->set('shieldon.stages', [DenyEveryone::class]);
+
+    $this->get('/protected')->assertOk();
+});
+
+it('rejects a configured stage that does not implement Stage', function () {
+    config()->set('shieldon.stages', [stdClass::class]);
+
+    $this->withoutExceptionHandling()->get('/protected');
+})->throws(UnexpectedValueException::class);
