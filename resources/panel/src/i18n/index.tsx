@@ -4,7 +4,14 @@ import ja from './ja';
 import zhCN from './zh_CN';
 import zhTW from './zh_TW';
 
-export const DICTIONARIES: Record<string, Messages> = { en, ja, zh_CN: zhCN, zh_TW: zhTW };
+export const DICTIONARIES = { en, ja, zh_CN: zhCN, zh_TW: zhTW } satisfies Record<string, Messages>;
+
+export type Locale = keyof typeof DICTIONARIES;
+
+/** Own keys only: `in` would also take "constructor" or "toString". */
+function isLocale(name: string): name is Locale {
+  return Object.hasOwn(DICTIONARIES, name);
+}
 
 export type Params = Record<string, string | number>;
 
@@ -21,10 +28,10 @@ export interface I18n {
  * The dictionary for a Laravel locale such as "zh_TW", "zh-Hant-TW" or
  * "ja_JP", falling back to the language and then to English.
  */
-export function resolveLocale(locale: string): string {
+export function resolveLocale(locale: string): Locale {
   const normalized = locale.replace('-', '_');
 
-  if (normalized in DICTIONARIES) {
+  if (isLocale(normalized)) {
     return normalized;
   }
 
@@ -34,9 +41,9 @@ export function resolveLocale(locale: string): string {
     return /hant|tw|hk|mo/.test(lower) ? 'zh_TW' : 'zh_CN';
   }
 
-  const language = lower.split('_')[0] ?? 'en';
+  const language = lower.replace(/_.*/, '');
 
-  return language in DICTIONARIES ? language : 'en';
+  return isLocale(language) ? language : 'en';
 }
 
 function format(message: string, params: Params = {}): string {
@@ -48,9 +55,8 @@ function format(message: string, params: Params = {}): string {
 
 export function createI18n(locale: string): I18n {
   const resolved = resolveLocale(locale);
-  const messages = DICTIONARIES[resolved] ?? en;
-  const lookup = (key: string): string | undefined =>
-    Object.prototype.hasOwnProperty.call(messages, key) ? messages[key as MessageKey] : undefined;
+  const messages: Messages = DICTIONARIES[resolved];
+  const lookup = (key: string): string | undefined => (Object.hasOwn(messages, key) ? messages[key as MessageKey] : undefined);
 
   return {
     locale: resolved,
