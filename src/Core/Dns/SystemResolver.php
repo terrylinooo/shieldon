@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Shieldon\Core\Dns;
 
+use Closure;
 use Shieldon\Core\Contracts\HostnameResolver;
 use Shieldon\Core\Net\Hostname;
 use Shieldon\Core\Net\IpAddress;
@@ -13,9 +14,31 @@ use Shieldon\Core\Net\IpAddress;
  *
  * Lookups block, and their timeout is the system's (resolv.conf), so wrap
  * this in CachedResolver on any real site.
+ *
+ * The two lookups can be replaced, for tests or for a resolver library that
+ * mimics the PHP functions; by default they are gethostbyaddr() and
+ * dns_get_record().
  */
 final readonly class SystemResolver implements HostnameResolver
 {
+    /** @var Closure(string): (string|false) */
+    private Closure $reverse;
+
+    /** @var Closure(string): (array<array-key, mixed>|false) */
+    private Closure $forward;
+
+    /**
+     * @param  (callable(string): (string|false))|null  $reverse  an IP address to its hostname, or false
+     * @param  (callable(string): (array<array-key, mixed>|false))|null  $forward  a hostname to its A and AAAA records as dns_get_record() returns them, or false
+     */
+    public function __construct(?callable $reverse = null, ?callable $forward = null)
+    {
+        $this->reverse = $reverse === null ? gethostbyaddr(...) : $reverse(...);
+        $this->forward = $forward === null
+            ? static fn (string $hostname): array|false => dns_get_record($hostname, DNS_A | DNS_AAAA)
+            : $forward(...);
+    }
+
     public function hostname(string $ip): ?string
     {
         // ::ffff:192.0.2.1 is queried as 192.0.2.1. glibc does that by itself,
@@ -26,7 +49,7 @@ final readonly class SystemResolver implements HostnameResolver
             return null;
         }
 
-        $hostname = self::quietly(static fn (): string|false => gethostbyaddr($ip));
+        $hostname = self::quietly(fn (): mixed => ($this->reverse)($ip));
 
         // gethostbyaddr() returns the address itself when there is no PTR record.
         if (! is_string($hostname) || $hostname === $ip || ! self::isHostname($hostname)) {
@@ -44,7 +67,7 @@ final readonly class SystemResolver implements HostnameResolver
             return [];
         }
 
-        $records = self::quietly(static fn (): array|false => dns_get_record($hostname, DNS_A | DNS_AAAA));
+        $records = self::quietly(fn (): mixed => ($this->forward)($hostname));
 
         if (! is_array($records)) {
             return [];
@@ -53,7 +76,7 @@ final readonly class SystemResolver implements HostnameResolver
         $addresses = [];
 
         foreach ($records as $record) {
-            $address = $record['ip'] ?? $record['ipv6'] ?? null;
+            $address = is_array($record) ? $record['ip'] ?? $record['ipv6'] ?? null : null;
 
             if (is_string($address) && filter_var($address, FILTER_VALIDATE_IP) !== false) {
                 $addresses[] = $address;
