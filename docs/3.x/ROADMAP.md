@@ -72,6 +72,11 @@ Notifications instead of `shieldon/messenger`.
   missing tables or an unreachable database fail every request closed, so the
   doctor must report it plainly), `shieldon:ban`,
   `shieldon:unban`, `shieldon:list`, `shieldon:prune` (schedulable).
+- `ResetCounters` resets stages through `InspectionPipeline::reset()`, as
+  `ResolveChallenge` does. `MultiSessionFilter` is not `Resettable`: a
+  `CounterStore` cannot remove one pool member, so a client over the session
+  limit stays challenged after a solved CAPTCHA until its sessions idle out.
+  Decide whether to add a pool removal to the contract.
 - Facade `Shieldon`.
 - Settings: `config/shieldon.php` merged with `SettingsRepository` into a typed,
   validated `Settings` object.
