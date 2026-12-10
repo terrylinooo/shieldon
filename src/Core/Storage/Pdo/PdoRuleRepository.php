@@ -1,0 +1,174 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Shieldon\Core\Storage\Pdo;
+
+use DateTimeImmutable;
+use Shieldon\Core\Clock\SystemClock;
+use Shieldon\Core\Clock\Timestamp;
+use Shieldon\Core\Contracts\Clock;
+use Shieldon\Core\Contracts\RuleRepository;
+use Shieldon\Core\Inspection\Reason;
+use Shieldon\Core\Rules\Rule;
+use Shieldon\Core\Rules\RuleType;
+use Shieldon\Core\Storage\Paging;
+
+/**
+ * A RuleRepository in a SQL database. find() is one primary key lookup.
+ */
+final readonly class PdoRuleRepository implements RuleRepository
+{
+    private const COLUMNS = ['ip', 'type', 'reason', 'created_at', 'expires_at', 'attempts', 'last_attempt_at'];
+
+    private const ACTIVE = '(expires_at IS NULL OR expires_at > ?)';
+
+    public function __construct(
+        private Database $db,
+        private Clock $clock = new SystemClock,
+    ) {}
+
+    public function find(string $ip): ?Rule
+    {
+        $row = $this->db->run(
+            sprintf('SELECT %s FROM %s WHERE ip = ? AND %s', implode(', ', self::COLUMNS), $this->table(), self::ACTIVE),
+            [$ip, $this->now()],
+        )->fetch();
+
+        return is_array($row) ? self::rule($row) : null;
+    }
+
+    public function save(Rule $rule): void
+    {
+        $this->db->run(
+            $this->db->dialect->upsert($this->table(), self::COLUMNS, ['ip'], array_slice(self::COLUMNS, 1)),
+            [
+                $rule->ip,
+                $rule->type->value,
+                $rule->reason->value,
+                $rule->createdAt->getTimestamp(),
+                $rule->expiresAt?->getTimestamp(),
+                $rule->attempts,
+                $rule->lastAttemptAt?->getTimestamp(),
+            ],
+        );
+    }
+
+    public function delete(string $ip): bool
+    {
+        return $this->db->run("DELETE FROM {$this->table()} WHERE ip = ?", [$ip])->rowCount() > 0;
+    }
+
+    public function recordAttempt(string $ip, int $within, int $resetAfter): int
+    {
+        $now = $this->now();
+        // One statement decides from the stored values, so concurrent
+        // attempts each count. MySQL evaluates SET left to right, so
+        // attempts must come before last_attempt_at changes.
+        $update = sprintf(
+            'UPDATE %s SET
+                attempts = CASE
+                    WHEN ? - COALESCE(last_attempt_at, created_at) <= ? THEN attempts + 1
+                    WHEN ? - COALESCE(last_attempt_at, created_at) > ? THEN 0
+                    ELSE attempts
+                END,
+                last_attempt_at = ?
+            WHERE ip = ? AND %s',
+            $this->table(), self::ACTIVE,
+        );
+        $params = [$now, $within, $now, $resetAfter, $now, $ip, $now];
+
+        if ($this->db->dialect === Dialect::PostgreSql) {
+            return (int) $this->db->value($update.' RETURNING attempts', $params);
+        }
+
+        return (int) $this->db->atomically(function () use ($update, $params, $ip, $now): mixed {
+            $this->db->run($update, $params);
+
+            // The update holds the row lock until commit, so this reads its result.
+            return $this->db->value(
+                sprintf('SELECT attempts FROM %s WHERE ip = ? AND %s', $this->table(), self::ACTIVE),
+                [$ip, $now],
+            );
+        });
+    }
+
+    public function list(?RuleType $type = null, int $limit = 50, int $offset = 0): array
+    {
+        Paging::assert($limit, $offset);
+        [$where, $params] = $this->filter($type);
+
+        $rows = $this->db->run(sprintf(
+            'SELECT %s FROM %s WHERE %s ORDER BY created_at DESC, ip ASC LIMIT %d OFFSET %d',
+            implode(', ', self::COLUMNS), $this->table(), $where, $limit, $offset,
+        ), $params)->fetchAll();
+
+        return array_values(array_map(self::rule(...), array_filter($rows, is_array(...))));
+    }
+
+    public function count(?RuleType $type = null): int
+    {
+        [$where, $params] = $this->filter($type);
+
+        return (int) $this->db->value("SELECT COUNT(*) FROM {$this->table()} WHERE {$where}", $params);
+    }
+
+    public function prune(DateTimeImmutable $now): int
+    {
+        return $this->db->run(
+            "DELETE FROM {$this->table()} WHERE expires_at IS NOT NULL AND expires_at <= ?",
+            [$now->getTimestamp()],
+        )->rowCount();
+    }
+
+    /**
+     * @return array{string, list<int|string>}
+     */
+    private function filter(?RuleType $type): array
+    {
+        return $type === null
+            ? [self::ACTIVE, [$this->now()]]
+            : [self::ACTIVE.' AND type = ?', [$this->now(), $type->value]];
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $row
+     */
+    private static function rule(array $row): Rule
+    {
+        return new Rule(
+            self::string($row['ip']),
+            RuleType::from(self::string($row['type'])),
+            Reason::from(self::string($row['reason'])),
+            Timestamp::at(self::int($row['created_at'])),
+            Timestamp::nullable(self::nullableInt($row['expires_at'])),
+            self::int($row['attempts']),
+            Timestamp::nullable(self::nullableInt($row['last_attempt_at'])),
+        );
+    }
+
+    private static function string(mixed $value): string
+    {
+        return is_scalar($value) ? (string) $value : '';
+    }
+
+    private static function int(mixed $value): int
+    {
+        return is_numeric($value) ? (int) $value : 0;
+    }
+
+    private static function nullableInt(mixed $value): ?int
+    {
+        return $value === null ? null : self::int($value);
+    }
+
+    private function table(): string
+    {
+        return $this->db->table('rules');
+    }
+
+    private function now(): int
+    {
+        return $this->clock->now()->getTimestamp();
+    }
+}

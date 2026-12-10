@@ -41,6 +41,7 @@
         "pestphp/pest": "^3.0 || ^4.0"
     },
     "suggest": {
+        "ext-pdo": "Required for the PDO stores of Shieldon\\Core (MySQL, PostgreSQL, SQLite).",
         "laravel/framework": "Required for the Laravel integration (^12.0 || ^13.0)."
     },
     "conflict": {
