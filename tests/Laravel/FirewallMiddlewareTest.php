@@ -29,7 +29,7 @@ it('answers JSON clients with the verdict', function () {
 
     $this->getJson('/protected')
         ->assertForbidden()
-        ->assertJson(['action' => 'deny', 'reason' => 'ip_denied']);
+        ->assertExactJson(['message' => 'Access denied.', 'action' => 'deny']);
 });
 
 it('does nothing when disabled', function () {

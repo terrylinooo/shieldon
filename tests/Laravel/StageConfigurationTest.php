@@ -27,6 +27,8 @@ use Shieldon\Tests\Laravel\TestCase;
 
 beforeEach(function () {
     Route::middleware('shieldon')->get('/page', fn () => 'page');
+    // These tests tell the stages apart by the reason they give.
+    config()->set('shieldon.pages.show_reason', true);
 });
 
 it('enables the rules and the frequency filter by default', function () {
@@ -165,7 +167,7 @@ it('keeps the trusted bot lookup budget across PHP-FPM requests', function () {
 it('counts the frequency limit across PHP-FPM requests', function () {
     $cachePath = sys_get_temp_dir().'/shieldon-fpm-'.uniqid();
     $this->freezeTime();
-    $config = ['shieldon.filters.frequency' => ['per_second' => 2, 'per_minute' => null]];
+    $config = ['shieldon.filters.frequency' => ['per_second' => 2, 'per_minute' => null], 'shieldon.pages.show_reason' => true];
     $server = ['REMOTE_ADDR' => '192.0.2.10'];
 
     try {

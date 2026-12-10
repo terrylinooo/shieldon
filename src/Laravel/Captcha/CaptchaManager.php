@@ -1,0 +1,129 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Shieldon\Laravel\Captcha;
+
+use Illuminate\Support\Manager;
+use RuntimeException;
+use Shieldon\Core\Captcha\CaptchaInterface;
+use Shieldon\Core\Captcha\ImageCaptcha;
+use Shieldon\Core\Captcha\ReCaptcha;
+use Shieldon\Core\Captcha\ReCaptchaV3;
+use Shieldon\Core\Captcha\Turnstile;
+use Shieldon\Core\Contracts\Clock;
+use Shieldon\Core\Contracts\CounterStore;
+use Shieldon\Core\Contracts\FormPoster;
+use Shieldon\Laravel\Support\Options;
+use UnexpectedValueException;
+
+/**
+ * Builds the CAPTCHA drivers from config/shieldon.php: "image",
+ * "recaptcha", "recaptcha_v3" and "turnstile".
+ *
+ * Add your own in a service provider and select it with
+ * shieldon.captcha.driver:
+ *
+ *     $this->app->make(CaptchaManager::class)->extend('hcaptcha', fn ($app) => new MyHCaptcha(...));
+ *
+ * A driver is built the first time a challenge needs it, so a provider's
+ * missing keys only fail when a visitor is challenged.
+ */
+final class CaptchaManager extends Manager
+{
+    public function getDefaultDriver(): string
+    {
+        return $this->options()->string('driver', 'image');
+    }
+
+    /**
+     * The configured CAPTCHA, or the one named.
+     */
+    public function captcha(?string $name = null): CaptchaInterface
+    {
+        $driver = $this->driver($name);
+
+        if (! $driver instanceof CaptchaInterface) {
+            throw new UnexpectedValueException(sprintf(
+                'The CAPTCHA driver "%s" must implement %s.', $name ?? $this->getDefaultDriver(), CaptchaInterface::class,
+            ));
+        }
+
+        return $driver;
+    }
+
+    protected function createImageDriver(): ImageCaptcha
+    {
+        $options = $this->driverOptions('image');
+        $secret = $options->nullableString('secret');
+        $secret = $secret === '' ? null : $secret;
+
+        return new ImageCaptcha(
+            $secret ?? $this->secretFromAppKey(),
+            $this->container->make(CounterStore::class),
+            $this->container->make(Clock::class),
+            length: $options->int('length', 6),
+            ttl: $options->int('ttl', 600),
+            width: $options->int('width', 200),
+            height: $options->int('height', 64),
+            alphabet: $options->string('alphabet', 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'),
+        );
+    }
+
+    protected function createRecaptchaDriver(): ReCaptcha
+    {
+        $options = $this->driverOptions('recaptcha');
+
+        return new ReCaptcha($this->poster(), $options->string('site_key', ''), $options->string('secret_key', ''));
+    }
+
+    protected function createRecaptchaV3Driver(): ReCaptchaV3
+    {
+        $options = $this->driverOptions('recaptcha_v3');
+
+        return new ReCaptchaV3(
+            $this->poster(),
+            $options->string('site_key', ''),
+            $options->string('secret_key', ''),
+            minScore: $options->float('min_score', 0.5),
+            action: $options->string('action', 'shieldon_challenge'),
+        );
+    }
+
+    protected function createTurnstileDriver(): Turnstile
+    {
+        $options = $this->driverOptions('turnstile');
+
+        return new Turnstile($this->poster(), $options->string('site_key', ''), $options->string('secret_key', ''));
+    }
+
+    private function poster(): FormPoster
+    {
+        return $this->container->make(FormPoster::class);
+    }
+
+    /**
+     * A key for the image CAPTCHA's HMACs, derived from APP_KEY so it
+     * differs from every other use of the key.
+     */
+    private function secretFromAppKey(): string
+    {
+        $key = $this->config->get('app.key');
+
+        if (! is_string($key) || $key === '') {
+            throw new RuntimeException('The image CAPTCHA needs APP_KEY or shieldon.captcha.drivers.image.secret.');
+        }
+
+        return hash_hmac('sha256', 'shieldon-image-captcha', $key, true);
+    }
+
+    private function options(): Options
+    {
+        return Options::from($this->config, 'captcha');
+    }
+
+    private function driverOptions(string $name): Options
+    {
+        return $this->options()->section('drivers')->section($name);
+    }
+}

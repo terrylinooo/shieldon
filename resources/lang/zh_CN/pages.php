@@ -1,0 +1,42 @@
+<?php
+
+declare(strict_types=1);
+
+return [
+    'challenge' => [
+        'title' => '请确认您是真人',
+        'heading' => '检测到异常活动',
+        'message' => '我们发现您的网络存在异常活动。请完成下方的验证后继续访问。',
+        'submit' => '继续',
+        'failed' => '验证未通过，或已过期。请重试。',
+        'reload' => '换一个验证',
+        'image_label' => '请输入图片中的字符',
+        'image_alt' => '扭曲的字符，请输入到下方的输入框',
+        'noscript' => '此验证需要 JavaScript。请启用后重新加载页面。',
+    ],
+    'rejection' => [
+        'title' => '拒绝访问',
+        'heading' => '拒绝访问',
+        'message' => '您的请求已被本网站的安全规则拦截。',
+    ],
+    'queue' => [
+        'title' => '请稍候',
+        'heading' => '网站当前繁忙',
+        'message' => '当前访问人数过多。请稍候片刻再试。',
+        'position' => '排在您前面的人数：:position',
+        'retry' => '重试',
+    ],
+    'wait' => '大约 :time后结束。',
+    'seconds' => ':count 秒',
+    'minutes' => ':count 分钟',
+    'hours' => ':count 小时',
+    'contact' => '认为这是误判吗？',
+    'contact_link' => '联系网站管理员',
+    'reason' => '参考代码：',
+    'json' => [
+        'challenge' => '请确认您是真人。',
+        'failed' => '验证未通过。请重试。',
+        'deny' => '拒绝访问。',
+        'queue' => '网站当前繁忙。请稍后再试。',
+    ],
+];

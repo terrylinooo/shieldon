@@ -1,0 +1,176 @@
+<?php
+
+declare(strict_types=1);
+
+use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Vite;
+use Illuminate\Support\ServiceProvider;
+use Shieldon\Core\Inspection\Reason;
+use Shieldon\Core\Inspection\Rules\RuleListRule;
+use Shieldon\Core\Inspection\Verdict;
+use Shieldon\Laravel\Captcha\CaptchaManager;
+use Shieldon\Laravel\ShieldonServiceProvider;
+use Shieldon\Tests\Core\Fakes\FakeCaptcha;
+use Shieldon\Tests\Laravel\Fixtures\FixedVerdict;
+
+beforeEach(function () {
+    Route::middleware('shieldon')->get('/protected', fn () => 'welcome');
+
+    config()->set('shieldon.stages', [FixedVerdict::class]);
+    config()->set('shieldon.bans.temporary_seconds', null);
+    config()->set('shieldon.captcha.driver', 'fake');
+    $this->app->make(CaptchaManager::class)->extend('fake', fn () => new FakeCaptcha);
+
+    $this->verdict = function (Verdict $verdict): void {
+        $this->app->instance(FixedVerdict::class, new FixedVerdict($verdict));
+    };
+});
+
+function internalChallenge(): Verdict
+{
+    return Verdict::challenge(Reason::MinutelyLimit, 'secret-detail', [
+        'limit' => 4321,
+        'period' => 8765,
+        'retry_after' => 90,
+        RuleListRule::STORED_RULE => 'temporary_deny',
+    ]);
+}
+
+it('shows visitors only whitelisted context keys, in HTML and JSON', function () {
+    ($this->verdict)(internalChallenge());
+
+    $html = $this->get('/protected')
+        ->assertForbidden()
+        ->assertHeader('Retry-After', '90')
+        ->assertSee('This ends in about 90 seconds.')
+        ->getContent();
+
+    foreach (['secret-detail', 'stored_rule', 'temporary_deny', 'minutely_limit', '4321', '8765', 'limit', 'period'] as $internal) {
+        expect($html)->not->toContain($internal);
+    }
+
+    $this->getJson('/protected')
+        ->assertForbidden()
+        ->assertHeader('Retry-After', '90')
+        ->assertExactJson(['message' => 'Please confirm you are human.', 'action' => 'challenge', 'retry_after' => 90]);
+});
+
+it('shows the reason code only when the app opts in', function () {
+    config()->set('shieldon.pages.show_reason', true);
+    ($this->verdict)(internalChallenge());
+
+    $this->get('/protected')->assertSee('<code>minutely_limit</code>', false)->assertDontSee('secret-detail');
+    $this->getJson('/protected')->assertExactJson([
+        'message' => 'Please confirm you are human.',
+        'action' => 'challenge',
+        'retry_after' => 90,
+        'reason' => 'minutely_limit',
+    ]);
+});
+
+it('renders an accessible challenge page that is never cached', function () {
+    ($this->verdict)(Verdict::challenge(Reason::MinutelyLimit));
+
+    $response = $this->get('/protected')->assertForbidden();
+
+    expect($response->headers->get('Cache-Control'))->toContain('no-store')
+        ->and($response->headers->has('Retry-After'))->toBeFalse();
+    $response->assertSee('<html lang="en">', false)
+        ->assertSee('<meta name="robots" content="noindex, nofollow">', false)
+        ->assertSee('<h1>Unusual activity detected</h1>', false)
+        ->assertSee('<input name="answer" aria-label="Answer">', false)
+        ->assertSee('<button type="submit" class="button">Continue</button>', false)
+        ->assertSee('prefers-color-scheme: dark')
+        ->assertSee(':focus-visible')
+        ->assertDontSee('role="alert"', false);
+});
+
+it('renders the rejection page', function () {
+    ($this->verdict)(Verdict::deny(Reason::IpDenied, 'secret-detail'));
+
+    $this->get('/protected')
+        ->assertForbidden()
+        ->assertSee('<h1>Access denied</h1>', false)
+        ->assertDontSee('secret-detail')
+        ->assertDontSee('ip_denied');
+});
+
+it('renders the queue page with the visitor position', function () {
+    ($this->verdict)(Verdict::queue(context: ['position' => 7, 'limit' => 1000]));
+
+    $this->get('/protected')
+        ->assertServiceUnavailable()
+        ->assertSee('<p role="status">Visitors ahead of you: 7</p>', false)
+        ->assertDontSee('1000');
+
+    $this->getJson('/protected')
+        ->assertServiceUnavailable()
+        ->assertExactJson(['message' => 'This site is busy. Please try again later.', 'action' => 'queue', 'position' => 7]);
+});
+
+it('rounds the wait up to minutes and hours', function (int $seconds, string $text) {
+    ($this->verdict)(Verdict::deny(Reason::ManualBan, null, ['retry_after' => $seconds]));
+
+    $this->get('/protected')->assertSee($text);
+})->with([
+    [1, 'about 1 second.'],
+    [119, 'about 119 seconds.'],
+    [120, 'about 2 minutes.'],
+    [3601, 'about 61 minutes.'],
+    [7200, 'about 2 hours.'],
+]);
+
+it('adds a contact link when configured', function () {
+    config()->set('shieldon.pages.contact_url', 'mailto:help@example.com');
+    ($this->verdict)(Verdict::deny(Reason::IpDenied));
+
+    $this->get('/protected')->assertSee('<a href="mailto:help@example.com">Contact the site owner</a>', false);
+});
+
+it('refuses a contact link that is not a web or mail address', function () {
+    config()->set('shieldon.pages.contact_url', 'javascript:alert(1)');
+    ($this->verdict)(Verdict::deny(Reason::IpDenied));
+
+    $this->withoutExceptionHandling()->get('/protected');
+})->throws(InvalidArgumentException::class, 'shieldon.pages.contact_url');
+
+it('uses the CSP nonce of the app', function () {
+    Vite::useCspNonce('n0nce');
+    ($this->verdict)(Verdict::deny(Reason::IpDenied));
+
+    $this->get('/protected')->assertSee('nonce="n0nce"', false);
+});
+
+it('speaks the language of the app', function (string $locale, string $lang, string $heading, string $wait) {
+    app()->setLocale($locale);
+    ($this->verdict)(Verdict::challenge(Reason::MinutelyLimit, null, ['retry_after' => 300]));
+
+    $this->get('/protected')
+        ->assertSee('<html lang="'.$lang.'">', false)
+        ->assertSee($heading)
+        ->assertSee($wait);
+})->with([
+    ['zh_TW', 'zh-TW', '偵測到異常的活動', '大約 5 分鐘後結束。'],
+    ['zh_CN', 'zh-CN', '检测到异常活动', '大约 5 分钟后结束。'],
+    ['ja', 'ja', '通常とは異なるアクセスを検出しました', 'あと約 5 分 で解除されます。'],
+]);
+
+it('translates every text in every language', function (string $locale) {
+    $flatten = function (array $texts, string $prefix = '') use (&$flatten): array {
+        $keys = [];
+
+        foreach ($texts as $key => $value) {
+            $keys = [...$keys, ...(is_array($value) ? $flatten($value, $prefix.$key.'.') : [$prefix.$key])];
+        }
+
+        return $keys;
+    };
+    $english = require __DIR__.'/../../resources/lang/en/pages.php';
+    $translated = require __DIR__.'/../../resources/lang/'.$locale.'/pages.php';
+
+    expect($flatten($translated))->toBe($flatten($english));
+})->with(['zh_TW', 'zh_CN', 'ja']);
+
+it('publishes the views and translations', function (string $tag) {
+    expect(ServiceProvider::pathsToPublish(ShieldonServiceProvider::class, $tag))->not->toBeEmpty();
+})->with(['shieldon-views', 'shieldon-lang']);

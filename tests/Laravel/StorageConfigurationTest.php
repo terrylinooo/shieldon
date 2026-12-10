@@ -19,6 +19,8 @@ use Shieldon\Laravel\Storage\EloquentSettingsRepository;
 
 beforeEach(function () {
     Route::middleware('shieldon')->get('/page', fn () => 'page');
+    // These tests tell the stages apart by the reason they give.
+    config()->set('shieldon.pages.show_reason', true);
 });
 
 it('keeps rules, logs and settings in the database by default', function () {

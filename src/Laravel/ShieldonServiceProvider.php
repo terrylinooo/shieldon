@@ -7,12 +7,16 @@ namespace Shieldon\Laravel;
 use Illuminate\Contracts\Cache\Factory as CacheFactory;
 use Illuminate\Contracts\Config\Repository as Config;
 use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Contracts\Foundation\CachesRoutes;
+use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Routing\Router;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\View\Compilers\BladeCompiler;
 use InvalidArgumentException;
+use Shieldon\Core\Actions\ResolveChallenge;
 use Shieldon\Core\Contracts\Clock;
 use Shieldon\Core\Contracts\CounterStore;
+use Shieldon\Core\Contracts\FormPoster;
 use Shieldon\Core\Contracts\HostnameResolver;
 use Shieldon\Core\Contracts\LogRepository;
 use Shieldon\Core\Contracts\RuleRepository;
@@ -34,7 +38,10 @@ use Shieldon\Core\Inspection\Rules\TrustedBotRule;
 use Shieldon\Core\Inspection\Rules\UserAgentRule;
 use Shieldon\Core\Inspection\Stage;
 use Shieldon\Core\Rules\TemporaryBans;
+use Shieldon\Laravel\Captcha\CaptchaManager;
+use Shieldon\Laravel\Captcha\HttpFormPoster;
 use Shieldon\Laravel\Events\LaravelEventDispatcher;
+use Shieldon\Laravel\Http\Controllers\ChallengeController;
 use Shieldon\Laravel\Http\Middleware\FirewallMiddleware;
 use Shieldon\Laravel\Inspection\StageFactory;
 use Shieldon\Laravel\Storage\CacheCounterStore;
@@ -86,11 +93,17 @@ final class ShieldonServiceProvider extends ServiceProvider
                 $seconds === null ? null : new TemporaryBans($app->make(RuleRepository::class), $app->make(Clock::class), $seconds),
             );
         });
+
+        $this->registerChallenges();
     }
 
     public function boot(Router $router): void
     {
         $router->aliasMiddleware('shieldon', FirewallMiddleware::class);
+
+        $this->loadViewsFrom(__DIR__.'/../../resources/views', 'shieldon');
+        $this->loadTranslationsFrom(__DIR__.'/../../resources/lang', 'shieldon');
+        $this->registerChallengeRoute($router);
 
         // <x-shieldon::cookie-script />
         $this->callAfterResolving(BladeCompiler::class, static function (BladeCompiler $blade): void {
@@ -105,7 +118,51 @@ final class ShieldonServiceProvider extends ServiceProvider
             $this->publishesMigrations([
                 __DIR__.'/../../database/migrations' => database_path('migrations'),
             ], 'shieldon-migrations');
+
+            $this->publishes([
+                __DIR__.'/../../resources/views' => resource_path('views/vendor/shieldon'),
+            ], 'shieldon-views');
+
+            $this->publishes([
+                __DIR__.'/../../resources/lang' => lang_path('vendor/shieldon'),
+            ], 'shieldon-lang');
         }
+    }
+
+    /**
+     * The CAPTCHA drivers and the action behind the challenge form.
+     */
+    private function registerChallenges(): void
+    {
+        $this->app->singleton(CaptchaManager::class);
+
+        $this->app->singletonIf(FormPoster::class, fn (Application $app): FormPoster => new HttpFormPoster(
+            $app->make(HttpFactory::class),
+            Options::from($app->make(Config::class), 'captcha')->int('timeout', 5),
+        ));
+
+        $this->app->singleton(ResolveChallenge::class, fn (Application $app): ResolveChallenge => new ResolveChallenge(
+            $app->make(RuleRepository::class),
+            $app->make(InspectionPipeline::class),
+            $app->make(LaravelEventDispatcher::class),
+        ));
+    }
+
+    /**
+     * POST shieldon.challenge, unless the routes are cached (route:cache
+     * already holds it).
+     */
+    private function registerChallengeRoute(Router $router): void
+    {
+        if ($this->app instanceof CachesRoutes && $this->app->routesAreCached()) {
+            return;
+        }
+
+        $route = Options::from($this->app->make(Config::class), 'captcha')->section('route');
+
+        $router->post($route->string('path', 'shieldon/challenge'), ChallengeController::class)
+            ->middleware($route->strings('middleware'))
+            ->name('shieldon.challenge');
     }
 
     /**

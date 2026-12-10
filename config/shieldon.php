@@ -203,8 +203,9 @@ return [
     |
     | A visitor that a stage challenges (a filter limit, for instance) is
     | banned for "temporary_seconds" and challenged on every request until
-    | the ban expires or they pass the challenge. Null turns this off: the
-    | challenge then lasts only as long as the window that tripped.
+    | the ban expires or they pass the challenge (see "captcha" below).
+    | Null turns this off: the challenge then lasts only as long as the
+    | window that tripped.
     |
     | Escalation (off by default, as in 2.x): a temporarily banned visitor
     | that keeps sending requests, each at most "within" seconds after the
@@ -233,6 +234,96 @@ return [
             'within' => 5,
             'reset_after' => 1800,
         ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Challenges
+    |--------------------------------------------------------------------------
+    |
+    | A challenged visitor sees a page with a CAPTCHA. Solving it lifts their
+    | temporary ban and starts the filter counts over, so the next request
+    | goes through. The form posts to "route.path" and sends the visitor
+    | back to the page they asked for.
+    |
+    | Drivers: "image" (drawn with the GD extension; no third party, keys
+    | derived from APP_KEY), "recaptcha" (Google reCAPTCHA v2 checkbox),
+    | "recaptcha_v3" (Google's invisible score; a visitor scored under
+    | "min_score" has no puzzle to fall back on) and "turnstile" (Cloudflare).
+    | Add your own with CaptchaManager::extend(). The providers' scripts
+    | must be allowed by your Content-Security-Policy; Shieldon's pages use
+    | the nonce from Vite::useCspNonce() when there is one.
+    |
+    | The route needs no session or CSRF token. The image CAPTCHA allows one
+    | try per image; "throttle" keeps clients from flooding the providers
+    | with verification requests through this route.
+    |
+    */
+
+    'captcha' => [
+        'driver' => env('SHIELDON_CAPTCHA_DRIVER', 'image'),
+
+        'route' => [
+            'path' => 'shieldon/challenge',
+            'middleware' => ['throttle:10,1'],
+        ],
+
+        // Seconds to wait for reCAPTCHA or Turnstile to answer.
+        'timeout' => 5,
+
+        'drivers' => [
+            'image' => [
+                // Null derives a key from APP_KEY.
+                'secret' => env('SHIELDON_CAPTCHA_SECRET'),
+                'length' => 6,
+                // Seconds a visitor has to answer.
+                'ttl' => 600,
+                'width' => 200,
+                'height' => 64,
+            ],
+            'recaptcha' => [
+                'site_key' => env('RECAPTCHA_SITE_KEY'),
+                'secret_key' => env('RECAPTCHA_SECRET_KEY'),
+            ],
+            'recaptcha_v3' => [
+                'site_key' => env('RECAPTCHA_SITE_KEY'),
+                'secret_key' => env('RECAPTCHA_SECRET_KEY'),
+                'min_score' => 0.5,
+                'action' => 'shieldon_challenge',
+            ],
+            'turnstile' => [
+                'site_key' => env('TURNSTILE_SITE_KEY'),
+                'secret_key' => env('TURNSTILE_SECRET_KEY'),
+            ],
+        ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Pages
+    |--------------------------------------------------------------------------
+    |
+    | The challenge, rejection and queue pages are Blade views in the
+    | "shieldon" namespace; publish them (and the translations: en, zh_TW,
+    | zh_CN, ja) to change them:
+    |
+    |     php artisan vendor:publish --tag=shieldon-views
+    |     php artisan vendor:publish --tag=shieldon-lang
+    |
+    | Clients that expect JSON get {"message", "action"} instead, plus
+    | "retry_after" (seconds; also a Retry-After header) or a queue
+    | "position" when they apply.
+    |
+    | "contact_url" adds a link for people blocked by mistake (an http(s) or
+    | mailto URL, or a path). "show_reason" adds the reason code, such as
+    | "minutely_limit", to pages and JSON: useful for support, but it tells
+    | a scraper which limit it hit.
+    |
+    */
+
+    'pages' => [
+        'contact_url' => env('SHIELDON_CONTACT_URL'),
+        'show_reason' => false,
     ],
 
     /*

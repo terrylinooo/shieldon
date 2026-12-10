@@ -10,6 +10,7 @@ use Illuminate\Http\Request;
 use Shieldon\Core\Firewall;
 use Shieldon\Laravel\Http\VerdictResponder;
 use Shieldon\Laravel\Http\VisitorFactory;
+use Shieldon\Laravel\Support\Options;
 use Symfony\Component\HttpFoundation\Response;
 
 final readonly class FirewallMiddleware
@@ -26,7 +27,7 @@ final readonly class FirewallMiddleware
      */
     public function handle(Request $request, Closure $next): Response
     {
-        if (! $this->config->get('shieldon.enabled', true)) {
+        if (! $this->config->get('shieldon.enabled', true) || $this->isChallengeForm($request)) {
             return $next($request);
         }
 
@@ -37,5 +38,17 @@ final readonly class FirewallMiddleware
         }
 
         return $this->responder->respond($request, $verdict);
+    }
+
+    /**
+     * The challenge form posts to its own route, which must reach its
+     * controller even where this middleware runs globally: a challenged
+     * visitor would otherwise be challenged again instead of answering.
+     */
+    private function isChallengeForm(Request $request): bool
+    {
+        $path = Options::from($this->config, 'captcha')->section('route')->string('path', 'shieldon/challenge');
+
+        return $request->isMethod('POST') && $request->is(trim($path, '/'));
     }
 }

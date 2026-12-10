@@ -124,6 +124,32 @@ final readonly class Options
         return $value;
     }
 
+    public function float(string $key, float $default): float
+    {
+        $value = $this->values[$key] ?? $default;
+
+        if (is_string($value) && is_numeric($value)) {
+            $value = (float) $value;
+        }
+
+        if (! is_float($value) && ! is_int($value)) {
+            throw $this->invalid($key, 'a number');
+        }
+
+        return (float) $value;
+    }
+
+    public function nullableString(string $key, ?string $default = null): ?string
+    {
+        $value = array_key_exists($key, $this->values) ? $this->values[$key] : $default;
+
+        if ($value !== null && ! is_string($value)) {
+            throw $this->invalid($key, 'a string or null');
+        }
+
+        return $value;
+    }
+
     /**
      * @return array<array-key, mixed>
      */
