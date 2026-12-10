@@ -8,6 +8,7 @@ use InvalidArgumentException;
 use Shieldon\Core\Contracts\Clock;
 use Shieldon\Core\Contracts\RuleRepository;
 use Shieldon\Core\Inspection\Action;
+use Shieldon\Core\Inspection\Rules\RuleListRule;
 use Shieldon\Core\Inspection\Verdict;
 use Shieldon\Core\Inspection\Visitor;
 
@@ -46,8 +47,9 @@ final readonly class TemporaryBans
     }
 
     /**
-     * Ban the visitor when the verdict challenges them. Costs one lookup,
-     * and one write for a visitor not banned yet, on challenged requests only.
+     * Ban the visitor when the verdict challenges them. A challenge from a
+     * stored rule (RuleListRule) costs nothing; any other costs one lookup,
+     * and one write for a visitor not banned yet.
      */
     public function record(Visitor $visitor, Verdict $verdict): void
     {
@@ -55,7 +57,7 @@ final readonly class TemporaryBans
             return;
         }
 
-        if ($this->rules->find($visitor->ip) !== null) {
+        if (isset($verdict->context[RuleListRule::STORED_RULE]) || $this->rules->find($visitor->ip) !== null) {
             return;
         }
 

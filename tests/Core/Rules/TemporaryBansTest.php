@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Shieldon\Core\Clock\FrozenClock;
+use Shieldon\Core\Contracts\RuleRepository;
 use Shieldon\Core\Firewall;
 use Shieldon\Core\Inspection\Action;
 use Shieldon\Core\Inspection\Filters\FrequencyFilter;
@@ -51,6 +52,14 @@ it('keeps a rule the visitor already has', function () {
     $this->bans->record($this->visitor, Verdict::challenge(Reason::HourlyLimit));
 
     expect($this->rules->find('192.0.2.1'))->toEqual($existing);
+});
+
+it('does not look the visitor up again when a stored rule challenged them', function () {
+    $rules = Mockery::mock(RuleRepository::class);
+    $rules->shouldNotReceive('find', 'save');
+    $bans = new TemporaryBans($rules, $this->clock, 600);
+
+    $bans->record($this->visitor, Verdict::challenge(Reason::MinutelyLimit, 'rule list', [RuleListRule::STORED_RULE => RuleType::TemporaryDeny->value]));
 });
 
 it('replaces an expired rule', function () {

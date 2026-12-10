@@ -40,11 +40,11 @@ it('denies a banned visitor, with the time left when the ban expires', function 
     expect($this->stage->inspect($this->visitor))
         ->action->toBe(Action::Deny)
         ->reason->toBe(Reason::ManualBan)
-        ->context->toBe(['retry_after' => 600]);
+        ->context->toBe(['retry_after' => 600, 'stored_rule' => 'deny']);
 
     $this->rules->save(Rule::deny('192.0.2.1', Reason::ManualBan, $now));
 
-    expect($this->stage->inspect($this->visitor)->context)->toBe([]);
+    expect($this->stage->inspect($this->visitor)->context)->toBe(['stored_rule' => 'deny']);
 });
 
 it('matches the visitor by canonical address', function () {
@@ -61,7 +61,7 @@ it('challenges a temporarily banned visitor for the stored reason', function () 
     expect($this->stage->inspect($this->visitor))
         ->action->toBe(Action::Challenge)
         ->reason->toBe(Reason::MinutelyLimit)
-        ->context->toBe(['retry_after' => 3500]);
+        ->context->toBe(['retry_after' => 3500, 'stored_rule' => 'temporary_deny']);
 });
 
 it('ignores an expired rule', function () {
@@ -88,6 +88,7 @@ it('escalates a temporary ban to a permanent one after rapid attempts', function
         ->action->toBe(Action::Deny)
         ->reason->toBe(Reason::MinutelyLimit)
         ->detail->toBe('rule list, escalated after 3 attempts')
+        ->context->toBe(['stored_rule' => 'deny'])
         ->and($this->rules->find('192.0.2.1'))
         ->type->toBe(RuleType::Deny)
         ->expiresAt->toBeNull()

@@ -26,10 +26,18 @@ use Shieldon\Core\Rules\RuleType;
  *
  * Cost: one primary key lookup per request, plus one write per request
  * from a temporarily banned visitor when escalation is on. Context:
- * `retry_after` (seconds) for bans that expire.
+ * `retry_after` (seconds) for bans that expire, and STORED_RULE on every
+ * deny and challenge, so TemporaryBans knows the visitor already has a
+ * rule without looking it up again.
  */
 final readonly class RuleListRule implements Stage
 {
+    /**
+     * The context key holding the RuleType value of the stored rule that
+     * gave the verdict. Internal: not meant to be shown to visitors.
+     */
+    public const STORED_RULE = 'stored_rule';
+
     public function __construct(
         private RuleRepository $rules,
         private Clock $clock,
@@ -43,7 +51,7 @@ final readonly class RuleListRule implements Stage
         return match ($rule?->type) {
             null => null,
             RuleType::Allow => Verdict::allow(Reason::IpAllowed, 'rule list'),
-            RuleType::Deny => Verdict::deny($rule->reason, 'rule list', $this->retryAfter($rule)),
+            RuleType::Deny => Verdict::deny($rule->reason, 'rule list', $this->context($rule)),
             RuleType::TemporaryDeny => $this->temporaryDeny($rule),
         };
     }
@@ -57,20 +65,24 @@ final readonly class RuleListRule implements Stage
             // into a permanent one: a rule lifted or replaced since find()
             // stays as it is, and this request is only challenged.
             if ($attempts >= $this->escalation->attempts && $this->rules->escalate($rule->ip)) {
-                return Verdict::deny($rule->reason, sprintf('rule list, escalated after %d attempts', $attempts));
+                return Verdict::deny(
+                    $rule->reason,
+                    sprintf('rule list, escalated after %d attempts', $attempts),
+                    [self::STORED_RULE => RuleType::Deny->value],
+                );
             }
         }
 
-        return Verdict::challenge($rule->reason, 'rule list', $this->retryAfter($rule));
+        return Verdict::challenge($rule->reason, 'rule list', $this->context($rule));
     }
 
     /**
-     * @return array<string, int>
+     * @return array<string, int|string>
      */
-    private function retryAfter(Rule $rule): array
+    private function context(Rule $rule): array
     {
         $seconds = $rule->secondsLeft($this->clock->now());
 
-        return $seconds === null ? [] : ['retry_after' => $seconds];
+        return ($seconds === null ? [] : ['retry_after' => $seconds]) + [self::STORED_RULE => $rule->type->value];
     }
 }
