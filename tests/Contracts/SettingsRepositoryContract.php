@@ -95,6 +95,7 @@ function settingsRepositoryContract(): void
         'invalid UTF-8' => "\xC3\x28",
         'a nested object' => fn () => ['list' => [new stdClass]],
         'a resource' => fn () => STDOUT,
+        'nested too deeply' => fn () => array_reduce(range(1, 33), fn (mixed $value): array => [$value], 'leaf'),
     ]);
 
     it('writes nothing when one key is invalid', function () {

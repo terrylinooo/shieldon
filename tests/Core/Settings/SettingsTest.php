@@ -94,6 +94,22 @@ it('normalizes each type', function (SettingType $type, mixed $in, mixed $out) {
     [SettingType::IpRanges, ['2001:db8::/32', '192.0.2.1'], ['2001:db8::/32', '192.0.2.1']],
 ]);
 
+it('refuses a value of the wrong type', function (SettingType $type, mixed $in, string $message) {
+    expect(fn () => (new Setting('a.b', $type))->normalize($in))->toThrow(InvalidArgumentException::class, $message);
+})->with([
+    'string from an integer' => [SettingType::String, 5, 'Setting "a.b" must be a string of at most 2048 bytes.'],
+    'string too long' => [SettingType::String, str_repeat('x', 2049), 'Setting "a.b" must be a string of at most 2048 bytes.'],
+    'list with an integer' => [SettingType::Strings, ['a', 5], 'Setting "a.b" must be a string of at most 2048 bytes.'],
+]);
+
+it('refuses a list of strings that is not a list', function (mixed $value) {
+    Settings::resolve(['custom' => $value], [], $this->schema)->strings('custom');
+})->throws(InvalidArgumentException::class, 'Setting "custom" must be a list of strings.')->with([
+    'a string' => ['text'],
+    'a map' => [['a' => 'b']],
+    'a list with a number' => [['a', 1]],
+]);
+
 it('accepts only the choices of a setting that lists them', function () {
     $one = new Setting('a.b', SettingType::String, choices: ['one', 'two']);
     $many = new Setting('a.c', SettingType::Strings, choices: ['one', 'two']);

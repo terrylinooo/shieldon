@@ -64,7 +64,11 @@ final readonly class ImageCaptcha implements CaptchaInterface
         private string $alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789',
     ) {
         if (! extension_loaded('gd')) {
+            // @codeCoverageIgnoreStart
+            // The test images have GD, which the image tests need, and an
+            // extension cannot be unloaded from a running process.
             throw new RuntimeException('The image CAPTCHA needs the GD extension.');
+            // @codeCoverageIgnoreEnd
         }
 
         if (strlen($secret) < 16) {

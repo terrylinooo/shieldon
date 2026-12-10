@@ -35,6 +35,13 @@ foreach (TestDatabases::DIALECTS as $dialect) {
         describe('logs', fn () => logRepositoryContract());
         describe('settings', fn () => settingsRepositoryContract());
 
+        it('reads a stored setting that is not valid JSON as null', function () {
+            $this->db->run("INSERT INTO {$this->db->table('settings')} (name, value) VALUES (?, ?)", ['broken', '{"cut off']);
+
+            expect($this->settings->get('broken', 'default'))->toBeNull()
+                ->and($this->settings->all())->toBe(['broken' => null]);
+        });
+
         it('creates its tables idempotently', function () {
             $this->rules->save(Rule::allow('192.0.2.1', $this->clock->now()));
 
