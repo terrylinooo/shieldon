@@ -34,6 +34,7 @@ final readonly class Setting
         public ?int $min = null,
         public ?int $max = null,
         public ?string $pattern = null,
+        private ?string $name = null,
     ) {
         SettingValues::assertKey($key);
     }
@@ -41,9 +42,16 @@ final readonly class Setting
     /**
      * The typed value.
      *
+     * @param  string|null  $name  How error messages name the setting, such as "shieldon.filters.cookie.limit"; by default 'Setting "<key>"'.
+     *
      * @throws InvalidArgumentException when the value does not fit the setting.
      */
-    public function normalize(mixed $value): mixed
+    public function normalize(mixed $value, ?string $name = null): mixed
+    {
+        return (new self($this->key, $this->type, $this->min, $this->max, $this->pattern, $name))->typed($value);
+    }
+
+    private function typed(mixed $value): mixed
     {
         return match ($this->type) {
             SettingType::Bool => $this->bool($value),
@@ -76,9 +84,7 @@ final readonly class Setting
         }
 
         if (($this->min !== null && $value < $this->min) || ($this->max !== null && $value > $this->max)) {
-            throw new InvalidArgumentException(sprintf(
-                'Setting "%s" must be %s, %d given.', $this->key, $this->range(), $value,
-            ));
+            throw new InvalidArgumentException(sprintf('%s must be %s, %d given.', $this->name(), $this->range(), $value));
         }
 
         return $value;
@@ -91,7 +97,7 @@ final readonly class Setting
         }
 
         if ($this->pattern !== null && preg_match($this->pattern, $value) !== 1) {
-            throw new InvalidArgumentException(sprintf('Setting "%s" does not accept "%s".', $this->key, $value));
+            throw new InvalidArgumentException(sprintf('%s does not accept "%s".', $this->name(), $value));
         }
 
         return $value;
@@ -119,10 +125,8 @@ final readonly class Setting
         foreach ($ranges as $range) {
             try {
                 IpRange::parse($range);
-            } catch (InvalidArgumentException) {
-                throw new InvalidArgumentException(sprintf(
-                    'Setting "%s" must list IP addresses or CIDR ranges, "%s" is neither.', $this->key, $range,
-                ));
+            } catch (InvalidArgumentException $e) {
+                throw new InvalidArgumentException(sprintf('%s: %s', $this->name(), $e->getMessage()), 0, $e);
             }
         }
 
@@ -138,8 +142,13 @@ final readonly class Setting
         };
     }
 
+    private function name(): string
+    {
+        return $this->name ?? sprintf('Setting "%s"', $this->key);
+    }
+
     private function invalid(string $expected): InvalidArgumentException
     {
-        return new InvalidArgumentException(sprintf('Setting "%s" must be %s.', $this->key, $expected));
+        return new InvalidArgumentException(sprintf('%s must be %s.', $this->name(), $expected));
     }
 }

@@ -54,3 +54,19 @@ arch('storage implementations are final')
 arch('the shared rule SQL stays inside the Shieldon storage layers')
     ->expect('Shieldon\Core\Storage\Pdo\RuleSql')
     ->toOnlyBeUsedIn(['Shieldon\Core\Storage\Pdo', 'Shieldon\Laravel\Storage']);
+
+arch('actions are final invokable classes')
+    ->expect('Shieldon\Core\Actions')
+    ->classes()
+    ->toBeFinal()
+    ->toBeInvokable()->ignoring('Shieldon\Core\Actions\ChallengeOutcome');
+
+arch('events are final readonly value objects')
+    ->expect('Shieldon\Core\Events')
+    ->classes()
+    ->toBeFinal()
+    ->toBeReadonly();
+
+arch('actions depend only on Core and PSR interfaces')
+    ->expect('Shieldon\Core\Actions')
+    ->toOnlyUse(['Shieldon\Core', 'Psr\EventDispatcher', 'InvalidArgumentException']);

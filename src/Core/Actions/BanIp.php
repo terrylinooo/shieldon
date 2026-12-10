@@ -39,7 +39,7 @@ final readonly class BanIp
         }
 
         $now = $this->clock->now();
-        $rule = Rule::deny($ip, Reason::ManualBan, $now, $seconds === null ? null : $now->modify(sprintf('+%d seconds', $seconds)));
+        $rule = Rule::deny($ip, Reason::ManualBan, $now, $seconds === null ? null : $now->setTimestamp($now->getTimestamp() + $seconds));
 
         $this->rules->save($rule);
         $this->events?->dispatch(new IpBanned($rule, manual: true));

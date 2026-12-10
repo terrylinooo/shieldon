@@ -38,7 +38,7 @@ final readonly class PruneExpired
         $now = $this->clock->now();
         $pruned = new ExpiredPruned(
             $this->rules->prune($now),
-            $logDays === null ? 0 : $this->logs->prune($now->modify(sprintf('-%d days', $logDays))),
+            $logDays === null ? 0 : $this->logs->prune($now->setTimestamp($now->getTimestamp() - $logDays * 86400)),
         );
 
         $this->events?->dispatch($pruned);

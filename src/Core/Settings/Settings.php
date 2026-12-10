@@ -26,33 +26,38 @@ final readonly class Settings
     /**
      * @param  array<array-key, mixed>  $values  The merged settings, nested by key segment.
      * @param  list<string>  $stored  The keys whose value comes from the store.
+     * @param  string  $prefix  Put before keys in error messages, such as "shieldon.".
      */
     private function __construct(
         private array $values,
         private array $stored,
+        private string $prefix,
     ) {}
 
     /**
      * @param  array<array-key, mixed>  $static  The static configuration, nested (rules => [ip => [...]]).
      * @param  array<string, mixed>  $stored  Stored settings by dotted key (SettingsRepository::all()).
+     * @param  string  $prefix  Put before keys in error messages, such as "shieldon." for config/shieldon.php.
      *
      * @throws InvalidArgumentException when a value does not fit its setting.
      */
-    public static function resolve(array $static, array $stored, SettingsSchema $schema): self
+    public static function resolve(array $static, array $stored, SettingsSchema $schema, string $prefix = ''): self
     {
         $values = $static;
         $applied = [];
 
         foreach ($schema->all() as $key => $setting) {
+            $name = $prefix === '' ? null : $prefix.$key;
+
             if (array_key_exists($key, $stored)) {
-                $values = self::put($values, $key, $setting->normalize($stored[$key]));
+                $values = self::put($values, $key, $setting->normalize($stored[$key], $name === null ? null : sprintf('%s (stored)', $name)));
                 $applied[] = $key;
             } elseif (self::find($static, $key, $found)) {
-                $values = self::put($values, $key, $setting->normalize($found));
+                $values = self::put($values, $key, $setting->normalize($found, $name));
             }
         }
 
-        $settings = new self($values, $applied);
+        $settings = new self($values, $applied, $prefix);
         $schema->assertConsistent($settings->get(...));
 
         return $settings;
@@ -77,7 +82,7 @@ final readonly class Settings
     {
         $value = $this->get($key, []);
 
-        return is_array($value) ? $value : throw new InvalidArgumentException(sprintf('Setting "%s" must be an array.', $key));
+        return is_array($value) ? $value : throw $this->invalid($key, 'an array');
     }
 
     /**
@@ -102,21 +107,21 @@ final readonly class Settings
     {
         $value = $this->get($key, $default);
 
-        return is_bool($value) ? $value : throw self::invalid($key, 'true or false');
+        return is_bool($value) ? $value : throw $this->invalid($key, 'true or false');
     }
 
     public function int(string $key, int $default): int
     {
         $value = $this->get($key, $default);
 
-        return is_int($value) ? $value : throw self::invalid($key, 'an integer');
+        return is_int($value) ? $value : throw $this->invalid($key, 'an integer');
     }
 
     public function nullableInt(string $key, ?int $default = null): ?int
     {
         $value = $this->get($key, $default);
 
-        return $value === null || is_int($value) ? $value : throw self::invalid($key, 'an integer or null');
+        return $value === null || is_int($value) ? $value : throw $this->invalid($key, 'an integer or null');
     }
 
     /**
@@ -127,10 +132,10 @@ final readonly class Settings
         $value = $this->get($key, []);
 
         if (! is_array($value) || ! array_is_list($value)) {
-            throw self::invalid($key, 'a list of strings');
+            throw $this->invalid($key, 'a list of strings');
         }
 
-        return array_map(static fn (mixed $item): string => is_string($item) ? $item : throw self::invalid($key, 'a list of strings'), $value);
+        return array_map(fn (mixed $item): string => is_string($item) ? $item : throw $this->invalid($key, 'a list of strings'), $value);
     }
 
     /**
@@ -172,8 +177,10 @@ final readonly class Settings
         return $values;
     }
 
-    private static function invalid(string $key, string $expected): InvalidArgumentException
+    private function invalid(string $key, string $expected): InvalidArgumentException
     {
-        return new InvalidArgumentException(sprintf('Setting "%s" must be %s.', $key, $expected));
+        return new InvalidArgumentException($this->prefix === ''
+            ? sprintf('Setting "%s" must be %s.', $key, $expected)
+            : sprintf('%s%s must be %s.', $this->prefix, $key, $expected));
     }
 }

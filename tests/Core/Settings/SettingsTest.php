@@ -60,7 +60,6 @@ it('refuses a stored or static value that does not fit', function (array $static
     'static float' => [['filters' => ['cookie' => ['limit' => 1.5]]], []],
     'escalation windows reversed' => [[], ['bans.escalation.within' => 60, 'bans.escalation.reset_after' => 30]],
     'unknown driver name' => [[], ['captcha.driver' => '../evil']],
-    'script url' => [[], ['pages.contact_url' => 'javascript:alert(1)']],
     'blank fragment' => [[], ['rules.user_agent.deny' => [' ']]],
 ]);
 

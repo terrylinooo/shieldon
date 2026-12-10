@@ -80,7 +80,9 @@ final readonly class SettingsSchema
             $positive('bans.escalation.within'),
             $positive('bans.escalation.reset_after'),
             new Setting('captcha.driver', SettingType::String, pattern: '/^[a-z][a-z0-9_]{0,31}\z/'),
-            new Setting('pages.contact_url', SettingType::NullableString, pattern: '#^(https?://|mailto:|/)#i'),
+            // Not checked here: the pages leave a bad link out and log it, so
+            // a typo never turns them into an error page.
+            new Setting('pages.contact_url', SettingType::NullableString),
             $bool('pages.show_reason'),
             $limit('logs.retention_days'),
             new Setting('notifications.events', SettingType::Strings, pattern: '/^(ban_escalated|temporary_ban|manual_ban)\z/'),
