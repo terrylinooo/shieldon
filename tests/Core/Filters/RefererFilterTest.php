@@ -35,3 +35,15 @@ it('challenges a client that keeps arriving without a referer', function () {
 it('rejects a limit below one', function () {
     new RefererFilter(new InMemoryCounterStore, new FrozenClock, limit: 0);
 })->throws(InvalidArgumentException::class);
+
+it('starts the count of the client over when reset', function () {
+    for ($i = 0; $i < 3; $i++) {
+        $this->filter->inspect(new Visitor('192.0.2.1'));
+    }
+
+    $this->filter->reset(new Visitor('192.0.2.1'));
+
+    expect($this->filter->inspect(new Visitor('192.0.2.1')))->toBeNull()
+        ->and($this->filter->inspect(new Visitor('192.0.2.1')))->toBeNull()
+        ->and($this->filter->inspect(new Visitor('192.0.2.1'))?->action)->toBe(Action::Challenge);
+});

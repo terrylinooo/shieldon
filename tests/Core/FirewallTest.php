@@ -8,6 +8,7 @@ use Shieldon\Core\Firewall;
 use Shieldon\Core\Inspection\Action;
 use Shieldon\Core\Inspection\InspectionPipeline;
 use Shieldon\Core\Inspection\Reason;
+use Shieldon\Core\Inspection\Resettable;
 use Shieldon\Core\Inspection\Stage;
 use Shieldon\Core\Inspection\Verdict;
 use Shieldon\Core\Inspection\Visitor;
@@ -87,4 +88,26 @@ it('dispatches VisitorBlocked only for blocking verdicts', function () {
     expect($events->events)->toHaveCount(1)
         ->and($events->events[0])->toBeInstanceOf(VisitorBlocked::class)
         ->and($events->events[0]->visitor)->toBe($visitor);
+});
+
+it('resets only the stages that keep counts', function () {
+    $resettable = new class implements Resettable, Stage
+    {
+        /** @var list<string> */
+        public array $reset = [];
+
+        public function inspect(Visitor $visitor): ?Verdict
+        {
+            return null;
+        }
+
+        public function reset(Visitor $visitor): void
+        {
+            $this->reset[] = $visitor->ip;
+        }
+    };
+
+    (new InspectionPipeline([stage(null), $resettable]))->reset(new Visitor('203.0.113.7'));
+
+    expect($resettable->reset)->toBe(['203.0.113.7']);
 });

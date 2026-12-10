@@ -42,4 +42,17 @@ final readonly class InspectionPipeline
 
         return Verdict::allow();
     }
+
+    /**
+     * Reset the counts every Resettable stage keeps for the visitor, after
+     * they passed a challenge. Other stages are left as they are.
+     */
+    public function reset(Visitor $visitor): void
+    {
+        foreach ($this->stages as $stage) {
+            if ($stage instanceof Resettable) {
+                $stage->reset($visitor);
+            }
+        }
+    }
 }

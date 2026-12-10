@@ -8,6 +8,7 @@ use InvalidArgumentException;
 use Shieldon\Core\Contracts\Clock;
 use Shieldon\Core\Contracts\CounterStore;
 use Shieldon\Core\Inspection\Reason;
+use Shieldon\Core\Inspection\Resettable;
 use Shieldon\Core\Inspection\Stage;
 use Shieldon\Core\Inspection\Verdict;
 use Shieldon\Core\Inspection\Visitor;
@@ -27,7 +28,7 @@ use Shieldon\Core\Net\IpAddress;
  * tripped window. Context: `limit`, `period` (seconds) and `retry_after`
  * (seconds until that window closes).
  */
-final readonly class FrequencyFilter implements Stage
+final readonly class FrequencyFilter implements Resettable, Stage
 {
     /**
      * @var list<array{Window, int, Reason}>
@@ -95,5 +96,14 @@ final readonly class FrequencyFilter implements Stage
             'period' => $period,
             'retry_after' => $retryAfter,
         ]);
+    }
+
+    public function reset(Visitor $visitor): void
+    {
+        $client = IpAddress::clientKey($visitor->ip, $this->ipv6Prefix);
+
+        foreach ($this->limits as [$window]) {
+            $window->forget('frequency', $client);
+        }
     }
 }

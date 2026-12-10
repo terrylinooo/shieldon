@@ -83,6 +83,14 @@ final readonly class PdoRuleRepository implements RuleRepository
         return $this->db->run(RuleSql::escalate($this->table()), RuleSql::escalateParams($ip, $this->now()))->rowCount() > 0;
     }
 
+    public function lift(string $ip): bool
+    {
+        return $this->db->run(
+            sprintf('DELETE FROM %s WHERE ip = ? AND type = ? AND %s', $this->table(), RuleSql::ACTIVE),
+            [$ip, RuleType::TemporaryDeny->value, $this->now()],
+        )->rowCount() > 0;
+    }
+
     public function list(?RuleType $type = null, int $limit = 50, int $offset = 0): array
     {
         Paging::assert($limit, $offset);

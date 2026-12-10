@@ -119,3 +119,16 @@ it('rejects limits below one', function () {
 it('rejects an IPv6 prefix outside 1 to 128', function (int $prefix) {
     new FrequencyFilter($this->store, $this->clock, perSecond: 1, ipv6Prefix: $prefix);
 })->throws(InvalidArgumentException::class)->with([0, 129]);
+
+it('starts every window of the client over when reset', function () {
+    $filter = new FrequencyFilter($this->store, $this->clock, perSecond: 2, perMinute: 3);
+    hits($filter, 3);
+    hits($filter, 1, '192.0.2.2');
+
+    $filter->reset(new Visitor('192.0.2.1'));
+
+    expect(hits($filter, 2))->toBe([null, null])
+        ->and(hits($filter, 1)[0]?->action)->toBe(Action::Challenge)
+        ->and($this->store->get('shieldon:frequency:1:1728000000:192.0.2.2'))->toBe(1)
+        ->and($this->store->get('shieldon:frequency:60:28800000:192.0.2.2'))->toBe(1);
+});

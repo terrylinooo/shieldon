@@ -64,3 +64,15 @@ it('only accepts plain tokens as the cookie name and value', function (string $n
 it('rejects a limit or window below one', function (int $limit, int $window) {
     new CookieFilter(new InMemoryCounterStore, new FrozenClock, limit: $limit, window: $window);
 })->throws(InvalidArgumentException::class)->with([[0, 60], [5, 0]]);
+
+it('starts the count of the client over when reset', function () {
+    for ($i = 0; $i < 3; $i++) {
+        $this->filter->inspect(new Visitor('192.0.2.1'));
+    }
+
+    $this->filter->reset(new Visitor('192.0.2.1'));
+
+    expect($this->filter->inspect(new Visitor('192.0.2.1')))->toBeNull()
+        ->and($this->filter->inspect(new Visitor('192.0.2.1')))->toBeNull()
+        ->and($this->filter->inspect(new Visitor('192.0.2.1'))?->action)->toBe(Action::Challenge);
+});

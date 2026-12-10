@@ -71,6 +71,17 @@ final class InMemoryRuleRepository implements RuleRepository
         return true;
     }
 
+    public function lift(string $ip): bool
+    {
+        if ($this->find($ip)?->type !== RuleType::TemporaryDeny) {
+            return false;
+        }
+
+        unset($this->rules[$ip]);
+
+        return true;
+    }
+
     public function list(?RuleType $type = null, int $limit = 50, int $offset = 0): array
     {
         Paging::assert($limit, $offset);

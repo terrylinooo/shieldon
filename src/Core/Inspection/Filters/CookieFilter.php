@@ -8,6 +8,7 @@ use InvalidArgumentException;
 use Shieldon\Core\Contracts\Clock;
 use Shieldon\Core\Contracts\CounterStore;
 use Shieldon\Core\Inspection\Reason;
+use Shieldon\Core\Inspection\Resettable;
 use Shieldon\Core\Inspection\Stage;
 use Shieldon\Core\Inspection\Verdict;
 use Shieldon\Core\Inspection\Visitor;
@@ -24,7 +25,7 @@ use Shieldon\Core\Net\IpAddress;
  * The cookie is written by JavaScript, so it cannot be HttpOnly; it carries
  * no secret. It is SameSite=Lax, and Secure on HTTPS pages.
  */
-final readonly class CookieFilter implements Stage
+final readonly class CookieFilter implements Resettable, Stage
 {
     private const TOKEN = '/^[A-Za-z0-9_-]{1,64}\z/';
 
@@ -72,6 +73,11 @@ final readonly class CookieFilter implements Stage
             'period' => $this->window->seconds,
             'retry_after' => $retryAfter,
         ]);
+    }
+
+    public function reset(Visitor $visitor): void
+    {
+        $this->window->forget('cookie', IpAddress::clientKey($visitor->ip, $this->ipv6Prefix));
     }
 
     /**

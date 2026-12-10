@@ -56,6 +56,14 @@ interface RuleRepository
     public function escalate(string $ip): bool;
 
     /**
+     * Delete the active temporary ban of an IP address, as passing a
+     * challenge does, in one conditional write. Returns false and changes
+     * nothing when the address has no active temporary ban: a permanent
+     * ban or an allow saved since the ban was read is never deleted.
+     */
+    public function lift(string $ip): bool;
+
+    /**
      * Active rules, newest first, optionally of one type.
      *
      * @return list<Rule>

@@ -159,6 +159,11 @@ it('leaves a rule replaced while the attempt was recorded as it is', function ()
             return $this->inner->escalate($ip);
         }
 
+        public function lift(string $ip): bool
+        {
+            return $this->inner->lift($ip);
+        }
+
         public function list(?RuleType $type = null, int $limit = 50, int $offset = 0): array
         {
             return $this->inner->list($type, $limit, $offset);

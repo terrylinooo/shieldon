@@ -22,6 +22,11 @@ use Shieldon\Core\Net\IpAddress;
  *
  * Many people behind one NAT share an address, so keep the limit generous
  * or leave this filter off for such audiences.
+ *
+ * Unlike the counting filters it is not Resettable: a CounterStore cannot
+ * take one member out of a pool, so passing a challenge does not clear it,
+ * and a client over the limit stays challenged until enough of its
+ * sessions have been idle for $window seconds.
  */
 final readonly class MultiSessionFilter implements Stage
 {

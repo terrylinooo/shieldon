@@ -94,6 +94,11 @@ final readonly class EloquentRuleRepository implements RuleRepository
         ) > 0;
     }
 
+    public function lift(string $ip): bool
+    {
+        return $this->active()->whereKey($ip)->where('type', RuleType::TemporaryDeny->value)->delete() > 0;
+    }
+
     public function list(?RuleType $type = null, int $limit = 50, int $offset = 0): array
     {
         Paging::assert($limit, $offset);

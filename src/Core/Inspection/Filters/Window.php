@@ -38,11 +38,21 @@ final readonly class Window
     {
         $now = $this->clock->now()->getTimestamp();
         $index = intdiv($now, $this->seconds);
-        $hits = $this->counters->increment(
-            sprintf('shieldon:%s:%d:%d:%s', $name, $this->seconds, $index, $subject),
-            $this->seconds,
-        );
+        $hits = $this->counters->increment($this->key($name, $subject, $index), $this->seconds);
 
         return [$hits, ($index + 1) * $this->seconds - $now];
+    }
+
+    /**
+     * Start the count of $subject in the current window over.
+     */
+    public function forget(string $name, string $subject): void
+    {
+        $this->counters->forget($this->key($name, $subject, intdiv($this->clock->now()->getTimestamp(), $this->seconds)));
+    }
+
+    private function key(string $name, string $subject, int $index): string
+    {
+        return sprintf('shieldon:%s:%d:%d:%s', $name, $this->seconds, $index, $subject);
     }
 }

@@ -137,6 +137,26 @@ function ruleRepositoryContract(): void
         expect($this->rules->find('192.0.2.3'))->toEqual($expired);
     });
 
+    it('lifts an active temporary ban and nothing else', function () use ($at) {
+        $this->rules->save(Rule::temporaryDeny('192.0.2.1', Reason::MinutelyLimit, $at(-10), $at(3600)));
+        $this->rules->save($allow = Rule::allow('192.0.2.2', $at(-10)));
+        $this->rules->save($deny = Rule::deny('192.0.2.3', Reason::ManualBan, $at(-10), $at(60)));
+        $this->rules->save($expired = Rule::temporaryDeny('192.0.2.4', Reason::MinutelyLimit, $at(-10), $at()));
+
+        expect($this->rules->lift('192.0.2.1'))->toBeTrue()
+            ->and($this->rules->find('192.0.2.1'))->toBeNull()
+            ->and($this->rules->lift('192.0.2.1'))->toBeFalse()
+            ->and($this->rules->lift('192.0.2.2'))->toBeFalse()
+            ->and($this->rules->lift('192.0.2.3'))->toBeFalse()
+            ->and($this->rules->lift('192.0.2.4'))->toBeFalse()
+            ->and($this->rules->lift('192.0.2.5'))->toBeFalse()
+            ->and($this->rules->find('192.0.2.2'))->toEqual($allow)
+            ->and($this->rules->find('192.0.2.3'))->toEqual($deny);
+
+        $this->clock->advance(-1);
+        expect($this->rules->find('192.0.2.4'))->toEqual($expired);
+    });
+
     it('lists active rules newest first, then by address', function () use ($at) {
         $this->rules->save($b = Rule::deny('192.0.2.2', Reason::ManualBan, $at(-10)));
         $this->rules->save($a = Rule::deny('192.0.2.1', Reason::ManualBan, $at(-10)));

@@ -8,6 +8,7 @@ use InvalidArgumentException;
 use Shieldon\Core\Contracts\Clock;
 use Shieldon\Core\Contracts\CounterStore;
 use Shieldon\Core\Inspection\Reason;
+use Shieldon\Core\Inspection\Resettable;
 use Shieldon\Core\Inspection\Stage;
 use Shieldon\Core\Inspection\Verdict;
 use Shieldon\Core\Inspection\Visitor;
@@ -24,7 +25,7 @@ use Shieldon\Core\Net\IpAddress;
  * Unlike 2.x, there is no "seconds since the last visit" exemption: that
  * needed a timestamp per IP and a second write on every request.
  */
-final readonly class RefererFilter implements Stage
+final readonly class RefererFilter implements Resettable, Stage
 {
     private Window $window;
 
@@ -64,5 +65,10 @@ final readonly class RefererFilter implements Stage
             'period' => $this->window->seconds,
             'retry_after' => $retryAfter,
         ]);
+    }
+
+    public function reset(Visitor $visitor): void
+    {
+        $this->window->forget('referer', IpAddress::clientKey($visitor->ip, $this->ipv6Prefix));
     }
 }
