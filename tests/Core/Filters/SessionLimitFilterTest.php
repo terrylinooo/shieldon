@@ -56,6 +56,21 @@ it('identifies visitors without a session by IP', function () {
         ->and($filter->inspect(new Visitor('192.0.2.2'))?->action)->toBe(Action::Queue);
 });
 
+it('counts an IPv6 /64 without a session as one visitor', function () {
+    $filter = new SessionLimitFilter(new InMemoryCounterStore($this->clock), limit: 1);
+    $perAddress = new SessionLimitFilter(new InMemoryCounterStore($this->clock), limit: 1, ipv6Prefix: 128);
+
+    expect($filter->inspect(new Visitor('2001:db8:1:2::a')))->toBeNull()
+        ->and($filter->inspect(new Visitor('2001:db8:1:2::b')))->toBeNull()
+        ->and($filter->inspect(new Visitor('2001:db8:1:3::a'))?->action)->toBe(Action::Queue)
+        ->and($perAddress->inspect(new Visitor('2001:db8:1:2::a')))->toBeNull()
+        ->and($perAddress->inspect(new Visitor('2001:db8:1:2::b'))?->action)->toBe(Action::Queue);
+});
+
 it('rejects a limit or period below one', function (int $limit, int $period) {
     new SessionLimitFilter(new InMemoryCounterStore, $limit, $period);
 })->throws(InvalidArgumentException::class)->with([[0, 300], [10, 0]]);
+
+it('rejects an IPv6 prefix outside 1 to 128', function () {
+    new SessionLimitFilter(new InMemoryCounterStore, ipv6Prefix: 0);
+})->throws(InvalidArgumentException::class);
