@@ -64,6 +64,8 @@ it('refuses an invalid address or length', function (string $ip, ?int $seconds) 
     ['not-an-ip', null],
     ['192.0.2.0/24', null],
     ['192.0.2.1', 0],
+    ['192.0.2.1', BanIp::MAX_SECONDS + 1],
+    ['192.0.2.1', PHP_INT_MAX],
 ]);
 
 it('lifts a manual or automatic ban', function (string $type) {

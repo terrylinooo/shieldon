@@ -17,6 +17,11 @@ use Shieldon\Core\Events\ExpiredPruned;
  */
 final readonly class PruneExpired
 {
+    /**
+     * A hundred years: enough for any retention, small enough to subtract.
+     */
+    public const MAX_LOG_DAYS = 36_500;
+
     public function __construct(
         private RuleRepository $rules,
         private LogRepository $logs,
@@ -27,12 +32,12 @@ final readonly class PruneExpired
     /**
      * @param  int|null  $logDays  Days of logs to keep; null keeps them all.
      *
-     * @throws InvalidArgumentException when $logDays is below one.
+     * @throws InvalidArgumentException when $logDays is below one or above MAX_LOG_DAYS.
      */
     public function __invoke(?int $logDays): ExpiredPruned
     {
-        if ($logDays !== null && $logDays < 1) {
-            throw new InvalidArgumentException(sprintf('Logs must be kept at least one day, %d given.', $logDays));
+        if ($logDays !== null && ($logDays < 1 || $logDays > self::MAX_LOG_DAYS)) {
+            throw new InvalidArgumentException(sprintf('Logs must be kept between 1 and %d days, %d given.', self::MAX_LOG_DAYS, $logDays));
         }
 
         $now = $this->clock->now();

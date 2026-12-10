@@ -45,6 +45,6 @@ it('keeps every log entry without a retention', function () {
         ->and($this->logs->count(new LogQuery))->toBe(4);
 });
 
-it('refuses a retention below one day', function () {
-    ($this->prune)(0);
-})->throws(InvalidArgumentException::class);
+it('refuses a retention below one day or beyond a hundred years', function (int $days) {
+    ($this->prune)($days);
+})->throws(InvalidArgumentException::class)->with([0, PruneExpired::MAX_LOG_DAYS + 1, PHP_INT_MAX]);

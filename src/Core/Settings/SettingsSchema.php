@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Shieldon\Core\Settings;
 
 use InvalidArgumentException;
+use Shieldon\Core\Actions\PruneExpired;
 
 /**
  * Which settings may be edited at run time (stored in a SettingsRepository,
@@ -84,7 +85,7 @@ final readonly class SettingsSchema
             // a typo never turns them into an error page.
             new Setting('pages.contact_url', SettingType::NullableString),
             $bool('pages.show_reason'),
-            $limit('logs.retention_days'),
+            new Setting('logs.retention_days', SettingType::NullableInt, min: 1, max: PruneExpired::MAX_LOG_DAYS),
             new Setting('notifications.events', SettingType::Strings, pattern: '/^(ban_escalated|temporary_ban|manual_ban)\z/'),
         ], [
             ['bans.escalation.within', 'bans.escalation.reset_after'],

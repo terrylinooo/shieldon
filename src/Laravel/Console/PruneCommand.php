@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Shieldon\Laravel\Console;
 
 use Illuminate\Console\Command;
+use InvalidArgumentException;
 use Shieldon\Core\Contracts\CounterStore;
 use Shieldon\Core\Settings\Settings;
 use Shieldon\Core\Storage\Pdo\PdoCounterStore;
@@ -35,7 +36,14 @@ final class PruneCommand extends Command
         }
 
         $days = $option === null ? $settings->nullableInt('logs.retention_days', 30) : (int) $option;
-        $pruned = $shieldon->prune($days);
+
+        try {
+            $pruned = $shieldon->prune($days);
+        } catch (InvalidArgumentException $e) {
+            $this->components->error($e->getMessage());
+
+            return self::FAILURE;
+        }
 
         $this->components->info(sprintf(
             'Deleted %d expired %s and %d log %s%s.',

@@ -59,7 +59,8 @@ it('refuses a bad address or length', function (array $arguments, string $messag
 })->with([
     [['ip' => 'example.com'], '"example.com" is not a valid IP address.'],
     [['ip' => '192.0.2.1', '--seconds' => 'soon'], '--seconds must be a whole number of seconds.'],
-    [['ip' => '192.0.2.1', '--seconds' => '0'], 'A ban must last at least one second, 0 given.'],
+    [['ip' => '192.0.2.1', '--seconds' => '0'], 'A ban must last between 1 and 3153600000 seconds'],
+    [['ip' => '192.0.2.1', '--seconds' => '9999999999'], 'leave the duration out for a permanent ban'],
 ]);
 
 it('unbans an address and starts its counts over, so its next request goes through', function () {
@@ -148,6 +149,9 @@ it('prunes expired rules and logs older than the retention', function () {
         ->and($this->rules->count())->toBe(1);
 
     $this->artisan('shieldon:prune', ['--log-days' => '0'])->assertFailed();
+    $this->artisan('shieldon:prune', ['--log-days' => '99999'])
+        ->expectsOutputToContain('Logs must be kept between 1 and 36500 days, 99999 given.')
+        ->assertFailed();
 });
 
 it('keeps every log entry when the retention is off', function () {

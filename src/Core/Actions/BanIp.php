@@ -21,6 +21,11 @@ use Shieldon\Core\Rules\Rule;
  */
 final readonly class BanIp
 {
+    /**
+     * A hundred years: longer is a permanent ban, so leave $seconds out.
+     */
+    public const MAX_SECONDS = 3_153_600_000;
+
     public function __construct(
         private RuleRepository $rules,
         private Clock $clock,
@@ -30,12 +35,14 @@ final readonly class BanIp
     /**
      * @param  int|null  $seconds  How long the ban lasts; null for good.
      *
-     * @throws InvalidArgumentException when the IP is not valid or $seconds is below one.
+     * @throws InvalidArgumentException when the IP is not valid or $seconds is not between one and MAX_SECONDS.
      */
     public function __invoke(string $ip, ?int $seconds = null): Rule
     {
-        if ($seconds !== null && $seconds < 1) {
-            throw new InvalidArgumentException(sprintf('A ban must last at least one second, %d given.', $seconds));
+        if ($seconds !== null && ($seconds < 1 || $seconds > self::MAX_SECONDS)) {
+            throw new InvalidArgumentException(sprintf(
+                'A ban must last between 1 and %d seconds (leave the duration out for a permanent ban), %d given.', self::MAX_SECONDS, $seconds,
+            ));
         }
 
         $now = $this->clock->now();
