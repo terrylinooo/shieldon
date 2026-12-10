@@ -27,6 +27,14 @@ class FirewallAlert extends Notification implements ShouldQueue
     public const MANUAL_BAN = 'manual_ban';
 
     /**
+     * No delay. Laravel 12 reads it from every queued notification; the
+     * Queueable trait would declare it, with behaviour this class needs none of.
+     *
+     * @var \DateTimeInterface|\DateInterval|int|null
+     */
+    public $delay = null;
+
+    /**
      * @param  string  $kind  One of the constants above.
      * @param  array<string, string>  $details  Labels and values, in order.
      * @param  string|null  $connection  The queue connection; null for the default.
