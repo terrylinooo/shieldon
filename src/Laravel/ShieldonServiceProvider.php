@@ -62,8 +62,8 @@ use Shieldon\Laravel\Events\LaravelEventDispatcher;
 use Shieldon\Laravel\Http\Controllers\ChallengeController;
 use Shieldon\Laravel\Http\Middleware\FirewallMiddleware;
 use Shieldon\Laravel\Inspection\StageFactory;
-use Shieldon\Laravel\Listeners\RefreshCachedSettings;
 use Shieldon\Laravel\Listeners\QueueLogEntry;
+use Shieldon\Laravel\Listeners\RefreshCachedSettings;
 use Shieldon\Laravel\Listeners\SendFirewallAlert;
 use Shieldon\Laravel\Settings\SettingsLoader;
 use Shieldon\Laravel\Storage\CacheCounterStore;
@@ -207,6 +207,13 @@ final class ShieldonServiceProvider extends ServiceProvider
             $app->make(SettingsSchema::class),
             $app->make(SettingsLoader::class)->static(),
             $app->make(LaravelEventDispatcher::class),
+            // A driver that is not registered or lacks its keys would turn
+            // every challenge into an error page: refuse it here instead.
+            static function (Settings $settings, array $changed) use ($app): void {
+                if (in_array('captcha.driver', $changed, true)) {
+                    $app->make(CaptchaManager::class)->assertUsable(Options::of($settings, 'captcha')->string('driver', 'image'));
+                }
+            },
         ));
 
         $this->app->singleton(PruneExpired::class, fn (Application $app): PruneExpired => new PruneExpired(

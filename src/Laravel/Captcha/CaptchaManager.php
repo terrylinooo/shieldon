@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Shieldon\Laravel\Captcha;
 
 use Illuminate\Support\Manager;
+use InvalidArgumentException;
 use RuntimeException;
 use Shieldon\Core\Captcha\CaptchaInterface;
 use Shieldon\Core\Captcha\ImageCaptcha;
@@ -16,6 +17,7 @@ use Shieldon\Core\Contracts\CounterStore;
 use Shieldon\Core\Contracts\FormPoster;
 use Shieldon\Core\Settings\Settings;
 use Shieldon\Laravel\Support\Options;
+use Throwable;
 use UnexpectedValueException;
 
 /**
@@ -54,6 +56,26 @@ final class CaptchaManager extends Manager
         }
 
         return $driver;
+    }
+
+    /**
+     * Build the driver named, without keeping it, to learn whether it can
+     * be used: an unknown name, missing keys or a missing APP_KEY fail
+     * here. Used before shieldon.captcha.driver is changed at run time.
+     *
+     * @throws InvalidArgumentException when the driver cannot be built.
+     */
+    public function assertUsable(string $name): void
+    {
+        try {
+            $driver = $this->createDriver($name);
+        } catch (Throwable $e) {
+            throw new InvalidArgumentException(sprintf('The CAPTCHA driver "%s" cannot be used: %s', $name, $e->getMessage()), 0, $e);
+        }
+
+        if (! $driver instanceof CaptchaInterface) {
+            throw new InvalidArgumentException(sprintf('The CAPTCHA driver "%s" must implement %s.', $name, CaptchaInterface::class));
+        }
     }
 
     protected function createImageDriver(): ImageCaptcha

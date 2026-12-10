@@ -140,7 +140,18 @@ it('fails loudly on a stored value edited by hand', function () {
         ->toThrow(InvalidArgumentException::class, 'shieldon.filters.frequency.per_minute (stored) must be an integer or null.');
 });
 
+it('refuses a CAPTCHA driver that cannot be built, and stores nothing', function (string $driver, string $message) {
+    config()->set('shieldon.captcha.drivers.recaptcha.site_key', '');
+
+    expect(fn () => Shieldon::updateSettings(['captcha.driver' => $driver]))->toThrow(InvalidArgumentException::class, $message)
+        ->and(app(SettingsRepository::class)->all())->toBe([]);
+})->with([
+    'not registered' => ['hcaptha', 'The CAPTCHA driver "hcaptha" cannot be used: Driver [hcaptha] not supported.'],
+    'without keys' => ['recaptcha', 'The CAPTCHA site key must not be empty.'],
+]);
+
 it('takes the CAPTCHA driver from the stored settings', function () {
+    config()->set('shieldon.captcha.drivers.turnstile', ['site_key' => 'site', 'secret_key' => 'secret']);
     Shieldon::updateSettings(['captcha.driver' => 'turnstile']);
 
     expect(app(CaptchaManager::class)->getDefaultDriver())->toBe('turnstile');

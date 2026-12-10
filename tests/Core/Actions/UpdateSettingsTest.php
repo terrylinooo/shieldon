@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Shieldon\Core\Actions\UpdateSettings;
 use Shieldon\Core\Events\SettingsUpdated;
+use Shieldon\Core\Settings\Settings;
 use Shieldon\Core\Settings\SettingsSchema;
 use Shieldon\Core\Storage\InMemorySettingsRepository;
 use Shieldon\Tests\Core\Fakes\RecordingDispatcher;
@@ -48,4 +49,36 @@ it('writes nothing when a value is refused', function (array $values, array $for
     'inconsistent with the static value' => [['bans.escalation.within' => 3600], []],
     'forget an unknown key' => [[], ['database.connection']],
     'store and forget' => [['filters.cookie.limit' => 4], ['filters.cookie.limit']],
+    'a retention beyond a hundred years' => [['logs.retention_days' => 36_501], []],
 ]);
+
+it('writes nothing and announces nothing when nothing changes', function () {
+    $this->store->put(['filters.cookie.limit' => 3]);
+
+    expect(($this->update)([])->get('filters.cookie.limit'))->toBe(3)
+        ->and($this->events->events)->toBe([]);
+});
+
+it('lets a check refuse the settings before they are written', function () {
+    $seen = [];
+    $update = new UpdateSettings(
+        $this->store,
+        SettingsSchema::defaults(),
+        [],
+        $this->events,
+        function (Settings $settings, array $changed) use (&$seen): void {
+            $seen[] = $changed;
+
+            if ($settings->get('captcha.driver') === 'nope') {
+                throw new InvalidArgumentException('no such driver');
+            }
+        },
+    );
+
+    $update(['captcha.driver' => 'turnstile', 'filters.cookie.limit' => 3]);
+
+    expect(fn () => $update(['captcha.driver' => 'nope']))->toThrow(InvalidArgumentException::class, 'no such driver')
+        ->and($this->store->all())->toBe(['captcha.driver' => 'turnstile', 'filters.cookie.limit' => 3])
+        ->and($seen)->toBe([['captcha.driver', 'filters.cookie.limit'], ['captcha.driver']])
+        ->and($this->events->events)->toHaveCount(1);
+});
