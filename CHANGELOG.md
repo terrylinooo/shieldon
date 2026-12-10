@@ -1,0 +1,93 @@
+# Changelog
+
+All notable changes to this package are listed here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the package
+uses [Semantic Versioning](https://semver.org/).
+
+## [3.0.0] - Unreleased
+
+A rewrite. 3.x keeps what 2.x did (IP, user agent, header, rDNS and
+trusted crawler rules; frequency, JavaScript cookie, referer, session and
+online limits; CAPTCHA challenges; temporary bans that can become
+permanent; an admin panel; notifications) on a new code base. See
+[UPGRADE.md](UPGRADE.md) to move a 2.x site.
+
+### Added
+
+- `Shieldon\Core`: a framework-agnostic firewall that depends only on PHP
+  8.2 and `psr/*` interfaces. A `Firewall` runs an `InspectionPipeline` of
+  `Stage`s and returns a `Verdict` (allow, deny, challenge or queue); it never
+  reads superglobals, sends headers or exits.
+- Rules as stages: `IpRule` (IPv4/IPv6 CIDR allow and deny lists),
+  `RuleListRule` (stored allows and bans), `TrustedBotRule` (search engines
+  and social networks verified by reverse and forward DNS, with lookup
+  budgets), `UserAgentRule`, `HeaderRule`, `RdnsRule`.
+- Filters as stages: `FrequencyFilter`, `CookieFilter`, `RefererFilter`,
+  `MultiSessionFilter`, `SessionLimitFilter`. IPv6 clients are counted per
+  network (`/64` by default), so rotating addresses inside one network does
+  not reset a count.
+- Storage contracts (`RuleRepository`, `CounterStore`, `LogRepository`,
+  `SettingsRepository`) with PDO implementations for MySQL, PostgreSQL and
+  SQLite, a PSR-16 counter store and in-memory stores, all checked by one
+  contract test suite.
+- CAPTCHA drivers: an image CAPTCHA (GD, no third party), reCAPTCHA v2 and
+  v3, Cloudflare Turnstile. Solving one lifts the temporary ban and starts
+  the visitor's counts over.
+- Actions shared by every platform: `BanIp`, `UnbanIp`, `AllowIp`,
+  `RevokeAllow`, `ResetCounters`, `ResolveChallenge`, `UpdateSettings`,
+  `PruneExpired`; PSR-14 events for each of them and for blocked visitors.
+- Run-time settings: `SettingsSchema` names what may be edited without a
+  deploy, and `Settings` layers the stored values over the static
+  configuration, validated.
+- Laravel 12 and 13 integration: the `shieldon` middleware, Eloquent
+  repositories, a cache counter store, migrations, publishable Blade pages
+  for challenges, rejections and the online queue (en, zh_TW, zh_CN, ja,
+  dark mode, accessible), JSON answers with `Retry-After`, queued logging,
+  Laravel Notifications (mail, Slack), the `Shieldon` facade, a
+  `CaptchaManager` apps can extend, and `php artisan about` support.
+- Artisan: `shieldon:install`, `shieldon:doctor`, `shieldon:ban`,
+  `shieldon:unban`, `shieldon:list`, `shieldon:prune`, and
+  `shieldon:migrate-config` to convert a 2.x `config.json`.
+- An admin panel (React, TypeScript, Tailwind CSS) behind the
+  `viewShieldon` gate: dashboard, rules, logs and settings, with a JSON API
+  protected by Laravel's session and CSRF checks. The built files ship in
+  `public/`; the host app needs no Node.
+
+### Changed
+
+- PHP 8.2 or later is required.
+- Settings live in `config/shieldon.php` and the `shieldon_settings` table
+  instead of `config.json`; rules, logs and settings live in the app's
+  database, counters in its cache.
+- The pages are Blade views that show no internal reason code unless
+  `pages.show_reason` is on.
+- `psr/http-message`, `psr/http-factory` and `psr/http-client` are only
+  suggested: Core names them in `VisitorFactory::fromServerRequest()` and
+  `Psr18FormPoster`, whose callers have them already.
+
+### Removed
+
+- The 2.x code (`Shieldon\Firewall`), its templates, assets, translations,
+  `autoload.php`, the `config.json` panel and its password, and the
+  `shieldon/psr-http`, `shieldon/event-dispatcher`,
+  `shieldon/messenger` and `shieldon/web-security` dependencies.
+- Integrations for frameworks other than Laravel. Other platforms use
+  `Shieldon\Core` directly (see the README).
+- The XSS input filter, the CSRF check and HTTP basic authentication:
+  Laravel provides all three.
+- The iptables bridge, and the 2.x storage drivers (file, Redis, MySQL,
+  SQLite) with their data formats: 3.x stores through PDO, Eloquent and
+  caches, and 2.x data is not imported.
+- The messenger modules (Telegram, LINE Notify, Rocket.Chat, SendGrid,
+  Mailgun and others): use Laravel notification channels.
+
+### Known limitations
+
+- Temporary bans and escalation are kept per IP address, as in 2.x, while
+  the filters count IPv6 clients per `/64`. A client rotating addresses
+  inside its `/64` trips the filters again at once, because the count is
+  shared, but each new address starts its own ban and its own escalation
+  count. Keying bans on the network would also ban everyone sharing it, and
+  a permanent ban on a `/64` is too blunt to be a default.
+- The MySQL upsert uses `VALUES(column)`, deprecated since MySQL 8.0.20 but
+  still supported, because MariaDB and MySQL 5.7 have no row alias.

@@ -1,340 +1,381 @@
-#  Web Application Firewall :zap: `PHP`
+# Shieldon
 
-Shieldon is a Web Application Firewall (WAF) for PHP, with a beautiful and useful control panel that helps you easily manage the firewall rules and security settings.
+A web application firewall for PHP, with first-class Laravel integration.
 
-![Shieldon - Web Application Firewall for PHP](https://i.imgur.com/G4xpugB.png)
+Shieldon looks at every request before your application does. It denies
+addresses and crawlers you do not want, verifies search engines by DNS,
+counts how fast and how strangely each client browses, and shows a CAPTCHA
+to the ones that look like scripts. A visitor who solves it goes on
+browsing; a script that keeps hammering can be banned for good. An admin
+panel shows what was blocked and lets you change the rules and limits
+without a deploy.
 
-![build](https://github.com/terrylinooo/shieldon/workflows/build/badge.svg) [![codecov](https://codecov.io/gh/terrylinooo/shieldon/branch/2.x/graph/badge.svg?v=202008201)](https://codecov.io/gh/terrylinooo/shieldon) [![Scrutinizer Code Quality](https://scrutinizer-ci.com/g/terrylinooo/shieldon/badges/quality-score.png?b=2.x)](https://scrutinizer-ci.com/g/terrylinooo/shieldon/?branch=2.x) [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://opensource.org/licenses/MIT)
+The decision logic is plain PHP (`Shieldon\Core`) with no framework
+dependency, so it also runs in WordPress or any PHP application. Laravel
+gets middleware, configuration, migrations, Artisan commands, events,
+notifications, queued logging and the admin panel (`Shieldon\Laravel`).
 
+- [Requirements](#requirements)
+- [Installation (Laravel)](#installation-laravel)
+- [How it works](#how-it-works)
+- [Configuration](#configuration)
+- [Admin panel](#admin-panel)
+- [Artisan commands and the facade](#artisan-commands-and-the-facade)
+- [Extending](#extending)
+- [Without Laravel](#without-laravel)
+- [Known limitations](#known-limitations)
+- [Upgrading from 2.x](#upgrading-from-2x)
 
-- Website: [https://shieldon.io](https://shieldon.io/)
-- Wiki: [https://github.com/terrylinooo/shieldon/wiki](https://github.com/terrylinooo/shieldon/wiki)
-- GitHub repository:  [https://github.com/terrylinooo/shieldon](https://github.com/terrylinooo/shieldon)
-- WordPress plugin: [https://wordpress.org/plugins/wp-shieldon/](https://wordpress.org/plugins/wp-shieldon/)
+## Requirements
 
-## Demo
+- PHP 8.2 or later.
+- Laravel 12 or 13 for the Laravel integration (Laravel 13 needs PHP 8.3).
+- A database for the stored rules, logs and settings: MySQL, MariaDB,
+  PostgreSQL or SQLite.
+- A cache store every worker shares (Redis, Memcached, database; file on a
+  single server) for the counters. The `array` store forgets everything
+  after each request, so nothing would ever trip.
+- The GD extension for the default image CAPTCHA, or keys for Google
+  reCAPTCHA or Cloudflare Turnstile.
 
-- Before you installing Shieldon, you can try the online [DEMO](https://shieldon.io/demo/) of the firewall control panel, the user and password both are `demo`.
-- Try temporarily blocked by Shieldon, refreshing serveral times on [shieldon.io](https://shieldon.io/), then you will see a dialog asking you for solving Google ReCaptcha to get unblocked.
+## Installation (Laravel)
 
-## Installation
-
-Install via PHP Composer.
-```php
-composer require shieldon/shieldon ^2
+```bash
+composer require shieldon/shieldon:^3.0
+php artisan shieldon:install
+php artisan migrate
 ```
 
-This will also install dependencies built for Shieldon:
+`shieldon:install` publishes `config/shieldon.php`, the migration and the
+admin panel's built files.
 
-| package | description |
-| --- | --- |
-| [shieldon/psr-http](https://github.com/terrylinooo/psr-http) | PSR-7, 15, 17 Implementation with full documented and well tested. |
-| [shieldon/event-dispatcher](https://github.com/terrylinooo/event-dispatcher) | Simple event dispatcher. |
-| [shieldon/web-security](https://github.com/terrylinooo/web-security) | Collection of functions about web security. |
-| [shieldon/messenger](https://github.com/terrylinooo/messenger) |  Collection of modules of sending message to third-party API or service, such as Telegram, Line, RocketChat, Slack, SendGrid, MailGun and more... |
+> **Run the migration before you enable the middleware.** The default
+> stages read Shieldon's rules table on every request, and every request
+> needs its settings. Until the tables exist, and whenever the database is
+> down, requests through the middleware fail with an error instead of going
+> through unchecked: the firewall fails closed. `php artisan shieldon:doctor`
+> checks the tables, the settings, the stages, the counter store, the
+> CAPTCHA driver and the panel.
 
-## Concepts
-
-This is basic concepts about how Shieldon works.
-
-![](https://i.imgur.com/pRbI7gg.png)
-
-- The network-layer firewall such as CloudFlare.
-- The system-layer firewall such as iptables module.
-- To use firewall software in the Web application layer, you can implement Shieldon in a very early stage of your APP, mostly just after Composer autoloader, or at the first place of middleware-pipeline.
-- Shieldon analyzes all your HTTP and HTTPS requests.
-- Once Shieldon has detected strange behaviors of a request, blocking and prompting them CAPTCHA to unblock.
-![Firewall Dialog 1](https://i.imgur.com/rlsEwSG.png)
-- If a request fails in a row many times (depends on your setting), they will be permanently banned in current data circle.
-![Firewall Dialog 2](https://i.imgur.com/Qy1sADw.png)
-- If a request has been permanently banned, but they still access your page, drop them in System-layer firewall - iptables. (You have to set up iptables bridge correctly)
-
-## How to Use
-
-### Integration with Frameworks
-
-There are some step-by-step installation guides that lead you implementing Shieldon firewall on your PHP application. Choose a framework you are using.
-
-|   |   |   |   |
-| --- | --- | --- | --- |
-| ![Firewall in Laravel](https://shieldon.io/images/home/laravel-framework-firewall.png) | ![Firewall in CakePHP](https://shieldon.io/images/home/cakephp-framework-firewall.png) | ![Firewall in Symfony](https://shieldon.io/images/home/symfony-framework-firewall.png) | ![Firewall in PHPixie](https://shieldon.io/images/home/phpixie-framework-firewall.png) |
-| [Laravel](https://github.com/terrylinooo/shieldon/wiki/Laravel-Framework) | [CakePHP 3](https://github.com/terrylinooo/shieldon/wiki/CakePHP-Framework) | [Symfony](https://github.com/terrylinooo/shieldon/wiki/Symfony-Framework)  | [PHPixie](https://github.com/terrylinooo/shieldon/wiki/PHPixie-Framework) |
-| ![Firewall in FatFree](https://shieldon.io/images/home/fatfree-framework-firewall.png) | ![Firewall in CodeIgniterr](https://shieldon.io/images/home/codeigniter-framework-firewall.png) | ![Firewall in Yii Framework](https://shieldon.io/images/home/yii-framework-firewall.png) | ![Firewall in Zend](https://shieldon.io/images/home/zend-framework-firewall.png) |
-| [FatFree](https://github.com/terrylinooo/shieldon/wiki/FatFree-Framework) | [CodeIgniter 3](https://github.com/terrylinooo/shieldon/wiki/CodeIgniter-3-Framework)<br />[CodeIgniter 4](https://github.com/terrylinooo/shieldon/wiki/CodeIgniter-4-Framework) | [Yii 2](https://github.com/terrylinooo/shieldon/wiki/Yii-2-Framework) | [Zend MVC](https://github.com/terrylinooo/shieldon/wiki/Zend-Framework-MVC)<br />[Zend Expressive](https://github.com/terrylinooo/shieldon/wiki/Zend-Framework-Expressive) |
-| ![Firewall in Slim](https://shieldon.io/images/home/slim-framework-firewall.png) | ![Firewall in Fuel](https://shieldon.io/images/home/fuel-framework-firewall.png) | - |
-| [Slim 3](https://github.com/terrylinooo/shieldon/wiki/Slim-3-Framework)<br />[Slim 4](https://github.com/terrylinooo/shieldon/wiki/Slim-3-Framework) | [Fuel](https://github.com/terrylinooo/shieldon/wiki/Fuel-Framework) |  [Pure PHP project](https://github.com/terrylinooo/shieldon/wiki/Pure-PHP-Project) |
-
-Listed frameworks: [Laravel](https://shieldon.io/en/guide/laravel.html), [Symfony](https://shieldon.io/en/guide/symfony.html), [CodeIgniter](https://shieldon.io/en/guide/codeigniter.html), [CakePHP](https://shieldon.io/en/guide/cakephp.html), [Yii](https://shieldon.io/en/guide/yii.html), [Zend](https://shieldon.io/en/guide/zend.html), [Slim](https://shieldon.io/en/guide/slim.html), [Fat-Free](https://shieldon.io/en/guide/fatfree.html), [Fuel](https://shieldon.io/en/guide/fuel.html), [PHPixie](https://shieldon.io/en/guide/phpixie.html). Can't find the documentation of the framework you are using?
-
-There are three ways you can choose to use Shieldon on your application.
-
-- Implement Shieldon as a *`PSR-15 middleware`*.
-- Implement Shieldon in the *`bootstrap stage`* of your application.
-- Implement Shieldon in the *`parent controller`* extended by the other controllers.
-
-Shieldon `2.x` implements PSR-7 so that it could be compatible with modern frameworks such as Laravel, Symfony, Slim, Yii and so on.
-
-### PSR-15 Middleware
-
-#### `Example: Slim 4 framework`
-
-In this example, I will give you some tips on how to implement Shieldon as a PSR-15 middleware.
-
-I use Slim 4 framwork for demonstration. This way can be used on any framework supporting PSR-15 too, just with a bit modification.
-
-#### (1) Create a firewall middleware.
+Then protect your routes with the `shieldon` middleware. For the whole
+site, append it to the `web` group in `bootstrap/app.php`, after the
+session middleware (the session filters need it):
 
 ```php
-class FirewallMiddleware
-{
-    /**
-     * Example middleware invokable class
-     *
-     * @param ServerRequest  $request PSR-7 request
-     * @param RequestHandler $handler PSR-15 request handler
-     *
-     * @return Response
-     */
-    public function __invoke(Request $request, RequestHandler $handler): Response
-    {
-        $response = $handler->handle($request);
+use Shieldon\Laravel\Http\Middleware\FirewallMiddleware;
 
-        $firewall = new \Shieldon\Firewall\Firewall($request, $response);
-
-        // The directory in where Shieldon Firewall will place its files.
-        $firewall->configure(__DIR__ . '/../cache/shieldon_firewall');
-
-        // The base url for the control panel.
-        $firewall->controlPanel('/firewall/panel/');
-
-        $response = $firewall->run();
-
-        if ($response->getStatusCode() !== 200) {
-            $httpResolver = new \Shieldon\Firewall\HttpResolver();
-            $httpResolver($response);
-        }
-
-        return $response;
-    }
-}
+->withMiddleware(function (Middleware $middleware) {
+    $middleware->web(append: [FirewallMiddleware::class]);
+})
 ```
 
-#### (2) Add the firewall middleware in your application.
-
-For example, if you are using Slim 4 framework, the code should look like this.
+or on some routes only:
 
 ```php
-$app->add(new FirewallMiddleware());
-```
-
-#### (3) Create a route for control panel.
-
-For example, if you are using Slim 4 framework, the code should look like this. Then you can access the URL `https://yourwebsite.com/firewall/panel` to login to control panel.
-
-```php
-$app->any('/firewall/panel[/{params:.*}]', function (Request $request, Response $response, $args) {
-    $firewall = new \Shieldon\Firewall\Firewall($request, $response);
-
-    // The directory in where Shieldon Firewall will place its files.
-    // Must be the same as firewallMiddleware.
-    $firewall->configure(__DIR__ . '/../cache/shieldon_firewall');
-
-    $panel = new \Shieldon\Firewall\Panel();
-    $panel->entry();
+Route::middleware('shieldon')->group(function () {
+    // ...
 });
 ```
 
-Note:
-- The HTTP method `POST` and `GET` both should be applied to your website.
-- `POST` method is needed for solving CAPTCHA by users who were temporarily blocked.
+Finally:
 
-### Bootstrap Stage
+- run a queue worker: blocked requests are logged and notifications sent
+  by queued jobs, never while the visitor waits;
+- schedule the clean-up in `routes/console.php`:
+  `Schedule::command('shieldon:prune')->daily();`
+- define the `viewShieldon` gate to open the admin panel outside the local
+  environment (see [Admin panel](#admin-panel)).
 
-#### `Example: Laravel 6 framework`
+## How it works
 
-Initialize Shieldon in the bootstrap stage of your application, mostly in just right after composer autoloader has been included.
+Each request becomes a `Visitor` (IP, user agent, headers, session, method,
+path). The `Firewall` runs it through the stages listed in
+`shieldon.stages`, in order. The first stage that returns a verdict
+decides; a visitor that passes every stage is allowed.
 
-In this example, I use Laravel 6 for demonstration.
+| Verdict | What the visitor gets |
+|---|---|
+| allow | Your application. An allowed IP or a verified search engine skips the stages after its rule. |
+| deny | A 403 rejection page. |
+| challenge | A 403 page with a CAPTCHA. Solving it lifts the visitor's temporary ban, starts their counts over and sends them back to the page they asked for. |
+| queue | A 503 page saying the site is busy (the online limit). |
 
-#### (1) Before Initializing the $app
+Clients that expect JSON get `{"message", "action"}` instead, with
+`retry_after` and a `Retry-After` header when the block ends. Internal
+reason codes are never shown unless you turn `pages.show_reason` on.
 
-In your `bootstrap/app.php`, after `<?php`, add the following code.
+**Rules** decide from what the request looks like: `IpRule` (IPv4/IPv6
+addresses and CIDR ranges), `RuleListRule` (the allows and bans stored in
+the database), `TrustedBotRule` (Google, Bing and others, verified by
+reverse and forward DNS; impostors are denied), `UserAgentRule`,
+`HeaderRule` and `RdnsRule`.
+
+**Filters** count what each client does: `FrequencyFilter` (per second,
+minute, hour and day), `CookieFilter` (a cookie set by JavaScript; put
+`<x-shieldon::cookie-script />` in your layout), `RefererFilter`,
+`MultiSessionFilter` (sessions per client) and `SessionLimitFilter`
+(visitors online at once). A client is an IPv4 address or an IPv6 `/64`.
+
+**Bans.** A visitor a filter challenges is banned for
+`bans.temporary_seconds` (an hour) and sees the CAPTCHA on every request
+until they solve it or the ban ends. With escalation on (off by default), a
+banned visitor that keeps sending requests in quick succession is banned
+for good.
+
+## Configuration
+
+Everything is in `config/shieldon.php`, documented section by section:
+
+| Section | What it holds |
+|---|---|
+| `enabled` | Turn the firewall off without removing the middleware (`SHIELDON_ENABLED`). |
+| `stages` | The rules and filters to run, in order. Add your own classes. |
+| `rules`, `filters`, `ipv6_prefix` | Lists and limits of each stage. |
+| `bans` | Temporary ban length and escalation. |
+| `captcha` | The CAPTCHA driver (`image`, `recaptcha`, `recaptcha_v3`, `turnstile`), its keys and the challenge route. |
+| `pages` | A contact link for people blocked by mistake; whether pages show the reason. |
+| `panel` | The admin panel's path, domain and middleware. |
+| `settings` | How the run-time settings are cached. |
+| `logs`, `notifications` | Log retention, queues, and where alerts go (mail, Slack, any notification channel). |
+| `database`, `counters`, `dns` | The connection and table names, and the cache stores for counters and DNS answers. |
+
+Many options can also be changed at run time, from the admin panel or with
+`Shieldon::updateSettings()`: the lists, limits, bans, the CAPTCHA driver,
+the page options, log retention and notification events
+(`Shieldon\Core\Settings\SettingsSchema` lists the keys). A stored value
+replaces the one in the file until it is reset. The stage list,
+connections, credentials and routes are only read from the file.
+
+The pages are Blade views with translations in English, Traditional
+Chinese, Simplified Chinese and Japanese. Publish them to change them:
+
+```bash
+php artisan vendor:publish --tag=shieldon-views
+php artisan vendor:publish --tag=shieldon-lang
+```
+
+## Admin panel
+
+The panel lives at `/shieldon` (`shieldon.panel.path`): a dashboard of
+blocked requests, the stored rules, the logs with filters, and the run-time
+settings. Its JSON API runs under the `web` middleware, so it uses your
+session and checks the CSRF token.
+
+Only users the `viewShieldon` gate allows get in; until you define it, the
+panel opens in the local environment only. Define it in a service provider:
 
 ```php
-/*
-|--------------------------------------------------------------------------
-| Run The Shieldon Firewall
-|--------------------------------------------------------------------------
-|
-| Shieldon Firewall will watch all HTTP requests coming to your website.
-| Running Shieldon Firewall before initializing Laravel will avoid possible
-| conflicts with Laravel's built-in functions.
-*/
-if (isset($_SERVER['REQUEST_URI'])) {
+use Illuminate\Support\Facades\Gate;
 
-    // This directory must be writable.
-    // We put it in the `storage/shieldon_firewall` directory.
-    $storage =  __DIR__ . '/../storage/shieldon_firewall';
+Gate::define('viewShieldon', fn (User $user) => $user->is_admin);
+```
 
-    $firewall = new \Shieldon\Firewall\Firewall();
-    $firewall->configure($storage);
+Republish the panel's files after every upgrade (the panel says when they
+are out of date):
 
-    // The base url for the control panel.
-    $firewall->controlPanel('/firewall/panel/');
-    $response = $firewall->run();
+```bash
+php artisan vendor:publish --tag=shieldon-assets --force
+```
 
-    if ($response->getStatusCode() !== 200) {
-        $httpResolver = new \Shieldon\Firewall\HttpResolver();
-        $httpResolver($response);
+## Artisan commands and the facade
+
+| Command | |
+|---|---|
+| `shieldon:install` | Publish the config, migration and panel files. |
+| `shieldon:doctor` | Check the setup. |
+| `shieldon:ban {ip} [--seconds=]` | Ban an address, for good or for a while. |
+| `shieldon:unban {ip} [--keep-counters]` | Lift a ban and start the address's counts over. |
+| `shieldon:list [--type=] [--limit=] [--page=]` | List the stored allows and bans. |
+| `shieldon:prune [--log-days=]` | Delete expired rules and old logs; schedule it daily. |
+| `shieldon:migrate-config {path} [--dry-run]` | Convert a 2.x `config.json` into settings. |
+
+The same actions from code:
+
+```php
+use Shieldon\Laravel\Facades\Shieldon;
+
+Shieldon::ban('203.0.113.7');              // for good
+Shieldon::ban('203.0.113.8', seconds: 3600);
+Shieldon::allow('198.51.100.1');           // skips every later stage
+Shieldon::unban('203.0.113.7');
+Shieldon::rule('203.0.113.8');             // the stored rule, or null
+Shieldon::updateSettings(['filters.frequency.per_minute' => 30]);
+```
+
+Every action dispatches an event (`Shieldon\Core\Events\IpBanned`,
+`VisitorBlocked`, `BanEscalated`, `CaptchaPassed`, ...) through Laravel's
+event dispatcher, so you can listen to them like to any other event.
+
+## Extending
+
+**Your own stage.** Implement `Shieldon\Core\Inspection\Stage` and add the
+class to `shieldon.stages`; it is resolved from the container, so its
+constructor can ask for anything Laravel can build. Implement `Resettable`
+too if it counts per visitor, so a solved CAPTCHA starts its count over.
+
+```php
+use Shieldon\Core\Inspection\Reason;
+use Shieldon\Core\Inspection\Stage;
+use Shieldon\Core\Inspection\Verdict;
+use Shieldon\Core\Inspection\Visitor;
+
+final class BlockWpLoginProbes implements Stage
+{
+    public function inspect(Visitor $visitor): ?Verdict
+    {
+        return str_starts_with($visitor->path, '/wp-login.php')
+            ? Verdict::deny(Reason::ManualBan, 'probe for WordPress')
+            : null;
     }
 }
 ```
 
-#### (2) Define a route for firewall panel.
+**Your own CAPTCHA.** Implement `Shieldon\Core\Captcha\CaptchaInterface`,
+register it and select it with `shieldon.captcha.driver`:
 
 ```php
-Route::any('/firewall/panel/{path?}', function() {
+use Shieldon\Laravel\Captcha\CaptchaManager;
 
-    $panel = new \Shieldon\Firewall\Panel();
-    $panel->csrf(['_token' => csrf_token()]);
-    $panel->entry();
-
-})->where('path', '(.*)');
+$this->app->make(CaptchaManager::class)->extend('hcaptcha', fn ($app) => new HCaptcha(/* ... */));
 ```
 
-### Parent Controller
+**Your own settings.** Bind a `SettingsSchema` with more keys to make your
+own options editable in the panel:
+`SettingsSchema::defaults()->with(new Setting('my.option', SettingType::Int, min: 1))`.
 
-#### `Example: CodeIgniter 3 framework`
+**Other stores and channels.** Bind your own
+`Shieldon\Core\Contracts\CounterStore` to keep counters elsewhere, and set
+`shieldon.notifications.notification` to a subclass of
+`Shieldon\Laravel\Notifications\FirewallAlert` to send alerts through any
+notification channel.
 
-If you are using a MVC framework, implementing Shieldon in a parent controller is also a good idea. In this example, I use CodeIgniter 3 for demonstration.
+## Without Laravel
 
-#### 1. Create a parent controller.
-
-Let's create a `MY_Controller.php` in the `core` folder.
-
-```php
-class MY_Controller extends CI_Controller
-{
-    public function __construct()
-    {
-        parent::__construct();
-    }
-}
-```
-
-#### 2.  Initialize Firewall instance
-
-Put the initial code in the constructor so that any controller extends `MY_Controller` will have Shieldon Firewall initialized and `$this->firewall()` method ready.
+`Shieldon\Core` needs only PHP and PSR interfaces. You build the stages,
+the stores and the `Firewall` yourself, then act on the verdict. A plain
+PHP front controller with the stores in SQLite:
 
 ```php
-class MY_Controller extends CI_Controller
-{
-    public function __construct()
-    {
-        parent::__construct();
+use Shieldon\Core\Actions\ChallengeOutcome;
+use Shieldon\Core\Actions\ResolveChallenge;
+use Shieldon\Core\Captcha\FormOptions;
+use Shieldon\Core\Captcha\ImageCaptcha;
+use Shieldon\Core\Clock\SystemClock;
+use Shieldon\Core\Firewall;
+use Shieldon\Core\Http\VisitorFactory;
+use Shieldon\Core\Inspection\Action;
+use Shieldon\Core\Inspection\Filters\FrequencyFilter;
+use Shieldon\Core\Inspection\InspectionPipeline;
+use Shieldon\Core\Inspection\Rules\IpRule;
+use Shieldon\Core\Inspection\Rules\RuleListRule;
+use Shieldon\Core\Inspection\Rules\UserAgentRule;
+use Shieldon\Core\Rules\TemporaryBans;
+use Shieldon\Core\Storage\Pdo\Database;
+use Shieldon\Core\Storage\Pdo\PdoCounterStore;
+use Shieldon\Core\Storage\Pdo\PdoRuleRepository;
+use Shieldon\Core\Storage\Pdo\PdoSchema;
 
-        // Composer autoloader
-        require_once APPPATH . '../vendor/autoload.php';
+require __DIR__.'/vendor/autoload.php';
 
-        // This directory must be writable.
-        $storage = APPPATH . 'cache/shieldon_firewall';
+$config = require __DIR__.'/../app-config.php'; // your own settings, outside the web root
 
-        $firewall = new \Shieldon\Firewall\Firewall();
-        $firewall->configure($storage);
+$db = new Database(new PDO('sqlite:/var/lib/myapp/shieldon.sqlite'));
+// Once, when installing: (new PdoSchema($db))->create();
 
-        // The base url for the control panel.
-        $firewall->controlPanel('/firewall/panel/');
-        $response = $firewall->run();
+$clock = new SystemClock;
+$rules = new PdoRuleRepository($db, $clock);
+$counters = new PdoCounterStore($db, $clock);
 
-        if ($response->getStatusCode() !== 200) {
-            $httpResolver = new \Shieldon\Firewall\HttpResolver();
-            $httpResolver($response);
+$pipeline = new InspectionPipeline([
+    new IpRule(allow: ['127.0.0.1']),
+    new RuleListRule($rules, $clock),
+    new UserAgentRule(deny: ['Ahrefs', 'MJ12bot']),
+    new FrequencyFilter($counters, $clock, perSecond: 5, perMinute: 60),
+]);
+
+$firewall = new Firewall($pipeline, temporaryBans: new TemporaryBans($rules, $clock, seconds: 3600));
+
+session_start();
+// List your load balancer or CDN here, or the client IP is REMOTE_ADDR.
+$visitor = (new VisitorFactory(trustedProxies: []))->fromGlobals();
+$verdict = $firewall->inspect($visitor);
+
+if ($verdict->action === Action::Challenge) {
+    // A random secret of at least 16 bytes.
+    $captcha = new ImageCaptcha($config['captcha_secret'], $counters, $clock);
+
+    if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['shieldon_challenge'])) {
+        $outcome = (new ResolveChallenge($rules, $pipeline))($visitor, $captcha, $_POST);
+
+        if ($outcome === ChallengeOutcome::Passed) {
+            header('Location: '.$_SERVER['REQUEST_URI'], true, 303);
+            exit;
         }
     }
 
-    /**
-     * Shieldon Firewall protection.
-     */
-    public function firewall()
-    {
-        $firewall = \Shieldon\Container::get('firewall');
-        $firewall->run();
-    }
+    http_response_code(403);
+    echo '<form method="post"><input type="hidden" name="shieldon_challenge" value="1">',
+        $captcha->form($visitor, new FormOptions('en')),
+        '<button>Continue</button></form>';
+    exit;
 }
+
+if (! $verdict->isAllowed()) {
+    $retryAfter = $verdict->visibleContext()['retry_after'] ?? null;
+
+    if ($retryAfter !== null) {
+        header('Retry-After: '.$retryAfter);
+    }
+
+    http_response_code($verdict->action === Action::Queue ? 503 : 403);
+    exit('Access denied.');
+}
+
+// ... your application
 ```
 
-#### 3.  Defind a controller for controll panel.
+- The PDO stores work with MySQL, MariaDB, PostgreSQL and SQLite; the
+  connection must throw on errors (the default since PHP 8). The table
+  prefix is the second argument of `Database` (`shieldon_` by default).
+- With a PSR-16 cache, use `SimpleCacheCounterStore` for the counters
+  instead. `VisitorFactory::fromServerRequest()` builds the visitor from a
+  PSR-7 request, and `Psr18FormPoster` lets reCAPTCHA and Turnstile verify
+  through any PSR-18 client.
+- Pass a PSR-14 event dispatcher to `Firewall` and the actions to log
+  blocked visitors or send alerts. The stores in `Shieldon\Core\Storage`
+  include `PdoLogRepository` for the logs.
+- Schedule `PruneExpired` (expired rules and old logs) and
+  `PdoCounterStore::prune()` (expired counters) instead of running them
+  on requests.
 
-We need a controller to get into Shieldon firewall controll panel, in this example, we defind a controller named `Firewall`.
+**WordPress.** Run the same code from a must-use plugin
+(`wp-content/mu-plugins/shieldon.php`), so it runs before other plugins and
+themes. Build the `PDO` connection from `DB_HOST`, `DB_NAME`, `DB_USER` and
+`DB_PASSWORD`, pass `$wpdb->prefix.'shieldon_'` as the table prefix, create
+the tables on plugin activation, and leave `wp-admin` and `wp-cron.php` out
+if your own logins must never be challenged. Use `wp_die()` with a status
+code instead of `exit` to show the pages in the site's style.
 
-```php
-class Firewall extends MY_Controller
-{
-    public function __construct()
-    {
-        parent::__construct();
-    }
+## Known limitations
 
-    /**
-     * This is the entry of our Firewall Panel.
-     */
-    public function panel()
-    {
-        $panel = new \Shieldon\Firewall\Panel();
-        $panel->entry();
-    }
-}
-```
+- Temporary bans and escalation are per IP address, while the filters
+  count IPv6 clients per `/64` (`shieldon.ipv6_prefix`). A client rotating
+  addresses inside its `/64` trips the filters again at once, since the
+  count is shared, but each new address gets its own ban.
+- The firewall fails closed: if the database is down, requests through the
+  middleware fail (see [Installation](#installation-laravel)).
+- DNS lookups (the trusted bot and rDNS rules) block a worker until the
+  resolver answers. `config/shieldon.php` explains the budgets and caches
+  that bound them; keep the resolver's timeout short.
+- The MySQL upsert uses `VALUES(column)`, deprecated since MySQL 8.0.20 but
+  still supported, so MariaDB and MySQL 5.7 keep working.
 
-Finally, no matter which way you choose, entering `https://yoursite.com/firewall/panel/`, the login page is suppose to be shown on your screen.
+## Upgrading from 2.x
 
-![](https://i.imgur.com/GFKzNYh.png)
-
-The default user and password is `shieldon_user` and `shieldon_pass`. The first thing to do is to change the login and password after you login to control panel.
-
-![Firewall Panel](https://i.imgur.com/MELx6Vl.png)
-
-
-##  Contributing
-
-Thank you for your interest in contributing to our project! We welcome contributions from everyone. Before getting started, please take a moment to review the guidelines below:
-
-### Guidelines
-
-- Fork the repository and create your branch from master.
-- Make sure your code follows our coding style and conventions.
-- Keep your code concise, well-documented, and modular.
-- Write clear commit messages that describe the purpose of your changes.
-- Test your changes thoroughly to ensure they don't introduce any new issues.
-- Make sure your code builds successfully without any errors or warnings.
-- Update relevant documentation, including README files if necessary.
-- Submit a pull request (PR) to the master branch of the original repository.
-
-### Code Testing
-
-We utilize a Docker image that includes various dependencies for our code testing. The image is based on `/tests/Fixture/docker/Dockerfile`.
-
-Follow the steps below to run the tests:
-
-- Make sure you have Docker installed on your machine. If not, you can download and install it from the official Docker website.
-- Navigate to the project directory and build the Docker image by running the following command:
-    ```
-    composer test:docker:build
-    ```
-- Once the Docker image is built, you can run the tests by executing the following command:
-    ```
-    composer test:docker:run
-    ```
-- Observe the test results and make note of any failures or errors. The output will be displayed in the terminal.
-
-The coverage report will be generated in the `/tests/report` directory. You can view the report by opening the `index.html` file in your browser.
-
----
-
-## Author
-
-Shieldon library is brought to you by [Terry L.](https://terryl.in) from Taiwan.
+3.0 is a rewrite. [UPGRADE.md](UPGRADE.md) lists what changed and how to
+move a 2.x setup, starting with `php artisan shieldon:migrate-config`.
+[CHANGELOG.md](CHANGELOG.md) lists the changes per release.
 
 ## License
 
-Shieldon Firewall is an open-sourced software licensed under the **MIT** license.
+MIT. See [LICENSE](LICENSE).

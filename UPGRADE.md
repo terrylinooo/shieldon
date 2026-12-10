@@ -1,0 +1,114 @@
+# Upgrading from 2.x to 3.0
+
+3.0 is a rewrite, not an update: the `Shieldon\Firewall` classes, the
+`config.json` panel and the framework middlewares of 2.x are gone. The
+firewall does the same job, so most of a 2.x setup carries over, but it is
+set up again rather than upgraded in place. Plan for a deploy that changes
+code, configuration and the database together.
+
+## Requirements
+
+- PHP 8.2 or later (2.x ran on PHP 7.1).
+- For the Laravel integration, Laravel 12 or 13 (13 needs PHP 8.3).
+- A database Laravel supports, for the rules, logs and settings, and a
+  cache store shared by every worker (Redis, Memcached, database), for
+  the counters.
+- The GD extension for the default image CAPTCHA, or keys for reCAPTCHA or
+  Turnstile.
+
+## Steps for a Laravel app
+
+1. Remove the code that set up 2.x: whatever built a
+   `Shieldon\Firewall\Firewall` and called `run()` (a middleware, a service
+   provider, a bootstrap file), the route to `Shieldon\Firewall\Panel`, and
+   the directory or tables 2.x wrote its data to. Keep a copy of its
+   `config.json` for step 3.
+
+2. Require 3.x and publish its files:
+
+   ```bash
+   composer require shieldon/shieldon:^3.0
+   php artisan shieldon:install
+   php artisan migrate
+   ```
+
+   Run the migration **before** adding the middleware. The default stages
+   read the rules table on every request, so without the tables, or while
+   the database is down, requests fail instead of going through unchecked.
+
+3. Convert the 2.x `config.json`:
+
+   ```bash
+   php artisan shieldon:migrate-config path/to/2.x/config.json --dry-run
+   php artisan shieldon:migrate-config path/to/2.x/config.json
+   ```
+
+   The command stores what maps to a 3.x setting (filter limits, the IP
+   lists, strict modes, escalation, the CAPTCHA driver, whether pages show
+   the reason) and lists what to do by hand: stages to add to or remove from
+   `shieldon.stages`, options that are static in `config/shieldon.php`,
+   keys to put in `.env`, and features that were not ported. It copies no
+   password, API key or webhook URL. The stored settings replace the values
+   in `config/shieldon.php` until you reset them in the admin panel.
+
+4. Add the middleware (see the README) and run `php artisan shieldon:doctor`.
+
+5. Schedule `php artisan shieldon:prune` daily and run a queue worker: logs
+   and notifications are queued.
+
+6. Define the `viewShieldon` gate for the admin panel. 2.x protected its
+   panel with a user name and password in `config.json`; 3.x has no
+   credentials of its own.
+
+## What changed
+
+| 2.x | 3.x |
+|---|---|
+| `config.json`, edited in the 2.x panel | `config/shieldon.php` for static options; the settings table for the options the panel edits |
+| `daemon` | `shieldon.enabled` (`SHIELDON_ENABLED`) |
+| `components.*.enable` | Add or remove the rule class in `shieldon.stages` |
+| `components.header.strict_mode` | `rules.header.require` = `['Accept', 'Accept-Language', 'Accept-Encoding']`. 2.x let a request with a Referer through without them; 3.x does not |
+| `components.user_agent.strict_mode` | `rules.user_agent.deny_empty` |
+| `components.rdns.strict_mode` | `rules.rdns.require_hostname` and `rules.rdns.require_forward_match` |
+| `components.trusted_bot.strict_mode` | Always on: a crawler is verified by reverse and forward DNS |
+| `ip_manager` (per URL prefix) | `rules.ip.allow` and `rules.ip.deny`, for the whole site. Put URL-specific rules in route middleware |
+| `filters.frequency` | `filters.frequency.per_second` … `per_day`; `null` turns one limit off |
+| `filters.cookie`, `filters.referer` | The same filters, with a limit and a window. `time_buffer` is gone |
+| `filters.session` (sessions per IP) | `Filters\MultiSessionFilter` |
+| `online_session_limit` | `Filters\SessionLimitFilter`; `unique_only` is gone |
+| `events.failed_attempts_in_a_row.data_circle`, `record_attempt` | `bans.escalation.*` |
+| `captcha_modules` | `captcha.driver`: `image`, `recaptcha`, `recaptcha_v3` or `turnstile` |
+| `dialog_ui` | Publish the Blade views (`--tag=shieldon-views`) |
+| `dialog_info_disclosure.reason_code` | `pages.show_reason` |
+| `messengers` | Laravel Notifications: `notifications.routes` (mail, Slack webhook, or any channel with a `FirewallAlert` subclass) |
+| `ip_variable_source` | Laravel's `TrustProxies` middleware; in Core, `VisitorFactory`'s trusted proxies |
+| `excluded_urls` | Leave the `shieldon` middleware off those routes |
+| `loggers.action` | The `shieldon_logs` table, written by a queued job |
+| `cronjob.reset_circle` | Counters expire on their own; `shieldon:prune` deletes expired rules and old logs |
+| `driver_type`, `drivers` | The app's database (`shieldon.database`) and cache (`shieldon.counters`) |
+
+## Not ported
+
+- The XSS input filter, the CSRF check and HTTP basic authentication
+  (`www_authenticate`): use Blade escaping and validation, Laravel's `web`
+  middleware, and `auth.basic`.
+- The iptables / ip6tables bridge.
+- Messenger modules without a Laravel channel (Telegram, LINE Notify,
+  Rocket.Chat): send them through a community notification channel and a
+  `FirewallAlert` subclass.
+- Integrations for other frameworks. Outside Laravel, use `Shieldon\Core`
+  directly (see "Without Laravel" in the README).
+- 2.x data: the rule table, logs and counters are not imported. Bans start
+  empty; ban addresses again with `php artisan shieldon:ban` if you need
+  them.
+
+## Behaviour to know about
+
+- IPv6 clients are counted per `/64` network (`shieldon.ipv6_prefix`), not
+  per address. Bans are still per address.
+- A challenged visitor is banned for `bans.temporary_seconds` (an hour by
+  default) and sees the CAPTCHA on every request until they solve it or the
+  ban ends. Solving it also starts their filter counts over.
+- Escalation to a permanent ban is off by default, as in 2.x.
+- Pages and JSON answers show no reason code unless `pages.show_reason` is
+  on, and send `Retry-After` when the block ends.

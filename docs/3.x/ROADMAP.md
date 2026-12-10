@@ -117,3 +117,21 @@ Notifications instead of `shieldon/messenger`.
 - Revisit `Dialect::upsert()`: MySQL's `VALUES(col)` is deprecated since 8.0.20;
   move to the row alias (`INSERT ... AS new`) if MySQL 5.7 and MariaDB are no
   longer supported by then.
+
+Phase 6 decisions:
+
+- IPv6 bans stay per address. The filters already count a `/64` as one
+  client, so a client rotating addresses inside it trips them again at
+  once; keying the stored bans on the network would also ban everyone who
+  shares it, and escalation would make that permanent. Listed under known
+  limitations in the README and CHANGELOG.
+- `Dialect::upsert()` keeps `VALUES(col)`: MariaDB is supported (Laravel
+  supports it and the migration handles it), and it has no row alias.
+- The pool member format did not change before 3.0.0, so the CHANGELOG has
+  nothing to say about old pool entries yet. Keep the note for later
+  releases.
+- `psr/http-message`, `psr/http-factory` and `psr/http-client` moved to
+  `require-dev` and `suggest` rather than being dropped: Core names them in
+  `VisitorFactory::fromServerRequest()` and `Psr18FormPoster`, and only
+  callers that already have them reach that code.
+
