@@ -52,9 +52,17 @@ final readonly class PdoRuleRepository implements RuleRepository
         );
     }
 
-    public function delete(string $ip): bool
+    public function delete(string $ip, RuleType ...$types): bool
     {
-        return $this->db->run("DELETE FROM {$this->table()} WHERE ip = ?", [$ip])->rowCount() > 0;
+        $sql = "DELETE FROM {$this->table()} WHERE ip = ?";
+        $params = [$ip];
+
+        if ($types !== []) {
+            $sql .= sprintf(' AND type IN (%s)', implode(', ', array_fill(0, count($types), '?')));
+            $params = [$ip, ...array_values(array_map(static fn (RuleType $type): string => $type->value, $types))];
+        }
+
+        return $this->db->run($sql, $params)->rowCount() > 0;
     }
 
     public function recordAttempt(string $ip, int $within, int $resetAfter): int

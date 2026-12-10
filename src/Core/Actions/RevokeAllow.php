@@ -36,7 +36,7 @@ final readonly class RevokeAllow
 
         $rule = $this->rules->find($ip);
 
-        if ($rule === null || $rule->type !== RuleType::Allow || ! $this->rules->delete($ip)) {
+        if ($rule === null || $rule->type !== RuleType::Allow || ! $this->rules->delete($ip, RuleType::Allow)) {
             return null;
         }
 

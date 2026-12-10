@@ -39,7 +39,7 @@ final readonly class UnbanIp
 
         $rule = $this->rules->find($ip);
 
-        if ($rule === null || $rule->type === RuleType::Allow || ! $this->rules->delete($ip)) {
+        if ($rule === null || $rule->type === RuleType::Allow || ! $this->rules->delete($ip, RuleType::Deny, RuleType::TemporaryDeny)) {
             return null;
         }
 

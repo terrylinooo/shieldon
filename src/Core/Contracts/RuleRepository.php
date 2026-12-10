@@ -31,8 +31,12 @@ interface RuleRepository
     /**
      * Delete the rule for an IP address, active or expired. Returns whether
      * there was one.
+     *
+     * Given $types, the rule is deleted only when it is of one of them, in
+     * the same write: an action that read a ban never deletes an allow
+     * saved since, and the other way round.
      */
-    public function delete(string $ip): bool;
+    public function delete(string $ip, RuleType ...$types): bool;
 
     /**
      * Count one more request from a visitor covered by an active rule and

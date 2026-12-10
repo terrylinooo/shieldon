@@ -141,9 +141,9 @@ it('leaves a rule replaced while the attempt was recorded as it is', function ()
             $this->inner->save($rule);
         }
 
-        public function delete(string $ip): bool
+        public function delete(string $ip, RuleType ...$types): bool
         {
-            return $this->inner->delete($ip);
+            return $this->inner->delete($ip, ...$types);
         }
 
         public function recordAttempt(string $ip, int $within, int $resetAfter): int

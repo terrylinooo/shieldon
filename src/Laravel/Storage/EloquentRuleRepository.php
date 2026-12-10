@@ -48,9 +48,12 @@ final readonly class EloquentRuleRepository implements RuleRepository
         ]], ['ip'], ['type', 'reason', 'created_at', 'expires_at', 'attempts', 'last_attempt_at']);
     }
 
-    public function delete(string $ip): bool
+    public function delete(string $ip, RuleType ...$types): bool
     {
-        return $this->records()->whereKey($ip)->delete() > 0;
+        return $this->records()
+            ->whereKey($ip)
+            ->when($types !== [], fn (Builder $query) => $query->whereIn('type', array_map(static fn (RuleType $type): string => $type->value, $types)))
+            ->delete() > 0;
     }
 
     public function recordAttempt(string $ip, int $within, int $resetAfter): int

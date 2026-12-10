@@ -73,6 +73,19 @@ function ruleRepositoryContract(): void
             ->and($this->rules->find('192.0.2.1'))->toBeNull();
     });
 
+    it('deletes a rule only when it is of one of the given types', function () use ($at) {
+        $this->rules->save(Rule::deny('192.0.2.1', Reason::ManualBan, $at()));
+        $this->rules->save(Rule::allow('192.0.2.2', $at()));
+
+        expect($this->rules->delete('192.0.2.1', RuleType::Allow))->toBeFalse()
+            ->and($this->rules->find('192.0.2.1')?->type)->toBe(RuleType::Deny)
+            ->and($this->rules->delete('192.0.2.2', RuleType::Deny, RuleType::TemporaryDeny))->toBeFalse()
+            ->and($this->rules->find('192.0.2.2')?->type)->toBe(RuleType::Allow)
+            ->and($this->rules->delete('192.0.2.1', RuleType::Deny, RuleType::TemporaryDeny))->toBeTrue()
+            ->and($this->rules->delete('192.0.2.2', RuleType::Allow))->toBeTrue()
+            ->and($this->rules->count())->toBe(0);
+    });
+
     it('counts attempts made in quick succession', function () use ($at) {
         $this->rules->save(Rule::temporaryDeny('192.0.2.1', Reason::MinutelyLimit, $at(), $at(3600)));
 

@@ -36,12 +36,17 @@ final class InMemoryRuleRepository implements RuleRepository
         $this->rules[$rule->ip] = $rule;
     }
 
-    public function delete(string $ip): bool
+    public function delete(string $ip, RuleType ...$types): bool
     {
-        $found = isset($this->rules[$ip]);
+        $rule = $this->rules[$ip] ?? null;
+
+        if ($rule === null || ($types !== [] && ! in_array($rule->type, $types, true))) {
+            return false;
+        }
+
         unset($this->rules[$ip]);
 
-        return $found;
+        return true;
     }
 
     public function recordAttempt(string $ip, int $within, int $resetAfter): int
