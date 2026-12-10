@@ -62,7 +62,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php }}
-          extensions: pdo_mysql, pdo_pgsql, pdo_sqlite
+          extensions: gd, pdo_mysql, pdo_pgsql, pdo_sqlite
           tools: composer:${{ matrix.composer || 'v2' }}
           coverage: none
 
@@ -94,3 +94,31 @@ jobs:
 
       - name: PHPStan
         run: composer analyse
+
+  panel:
+    runs-on: ubuntu-latest
+    name: Admin panel
+    defaults:
+      run:
+        working-directory: resources/panel
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: resources/panel/package-lock.json
+
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+      # The package ships the built panel; a source change without a
+      # rebuild would leave public/ stale.
+      - name: Built assets are committed
+        working-directory: .
+        run: test -z "$(git status --porcelain -- public)"
