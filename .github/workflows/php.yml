@@ -2,55 +2,56 @@ name: build
 
 on:
   push:
-    branches: [ 2.x ]
+    branches: [ 3.x ]
   pull_request:
-    branches: [ 2.x ]
+    branches: [ 3.x ]
 
 jobs:
-  run:
-      runs-on: ${{ matrix.operating-system }}
-      strategy:
-        matrix:
-          operating-system: [ubuntu-latest]
-          php-versions: ['7.4', '8.1', '8.2']
-      name: PHP ${{ matrix.php-versions }}
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.2', '8.3', '8.4']
+        laravel: ['12', '13']
+        exclude:
+          - php: '8.2'
+            laravel: '13'
+    name: PHP ${{ matrix.php }} / Laravel ${{ matrix.laravel }}
 
-      steps:
-        - uses: actions/checkout@v3
+    steps:
+      - uses: actions/checkout@v4
 
-        - name: Start MySQL service
-          run: sudo service mysql start
-  
-        - name: MySQL - Create database.
-          run: sudo mysql -uroot -proot -h 127.0.0.1 -e 'CREATE DATABASE shieldon_unittest;'
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
 
-        - name: MySQL - Create user.	
-          run: sudo mysql -uroot -proot -h 127.0.0.1 -e "CREATE USER 'shieldon'@'localhost' IDENTIFIED WITH mysql_native_password BY 'taiwan';"	
+      - name: Install dependencies
+        run: |
+          composer require --dev --no-update "laravel/framework:^${{ matrix.laravel }}.0"
+          composer update --prefer-dist --no-interaction
 
-        - name: MySQL - Grant permission.	
-          run: sudo mysql -uroot -proot -h 127.0.0.1 -e "GRANT ALL ON shieldon_unittest.* TO 'shieldon'@'localhost';"
+      - name: Tests
+        run: composer test
 
-        - name: "Setup Redis"
-          run: |
-            sudo apt-get install -y redis-server
-            sudo service redis-server start
+  quality:
+    runs-on: ubuntu-latest
+    name: Lint & static analysis
 
-        - name: "Setup PHP with Xdebug"
-          uses: shivammathur/setup-php@v2
-          with:
-            php-version: ${{ matrix.php-versions }}
-            extensions: mbstring, pdo, pdo_mysql, intl, zip, redis, ctype, json, gd
-            coverage: xdebug
+    steps:
+      - uses: actions/checkout@v4
 
-        - name: "Setup test directory"
-          run: |
-            sudo mkdir /home/runner/work/shieldon/shieldon/tmp
-            sudo chmod 0777 /home/runner/work/shieldon/shieldon/tmp
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          coverage: none
 
-        - name: "Install dependencies"
-          run: |
-            composer update --prefer-dist --no-interaction --no-suggest
+      - name: Install dependencies
+        run: composer update --prefer-dist --no-interaction
 
-        - name: "Run tests"
-          run: |
-            composer test
+      - name: Pint
+        run: composer lint
+
+      - name: PHPStan
+        run: composer analyse

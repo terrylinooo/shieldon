@@ -1,28 +1,27 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" bootstrap="tests/bootstrap.php" stderr="true" processIsolation="true" colors="true" beStrictAboutTestsThatDoNotTestAnything="false" xsi:noNamespaceSchemaLocation="https://schema.phpunit.de/10.2/phpunit.xsd">
-  <coverage>
-    <report>
-      <clover outputFile="clover.xml"/>
-      <html outputDirectory="tests/report"/>
-    </report>
-  </coverage>
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
+         bootstrap="vendor/autoload.php"
+         colors="true"
+         cacheDirectory=".phpunit.cache">
   <testsuites>
-    <testsuite name="Shieldon Firewall Test Suite">
-      <directory>tests/Firewall/</directory>
+    <testsuite name="Core">
+      <directory>tests/Core</directory>
+    </testsuite>
+    <testsuite name="Laravel">
+      <directory>tests/Laravel</directory>
+    </testsuite>
+    <testsuite name="Architecture">
+      <file>tests/ArchTest.php</file>
     </testsuite>
   </testsuites>
-  <php>
-    <ini name="date.timezone" value="UTC"/>
-    <const name="PHP_UNIT_TEST" value="TRUE"/>
-  </php>
-  <logging/>
   <source>
     <include>
-      <directory suffix=".php">src/Firewall/</directory>
+      <directory>src/Core</directory>
+      <directory>src/Laravel</directory>
     </include>
-    <exclude>
-      <file>src/Firewall/Helpers.php</file>
-      <directory suffix=".php">src/Firewall/Integration/</directory>
-    </exclude>
   </source>
+  <php>
+    <ini name="date.timezone" value="UTC"/>
+  </php>
 </phpunit>

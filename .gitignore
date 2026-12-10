@@ -19,4 +19,4 @@ assets/package-lock.json
 assets/v8-compile-cache-0
 assets/npm*
 assets/mix-manifest.json
-assets/_webpack.config.js
+assets/_webpack.config.js.phpunit.cache

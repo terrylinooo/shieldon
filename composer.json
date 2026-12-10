@@ -1,7 +1,7 @@
 {
     "name": "shieldon/shieldon",
-    "description": "Web application firewall for PHP.",
-    "keywords": ["firewall", "web-application-firewall", "anti-scraping", "xss-filter", "xss-protection", "web-security", "www-authenticate"],
+    "description": "Web application firewall for PHP, with first-class Laravel integration.",
+    "keywords": ["firewall", "web-application-firewall", "anti-scraping", "rate-limiting", "laravel", "web-security"],
     "homepage": "https://github.com/terrylinooo/shieldon",
     "license": "MIT",
     "authors": [
@@ -13,8 +13,10 @@
         }
     ],
     "minimum-stability": "stable",
+    "prefer-stable": true,
     "require": {
-        "php": ">=7.1.0",
+        "php": "^8.2",
+        "psr/event-dispatcher": "^1.0",
         "psr/http-factory": "*",
         "psr/http-message": "*",
         "shieldon/event-dispatcher": "^1",
@@ -23,26 +25,52 @@
         "shieldon/web-security": "^1"
     },
     "require-dev": {
-        "phpunit/phpunit": "^8 || ^9 || ^10"
+        "larastan/larastan": "^3.0",
+        "laravel/pint": "^1.18",
+        "orchestra/testbench": "^10.0 || ^11.0",
+        "pestphp/pest": "^3.0 || ^4.0"
+    },
+    "suggest": {
+        "laravel/framework": "Required for the Laravel integration (^12.0 || ^13.0)."
+    },
+    "conflict": {
+        "laravel/framework": "<12.0"
     },
     "autoload": {
         "psr-4": {
+            "Shieldon\\Core\\": "src/Core",
+            "Shieldon\\Laravel\\": "src/Laravel",
             "Shieldon\\Firewall\\": "src/Firewall"
         }
     },
     "autoload-dev": {
         "psr-4": {
-            "Shieldon\\FirewallTest\\": "tests/Firewall"
+            "Shieldon\\Tests\\": "tests/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "Shieldon\\Laravel\\ShieldonServiceProvider"
+            ]
         }
     },
     "config": {
         "process-timeout": 0,
-        "sort-packages": true
+        "sort-packages": true,
+        "allow-plugins": {
+            "pestphp/pest-plugin": true
+        }
     },
     "scripts": {
-        "test": "php vendor/phpunit/phpunit/phpunit",
-        "test:docker:build": "docker build -t shieldon-test -f ./tests/Fixture/docker/Dockerfile .",
-        "test:docker:run": "docker run --privileged --cap-add=NET_ADMIN -v .:/test-app --rm shieldon-test",
-        "test:docker:ssh": "docker run --privileged --cap-add=NET_ADMIN -v .:/test-app -it --entrypoint /bin/bash shieldon-test "
+        "test": "pest",
+        "analyse": "phpstan analyse --memory-limit=1G",
+        "lint": "pint --test src/Core src/Laravel config tests/Core tests/Laravel tests/Pest.php tests/ArchTest.php",
+        "format": "pint src/Core src/Laravel config tests/Core tests/Laravel tests/Pest.php tests/ArchTest.php",
+        "check": [
+            "@lint",
+            "@analyse",
+            "@test"
+        ]
     }
 }
