@@ -40,7 +40,7 @@ final readonly class StageFactory
         );
     }
 
-    public function trustedBotRule(HostnameResolver $resolver): TrustedBotRule
+    public function trustedBotRule(HostnameResolver $resolver, CounterStore $counters, Clock $clock): TrustedBotRule
     {
         $options = $this->options('rules.trusted_bots');
         $bots = $options->bool('defaults', true) ? TrustedBot::defaults() : [];
@@ -54,7 +54,18 @@ final readonly class StageFactory
             $bots[] = new TrustedBot($name, $bot->strings('user_agents'), $bot->strings('domains'));
         }
 
-        return new TrustedBotRule($resolver, $bots, $options->bool('deny_impostors', true));
+        return new TrustedBotRule(
+            $resolver,
+            $counters,
+            $clock,
+            $bots,
+            denyImpostors: $options->bool('deny_impostors', true),
+            lookupsPerClient: $options->int('lookups_per_client', 10),
+            lookupsTotal: $options->nullableInt('lookups_total', 100),
+            ipv6Prefix: $this->ipv6Prefix(),
+            rememberVerified: $options->int('remember_verified', 3600),
+            rememberImpostors: $options->int('remember_impostors', 300),
+        );
     }
 
     public function userAgentRule(): UserAgentRule
@@ -70,12 +81,13 @@ final readonly class StageFactory
         $deny = [];
         $section = $options->section('deny');
 
-        foreach (array_keys($section->all()) as $name) {
+        foreach ($section->all() as $name => $fragments) {
             if (! is_string($name)) {
-                throw new InvalidArgumentException('shieldon.rules.header.deny must map header names to lists of strings.');
+                throw new InvalidArgumentException('shieldon.rules.header.deny must map header names to fragments.');
             }
 
-            $deny[$name] = $section->strings($name);
+            // One fragment may be given as a plain string, as HeaderRule accepts.
+            $deny[$name] = is_string($fragments) ? [$fragments] : $section->strings($name);
         }
 
         return new HeaderRule($deny, $options->strings('require'));
@@ -156,6 +168,7 @@ final readonly class StageFactory
             $counters,
             limit: $options->int('limit', 1000),
             period: $options->int('period', 300),
+            ipv6Prefix: $this->ipv6Prefix(),
         );
     }
 
@@ -164,14 +177,12 @@ final readonly class StageFactory
         return Options::from($this->config, $section);
     }
 
+    /**
+     * Read like every other integer option, so an environment string works.
+     */
     private function ipv6Prefix(): int
     {
-        $prefix = $this->config->get('shieldon.ipv6_prefix', 64);
-
-        if (! is_int($prefix)) {
-            throw new InvalidArgumentException('shieldon.ipv6_prefix must be an integer.');
-        }
-
-        return $prefix;
+        return (new Options('shieldon', ['ipv6_prefix' => $this->config->get('shieldon.ipv6_prefix', 64)]))
+            ->int('ipv6_prefix', 64);
     }
 }

@@ -94,6 +94,20 @@ it('denies crawler impostors', function () {
         ->getJson('/page')->assertForbidden()->assertJson(['reason' => 'fake_trusted_bot']);
 });
 
+it('rations DNS lookups for clients claiming to be crawlers', function () {
+    $resolver = new FakeResolver;
+    app()->instance(HostnameResolver::class, $resolver);
+    config()->set('shieldon.rules.trusted_bots.lookups_per_client', 2);
+    config()->set('shieldon.stages', [TrustedBotRule::class]);
+
+    for ($i = 1; $i <= 5; $i++) {
+        $this->withServerVariables(['REMOTE_ADDR' => '2001:db8:1:2::'.$i])
+            ->withHeader('User-Agent', 'Googlebot/2.1')->get('/page');
+    }
+
+    expect($resolver->lookups)->toHaveCount(2);
+});
+
 it('adds custom trusted bots from the config', function () {
     config()->set('shieldon.rules.trusted_bots', [
         'defaults' => false,
@@ -140,12 +154,21 @@ it('fails loudly on invalid stage options', function (string $key, mixed $value,
     'section as string' => ['shieldon.rules.user_agent', 'curl', 'shieldon.rules.user_agent must be an array.'],
     'IPv6 prefix' => ['shieldon.ipv6_prefix', 200, 'An IPv6 prefix must be between 1 and 128, 200 given.'],
     'bot without domains' => ['shieldon.rules.trusted_bots.bots', ['x' => ['user_agents' => ['x']]], 'Trusted bot "x" needs at least one user agent and one domain.'],
-    'header map' => ['shieldon.rules.header.deny', ['Via' => 'proxy'], 'shieldon.rules.header.deny.Via must be a list of strings.'],
+    'header map' => ['shieldon.rules.header.deny', ['Via' => 5], 'shieldon.rules.header.deny.Via must be a list of strings.'],
+    'IPv6 prefix as text' => ['shieldon.ipv6_prefix', 'wide', 'shieldon.ipv6_prefix must be an integer or null.'],
+    'bot lookup budget' => ['shieldon.rules.trusted_bots.lookups_per_client', 0, 'Trusted bot lookup limits must be at least 1.'],
 ]);
+
+it('accepts a single header fragment as a string', function () {
+    config()->set('shieldon.rules.header.deny', ['X-Scanner' => 'sqlmap']);
+
+    $this->withHeader('X-Scanner', 'sqlmap/1.8')->get('/page')->assertForbidden();
+});
 
 it('accepts boolean and integer options from environment strings', function () {
     config()->set('shieldon.rules.ip.deny_all', 'true');
     config()->set('shieldon.filters.frequency.per_second', '100');
+    config()->set('shieldon.ipv6_prefix', '48');
 
     $this->get('/page')->assertForbidden();
 });
@@ -154,11 +177,15 @@ it('caches DNS lookups in the configured cache store', function () {
     expect(app(HostnameResolver::class))->toBeInstanceOf(CachedResolver::class);
 });
 
-it('rejects an invalid DNS cache configuration', function () {
-    config()->set('shieldon.dns.cache_ttl', 0);
+it('rejects an invalid DNS cache configuration', function (string $key, mixed $value) {
+    config()->set($key, $value);
 
     app(HostnameResolver::class);
-})->throws(InvalidArgumentException::class);
+})->throws(InvalidArgumentException::class)->with([
+    ['shieldon.dns.cache_ttl', 0],
+    ['shieldon.dns.negative_cache_ttl', 0],
+    ['shieldon.dns.cache_store', 5],
+]);
 
 it('follows the application clock', function () {
     $this->travelTo(new DateTimeImmutable('2030-01-02 03:04:05 UTC'));

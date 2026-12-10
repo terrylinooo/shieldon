@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Shieldon\Core\Dns;
 
+use InvalidArgumentException;
 use Psr\SimpleCache\CacheInterface;
 use Shieldon\Core\Contracts\HostnameResolver;
 use Shieldon\Core\Net\Hostname;
@@ -12,17 +13,31 @@ use Shieldon\Core\Net\Hostname;
  * Caches another resolver's answers in a PSR-16 cache.
  *
  * Negative answers are cached too, so a flood of requests from addresses
- * without PTR records does not turn into a flood of DNS queries. Cache keys
- * are hashes, which keeps them inside PSR-16's allowed characters.
+ * without PTR records does not turn into a flood of DNS queries. They are
+ * kept for $negativeTtl seconds only: the HostnameResolver contract reports
+ * a failed lookup (a timeout) the same way as a missing record, and a real
+ * crawler should not be locked out for the full $ttl by one timeout.
+ *
+ * Cache keys are hashes, which keeps them inside PSR-16's allowed
+ * characters. They are per address, so the cache alone does not stop a
+ * client that rotates addresses; TrustedBotRule rations its lookups itself.
  */
 final readonly class CachedResolver implements HostnameResolver
 {
+    /**
+     * @throws InvalidArgumentException when a TTL is below one second.
+     */
     public function __construct(
         private HostnameResolver $resolver,
         private CacheInterface $cache,
         private int $ttl = 3600,
         private string $prefix = 'shieldon.dns.',
-    ) {}
+        private int $negativeTtl = 300,
+    ) {
+        if ($ttl < 1 || $negativeTtl < 1) {
+            throw new InvalidArgumentException('DNS cache TTLs must be at least one second.');
+        }
+    }
 
     public function hostname(string $ip): ?string
     {
@@ -34,7 +49,7 @@ final readonly class CachedResolver implements HostnameResolver
         }
 
         $hostname = $this->resolver->hostname($ip);
-        $this->cache->set($key, $hostname ?? '', $this->ttl);
+        $this->cache->set($key, $hostname ?? '', $hostname === null ? $this->negativeTtl : $this->ttl);
 
         return $hostname;
     }
@@ -50,7 +65,7 @@ final readonly class CachedResolver implements HostnameResolver
         }
 
         $addresses = $this->resolver->addresses($hostname);
-        $this->cache->set($key, $addresses, $this->ttl);
+        $this->cache->set($key, $addresses, $addresses === [] ? $this->negativeTtl : $this->ttl);
 
         return $addresses;
     }

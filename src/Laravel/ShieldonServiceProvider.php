@@ -34,6 +34,7 @@ use Shieldon\Laravel\Events\LaravelEventDispatcher;
 use Shieldon\Laravel\Http\Middleware\FirewallMiddleware;
 use Shieldon\Laravel\Inspection\StageFactory;
 use Shieldon\Laravel\Support\CarbonClock;
+use Shieldon\Laravel\Support\Options;
 use UnexpectedValueException;
 
 final class ShieldonServiceProvider extends ServiceProvider
@@ -98,23 +99,28 @@ final class ShieldonServiceProvider extends ServiceProvider
         $this->app->singletonIf(Clock::class, CarbonClock::class);
 
         // Shared-store implementations (cache, database) arrive with the
-        // storage layer; until then counters live in the worker process.
+        // storage layer; until then counters live in the worker process,
+        // which under PHP-FPM means one request: the filters only count
+        // under Octane or another long-running worker. config/shieldon.php
+        // says so too. Bind a shared CounterStore to count across requests.
         $this->app->singletonIf(CounterStore::class, fn (Application $app): CounterStore => new InMemoryCounterStore(
             $app->make(Clock::class),
         ));
 
         $this->app->singletonIf(HostnameResolver::class, function (Application $app): HostnameResolver {
-            $config = $app->make(Config::class);
-            $store = $config->get('shieldon.dns.cache_store');
-            $ttl = $config->get('shieldon.dns.cache_ttl', 3600);
+            $options = Options::from($app->make(Config::class), 'dns');
+            $store = $options->all()['cache_store'] ?? null;
 
-            if (($store !== null && ! is_string($store)) || ! is_int($ttl) || $ttl < 1) {
-                throw new InvalidArgumentException(
-                    'shieldon.dns.cache_store must be a store name or null, and shieldon.dns.cache_ttl a positive integer.',
-                );
+            if ($store !== null && ! is_string($store)) {
+                throw new InvalidArgumentException('shieldon.dns.cache_store must be a store name or null.');
             }
 
-            return new CachedResolver(new SystemResolver, $app->make(CacheFactory::class)->store($store), $ttl);
+            return new CachedResolver(
+                new SystemResolver,
+                $app->make(CacheFactory::class)->store($store),
+                ttl: $options->int('cache_ttl', 3600),
+                negativeTtl: $options->int('negative_cache_ttl', 300),
+            );
         });
     }
 
@@ -132,7 +138,7 @@ final class ShieldonServiceProvider extends ServiceProvider
             $app->make(HostnameResolver::class),
         ));
         $this->app->bindIf(TrustedBotRule::class, fn (Application $app): TrustedBotRule => $factory($app)->trustedBotRule(
-            $app->make(HostnameResolver::class),
+            $app->make(HostnameResolver::class), $app->make(CounterStore::class), $app->make(Clock::class),
         ));
         $this->app->bindIf(FrequencyFilter::class, fn (Application $app): FrequencyFilter => $factory($app)->frequencyFilter(
             $app->make(CounterStore::class), $app->make(Clock::class),

@@ -5,11 +5,16 @@ declare(strict_types=1);
 namespace Shieldon\Core\Inspection\Rules;
 
 use InvalidArgumentException;
+use Shieldon\Core\Contracts\Clock;
+use Shieldon\Core\Contracts\CounterStore;
 use Shieldon\Core\Contracts\HostnameResolver;
+use Shieldon\Core\Dns\ForwardConfirmation;
+use Shieldon\Core\Inspection\Filters\Window;
 use Shieldon\Core\Inspection\Reason;
 use Shieldon\Core\Inspection\Stage;
 use Shieldon\Core\Inspection\Verdict;
 use Shieldon\Core\Inspection\Visitor;
+use Shieldon\Core\Net\IpAddress;
 
 /**
  * Lets verified search engine and social network crawlers through.
@@ -22,6 +27,21 @@ use Shieldon\Core\Inspection\Visitor;
  * - Claimed but not verified: denied as an impostor, unless $denyImpostors
  *   is off, in which case the visitor continues down the pipeline.
  * - Not claiming a bot: no DNS lookup, next stage.
+ *
+ * DNS lookups block for as long as the system resolver waits, and anyone
+ * can send a Googlebot User-Agent from an address whose reverse zone they
+ * control and leave unanswered. So lookups are rationed:
+ *
+ * - Each outcome is remembered per address in the CounterStore, verified
+ *   ones for $rememberVerified seconds and impostors for $rememberImpostors
+ *   (shorter, so a transient DNS failure does not lock a real crawler out
+ *   for long). A remembered address costs no lookup and no budget.
+ * - Fresh verifications are limited per client (an IPv4 address or an IPv6
+ *   network of $ipv6Prefix bits) to $lookupsPerClient a minute, and across
+ *   all clients to $lookupsTotal a minute (null for no global limit).
+ * - A claim over budget is not verified and not denied: the visitor
+ *   continues down the pipeline like any other, so the later filters still
+ *   apply and a real crawler arriving in a burst is not shut out.
  */
 final readonly class TrustedBotRule implements Stage
 {
@@ -30,16 +50,35 @@ final readonly class TrustedBotRule implements Stage
      */
     private array $bots;
 
+    private Window $minute;
+
     /**
      * @param  iterable<mixed>|null  $bots  TrustedBot instances; null for TrustedBot::defaults().
      *
-     * @throws InvalidArgumentException when a list entry is not a TrustedBot.
+     * @throws InvalidArgumentException when a list entry is not a TrustedBot or a number is out of range.
      */
     public function __construct(
         private HostnameResolver $resolver,
+        private CounterStore $counters,
+        Clock $clock,
         ?iterable $bots = null,
         private bool $denyImpostors = true,
+        private int $lookupsPerClient = 10,
+        private ?int $lookupsTotal = 100,
+        private int $ipv6Prefix = 64,
+        private int $rememberVerified = 3600,
+        private int $rememberImpostors = 300,
     ) {
+        IpAddress::assertIpv6Prefix($ipv6Prefix);
+
+        if ($lookupsPerClient < 1 || ($lookupsTotal !== null && $lookupsTotal < 1)) {
+            throw new InvalidArgumentException('Trusted bot lookup limits must be at least 1.');
+        }
+
+        if ($rememberVerified < 1 || $rememberImpostors < 1) {
+            throw new InvalidArgumentException('Trusted bot verifications must be remembered for at least one second.');
+        }
+
         $list = [];
 
         foreach ($bots ?? TrustedBot::defaults() as $bot) {
@@ -51,6 +90,7 @@ final readonly class TrustedBotRule implements Stage
         }
 
         $this->bots = $list;
+        $this->minute = new Window($counters, $clock, 60);
     }
 
     public function inspect(Visitor $visitor): ?Verdict
@@ -64,22 +104,101 @@ final readonly class TrustedBotRule implements Stage
             return null;
         }
 
-        $hostname = $this->resolver->hostname($visitor->ip);
+        $ip = $visitor->ip;
+
+        foreach ($claimed as $bot) {
+            if ($this->counters->get($this->verifiedKey($bot, $ip)) > 0) {
+                return Verdict::allow(Reason::TrustedBot, $bot->name);
+            }
+        }
+
+        if ($this->counters->get($this->impostorKey($claimed, $ip)) > 0) {
+            return $this->impostor($claimed, 'not verified recently');
+        }
+
+        if (! $this->withinBudget($ip)) {
+            return null;
+        }
+
+        $hostname = $this->resolver->hostname($ip);
 
         if ($hostname !== null) {
             foreach ($claimed as $bot) {
-                if ($bot->owns($hostname) && RdnsRule::pointsBack($this->resolver, $hostname, $visitor->ip)) {
+                if ($bot->owns($hostname) && ForwardConfirmation::pointsBack($this->resolver, $hostname, $ip)) {
+                    $this->counters->increment($this->verifiedKey($bot, $ip), $this->rememberVerified);
+
                     return Verdict::allow(Reason::TrustedBot, $bot->name);
                 }
             }
         }
 
+        $this->counters->increment($this->impostorKey($claimed, $ip), $this->rememberImpostors);
+
+        return $this->impostor($claimed, 'rDNS '.($hostname ?? 'none'));
+    }
+
+    /**
+     * Count one fresh verification and say whether it may go ahead.
+     */
+    private function withinBudget(string $ip): bool
+    {
+        [$hits] = $this->minute->hit('bot-lookups', IpAddress::clientKey($ip, $this->ipv6Prefix));
+
+        if ($hits > $this->lookupsPerClient) {
+            return false;
+        }
+
+        if ($this->lookupsTotal === null) {
+            return true;
+        }
+
+        [$hits] = $this->minute->hit('bot-lookups', 'all');
+
+        return $hits <= $this->lookupsTotal;
+    }
+
+    /**
+     * @param  list<TrustedBot>  $claimed
+     */
+    private function impostor(array $claimed, string $why): ?Verdict
+    {
         if (! $this->denyImpostors) {
             return null;
         }
 
         $names = implode(', ', array_map(static fn (TrustedBot $bot): string => $bot->name, $claimed));
 
-        return Verdict::deny(Reason::FakeTrustedBot, sprintf('claims %s, rDNS %s', $names, $hostname ?? 'none'));
+        return Verdict::deny(Reason::FakeTrustedBot, sprintf('claims %s, %s', $names, $why));
+    }
+
+    /**
+     * Bot names come from the config and may contain any character, so they
+     * are hashed together with the domains: editing a bot's domains starts
+     * its verifications afresh.
+     */
+    private function verifiedKey(TrustedBot $bot, string $ip): string
+    {
+        return 'shieldon:bot:ok:'.self::fingerprint([$bot]).':'.$ip;
+    }
+
+    /**
+     * @param  list<TrustedBot>  $claimed
+     */
+    private function impostorKey(array $claimed, string $ip): string
+    {
+        return 'shieldon:bot:fake:'.self::fingerprint($claimed).':'.$ip;
+    }
+
+    /**
+     * @param  list<TrustedBot>  $bots
+     */
+    private static function fingerprint(array $bots): string
+    {
+        $parts = array_map(
+            static fn (TrustedBot $bot): string => $bot->name."\0".implode("\0", $bot->domains),
+            $bots,
+        );
+
+        return substr(sha1(implode("\1", $parts)), 0, 16);
     }
 }

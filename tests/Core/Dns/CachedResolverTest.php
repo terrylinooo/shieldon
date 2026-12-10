@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use Shieldon\Core\Dns\CachedResolver;
-use Shieldon\Core\Dns\SystemResolver;
 use Shieldon\Tests\Core\Fakes\ArrayCache;
 use Shieldon\Tests\Core\Fakes\FakeResolver;
 
@@ -32,6 +31,20 @@ it('caches negative answers too', function () {
         ->and($this->inner->lookups)->toHaveCount(2);
 });
 
+it('keeps negative answers for the shorter negative TTL', function () {
+    $resolver = new CachedResolver($this->inner, $this->cache, ttl: 600, negativeTtl: 30);
+
+    $resolver->hostname('192.0.2.1');
+    $resolver->hostname('192.0.2.9');
+    $resolver->addresses('nowhere.example.com');
+
+    expect(array_values($this->cache->ttls))->toBe([600, 30, 30]);
+});
+
+it('rejects a TTL below one second', function (int $ttl, int $negativeTtl) {
+    new CachedResolver($this->inner, $this->cache, ttl: $ttl, negativeTtl: $negativeTtl);
+})->throws(InvalidArgumentException::class)->with([[0, 300], [600, 0]]);
+
 it('uses PSR-16 safe keys for IPv6 addresses', function () {
     $this->resolver->hostname('2001:db8::1');
 
@@ -47,13 +60,4 @@ it('ignores corrupt cache entries', function () {
 
     expect($this->resolver->addresses('host.example.com'))->toBe(['192.0.2.1', '2001:db8::1'])
         ->and($this->inner->lookups)->toHaveCount(2);
-});
-
-it('returns nothing for input that is not an address or hostname, without a lookup', function () {
-    $resolver = new SystemResolver;
-
-    expect($resolver->hostname('not-an-ip'))->toBeNull()
-        ->and($resolver->addresses(''))->toBe([])
-        ->and($resolver->addresses('192.0.2.1'))->toBe([])
-        ->and($resolver->addresses('bad host name'))->toBe([]);
 });

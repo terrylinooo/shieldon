@@ -72,10 +72,22 @@ return [
         // every later stage; impostors using their user agent are denied.
         // "defaults" are Google, Bing, Yahoo, Yandex, Facebook and Twitter.
         // Add your own as 'name' => ['user_agents' => [...], 'domains' => [...]].
+        //
+        // Anyone can send a crawler's user agent, and a DNS lookup holds the
+        // worker until the system resolver gives up (resolv.conf, seconds).
+        // So each outcome is remembered per address ("remember_*", seconds),
+        // and new addresses are verified at most "lookups_per_client" times a
+        // minute per client and "lookups_total" times a minute in all (null:
+        // no total). Claims over that are neither verified nor denied: they
+        // go on to the filters like any visitor.
         'trusted_bots' => [
             'defaults' => true,
             'bots' => [],
             'deny_impostors' => true,
+            'lookups_per_client' => 10,
+            'lookups_total' => 100,
+            'remember_verified' => 3600,
+            'remember_impostors' => 300,
         ],
 
         // Case-insensitive fragments of User-Agent headers to deny.
@@ -94,7 +106,8 @@ return [
             'deny_empty' => false,
         ],
 
-        // "deny" maps a header name to fragments that deny the request.
+        // "deny" maps a header name to a fragment or a list of fragments
+        // that deny the request.
         // "require" lists headers every browser sends; for example
         // ['Accept', 'Accept-Language', 'Accept-Encoding'] (2.x strict mode).
         'header' => [
@@ -102,7 +115,11 @@ return [
             'require' => [],
         ],
 
-        // Needs a DNS lookup on every request (cached, see "dns" below).
+        // Needs a DNS lookup on every request (cached per address, see "dns"
+        // below). Unlike trusted_bots it has no lookup budget: a client that
+        // rotates IPv6 addresses misses the cache every time and can hold
+        // workers in slow lookups. Enable it only behind something that
+        // bounds that, such as a CDN or a proxy rate limit.
         'rdns' => [
             'deny' => ['webcrawler.link'],
             'require_hostname' => false,
@@ -121,6 +138,11 @@ return [
     | limit are challenged; the session limit queues them instead.
     |
     | Windows are in seconds. Set a frequency limit to null to turn it off.
+    |
+    | Counters live in the bound Shieldon\Core\Contracts\CounterStore. Until
+    | the shared stores arrive, the default one is kept in the PHP process:
+    | under PHP-FPM every request starts from zero and these filters never
+    | trip. They count under Octane, or once you bind a shared store.
     |
     */
 
@@ -156,7 +178,9 @@ return [
         ],
 
         // Visitors online at once; a visitor stays online "period" seconds
-        // after their last request.
+        // after their last request. Visitors are counted by session, so a
+        // bot that drops its session cookie takes a new seat per request
+        // and can queue everyone else: keep the frequency filter in front.
         'session_limit' => [
             'limit' => 1000,
             'period' => 300,
@@ -170,13 +194,21 @@ return [
     |--------------------------------------------------------------------------
     |
     | Reverse and forward lookups for the rDNS and trusted bot rules are
-    | cached in this cache store (null for the default store).
+    | cached in this cache store (null for the default store), answers for
+    | "cache_ttl" seconds and "no record" for "negative_cache_ttl" seconds.
+    | A lookup that times out also counts as "no record", so keep the
+    | negative TTL short or a real crawler stays locked out that long.
+    |
+    | Lookups use the system resolver and block for its timeout. The cache
+    | is per address; see the trusted_bots and rdns notes above for how a
+    | client rotating addresses is kept from tying up workers.
     |
     */
 
     'dns' => [
         'cache_store' => null,
         'cache_ttl' => 3600,
+        'negative_cache_ttl' => 300,
     ],
 
 ];
