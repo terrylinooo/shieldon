@@ -55,6 +55,10 @@ Notifications instead of `shieldon/messenger`.
   codes by default, an optional contact link for false positives.
 - Translations: en, zh_TW, zh_CN, ja.
 - JSON responses for API clients, with `Retry-After` where it applies.
+  Acceptance: a test proves that responses (HTML and JSON) take only
+  whitelisted keys such as `retry_after` from `Verdict::$context`; internal
+  keys such as `RuleListRule::STORED_RULE` and the verdict detail never reach
+  the visitor.
 
 ## Phase 4: Actions, events, CLI, notifications
 
@@ -64,7 +68,9 @@ Notifications instead of `shieldon/messenger`.
   Laravel Notifications (mail, Slack; others via standard channels).
 - Artisan: `shieldon:install` (publishes config, migrations, assets),
   `shieldon:doctor` (checks storage, cache, config, and that the Shieldon
-  tables exist and are migrated), `shieldon:ban`,
+  tables exist and are migrated; with `RuleListRule` in the default stages,
+  missing tables or an unreachable database fail every request closed, so the
+  doctor must report it plainly), `shieldon:ban`,
   `shieldon:unban`, `shieldon:list`, `shieldon:prune` (schedulable).
 - Facade `Shieldon`.
 - Settings: `config/shieldon.php` merged with `SettingsRepository` into a typed,
@@ -89,7 +95,15 @@ Notifications instead of `shieldon/messenger`.
   dependencies; `phpcs.xml`.
 - `shieldon:migrate-config` to convert a 2.x `config.json` into 3.x settings.
 - README rewritten for 3.x (install, quick start, configuration, extending,
-  WordPress / plain PHP usage of Core), `UPGRADE.md`, `CHANGELOG.md`.
+  WordPress / plain PHP usage of Core), `UPGRADE.md`, `CHANGELOG.md`. The
+  README says that the default stages read the database on every request,
+  so the migration must run before the middleware is enabled and a database
+  outage fails requests closed.
+- Consider keying temporary bans and escalation on the IPv6 /64 that
+  `FrequencyFilter` counts by, so rotating addresses inside one /64 does not
+  dodge a ban (2.x bans single addresses too).
+- If the pool member format changes after 3.0, note in CHANGELOG that pool
+  entries in the old format are counted until their TTL expires.
 - Everything green on the full matrix; version constant and composer metadata
   updated.
 - Revisit `Dialect::upsert()`: MySQL's `VALUES(col)` is deprecated since 8.0.20;

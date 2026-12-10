@@ -35,6 +35,10 @@ final readonly class RuleListRule implements Stage
     /**
      * The context key holding the RuleType value of the stored rule that
      * gave the verdict. Internal: not meant to be shown to visitors.
+     *
+     * Only this stage sets it. TemporaryBans skips any verdict carrying it,
+     * on the promise that the visitor already has a rule, so a stage that
+     * sets it without one would let its visitors go unbanned.
      */
     public const STORED_RULE = 'stored_rule';
 
