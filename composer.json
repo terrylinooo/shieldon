@@ -25,26 +25,24 @@
         "php": "^8.2",
         "psr/clock": "^1.0",
         "psr/event-dispatcher": "^1.0",
-        "psr/http-client": "^1.0",
-        "psr/http-factory": "*",
-        "psr/http-message": "*",
-        "psr/simple-cache": "^1.0 || ^2.0 || ^3.0",
-        "shieldon/event-dispatcher": "^1",
-        "shieldon/messenger": "^1",
-        "shieldon/psr-http": "^1.2",
-        "shieldon/web-security": "^1"
+        "psr/simple-cache": "^1.0 || ^2.0 || ^3.0"
     },
     "require-dev": {
         "larastan/larastan": "^3.0",
         "laravel/pint": "^1.18",
         "nyholm/psr7": "^1.8",
         "orchestra/testbench": "^10.0 || ^11.0",
-        "pestphp/pest": "^3.0 || ^4.0"
+        "pestphp/pest": "^3.0 || ^4.0",
+        "psr/http-client": "^1.0",
+        "psr/http-factory": "^1.0",
+        "psr/http-message": "^1.1 || ^2.0"
     },
     "suggest": {
         "ext-gd": "Required for the image CAPTCHA.",
         "ext-pdo": "Required for the PDO stores of Shieldon\\Core (MySQL, PostgreSQL, SQLite).",
-        "laravel/framework": "Required for the Laravel integration (^12.0 || ^13.0)."
+        "laravel/framework": "Required for the Laravel integration (^12.0 || ^13.0).",
+        "psr/http-client": "For Shieldon\\Core\\Captcha\\Psr18FormPoster, which sends CAPTCHA checks through a PSR-18 client outside Laravel.",
+        "psr/http-message": "For Shieldon\\Core\\Http\\VisitorFactory::fromServerRequest() (PSR-7) outside Laravel."
     },
     "conflict": {
         "laravel/framework": "<12.0"
@@ -52,8 +50,7 @@
     "autoload": {
         "psr-4": {
             "Shieldon\\Core\\": "src/Core",
-            "Shieldon\\Laravel\\": "src/Laravel",
-            "Shieldon\\Firewall\\": "src/Firewall"
+            "Shieldon\\Laravel\\": "src/Laravel"
         }
     },
     "autoload-dev": {

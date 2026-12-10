@@ -10,7 +10,7 @@ COMPOSER_BIN="${COMPOSER_BIN:-composer}"
 
 rsync -a --delete \
     --exclude /vendor --exclude /composer.lock --exclude /.git \
-    --exclude /assets/node_modules --exclude /resources/panel/node_modules \
+    --exclude /resources/panel/node_modules \
     --exclude /.phpunit.cache \
     /src/ /work/
 
