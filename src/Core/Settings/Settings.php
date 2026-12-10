@@ -1,0 +1,179 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Shieldon\Core\Settings;
+
+use InvalidArgumentException;
+
+/**
+ * The settings in force: the static configuration with the stored
+ * settings (SettingsRepository) layered over it, typed and validated.
+ *
+ * Every key of the schema holds a value of its type, whether it came from
+ * the static configuration (where an environment string such as "60" is
+ * read as 60) or from the store. Keys outside the schema are taken from
+ * the static configuration as they are. Stored keys the schema does not
+ * know, left by an older version or another app, are ignored.
+ *
+ * A stored value that fails its setting is refused with an exception
+ * rather than skipped: UpdateSettings never stores one, so it means the
+ * store was edited by hand, and falling back silently could weaken the
+ * firewall without anyone noticing.
+ */
+final readonly class Settings
+{
+    /**
+     * @param  array<array-key, mixed>  $values  The merged settings, nested by key segment.
+     * @param  list<string>  $stored  The keys whose value comes from the store.
+     */
+    private function __construct(
+        private array $values,
+        private array $stored,
+    ) {}
+
+    /**
+     * @param  array<array-key, mixed>  $static  The static configuration, nested (rules => [ip => [...]]).
+     * @param  array<string, mixed>  $stored  Stored settings by dotted key (SettingsRepository::all()).
+     *
+     * @throws InvalidArgumentException when a value does not fit its setting.
+     */
+    public static function resolve(array $static, array $stored, SettingsSchema $schema): self
+    {
+        $values = $static;
+        $applied = [];
+
+        foreach ($schema->all() as $key => $setting) {
+            if (array_key_exists($key, $stored)) {
+                $values = self::put($values, $key, $setting->normalize($stored[$key]));
+                $applied[] = $key;
+            } elseif (self::find($static, $key, $found)) {
+                $values = self::put($values, $key, $setting->normalize($found));
+            }
+        }
+
+        $settings = new self($values, $applied);
+        $schema->assertConsistent($settings->get(...));
+
+        return $settings;
+    }
+
+    /**
+     * A setting by dotted key, or $default when it is not set.
+     */
+    public function get(string $key, mixed $default = null): mixed
+    {
+        return self::find($this->values, $key, $value) ? $value : $default;
+    }
+
+    /**
+     * The settings under a dotted key, for example "filters.frequency".
+     *
+     * @return array<array-key, mixed>
+     *
+     * @throws InvalidArgumentException when the key holds something other than an array.
+     */
+    public function section(string $key): array
+    {
+        $value = $this->get($key, []);
+
+        return is_array($value) ? $value : throw new InvalidArgumentException(sprintf('Setting "%s" must be an array.', $key));
+    }
+
+    /**
+     * Every setting, nested.
+     *
+     * @return array<array-key, mixed>
+     */
+    public function all(): array
+    {
+        return $this->values;
+    }
+
+    /**
+     * Whether the value of a key comes from the store rather than the static configuration.
+     */
+    public function isStored(string $key): bool
+    {
+        return in_array($key, $this->stored, true);
+    }
+
+    public function bool(string $key, bool $default): bool
+    {
+        $value = $this->get($key, $default);
+
+        return is_bool($value) ? $value : throw self::invalid($key, 'true or false');
+    }
+
+    public function int(string $key, int $default): int
+    {
+        $value = $this->get($key, $default);
+
+        return is_int($value) ? $value : throw self::invalid($key, 'an integer');
+    }
+
+    public function nullableInt(string $key, ?int $default = null): ?int
+    {
+        $value = $this->get($key, $default);
+
+        return $value === null || is_int($value) ? $value : throw self::invalid($key, 'an integer or null');
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function strings(string $key): array
+    {
+        $value = $this->get($key, []);
+
+        if (! is_array($value) || ! array_is_list($value)) {
+            throw self::invalid($key, 'a list of strings');
+        }
+
+        return array_map(static fn (mixed $item): string => is_string($item) ? $item : throw self::invalid($key, 'a list of strings'), $value);
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $values
+     */
+    private static function find(array $values, string $key, mixed &$found): bool
+    {
+        foreach (explode('.', $key) as $segment) {
+            if (! is_array($values) || ! array_key_exists($segment, $values)) {
+                return false;
+            }
+
+            $values = $values[$segment];
+        }
+
+        $found = $values;
+
+        return true;
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $values
+     * @return array<array-key, mixed>
+     */
+    private static function put(array $values, string $key, mixed $value): array
+    {
+        $segments = explode('.', $key);
+        $first = array_shift($segments);
+
+        if ($segments === []) {
+            $values[$first] = $value;
+
+            return $values;
+        }
+
+        $inner = $values[$first] ?? [];
+        $values[$first] = self::put(is_array($inner) ? $inner : [], implode('.', $segments), $value);
+
+        return $values;
+    }
+
+    private static function invalid(string $key, string $expected): InvalidArgumentException
+    {
+        return new InvalidArgumentException(sprintf('Setting "%s" must be %s.', $key, $expected));
+    }
+}
