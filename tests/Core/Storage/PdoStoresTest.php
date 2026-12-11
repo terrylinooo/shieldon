@@ -7,6 +7,7 @@ use Shieldon\Core\Enums\Reason;
 use Shieldon\Core\Rules\Rule;
 use Shieldon\Core\Storage\Pdo\Database;
 use Shieldon\Core\Storage\Pdo\PdoCounterStore;
+use Shieldon\Core\Storage\Pdo\PdoEdgeStateRepository;
 use Shieldon\Core\Storage\Pdo\PdoLogRepository;
 use Shieldon\Core\Storage\Pdo\PdoRuleRepository;
 use Shieldon\Core\Storage\Pdo\PdoSchema;
@@ -22,6 +23,7 @@ foreach (TestDatabases::DIALECTS as $dialect) {
             $this->rules = new PdoRuleRepository($this->db, $this->clock);
             $this->logs = new PdoLogRepository($this->db);
             $this->settings = new PdoSettingsRepository($this->db);
+            $this->edgeState = new PdoEdgeStateRepository($this->db);
         });
 
         afterEach(function () {
@@ -34,6 +36,7 @@ foreach (TestDatabases::DIALECTS as $dialect) {
         describe('rules', fn () => ruleRepositoryContract());
         describe('logs', fn () => logRepositoryContract());
         describe('settings', fn () => settingsRepositoryContract());
+        describe('edge state', fn () => edgeStateRepositoryContract());
 
         it('reads a stored setting that is not valid JSON as null', function () {
             $this->db->run("INSERT INTO {$this->db->table('settings')} (name, value) VALUES (?, ?)", ['broken', '{"cut off']);

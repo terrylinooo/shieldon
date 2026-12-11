@@ -93,12 +93,13 @@ final readonly class EdgeSync
 
         $duplicates = $current->duplicates();
 
-        $result = static fn (int $added, int $removed, ?string $error = null): EdgeSyncResult => new EdgeSyncResult(
+        $result = static fn (int $added, int $removed, EdgeSet $held, ?string $error = null): EdgeSyncResult => new EdgeSyncResult(
             $name, $provider, $dryRun, $toAdd, $toRemove, $added, $removed, $unchanged, $desired->excluded, $desired->overCap, count($duplicates), $error,
+            array_map(static fn (EdgeEntry $entry): string => $entry->cidr, $held->entries()),
         );
 
         if ($dryRun) {
-            return $result(0, 0);
+            return $result(0, 0, $current);
         }
 
         $added = 0;
@@ -122,9 +123,9 @@ final readonly class EdgeSync
                 $added += count($chunk);
             }
         } catch (Throwable $e) {
-            return $result($added, $removed, EdgeLog::describe($e));
+            return $result($added, $removed, $current, EdgeLog::describe($e));
         }
 
-        return $result($added, $removed);
+        return $result($added, $removed, $current);
     }
 }

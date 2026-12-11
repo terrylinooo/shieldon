@@ -114,6 +114,27 @@ final readonly class PdoSchema
                 ['_pool_seen_at_index', ['pool', 'seen_at'], false],
                 ['_expires_at_index', ['expires_at'], false],
             ]],
+            'edge_syncs' => [[
+                'name '.$key(64).' NOT NULL PRIMARY KEY',
+                'provider VARCHAR(64) NOT NULL',
+                "synced_at {$bigint} NOT NULL",
+                'added INTEGER NOT NULL DEFAULT 0',
+                'removed INTEGER NOT NULL DEFAULT 0',
+                'unchanged INTEGER NOT NULL DEFAULT 0',
+                'duplicates INTEGER NOT NULL DEFAULT 0',
+                'over_cap INTEGER NOT NULL DEFAULT 0',
+                'held INTEGER NULL',
+                'excluded TEXT NOT NULL',
+                'error TEXT NULL',
+            ], []],
+            'edge_entries' => [[
+                $id,
+                'name '.$key(64).' NOT NULL',
+                'cidr '.$key(49).' NOT NULL',
+            ], [
+                ['_name_cidr_unique', ['name', 'cidr'], true],
+                ['_cidr_index', ['cidr'], false],
+            ]],
         ];
     }
 

@@ -28,7 +28,7 @@ final readonly class Database
     /**
      * The tables of the PDO stores, created by PdoSchema.
      */
-    public const TABLES = ['rules', 'logs', 'settings', 'counters', 'pool_members'];
+    public const TABLES = ['rules', 'logs', 'settings', 'counters', 'pool_members', 'edge_syncs', 'edge_entries'];
 
     private const PREFIX = '/^([A-Za-z_][A-Za-z0-9_]{0,31})?\z/';
 

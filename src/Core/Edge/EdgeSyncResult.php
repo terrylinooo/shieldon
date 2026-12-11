@@ -18,6 +18,10 @@ namespace Shieldon\Core\Edge;
  * Once the cap is reached the older bans are not examined, so $excluded
  * counts only the bans examined, and $overCap is an upper bound: some of
  * those bans would have been left out anyway (reserved, allowed, ...).
+ *
+ * $held is what the provider holds after the run as far as the sync
+ * knows: what it read, with the batches that went through applied (a dry
+ * run applies none). It is null when the list could not be read.
  */
 final readonly class EdgeSyncResult
 {
@@ -30,6 +34,7 @@ final readonly class EdgeSyncResult
      * @param  array<string, int>  $excluded  Bans left out, by EdgeExclusion value.
      * @param  int  $overCap  Bans past the cap, not examined: at most this many were left out for the cap.
      * @param  int  $duplicates  Items the provider held twice for one entry.
+     * @param  list<string>|null  $held  The canonical CIDRs (EdgeEntry::$cidr) the provider holds after the run, or null when unknown.
      */
     public function __construct(
         public string $name,
@@ -44,6 +49,7 @@ final readonly class EdgeSyncResult
         public int $overCap = 0,
         public int $duplicates = 0,
         public ?string $error = null,
+        public ?array $held = null,
     ) {}
 
     public function succeeded(): bool
