@@ -19,7 +19,6 @@ export type IconName =
   | 'check'
   | 'alert'
   | 'empty'
-  | 'theme'
   | 'arrow';
 
 const paths: Record<IconName, ReactNode> = {
@@ -98,12 +97,6 @@ const paths: Record<IconName, ReactNode> = {
     <>
       <path d="M4 13.5 6.4 5.6A2 2 0 0 1 8.3 4.2h7.4a2 2 0 0 1 1.9 1.4l2.4 7.9" />
       <path d="M4 13.5h4.5l1.5 2.5h4l1.5-2.5H20v4.3a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2Z" />
-    </>
-  ),
-  theme: (
-    <>
-      <circle cx="12" cy="12" r="8.5" />
-      <path d="M12 3.5a8.5 8.5 0 0 0 0 17Z" fill="currentColor" />
     </>
   ),
   arrow: <path d="M5 12h13M13 7l5 5-5 5" />,

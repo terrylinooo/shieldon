@@ -59,8 +59,7 @@ describe('the logo at the top left', () => {
     expect(image.tagName).toBe('IMG');
     // A fixed height takes a logo of any shape, even an SVG with no size of its own.
     expect(image).toHaveClass('h-10', 'w-auto', 'object-contain');
-    // A light plate in the dark theme keeps dark artwork readable.
-    expect(image.parentElement).toHaveClass('h-10', 'dark:bg-white/90');
+    expect(image.parentElement).toHaveClass('h-10');
     expect(link.querySelector('svg')).toBeNull();
   });
 

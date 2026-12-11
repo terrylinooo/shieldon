@@ -8,10 +8,6 @@ const ja: Messages = {
   'nav.rules': 'ルール',
   'nav.logs': 'ログ',
   'nav.settings': '設定',
-  'theme.label': 'テーマ',
-  'theme.system': 'システムに合わせる',
-  'theme.light': 'ライト',
-  'theme.dark': 'ダーク',
 
   'common.loading': '読み込み中…',
   'common.retry': '再試行',

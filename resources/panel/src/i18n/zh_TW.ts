@@ -8,10 +8,6 @@ const zhTW: Messages = {
   'nav.rules': '規則',
   'nav.logs': '紀錄',
   'nav.settings': '設定',
-  'theme.label': '外觀',
-  'theme.system': '跟隨系統',
-  'theme.light': '淺色',
-  'theme.dark': '深色',
 
   'common.loading': '載入中…',
   'common.retry': '再試一次',

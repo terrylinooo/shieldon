@@ -23,26 +23,12 @@ describe('Layout', () => {
     expect(window.location.pathname).toBe('/shieldon/rules');
   });
 
-  it('switches to the dark theme and remembers it', async () => {
+  it('offers no theme switcher: the panel is light only', () => {
     const { fetcher } = fakeFetch({ 'GET /shieldon/api/dashboard': { body: dashboard } });
     renderPanel('/', fetcher);
 
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Theme' }), 'dark');
-
-    expect(document.documentElement).toHaveClass('dark');
-    expect(window.localStorage.getItem('shieldon-panel-theme')).toBe('dark');
-
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Theme' }), 'light');
-
+    expect(screen.queryByRole('combobox', { name: 'Theme' })).toBeNull();
     expect(document.documentElement).not.toHaveClass('dark');
-  });
-
-  it('keeps the focus outline on the theme picker', () => {
-    const { fetcher } = fakeFetch({ 'GET /shieldon/api/dashboard': { body: dashboard } });
-    renderPanel('/', fetcher);
-
-    // The global :focus-visible outline must reach the select (WCAG 2.4.7).
-    expect(screen.getByRole('combobox', { name: 'Theme' }).className).not.toMatch(/outline-none/);
   });
 
   it('shows the Shieldon logo at the top left, linking to the dashboard', async () => {

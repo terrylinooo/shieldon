@@ -5,8 +5,8 @@ import { useI18n } from '../i18n';
 
 /**
  * The Shieldon mark: a shield, half filled, on a teal-to-blue tile. Its
- * colours are fixed on purpose rather than read from the theme, so the
- * brand mark looks the same in the light and dark themes.
+ * colours are fixed on purpose rather than read from the palette, so the
+ * brand mark stays the same whatever the panel's colours become.
  */
 export function ShieldonMark() {
   const gradient = `${useId().replace(/\W/g, '')}-mark`;
@@ -37,13 +37,11 @@ export function ShieldonMark() {
  * is scaled to the box's height, never stretched. The height is set, not
  * just capped, because an SVG with only a viewBox has no size of its own
  * and would otherwise shrink to nothing; its width follows its shape. Only ever an <img>, never
- * the file's markup, so an SVG logo cannot run script in the panel. Only
- * one logo can be set and most are dark on a transparent background, so
- * the dark theme puts it on a light plate rather than letting it vanish.
+ * the file's markup, so an SVG logo cannot run script in the panel.
  */
 export function LogoImage({ src, alt, className = '' }: { src: string; alt: string; className?: string }) {
   return (
-    <span className={`flex h-10 min-w-0 items-center dark:rounded-lg dark:bg-white/90 dark:px-2 ${className}`}>
+    <span className={`flex h-10 min-w-0 items-center ${className}`}>
       <img src={src} alt={alt} className="block h-10 w-auto max-w-full object-contain object-left" />
     </span>
   );

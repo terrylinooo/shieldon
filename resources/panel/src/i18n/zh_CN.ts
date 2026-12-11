@@ -8,10 +8,6 @@ const zhCN: Messages = {
   'nav.rules': '规则',
   'nav.logs': '日志',
   'nav.settings': '设置',
-  'theme.label': '外观',
-  'theme.system': '跟随系统',
-  'theme.light': '浅色',
-  'theme.dark': '深色',
 
   'common.loading': '加载中…',
   'common.retry': '重试',

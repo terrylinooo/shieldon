@@ -6,10 +6,6 @@ const en = {
   'nav.rules': 'Rules',
   'nav.logs': 'Logs',
   'nav.settings': 'Settings',
-  'theme.label': 'Theme',
-  'theme.system': 'System',
-  'theme.light': 'Light',
-  'theme.dark': 'Dark',
 
   'common.loading': 'Loading…',
   'common.retry': 'Try again',

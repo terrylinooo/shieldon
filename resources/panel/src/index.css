@@ -1,15 +1,14 @@
 @import 'tailwindcss';
 
-/* The theme switch puts "dark" on <html>; see theme.ts. */
-@custom-variant dark (&:where(.dark, .dark *));
-
 /*
  * The panel's palette: light and airy, white cards on a cool grey canvas,
  * with a teal-to-blue accent used sparingly. Components use these names
- * (bg-surface, text-muted, border-line…) rather than raw colours, so the
- * dark theme only has to swap the values below.
+ * (bg-surface, text-muted, border-line…) rather than raw colours. The
+ * panel is light only: color-scheme keeps native controls (selects,
+ * scrollbars, date pickers) light even when the system is dark.
  */
 :root {
+  color-scheme: light;
   --sh-canvas: #f4f7fa;
   --sh-surface: #ffffff;
   --sh-subtle: #f3f7fa;
@@ -38,34 +37,6 @@
   --sh-shadow: 0 3px 10px rgb(32 55 77 / 0.05);
 }
 
-.dark {
-  --sh-canvas: #0c151e;
-  --sh-surface: #131f2b;
-  --sh-subtle: #182736;
-  --sh-hover: #1c2e3f;
-  --sh-line: #243749;
-  --sh-field: #5f7890;
-  --sh-ink: #e5edf4;
-  --sh-muted: #9db0c2;
-  --sh-accent: #5fd0c3;
-  --sh-accent-soft: #123a3b;
-  --sh-accent-ink: #8de5d9;
-  --sh-from: #0a7d70;
-  --sh-to: #1d62ad;
-  --sh-focus: #62c7e6;
-  --sh-chart-line-from: #3cc7b6;
-  --sh-chart-line-to: #6aa8e8;
-  --sh-chart-fill: #2bb5a5;
-  --sh-good-soft: #123426;
-  --sh-good: #8fdcb2;
-  --sh-bad-soft: #3a1922;
-  --sh-bad: #f4a4b5;
-  --sh-warn-soft: #382a0e;
-  --sh-warn: #f2c46e;
-  --sh-info-soft: #172a47;
-  --sh-info: #a2c3fb;
-  --sh-shadow: 0 3px 12px rgb(0 0 0 / 0.25);
-}
 
 @theme inline {
   --color-canvas: var(--sh-canvas);

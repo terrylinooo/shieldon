@@ -6,7 +6,7 @@ import { Glyph, type IconName } from './icons';
 const variants = {
   primary: 'border-transparent bg-brand text-white shadow-sm hover:brightness-95 disabled:opacity-60',
   secondary: 'border-field/70 bg-surface text-ink hover:bg-hover disabled:opacity-60',
-  danger: 'border-transparent bg-bad text-white hover:brightness-95 disabled:opacity-60 dark:text-canvas',
+  danger: 'border-transparent bg-bad text-white hover:brightness-95 disabled:opacity-60',
 } as const;
 
 export function Button({

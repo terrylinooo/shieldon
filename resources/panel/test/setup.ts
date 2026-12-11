@@ -4,6 +4,4 @@ import { afterEach } from 'vitest';
 
 afterEach(() => {
   cleanup();
-  document.documentElement.className = '';
-  window.localStorage.clear();
 });

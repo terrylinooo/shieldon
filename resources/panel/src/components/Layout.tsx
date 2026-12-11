@@ -2,7 +2,6 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { NavLink, useLocation } from 'react-router';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/en';
-import { useTheme, type Theme } from '../theme';
 import { Glyph, type IconName } from './icons';
 import { Logo } from './Logo';
 
@@ -12,29 +11,6 @@ const links: { to: string; label: MessageKey; icon: IconName; end?: boolean }[] 
   { to: '/logs', label: 'nav.logs', icon: 'logs' },
   { to: '/settings', label: 'nav.settings', icon: 'settings' },
 ];
-
-function ThemePicker() {
-  const { t } = useI18n();
-  const [theme, setTheme] = useTheme();
-
-  return (
-    <label className="flex items-center gap-2 rounded-lg border border-line bg-surface px-2.5 text-sm text-muted">
-      <Glyph name="theme" className="size-4" />
-      <span className="sr-only">{t('theme.label')}</span>
-      <select
-        className="min-h-9 cursor-pointer bg-transparent pr-7 text-sm font-medium text-ink"
-        value={theme}
-        onChange={(event) => {
-          setTheme(event.target.value as Theme);
-        }}
-      >
-        <option value="system">{t('theme.system')}</option>
-        <option value="light">{t('theme.light')}</option>
-        <option value="dark">{t('theme.dark')}</option>
-      </select>
-    </label>
-  );
-}
 
 export function Layout({ children }: { children: ReactNode }) {
   const { t } = useI18n();
@@ -102,7 +78,6 @@ export function Layout({ children }: { children: ReactNode }) {
                 </>
               )}
             </p>
-            <ThemePicker />
           </div>
         </header>
         <main id="shieldon-main" ref={main} tabIndex={-1} className="mx-auto max-w-7xl px-4 py-8 focus:outline-none sm:px-6 lg:px-10">
