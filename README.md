@@ -626,6 +626,60 @@ register_shutdown_function(function () use ($deferred): void {
 The shutdown function runs after `exit` too, so the firewall's block
 page goes out first.
 
+**Edge firewall.** Permanent bans can be pushed to a Cloudflare IP list,
+so those clients are dropped at Cloudflare before they reach your server.
+`EdgeSync` reconciles: each run reads the list, compares it with the
+active permanent bans and applies the difference, so lifted and expired
+bans leave the list, and a failed run or a hand edit is put right by the
+next one. Give Shieldon a list of its own, blocked by one WAF custom rule;
+[docs/3.x/EDGE.md](docs/3.x/EDGE.md) explains the setup, the API token's
+permission and the limits. Run it from cron, for example every five
+minutes, with the same `$rules` as your front controller:
+
+<!-- tests/Core/PlainPhpEdgeTest.php runs this example. -->
+```php
+use GuzzleHttp\Client;
+use GuzzleHttp\Psr7\HttpFactory;
+use Shieldon\Core\Edge\DesiredBlocklist;
+use Shieldon\Core\Edge\EdgeProviders;
+use Shieldon\Core\Edge\EdgeSafety;
+use Shieldon\Core\Edge\EdgeSync;
+use Shieldon\Core\Edge\Psr18EdgeHttp;
+
+$factory = new HttpFactory;
+$http = new Psr18EdgeHttp(new Client(['timeout' => 10, 'allow_redirects' => false]), $factory, $factory);
+
+$sync = new EdgeSync(
+    new DesiredBlocklist(
+        $rules,
+        // Never pushed: your own servers and load balancers, and the allow list.
+        new EdgeSafety(neverBlock: ['198.51.100.10', '2001:db8::10'], allowed: ['127.0.0.1']),
+        maxEntries: 5000, // the most recent bans first; keep it within your plan's list limit
+    ),
+    EdgeProviders::fromSettings($http, [
+        'cloudflare_api_token' => getenv('SHIELDON_CLOUDFLARE_API_TOKEN') ?: null,
+        'cloudflare_account_id' => getenv('SHIELDON_CLOUDFLARE_ACCOUNT_ID') ?: null,
+        'cloudflare_list_id' => getenv('SHIELDON_CLOUDFLARE_LIST_ID') ?: null,
+    ]),
+);
+
+// php shieldon-edge.php --dry-run shows the difference and changes nothing.
+foreach ($sync->run(dryRun: in_array('--dry-run', $argv, true)) as $result) {
+    echo $result->summary(), PHP_EOL;
+}
+```
+
+- Only permanent bans are pushed (manual bans and escalated ones);
+  temporary bans stay with the firewall, whose CAPTCHA lifts them.
+  Private, loopback, documentation and other special-purpose addresses
+  are never pushed, nor anything in `neverBlock` or `allowed`; pass
+  `isTrustedBot: $trustedBotRule->isVerified(...)` to keep verified
+  crawlers off the list too.
+- `run()` never throws: each provider's result says what changed and,
+  on failure, why, with the token redacted. Nothing here runs on the
+  request path, so an outage at the edge never slows your site.
+- Run one sync at a time per list.
+
 **WordPress.** Run the same code from a must-use plugin
 (`wp-content/mu-plugins/shieldon.php`), so it runs before other plugins and
 themes. Build the `PDO` connection from `DB_HOST`, `DB_NAME`, `DB_USER` and

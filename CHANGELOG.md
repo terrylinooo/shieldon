@@ -93,6 +93,16 @@ permanent; an admin panel; notifications) on a new code base. See
   reports each one, with what the service answered; `shieldon:doctor`
   checks the routes and the throttle without sending.
 - `AlertComposer` takes the site's `url`, shown in the "Site" line.
+- Edge firewalls: `Shieldon\Core\Edge\EdgeSync` pushes the permanent bans
+  to a Cloudflare IP list blocked by one WAF custom rule, so those clients
+  are dropped before they reach the server. It reconciles: each run diffs
+  the active bans (most recent first, up to a cap) against the list and
+  applies the difference in batches, so lifted and expired bans and hand
+  edits converge, and `run(dryRun: true)` only reports it. Special-purpose
+  ranges, never-block addresses, the allow list and verified crawlers
+  (`TrustedBotRule::isVerified()`) are never pushed; the API token is
+  kept in a `Secret` and redacted from every error. See
+  `docs/3.x/EDGE.md`.
 - Artisan: `shieldon:install`, `shieldon:doctor`, `shieldon:ban`,
   `shieldon:unban`, `shieldon:list`, `shieldon:prune`, and
   `shieldon:migrate-config` to convert a 2.x `config.json`.

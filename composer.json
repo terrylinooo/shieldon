@@ -48,8 +48,8 @@
         "ext-gd": "Required for the image CAPTCHA.",
         "ext-pdo": "Required for the PDO stores of Shieldon\\Core (MySQL, PostgreSQL, SQLite).",
         "laravel/framework": "Required for the Laravel integration (^12.0 || ^13.0).",
-        "psr/http-client": "For Shieldon\\Core\\Captcha\\Psr18FormPoster and Shieldon\\Core\\Alerts\\Psr18WebhookPoster, which send CAPTCHA checks and Slack, Discord and Telegram alerts through a PSR-18 client outside Laravel.",
-        "psr/http-factory": "For Shieldon\\Core\\Captcha\\Psr18FormPoster and Shieldon\\Core\\Alerts\\Psr18WebhookPoster, which build their requests with PSR-17 factories.",
+        "psr/http-client": "For Shieldon\\Core\\Captcha\\Psr18FormPoster, Shieldon\\Core\\Alerts\\Psr18WebhookPoster and Shieldon\\Core\\Edge\\Psr18EdgeHttp, which send CAPTCHA checks, Slack, Discord and Telegram alerts and edge firewall updates through a PSR-18 client outside Laravel.",
+        "psr/http-factory": "For Shieldon\\Core\\Captcha\\Psr18FormPoster, Shieldon\\Core\\Alerts\\Psr18WebhookPoster and Shieldon\\Core\\Edge\\Psr18EdgeHttp, which build their requests with PSR-17 factories.",
         "psr/http-message": "For Shieldon\\Core\\Http\\VisitorFactory::fromServerRequest() (PSR-7) outside Laravel.",
         "psr/log": "To log alert failures through a PSR-3 logger outside Laravel, with Shieldon\\Core\\Alerts\\AlertLog::describe() (see README)."
     },
