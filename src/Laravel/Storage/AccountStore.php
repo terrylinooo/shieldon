@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Shieldon\Laravel\Storage;
 
+use Closure;
 use Illuminate\Database\ConnectionResolverInterface;
 use Illuminate\Database\Query\Builder;
 use Shieldon\Core\Access\Permissions;
@@ -64,14 +65,13 @@ final readonly class AccountStore
     }
 
     /**
-     * @template T
-     *
-     * @param  callable(): T  $work
-     * @return T
+     * @param  Closure(): void  $work
      */
-    public function transaction(callable $work): mixed
+    public function transaction(Closure $work): void
     {
-        return $this->db->connection($this->connection)->transaction($work);
+        $this->db->connection($this->connection)->transaction(static function () use ($work): void {
+            $work();
+        });
     }
 
     /**
