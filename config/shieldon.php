@@ -547,11 +547,12 @@ return [
     |
     |     Schedule::command('shieldon:edge-sync')->everyFiveMinutes()->withoutOverlapping();
     |
-    | and, with "sync_on_change", a ban or an unban also queues a sync
-    | after "delay" seconds (one job for a burst of bans) on "queue". Run a
-    | queue worker: on the sync connection the request that bans waits for
-    | the provider. Runs take a lock in "lock_store" (null for the default
-    | cache store), so the job and the command never run at once.
+    | and, with "sync_on_change", a ban, an unban or a change to the allow
+    | list also queues a sync after "delay" seconds (one job for a burst
+    | of bans) on "queue". Run a queue worker: on the sync connection the
+    | request that bans waits for the provider. Runs take a lock in
+    | "lock_store" (null for the default cache store), so the job and the
+    | command never run at once.
     |
     | Never pushed: private and other special-purpose ranges, the IP allow
     | list, crawlers TrustedBotRule verified ("skip_trusted_bots") and the

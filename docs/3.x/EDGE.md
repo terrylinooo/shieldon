@@ -169,7 +169,8 @@ list in force (settings and config) is never pushed either.
   one failed. Schedule it, for instance
   `Schedule::command('shieldon:edge-sync')->everyFiveMinutes()`.
 - With `sync_on_change` (on by default), a permanent ban, an unban of a
-  permanent ban, an allow, an escalation or a prune that removed rules
+  permanent ban, an allow, a change to the allow list in the settings
+  (`rules.ip.allow`), an escalation or a prune that removed rules
   queues `SyncEdgeFirewall` after `delay` seconds; a burst of bans
   queues one job. The job is never retried: the schedule converges.
   A queue that is down is reported to the exception handler and never

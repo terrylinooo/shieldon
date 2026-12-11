@@ -223,7 +223,7 @@ final class ShieldonServiceProvider extends ServiceProvider
         $events->listen(VisitorBlocked::class, QueueLogEntry::class);
         $events->listen([IpBanned::class, BanEscalated::class], SendFirewallAlert::class);
         $events->listen(SettingsUpdated::class, RefreshCachedSettings::class);
-        $events->listen([IpBanned::class, IpUnbanned::class, IpAllowed::class, BanEscalated::class, ExpiredPruned::class], QueueEdgeSync::class);
+        $events->listen([IpBanned::class, IpUnbanned::class, IpAllowed::class, BanEscalated::class, ExpiredPruned::class, SettingsUpdated::class], QueueEdgeSync::class);
     }
 
     /**

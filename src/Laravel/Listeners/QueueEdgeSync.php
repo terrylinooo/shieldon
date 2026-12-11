@@ -13,6 +13,7 @@ use Shieldon\Core\Events\ExpiredPruned;
 use Shieldon\Core\Events\IpAllowed;
 use Shieldon\Core\Events\IpBanned;
 use Shieldon\Core\Events\IpUnbanned;
+use Shieldon\Core\Events\SettingsUpdated;
 use Shieldon\Laravel\Edge\EdgeSetup;
 use Shieldon\Laravel\Jobs\SyncEdgeFirewall;
 use Throwable;
@@ -20,7 +21,8 @@ use Throwable;
 /**
  * Queues an edge sync when what the edge should block may have changed:
  * a permanent ban stored, escalated or lifted, an address allowed (it may
- * have been banned), expired rules deleted.
+ * have been banned), the allow list of the settings changed, expired
+ * rules deleted.
  *
  * Temporary bans are never pushed, so they queue nothing. One job is
  * queued at a time, delayed by shieldon.edge.delay seconds: the bans that
@@ -35,6 +37,11 @@ final readonly class QueueEdgeSync
      */
     public const PENDING = 'shieldon:edge-sync:pending';
 
+    /**
+     * The setting whose change can take a ban off the edge.
+     */
+    private const ALLOW_LIST = 'rules.ip.allow';
+
     public function __construct(
         private EdgeSetup $setup,
         private Bus $bus,
@@ -42,11 +49,12 @@ final readonly class QueueEdgeSync
         private ExceptionHandler $exceptions,
     ) {}
 
-    public function handle(IpBanned|IpUnbanned|IpAllowed|BanEscalated|ExpiredPruned $event): void
+    public function handle(IpBanned|IpUnbanned|IpAllowed|BanEscalated|ExpiredPruned|SettingsUpdated $event): void
     {
         $relevant = match (true) {
             $event instanceof IpBanned, $event instanceof IpUnbanned => $event->rule->type === RuleType::Deny,
             $event instanceof ExpiredPruned => $event->rules > 0,
+            $event instanceof SettingsUpdated => in_array(self::ALLOW_LIST, [...$event->stored, ...$event->forgotten], true),
             default => true,
         };
 

@@ -20,9 +20,11 @@ use Shieldon\Core\Actions\AllowIp;
 use Shieldon\Core\Actions\BanIp;
 use Shieldon\Core\Actions\PruneExpired;
 use Shieldon\Core\Actions\UnbanIp;
+use Shieldon\Core\Actions\UpdateSettings;
 use Shieldon\Core\Contracts\EdgeHttp;
 use Shieldon\Core\Contracts\EdgeStateRepository;
 use Shieldon\Core\Contracts\RuleRepository;
+use Shieldon\Core\Contracts\SettingsRepository;
 use Shieldon\Core\Edge\EdgeEntry;
 use Shieldon\Core\Edge\EdgeResponse;
 use Shieldon\Core\Edge\EdgeSyncFailed;
@@ -309,6 +311,11 @@ describe('queued syncs', function () {
         'allow' => fn () => app(AllowIp::class)('1.1.1.7'),
         'escalation' => fn () => app(LaravelEventDispatcher::class)->dispatch(new BanEscalated(new Visitor('1.1.1.7'), Reason::MinutelyLimit, 10, Carbon::now()->toDateTimeImmutable())),
         'prune' => fn () => app(PruneExpired::class)(null),
+        'allow list stored' => fn () => app(UpdateSettings::class)(['rules.ip.allow' => ['1.1.1.7']]),
+        'allow list forgotten' => function (): void {
+            app(SettingsRepository::class)->put(['rules.ip.allow' => ['1.1.1.7']]);
+            app(UpdateSettings::class)([], ['rules.ip.allow']);
+        },
     ]);
 
     it('queues nothing for what is never pushed, or when told not to', function (Closure $change) {
@@ -321,6 +328,7 @@ describe('queued syncs', function () {
             app(LaravelEventDispatcher::class)->dispatch(new IpBanned(Rule::temporaryDeny('1.1.1.7', Reason::MinutelyLimit, $now, $now->modify('+1 hour')), false));
         },
         'nothing pruned' => fn () => app(PruneExpired::class)(null),
+        'another setting' => fn () => app(UpdateSettings::class)(['rules.ip.deny' => ['1.1.1.7']]),
         'sync_on_change off' => function (): void {
             config()->set('shieldon.edge.sync_on_change', false);
             app(BanIp::class)('1.1.1.7');

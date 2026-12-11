@@ -108,8 +108,9 @@ permanent; an admin panel; notifications) on a new code base. See
   dry run, queue), `php artisan shieldon:edge-sync [--dry-run]` (one line
   per provider, exit code 1 when one failed), a queued
   `SyncEdgeFirewall` job a few seconds after a permanent ban, an unban,
-  an allow, an escalation or a prune, and one lock so the two never run
-  at once. `HttpEdgeHttp` sends through Laravel's HTTP client.
+  an allow, a change to the allow list in the settings, an escalation or
+  a prune, and one lock so the two never run at once. `HttpEdgeHttp`
+  sends through Laravel's HTTP client.
 - Each edge sync is recorded (`EdgeStateRepository`, with in-memory, PDO
   and database implementations; the `SyncEdge` action dispatches
   `EdgeSynced`). The panel's dashboard shows the last sync of each
