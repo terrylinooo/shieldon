@@ -47,11 +47,14 @@ function Kpi({ stats, entry }: { stats: Dashboard['stats']; entry: (typeof ACTIO
 
 const DAY = 86_400_000;
 
-/** A round number at or above $value for the top of the chart. */
+/**
+ * A round, even number at or above $value for the top of the chart, so
+ * the middle line is a whole number of requests too.
+ */
 function ceiling(value: number): number {
   const unit = 10 ** Math.floor(Math.log10(value)) / 2;
 
-  return Math.max(2, Math.ceil(value / unit) * unit);
+  return Math.max(2, Math.ceil(Math.ceil(value / unit) * unit / 2) * 2);
 }
 
 interface Point {
@@ -91,7 +94,7 @@ function Daily({ daily }: { daily: Dashboard['stats']['daily'] }) {
 
   return (
     <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3">
-      <div aria-hidden="true" className="flex h-48 flex-col justify-between text-right text-xs text-muted tabular-nums">
+      <div aria-hidden="true" className="flex h-44 flex-col justify-between text-right text-xs text-muted tabular-nums">
         <span className="-translate-y-1/2">{formatNumber(top, tag)}</span>
         <span>{formatNumber(top / 2, tag)}</span>
         <span className="translate-y-1/2">0</span>
