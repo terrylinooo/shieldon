@@ -32,7 +32,7 @@ import { useI18n } from '../i18n';
 
 type Message = { tone: 'success' | 'error'; text: string } | null;
 
-const FIELDS = ['name', 'scopes', 'expires_in_days', 'allowed_ips', 'rate_limit'] as const;
+const FIELDS = ['name', 'scopes', 'expires_in_days', 'allowed_ips', 'rate_limit', 'bans_per_hour'] as const;
 
 type Field = (typeof FIELDS)[number];
 
@@ -74,6 +74,9 @@ function KeyForm({ overview, onCreated, onCancel }: { overview: ApiKeysOverview;
   const [expiry, setExpiry] = useState(String(overview.limits.default_days));
   const [addresses, setAddresses] = useState('');
   const [rate, setRate] = useState('');
+  const [bans, setBans] = useState('');
+  // An agent's writes wait for a person unless this is unticked.
+  const [approval, setApproval] = useState(true);
   // Read only unless more are ticked.
   const [scopes, setScopes] = useState<string[]>(overview.matrix.filter((row) => row.actions.includes('view')).map((row) => `${row.resource}:view`));
   const [errors, setErrors] = useState<Errors>({});
@@ -94,6 +97,8 @@ function KeyForm({ overview, onCreated, onCancel }: { overview: ApiKeysOverview;
         never_expires: expiry === 'never',
         allowed_ips: addresses.split(/[\s,]+/).filter((entry) => entry !== ''),
         rate_limit: rate.trim() === '' ? null : Number(rate),
+        requires_approval: approval,
+        bans_per_hour: bans.trim() === '' ? null : Number(bans),
       })
       .then(async (created) => {
         await queries.invalidateQueries({ queryKey: keys.apiKeys });
@@ -191,6 +196,49 @@ function KeyForm({ overview, onCreated, onCancel }: { overview: ApiKeysOverview;
               {t('apiKeys.rateLimitHint', { count: overview.limits.default_rate_limit })}
             </p>
             {error('rate_limit')}
+          </div>
+          <div>
+            <label htmlFor={`${id}-bans`} className={labelClass}>
+              {t('apiKeys.bansPerHour')}
+            </label>
+            <input
+              id={`${id}-bans`}
+              type="number"
+              min={0}
+              max={overview.limits.max_bans_per_hour}
+              className={inputClass}
+              value={bans}
+              placeholder={String(overview.limits.default_bans_per_hour)}
+              aria-invalid={errors.bans_per_hour !== undefined}
+              aria-describedby={described('bans_per_hour', true)}
+              onChange={(event) => {
+                setBans(event.target.value);
+              }}
+            />
+            <p id={`${id}-bans_per_hour-hint`} className={hintClass}>
+              {t('apiKeys.bansPerHourHint', { count: overview.limits.default_bans_per_hour })}
+            </p>
+            {error('bans_per_hour')}
+          </div>
+        </div>
+        <div className="flex items-start gap-3">
+          <input
+            id={`${id}-approval`}
+            type="checkbox"
+            className="mt-0.5 size-4 shrink-0 accent-accent"
+            checked={approval}
+            aria-describedby={`${id}-approval-hint`}
+            onChange={(event) => {
+              setApproval(event.target.checked);
+            }}
+          />
+          <div>
+            <label htmlFor={`${id}-approval`} className="text-sm font-semibold text-ink">
+              {t('apiKeys.requiresApproval')}
+            </label>
+            <p id={`${id}-approval-hint`} className="text-xs text-muted">
+              {t('apiKeys.requiresApprovalHint')}
+            </p>
           </div>
         </div>
         <div>
@@ -340,7 +388,7 @@ function Revoke({ apiKey, onMessage }: { apiKey: ApiKey; onMessage: (message: Me
 }
 
 /**
- * The REST API's keys: make one with scopes out of the person's own
+ * The keys of the REST API and the MCP server: make one with scopes out of the person's own
  * permissions (read only unless more are ticked), see its token once,
  * see when each key was last used, and revoke any at once.
  */
@@ -458,6 +506,12 @@ export function ApiKeysPage() {
                                 {apiKey.permissions.length === 0 ? t('apiKeys.cutToNothing') : t('apiKeys.cutTo', { list: apiKey.permissions.join(', ') })}
                               </span>
                             )}
+                            {apiKey.requires_approval && (
+                              <span className="mt-1 block">
+                                <Badge tone="info">{t('apiKeys.needsApproval')}</Badge>
+                              </span>
+                            )}
+                            {apiKey.bans_per_hour !== null && <span className="mt-1 block text-muted">{t('apiKeys.bansLimit', { count: apiKey.bans_per_hour })}</span>}
                             {apiKey.allowed_ips.length > 0 && (
                               <span className="mt-1 block text-muted">{t('apiKeys.onlyFrom', { list: apiKey.allowed_ips.join(', ') })}</span>
                             )}

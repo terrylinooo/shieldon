@@ -7,6 +7,8 @@ export const keys = {
   account: ['account'] as const,
   users: ['users'] as const,
   apiKeys: ['api-keys'] as const,
+  approvals: (filters: { status: 'pending' | 'all'; page: number }) => ['approvals', filters] as const,
+  allApprovals: ['approvals'] as const,
   dashboard: ['dashboard'] as const,
   edge: ['edge'] as const,
   rules: (filters: { type?: RuleType | undefined; ip?: string | undefined; page: number }) => ['rules', filters] as const,
@@ -111,4 +113,14 @@ export function useApiKeys() {
   const api = useApi();
 
   return useQuery({ queryKey: keys.apiKeys, queryFn: () => api.apiKeys() });
+}
+
+export function useApprovals(filters: { status: 'pending' | 'all'; page: number }) {
+  const api = useApi();
+
+  return useQuery({
+    queryKey: keys.approvals(filters),
+    queryFn: () => api.approvals(filters),
+    placeholderData: keepPreviousData,
+  });
 }

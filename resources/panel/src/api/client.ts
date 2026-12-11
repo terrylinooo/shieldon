@@ -4,6 +4,8 @@ import type {
   ApiKeyInput,
   ApiKeysOverview,
   AccountInput,
+  Approval,
+  ApprovalsPage,
   AuditEntry,
   AuditFilters,
   BlocklistPage,
@@ -176,6 +178,20 @@ export class ApiClient {
 
   revokeApiKey(id: number): Promise<null> {
     return this.request('DELETE', `/api-keys/${id}`);
+  }
+
+  /** The agents' requests: those waiting, or all of them. */
+  approvals(filters: { status: 'pending' | 'all'; page: number }): Promise<ApprovalsPage> {
+    return this.request('GET', '/approvals', { query: { ...filters, per_page: 25 } });
+  }
+
+  /** Make the change asked for, now, as the signed-in person. */
+  approve(id: number): Promise<{ data: Approval }> {
+    return this.request('POST', `/approvals/${id}/approve`);
+  }
+
+  reject(id: number): Promise<{ data: Approval }> {
+    return this.request('POST', `/approvals/${id}/reject`);
   }
 
   dashboard(): Promise<Dashboard> {

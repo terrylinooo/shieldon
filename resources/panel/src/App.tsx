@@ -12,6 +12,7 @@ import type { PanelConfig } from './config';
 import { I18nProvider, useI18n } from './i18n';
 import { AccountPage, RequiredSetupPage } from './pages/AccountPage';
 import { ApiKeysPage } from './pages/ApiKeysPage';
+import { ApprovalsPage } from './pages/ApprovalsPage';
 import { AuditPage } from './pages/AuditPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { EdgeBlocklistPage } from './pages/EdgeBlocklistPage';
@@ -74,6 +75,7 @@ export function Pages() {
         <Route path="settings" element={<Allowed permission="settings:view"><SettingsPage /></Allowed>} />
         <Route path="users" element={<Allowed permission="users:view"><UsersPage /></Allowed>} />
         <Route path="api-keys" element={<Allowed permission="api_keys:view"><ApiKeysPage /></Allowed>} />
+        <Route path="approvals" element={<Allowed permission="approvals:view"><ApprovalsPage /></Allowed>} />
         <Route path="audit" element={<Allowed permission="audit:view"><AuditPage /></Allowed>} />
         <Route path="account" element={<AccountPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />

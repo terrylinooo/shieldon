@@ -267,9 +267,14 @@ export const AUDIT_EVENTS = [
   'api_keys.create',
   'api_keys.delete',
   'api_keys.refused',
+  'approvals.request',
+  'approvals.approve',
+  'approvals.reject',
+  'approvals.approve_failed',
   'rules.create',
   'rules.update',
   'rules.delete',
+  'rules.ban_refused',
   'settings.update',
   'settings.logo_update',
   'settings.logo_delete',
@@ -369,7 +374,17 @@ export interface TwoFactorSecret {
   uri: string;
 }
 
-export type AccessResource = 'dashboard' | 'rules' | 'logs' | 'edge' | 'edge_credentials' | 'settings' | 'users' | 'api_keys' | 'audit';
+export type AccessResource =
+  | 'dashboard'
+  | 'rules'
+  | 'logs'
+  | 'edge'
+  | 'edge_credentials'
+  | 'settings'
+  | 'users'
+  | 'api_keys'
+  | 'approvals'
+  | 'audit';
 
 export type AccessAction = 'view' | 'create' | 'update' | 'delete' | 'export' | 'sync' | 'test';
 
@@ -410,6 +425,10 @@ export interface ApiKey {
   allowed_ips: string[];
   /** Requests a minute; null for the default. */
   rate_limit: number | null;
+  /** Whether its writes wait, through the MCP server, for a person's approval; such a key only reads on the REST API. */
+  requires_approval: boolean;
+  /** Bans it may make an hour; null for the default. */
+  bans_per_hour: number | null;
   /** Null: never expires. */
   expires_at: string | null;
   expired: boolean;
@@ -430,6 +449,8 @@ export interface ApiKeysOverview {
     default_rate_limit: number;
     max_rate_limit: number;
     max_allowed_ips: number;
+    default_bans_per_hour: number;
+    max_bans_per_hour: number;
   };
 }
 
@@ -440,10 +461,46 @@ export interface ApiKeyInput {
   never_expires: boolean;
   allowed_ips: string[];
   rate_limit: number | null;
+  requires_approval: boolean;
+  bans_per_hour: number | null;
 }
 
 /** A new key: its token is in this answer only. */
 export interface NewApiKey {
   data: ApiKey;
   token: string;
+}
+
+/** The writes an AI agent may ask for through the MCP server. */
+export type AgentTool = 'ban_ip' | 'unban_ip' | 'sync_edge';
+
+/** expired: still pending on the server, but past expires_at. failed: approved, but it could no longer be made. */
+export type ApprovalStatus = 'pending' | 'approved' | 'rejected' | 'failed' | 'expired';
+
+/** A write an agent asked for with a key whose writes need a person's approval. */
+export interface Approval {
+  id: number;
+  tool: AgentTool;
+  /** The permission the write needs, which the person approving must hold too. */
+  permission: string;
+  arguments: Record<string, unknown>;
+  /** Why the agent asks, in its own words. */
+  note: string | null;
+  status: ApprovalStatus;
+  /** What was done once approved, or { error } when it could not be. */
+  result: Record<string, unknown> | null;
+  key: { prefix: string; name: string; account_id: number | null };
+  ip: string | null;
+  user_agent: string | null;
+  decided_by: string | null;
+  decided_at: string | null;
+  expires_at: string;
+  created_at: string;
+  /** Whether the signed-in person may approve it now. */
+  can_approve: boolean;
+}
+
+export interface ApprovalsPage {
+  data: Approval[];
+  meta: Paging & { waiting: number };
 }

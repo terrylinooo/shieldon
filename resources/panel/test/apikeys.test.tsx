@@ -16,6 +16,8 @@ function key(overrides: Partial<ApiKey> = {}): ApiKey {
     permissions: ['rules:view', 'rules:create'],
     allowed_ips: [],
     rate_limit: null,
+    requires_approval: false,
+    bans_per_hour: null,
     expires_at: '2027-03-01T00:00:00+00:00',
     expired: false,
     last_used_at: null,
@@ -33,7 +35,7 @@ function overview(data: ApiKey[] = [key()], limits: Partial<ApiKeysOverview['lim
       { resource: 'rules', actions: ['view', 'create', 'update', 'delete'], owner_only: false },
       { resource: 'edge', actions: ['create', 'sync'], owner_only: false },
     ],
-    limits: { default_days: 90, max_days: 365, never: true, default_rate_limit: 60, max_rate_limit: 1000, max_allowed_ips: 50, ...limits },
+    limits: { default_days: 90, max_days: 365, never: true, default_rate_limit: 60, max_rate_limit: 1000, max_allowed_ips: 50, default_bans_per_hour: 20, max_bans_per_hour: 1000, ...limits },
   };
 }
 
@@ -68,6 +70,7 @@ describe('ApiKeysPage', () => {
           key({ id: 3, name: 'old', expired: true, permissions: [], last_used_at: '2026-12-10T09:00:00+00:00', last_used_ip: '203.0.113.5' }),
           key({ id: 4, name: 'demoted', permissions: ['rules:view'] }),
           key({ id: 5, name: 'forever', expires_at: null, permissions: [] }),
+          key({ id: 6, name: 'agent', requires_approval: true, bans_per_hour: 5 }),
         ]),
       },
     });
@@ -76,7 +79,11 @@ describe('ApiKeysPage', () => {
     expect(await screen.findByRole('table', { name: 'Keys' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: 'API keys' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'API keys' })).toBeInTheDocument();
-    expect(screen.getByText('5 in all')).toBeInTheDocument();
+    expect(screen.getByText('6 in all')).toBeInTheDocument();
+    expect(row('agent')).toHaveTextContent('Writes need approval');
+    expect(row('agent')).toHaveTextContent('At most 5 bans an hour');
+    expect(row('deploy')).not.toHaveTextContent('Writes need approval');
+    expect(row('deploy')).not.toHaveTextContent('bans an hour');
     expect(row('deploy')).toHaveTextContent('shd_abcdefghij012345…');
     expect(row('deploy')).toHaveTextContent('@admin');
     expect(row('deploy')).toHaveTextContent('rules:view, rules:create');
@@ -129,6 +136,8 @@ describe('ApiKeysPage', () => {
       never_expires: false,
       allowed_ips: [],
       rate_limit: null,
+      requires_approval: true,
+      bans_per_hour: null,
     });
     expect(screen.queryByRole('heading', { name: 'Create a key' })).toBeNull();
 
@@ -161,6 +170,8 @@ describe('ApiKeysPage', () => {
     await userEvent.selectOptions(within(card).getByLabelText('Expires after'), 'never');
     await fill(within(card).getByLabelText('Only from these addresses'), '192.0.2.1, 10.0.0.0/8\n2001:db8::/32 ');
     await fill(within(card).getByLabelText('Requests a minute'), '30');
+    await fill(within(card).getByLabelText('Bans an hour'), '0');
+    await userEvent.click(within(card).getByRole('checkbox', { name: 'Writes need a person\'s approval' }));
     await userEvent.click(within(card).getByRole('button', { name: 'Create key' }));
 
     await screen.findByLabelText('Key');
@@ -171,6 +182,8 @@ describe('ApiKeysPage', () => {
       never_expires: true,
       allowed_ips: ['192.0.2.1', '10.0.0.0/8', '2001:db8::/32'],
       rate_limit: 30,
+      requires_approval: false,
+      bans_per_hour: 0,
     });
   });
 
@@ -192,7 +205,7 @@ describe('ApiKeysPage', () => {
   });
 
   it('shows the server\'s messages next to the fields, and other failures below', async () => {
-    let answer: { status: number; body: unknown } = { status: 422, body: { message: 'Invalid.', errors: { name: ['Name the key.'], 'allowed_ips.1': ['"x" is not an IP address.'], scopes: ['Tick one.'] } } };
+    let answer: { status: number; body: unknown } = { status: 422, body: { message: 'Invalid.', errors: { name: ['Name the key.'], 'allowed_ips.1': ['"x" is not an IP address.'], scopes: ['Tick one.'], bans_per_hour: ['At most 1000.'] } } };
     const { fetcher } = fakeFetch({
       'GET /shieldon/api/api-keys': { body: overview([]) },
       'POST /shieldon/api/api-keys': () => answer,
@@ -206,6 +219,8 @@ describe('ApiKeysPage', () => {
     expect(within(card).getByLabelText('Name')).toHaveAttribute('aria-invalid', 'true');
     expect(within(card).getByText('"x" is not an IP address.')).toBeInTheDocument();
     expect(within(card).getByText('Tick one.')).toBeInTheDocument();
+    expect(within(card).getByLabelText('Bans an hour')).toHaveAttribute('aria-invalid', 'true');
+    expect(within(card).getByLabelText('Bans an hour')).toHaveAccessibleDescription('Leave empty for 20; 0 for none. At most 1000.');
     expect(within(card).getByLabelText('Expires after')).toHaveAttribute('aria-invalid', 'false');
 
     answer = { status: 500, body: { message: 'Server Error', errors: {} } };

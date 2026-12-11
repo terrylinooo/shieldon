@@ -96,6 +96,8 @@ export const ALL_PERMISSIONS = [
   'api_keys:create',
   'api_keys:update',
   'api_keys:delete',
+  'approvals:view',
+  'approvals:update',
   'audit:view',
 ];
 
