@@ -61,7 +61,7 @@ The core never reads superglobals, never sends headers, never exits.
 | State-changing use cases | Action classes in `Shieldon\Core\Actions` | One class per use case (`BanIp`, `UnbanIp`, `UpdateSettings`, ...), invokable. Laravel controllers, Artisan commands and a WordPress admin all call the same Action. Actions depend only on Core contracts and PSR interfaces. |
 | Reads for the panel | Query objects or repository read methods | No Action needed for reads. |
 | Side effects | Domain events (PSR-14) | Actions and the Firewall dispatch events; logging, notifications and cache busting are listeners. In Laravel the logging and notification listeners run synchronously but only queue the work (a job, a queued notification) on the connection and queue named in config, and they never throw into the request; the settings cache refresh runs synchronously on purpose. Core's alert listener (`SendBanAlerts`) posts synchronously, inside the request, unless it is wrapped in `DeferredAlerts` and sent after the response. |
-| Settings | Layered resolution | Laravel: `config/shieldon.php` for static settings, a `SettingsRepository` for values edited in the panel, merged into a typed, validated `Settings` object. |
+| Settings | Layered resolution | Laravel: `config/shieldon.php` for static settings, a `SettingsRepository` for values edited in the panel, merged into a typed, validated `Settings` object. Credentials that may be edited (`SettingType::Secret`, the edge firewalls' only) are stored sealed by a `SecretBox` (Laravel: the encrypter, `APP_KEY`), opened by `Settings::secret()` only where a driver is built, and never returned by the panel's API. |
 | Responses | Responder per platform | Laravel: publishable Blade views for HTML, JSON for `expectsJson()` requests. |
 | Alerts outside Laravel | Listener + senders in `Shieldon\Core\Alerts` | Throttled through `CounterStore`; see [Alerts](#alerts) below. |
 | Several servers | Shared stores, no per-server state | Rules, logs, settings, the logo, the refreshed edge ranges and the edge sync state live in the database; counters, the settings cache and locks in a cache store every server must share. A single server needs nothing more; `shieldon:doctor` warns about per-server stores. See [SCALING.md](SCALING.md). |
@@ -188,7 +188,7 @@ src/Core/
   Inspection/Filters/   FrequencyFilter, CookieFilter, RefererFilter, SessionLimitFilter
   Http/         Visitor factories: fromGlobals() with trusted proxies, from PSR-7, forEdge() presets; EdgeRanges/ (shipped edge ranges)
   Captcha/      CaptchaInterface, drivers
-  Contracts/    RuleRepository, CounterStore, LogRepository, SettingsRepository, Clock, FormPoster, AlertSender, AlertWriter, WebhookPoster, EdgeBlocklist, EdgeHttp, EdgeStateRepository, ...
+  Contracts/    RuleRepository, CounterStore, LogRepository, SettingsRepository, Clock, FormPoster, AlertSender, AlertWriter, WebhookPoster, EdgeBlocklist, EdgeHttp, EdgeStateRepository, SecretBox, ...
   Rules/        Rule (stored decisions), Escalation, TemporaryBans
   Logs/         LogEntry, LogQuery
   Storage/      in-memory fakes; Pdo/ (MySQL, PostgreSQL, SQLite), SimpleCache/ (PSR-16)
