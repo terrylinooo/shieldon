@@ -7,16 +7,21 @@ import type { MessageKey } from '../i18n/en';
 import { Glyph, type IconName } from './icons';
 import { Logo } from './Logo';
 
-/** Each page, and the permission that shows it (null: everyone signed in to an account). */
-export const PAGES: { to: string; label: MessageKey; icon: IconName; permission: string | null; end?: boolean }[] = [
+/**
+ * Each page, and the permission that shows it (null: everyone signed in to
+ * an account). "accounts": only for the panel's own accounts, not the
+ * app's users in gate mode.
+ */
+export const PAGES: { to: string; label: MessageKey; icon: IconName; permission: string | null; end?: boolean; accounts?: boolean }[] = [
   { to: '/', label: 'nav.dashboard', icon: 'dashboard', permission: 'dashboard:view', end: true },
   { to: '/rules', label: 'nav.rules', icon: 'rules', permission: 'rules:view' },
   { to: '/logs', label: 'nav.logs', icon: 'logs', permission: 'logs:view' },
   { to: '/edge', label: 'nav.edge', icon: 'edge', permission: 'edge:view' },
   { to: '/settings', label: 'nav.settings', icon: 'settings', permission: 'settings:view' },
   { to: '/users', label: 'nav.users', icon: 'users', permission: 'users:view' },
+  { to: '/api-keys', label: 'nav.apiKeys', icon: 'key', permission: 'api_keys:view', accounts: true },
   { to: '/audit', label: 'nav.audit', icon: 'audit', permission: 'audit:view' },
-  { to: '/account', label: 'nav.account', icon: 'account', permission: null },
+  { to: '/account', label: 'nav.account', icon: 'account', permission: null, accounts: true },
 ];
 
 function SignOut() {
@@ -42,8 +47,8 @@ export function Layout({ children }: { children: ReactNode }) {
   const { t } = useI18n();
   const { session, can } = useAuth();
   const location = useLocation();
-  // The Account page is for the panel's own accounts, not the app's users in gate mode.
-  const links = PAGES.filter((page) => (page.permission === null ? session.user !== null : can(page.permission)));
+  // The Account and API keys pages are for the panel's own accounts, not the app's users in gate mode.
+  const links = PAGES.filter((page) => (page.accounts !== true || session.user !== null) && (page.permission === null || can(page.permission)));
   const main = useRef<HTMLElement>(null);
   const first = useRef(true);
   const current = links.find((link) =>

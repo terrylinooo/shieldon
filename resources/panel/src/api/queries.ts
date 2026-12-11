@@ -6,6 +6,7 @@ export const keys = {
   session: ['session'] as const,
   account: ['account'] as const,
   users: ['users'] as const,
+  apiKeys: ['api-keys'] as const,
   dashboard: ['dashboard'] as const,
   edge: ['edge'] as const,
   rules: (filters: { type?: RuleType | undefined; ip?: string | undefined; page: number }) => ['rules', filters] as const,
@@ -104,4 +105,10 @@ export function useUsers() {
   const api = useApi();
 
   return useQuery({ queryKey: keys.users, queryFn: () => api.users() });
+}
+
+export function useApiKeys() {
+  const api = useApi();
+
+  return useQuery({ queryKey: keys.apiKeys, queryFn: () => api.apiKeys() });
 }

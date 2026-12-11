@@ -264,6 +264,9 @@ export const AUDIT_EVENTS = [
   'users.two_factor_reset',
   'users.delete',
   'users.two_factor_policy',
+  'api_keys.create',
+  'api_keys.delete',
+  'api_keys.refused',
   'rules.create',
   'rules.update',
   'rules.delete',
@@ -285,7 +288,7 @@ export type AuditEvent = (typeof AUDIT_EVENTS)[number];
 /** The part of each event before the dot, in the order the events list them. */
 export const AUDIT_RESOURCES = [...new Set(AUDIT_EVENTS.map((event) => event.slice(0, event.indexOf('.'))))];
 
-export type AuditActorType = 'account' | 'app_user' | 'console' | 'guest';
+export type AuditActorType = 'account' | 'app_user' | 'api_key' | 'console' | 'guest';
 
 /** One entry of the audit log; it never holds a secret. */
 export interface AuditEntry {
@@ -390,4 +393,55 @@ export interface AccountInput {
   role: Role;
   /** Null for the role's preset. */
   permissions: string[] | null;
+}
+
+/** A key of the REST API, without its secret. */
+export interface ApiKey {
+  id: number;
+  /** "shd_" and the key's public id: how the key is told apart. */
+  prefix: string;
+  name: string;
+  /** The account that made it; null once that account is deleted, which stops the key. */
+  account: { id: number; username: string; name: string } | null;
+  scopes: string[];
+  /** Addresses and ranges it may be used from; empty for any. */
+  allowed_ips: string[];
+  /** Requests a minute; null for the default. */
+  rate_limit: number | null;
+  /** Null: never expires. */
+  expires_at: string | null;
+  expired: boolean;
+  last_used_at: string | null;
+  last_used_ip: string | null;
+  created_at: string;
+}
+
+export interface ApiKeysOverview {
+  data: ApiKey[];
+  /** The scopes the signed-in account may give a key, as rows of the matrix. */
+  matrix: MatrixRow[];
+  limits: {
+    default_days: number;
+    max_days: number;
+    /** Whether this account may make a key that never expires (Owners). */
+    never: boolean;
+    default_rate_limit: number;
+    max_rate_limit: number;
+    max_allowed_ips: number;
+  };
+}
+
+export interface ApiKeyInput {
+  name: string;
+  scopes: string[];
+  expires_in_days: number | null;
+  never_expires: boolean;
+  allowed_ips: string[];
+  rate_limit: number | null;
+}
+
+/** A new key: its token is in this answer only. */
+export interface NewApiKey {
+  data: ApiKey;
+  token: string;
 }

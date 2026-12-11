@@ -1,6 +1,8 @@
 import type {
   Account,
   AccountDetails,
+  ApiKeyInput,
+  ApiKeysOverview,
   AccountInput,
   AuditEntry,
   AuditFilters,
@@ -18,6 +20,7 @@ import type {
   LogEntry,
   LogFilters,
   LogoState,
+  NewApiKey,
   Page,
   Rule,
   RuleInput,
@@ -160,6 +163,19 @@ export class ApiClient {
 
   updateTwoFactorPolicy(roles: Role[]): Promise<{ policy: { roles: Role[] } }> {
     return this.request('PUT', '/users/two-factor-policy', { body: { roles } });
+  }
+
+  apiKeys(): Promise<ApiKeysOverview> {
+    return this.request('GET', '/api-keys');
+  }
+
+  /** A new key; its token is in this answer only. */
+  createApiKey(input: ApiKeyInput): Promise<NewApiKey> {
+    return this.request('POST', '/api-keys', { body: input });
+  }
+
+  revokeApiKey(id: number): Promise<null> {
+    return this.request('DELETE', `/api-keys/${id}`);
   }
 
   dashboard(): Promise<Dashboard> {

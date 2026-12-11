@@ -11,6 +11,7 @@ import { Notice } from './components/ui';
 import type { PanelConfig } from './config';
 import { I18nProvider, useI18n } from './i18n';
 import { AccountPage, RequiredSetupPage } from './pages/AccountPage';
+import { ApiKeysPage } from './pages/ApiKeysPage';
 import { AuditPage } from './pages/AuditPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { EdgeBlocklistPage } from './pages/EdgeBlocklistPage';
@@ -49,7 +50,7 @@ function Allowed({ permission, children }: { permission: string; children: React
 /** The first page the person may see, for "/" when the dashboard is not one. */
 function Home() {
   const { can } = useAuth();
-  const first = PAGES.find((page) => page.permission !== null && can(page.permission));
+  const first = PAGES.find((page) => page.permission !== null && page.accounts !== true && can(page.permission));
 
   return can('dashboard:view') || first === undefined ? (
     <Allowed permission="dashboard:view">
@@ -72,6 +73,7 @@ export function Pages() {
         <Route path="edge/ranges/:edge" element={<Allowed permission="edge:view"><EdgeRangesPage /></Allowed>} />
         <Route path="settings" element={<Allowed permission="settings:view"><SettingsPage /></Allowed>} />
         <Route path="users" element={<Allowed permission="users:view"><UsersPage /></Allowed>} />
+        <Route path="api-keys" element={<Allowed permission="api_keys:view"><ApiKeysPage /></Allowed>} />
         <Route path="audit" element={<Allowed permission="audit:view"><AuditPage /></Allowed>} />
         <Route path="account" element={<AccountPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
