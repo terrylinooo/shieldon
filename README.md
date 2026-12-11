@@ -188,15 +188,17 @@ malformed. `shieldon:doctor` checks the routes too, without sending.
   and a failed delivery fails its job, which the worker's `--tries`
   retries.
 - **Flood protection.** One alert of each kind per window, 10 minutes by
-  default (`SHIELDON_NOTIFY_THROTTLE_WINDOW`, in seconds; `null` in
-  `config/shieldon.php` sends every alert). The bans after it are counted,
-  and once the window is over, one summary says how many there were
-  ("Shop: 37 more temporary bans during this period"). A delayed job
-  sends it, or the next ban of that kind, whichever comes first. The
-  count lives in the counters' cache store (`shieldon.counters`), so
-  every worker and server sharing it shares the limit. Windows follow the
-  clock (10:00, 10:10, ...). On SQS, which delays a job by 15 minutes at
-  most, keep the window that short.
+  default (`SHIELDON_NOTIFY_THROTTLE_WINDOW`, in seconds; `null` or `0`
+  sends every alert). The bans after it are counted, and once the window
+  is over, one summary says how many there were ("Shop: 37 more
+  temporary bans during this period"). A delayed job sends it, or the
+  next ban of that kind, whichever comes first. On a `sync` queue
+  connection there is no delayed job: the summary waits for the next ban
+  of that kind, and is dropped if none comes within the `lookback` (an
+  hour by default). The count lives in the counters' cache store
+  (`shieldon.counters`), so every worker and server sharing it shares
+  the limit. Windows follow the clock (10:00, 10:10, ...). On SQS, which
+  delays a job by 15 minutes at most, keep the window that short.
 - **Telegram.** Create a bot with @BotFather, add it to the group or
   channel (or start a chat with it), and use the chat's numeric id
   (`-100...` for groups and channels) or a public channel's `@name`.

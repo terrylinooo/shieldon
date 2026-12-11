@@ -118,8 +118,8 @@ code, configuration and the database together.
   anything that parses the old messages.
 - Alerts are throttled: one of each kind per 10 minutes, then one
   summary of the rest at the end of the window. 2.x sent one message per
-  ban. Set `shieldon.notifications.throttle.window` to `null` to send
-  every one.
+  ban. Set `shieldon.notifications.throttle.window` to `null` or `0`
+  (`SHIELDON_NOTIFY_THROTTLE_WINDOW=0`) to send every one.
 - IPv6 clients are counted per `/64` network (`shieldon.ipv6_prefix`), not
   per address. Bans are still per address.
 - A challenged visitor is banned for `bans.temporary_seconds` (an hour by

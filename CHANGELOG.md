@@ -87,7 +87,8 @@ permanent; an admin panel; notifications) on a new code base. See
   (`shieldon.notifications.throttle`, `SHIELDON_NOTIFY_THROTTLE_WINDOW`),
   counted in the counters' cache store so every worker shares it, then
   one "N more bans during this period" summary, sent by a delayed queued
-  job when the window ends.
+  job when the window ends (by the next ban on a `sync` connection).
+  A window of `null` or `0` sends every alert.
 - `php artisan shieldon:alert-test` sends a test alert to every route and
   reports each one, with what the service answered; `shieldon:doctor`
   checks the routes and the throttle without sending.
@@ -114,7 +115,6 @@ permanent; an admin panel; notifications) on a new code base. See
 - Reasons are named codes (`Shieldon\Core\Inspection\Reason`) instead of
   numbers; a stage of your own reports `Reason::CustomRule` with its own
   detail.
-
 - Laravel alerts are worded by Core's `AlertComposer` with the package's
   translations, so mail, Slack, Discord, Telegram and plain PHP share one
   set of messages. `FirewallAlert`'s `BAN_ESCALATED`, `TEMPORARY_BAN` and

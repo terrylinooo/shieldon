@@ -476,10 +476,14 @@ return [
     | "php artisan shieldon:alert-test".
     |
     | "throttle" keeps a flood of bans from flooding the routes: one alert
-    | of each kind per "window" seconds (null sends every alert), then one
-    | summary, "N more bans during this period", queued for the end of the
-    | window. The count lives in the counters' cache store, so every worker
-    | shares it. A summary nobody sent is kept for "lookback" windows.
+    | of each kind per "window" seconds (null or 0, which
+    | SHIELDON_NOTIFY_THROTTLE_WINDOW=null or =0 gives, sends every alert;
+    | an empty value is the default), then one summary, "N more bans during
+    | this period", queued for the end of the window. The count lives in
+    | the counters' cache store, so every worker shares it. A summary
+    | nobody sent is kept for "lookback" windows. On a sync queue
+    | connection no job is queued for it: the next ban of its kind sends
+    | it, if one comes within the lookback.
     | Windows follow the clock (10:00, 10:10, ...), not the first ban.
     | Changing the window drops the summaries still waiting. On SQS, which
     | delays a job by 15 minutes at most, keep the window that short.

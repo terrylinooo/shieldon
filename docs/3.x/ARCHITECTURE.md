@@ -160,8 +160,9 @@ the same pieces (see [Alerts in Laravel](#alerts-in-laravel)).
   bound `CounterStore` (the shared cache store) with the scope `laravel`,
   then queues the notifications. When a window holds an alert back, one
   delayed `SendAlertSummaries` job per window (claimed in the same store)
-  sends the summary when the window ends; a later ban sends it first if
-  it comes sooner. A store that fails sends nothing and is reported.
+  sends the summary a few seconds after the window ends; a later ban
+  sends it first if it comes sooner. On a `sync` connection no job is
+  queued (it would run before the window ends), so the next ban sends it. A store that fails sends nothing and is reported.
 - **Secrets.** The listener routes the webhook channels to
   `AlertRoutes::CONFIGURED`, and the channel reads the URL or token from
   the configuration when it sends, so the queue and `failed_jobs` never
