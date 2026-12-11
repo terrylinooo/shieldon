@@ -15,8 +15,10 @@ use Shieldon\Core\Enums\SettingType;
 use Shieldon\Core\Settings\InvalidSetting;
 use Shieldon\Core\Settings\Settings;
 use Shieldon\Core\Settings\SettingsSchema;
+use Shieldon\Laravel\Audit\AuditTrail;
 use Shieldon\Laravel\Auth\PanelAuth;
 use Shieldon\Laravel\Edge\EdgeSetup;
+use Shieldon\Laravel\Enums\AuditEvent;
 use Shieldon\Laravel\Http\Middleware\RequireConfirmation;
 use Shieldon\Laravel\Settings\SettingsLoader;
 
@@ -34,6 +36,10 @@ use Shieldon\Laravel\Settings\SettingsLoader;
  * The credentials have permissions of their own: edge_credentials:view
  * to see whether each is set, edge_credentials:update (and a recent
  * confirmation, sudo mode) to change one, on top of settings:update.
+ *
+ * The audit log records each change: the settings that changed, with
+ * their values before and after, and apart from them the credentials,
+ * by key only, as set, cleared or forgotten.
  */
 final readonly class SettingsController
 {
@@ -42,6 +48,7 @@ final readonly class SettingsController
         private SettingsLoader $loader,
         private Config $config,
         private PanelAuth $auth,
+        private AuditTrail $audit,
     ) {}
 
     /**
@@ -83,6 +90,8 @@ final readonly class SettingsController
             }
         }
 
+        $before = $this->loader->load();
+
         try {
             $settings = $update($values, $forget);
         } catch (InvalidArgumentException $e) {
@@ -91,7 +100,48 @@ final readonly class SettingsController
             throw ValidationException::withMessages([$key => $e->getMessage()]);
         }
 
+        $this->recordChange($request, $before, $settings, $values, $forget);
+
         return new JsonResponse($this->payload($settings, $request));
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $values
+     * @param  list<string>  $forget
+     */
+    private function recordChange(Request $request, Settings $before, Settings $after, array $values, array $forget): void
+    {
+        $old = [];
+        $new = [];
+        $credentials = ['set' => [], 'cleared' => [], 'forgotten' => []];
+
+        // UpdateSettings refused any key the schema does not have.
+        foreach (array_unique([...array_map(strval(...), array_keys($values)), ...$forget]) as $key) {
+            if ($this->schema->setting($key)->type === SettingType::Secret) {
+                $credentials[match (true) {
+                    in_array($key, $forget, true) => 'forgotten',
+                    $values[$key] === null || $values[$key] === '' => 'cleared',
+                    default => 'set',
+                }][] = $key;
+
+                continue;
+            }
+
+            if ($before->get($key) !== $after->get($key) || $before->isStored($key) !== $after->isStored($key)) {
+                $old[$key] = $before->get($key);
+                $new[$key] = $after->get($key);
+            }
+        }
+
+        if ($new !== []) {
+            $this->audit->record($request, AuditEvent::SettingsUpdated, implode(', ', array_keys($new)), $old, $new);
+        }
+
+        $changed = [...$credentials['set'], ...$credentials['cleared'], ...$credentials['forgotten']];
+
+        if ($changed !== []) {
+            $this->audit->record($request, AuditEvent::CredentialsUpdated, implode(', ', $changed), after: array_filter($credentials));
+        }
     }
 
     /**

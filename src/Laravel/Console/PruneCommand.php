@@ -5,11 +5,16 @@ declare(strict_types=1);
 namespace Shieldon\Laravel\Console;
 
 use Illuminate\Console\Command;
+use Illuminate\Contracts\Config\Repository as Config;
 use InvalidArgumentException;
+use Shieldon\Core\Contracts\Clock;
 use Shieldon\Core\Contracts\CounterStore;
 use Shieldon\Core\Settings\Settings;
 use Shieldon\Core\Storage\Pdo\PdoCounterStore;
 use Shieldon\Laravel\Shieldon;
+use Shieldon\Laravel\Storage\AuditStore;
+use Shieldon\Laravel\Support\Options;
+use Throwable;
 
 /**
  * Schedule it in routes/console.php, on one server when there are several:
@@ -20,27 +25,31 @@ final class PruneCommand extends Command
 {
     /** @var string */
     protected $signature = 'shieldon:prune
-        {--log-days= : Days of logs to keep, instead of shieldon.logs.retention_days}';
+        {--log-days= : Days of logs to keep, instead of shieldon.logs.retention_days}
+        {--audit-days= : Days of the audit log to keep, instead of shieldon.audit.retention_days}';
 
     /** @var string */
-    protected $description = 'Delete expired rules and old log entries (schedule it daily)';
+    protected $description = 'Delete expired rules, old log entries and old audit log entries (schedule it daily)';
 
     /** @var string */
     protected $help = <<<'HELP'
-        Schedule it in routes/console.php. The rules and logs are in the database, so with
+        Schedule it in routes/console.php. The rules, logs and audit log are in the database, so with
         several servers run it on one of them only (see docs/3.x/SCALING.md):
 
             Schedule::command('shieldon:prune')->daily()->onOneServer();
         HELP;
 
-    public function handle(Shieldon $shieldon, Settings $settings, CounterStore $counters): int
+    public function handle(Shieldon $shieldon, Settings $settings, CounterStore $counters, AuditStore $audit, Config $config, Clock $clock): int
     {
         $option = $this->option('log-days');
+        $auditOption = $this->option('audit-days');
 
-        if ($option !== null && (! is_string($option) || preg_match('/^[1-9]\d{0,5}\z/', $option) !== 1)) {
-            $this->components->error('--log-days must be a whole number of at least 1.');
+        foreach (['--log-days' => $option, '--audit-days' => $auditOption] as $name => $value) {
+            if ($value !== null && (! is_string($value) || preg_match('/^[1-9]\d{0,5}\z/', $value) !== 1)) {
+                $this->components->error($name.' must be a whole number of at least 1.');
 
-            return self::FAILURE;
+                return self::FAILURE;
+            }
         }
 
         $days = $option === null ? $settings->nullableInt('logs.retention_days', 30) : (int) $option;
@@ -65,6 +74,43 @@ final class PruneCommand extends Command
         if ($counters instanceof PdoCounterStore) {
             $this->components->info(sprintf('Deleted %d expired counter rows.', $counters->prune()));
         }
+
+        return $this->pruneAudit($audit, $config, $auditOption === null ? null : (int) $auditOption, $clock);
+    }
+
+    /**
+     * The audit log is the panel's (AuditStore), not Core's, so it is
+     * pruned here rather than by Shieldon::prune().
+     */
+    private function pruneAudit(AuditStore $audit, Config $config, ?int $option, Clock $clock): int
+    {
+        try {
+            $days = $option ?? Options::from($config, 'audit')->nullableInt('retention_days', 365);
+        } catch (InvalidArgumentException $e) {
+            $this->components->error($e->getMessage());
+
+            return self::FAILURE;
+        }
+
+        if ($days === null) {
+            return self::SUCCESS;
+        }
+
+        if ($days < 1) {
+            $this->components->error('shieldon.audit.retention_days must be at least 1, or null to keep the audit log.');
+
+            return self::FAILURE;
+        }
+
+        try {
+            $deleted = $audit->prune($clock->now()->getTimestamp() - $days * 86400);
+        } catch (Throwable $e) {
+            $this->components->error('The audit log could not be pruned: '.$e->getMessage().' Run "php artisan migrate" if its table is missing.');
+
+            return self::FAILURE;
+        }
+
+        $this->components->info(sprintf('Deleted %d audit log %s older than %d %s.', $deleted, $deleted === 1 ? 'entry' : 'entries', $days, $days === 1 ? 'day' : 'days'));
 
         return self::SUCCESS;
     }

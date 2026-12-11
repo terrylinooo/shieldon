@@ -8,10 +8,13 @@ use DateTimeImmutable;
 use DateTimeZone;
 use Illuminate\Console\Command;
 use Shieldon\Core\Enums\Role;
+use Shieldon\Laravel\Audit\AuditTrail;
 use Shieldon\Laravel\Auth\Account;
 use Shieldon\Laravel\Auth\AccountException;
 use Shieldon\Laravel\Auth\Accounts;
 use Shieldon\Laravel\Auth\TwoFactor;
+use Shieldon\Laravel\Enums\AuditEvent;
+use Shieldon\Laravel\Http\Panel\UserController;
 use Symfony\Component\Console\Input\StreamableInputInterface;
 
 /**
@@ -19,7 +22,8 @@ use Symfony\Component\Console\Input\StreamableInputInterface;
  * first Owner, and the way back in after a lost password or phone.
  *
  * Passwords are asked for without echo, or read from standard input with
- * --password-stdin (for scripts); they are never shown or logged.
+ * --password-stdin (for scripts); they are never shown or logged. Each
+ * change goes into the audit log, by "artisan shieldon:admin".
  */
 final class AdminCommand extends Command
 {
@@ -35,8 +39,11 @@ final class AdminCommand extends Command
     /** @var string */
     protected $description = 'Manage the admin panel\'s accounts: create, password, delete, list or reset-2fa';
 
-    public function handle(Accounts $accounts, TwoFactor $twoFactor): int
+    private AuditTrail $audit;
+
+    public function handle(Accounts $accounts, TwoFactor $twoFactor, AuditTrail $audit): int
     {
+        $this->audit = $audit;
         $task = $this->argument('task');
         $task = is_string($task) ? $task : '';
 
@@ -77,6 +84,7 @@ final class AdminCommand extends Command
 
         $name = $this->option('name');
         $account = $accounts->create($username, is_string($name) ? $name : '', $password, $role);
+        $this->record(AuditEvent::UserCreated, $account, after: UserController::audited($account));
 
         $this->components->info(sprintf('The %s "%s" is created. Sign in at the panel\'s /login page.', $role->name, $account->username));
 
@@ -98,6 +106,7 @@ final class AdminCommand extends Command
         }
 
         $accounts->setPassword($account, $password);
+        $this->record(AuditEvent::UserPasswordSet, $account);
         $this->components->info(sprintf('The password of "%s" is changed; its sessions have ended.', $account->username));
 
         return self::SUCCESS;
@@ -118,6 +127,7 @@ final class AdminCommand extends Command
         }
 
         $accounts->delete($account);
+        $this->record(AuditEvent::UserDeleted, $account, before: UserController::audited($account));
         $this->components->info(sprintf('The account "%s" is deleted.', $account->username));
 
         return self::SUCCESS;
@@ -160,9 +170,19 @@ final class AdminCommand extends Command
         }
 
         $twoFactor->disable($account);
+        $this->record(AuditEvent::UserTwoFactorReset, $account, ['two_factor' => $account->twoFactor], ['two_factor' => false]);
         $this->components->info(sprintf('Two-factor authentication of "%s" is off; it can sign in with its password and set it up again.', $account->username));
 
         return self::SUCCESS;
+    }
+
+    /**
+     * @param  array<string, mixed>|null  $before
+     * @param  array<string, mixed>|null  $after
+     */
+    private function record(AuditEvent $event, Account $account, ?array $before = null, ?array $after = null): void
+    {
+        $this->audit->console('shieldon:admin', $event, $account->username, $before, $after);
     }
 
     private function find(Accounts $accounts): ?Account

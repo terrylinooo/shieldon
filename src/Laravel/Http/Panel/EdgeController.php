@@ -7,9 +7,12 @@ namespace Shieldon\Laravel\Http\Panel;
 use Illuminate\Contracts\Config\Repository as Config;
 use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Shieldon\Core\Contracts\EdgeStateRepository;
 use Shieldon\Core\Edge\EdgeSyncRecord;
+use Shieldon\Laravel\Audit\AuditTrail;
 use Shieldon\Laravel\Edge\EdgeSetup;
+use Shieldon\Laravel\Enums\AuditEvent;
 use Shieldon\Laravel\Listeners\QueueEdgeSync;
 use Shieldon\Laravel\Support\Options;
 use Throwable;
@@ -94,8 +97,9 @@ final readonly class EdgeController
      * POST edge/sync: queue a sync now, as a ban does (the dry run
      * applies), unless one is queued already. On the "sync" queue
      * connection it runs before this answers. 422 when no driver is on.
+     * A sync asked for goes into the audit log.
      */
-    public function sync(QueueEdgeSync $queue, ExceptionHandler $exceptions): JsonResponse
+    public function sync(Request $request, QueueEdgeSync $queue, ExceptionHandler $exceptions, AuditTrail $audit): JsonResponse
     {
         try {
             if (! $this->setup->enabled()) {
@@ -109,6 +113,9 @@ final readonly class EdgeController
             return new JsonResponse(['message' => 'The sync could not be queued: '.EdgeSetup::describe($e)], 500);
         }
 
-        return new JsonResponse(['queued' => $queued, 'dry_run' => $this->setup->dryRun()]);
+        $result = ['queued' => $queued, 'dry_run' => $this->setup->dryRun()];
+        $audit->record($request, AuditEvent::EdgeSync, after: $result);
+
+        return new JsonResponse($result);
     }
 }

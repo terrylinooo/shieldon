@@ -14,13 +14,15 @@ use Illuminate\Validation\ValidationException;
 use Shieldon\Core\Branding\InvalidLogo;
 use Shieldon\Core\Branding\Logo;
 use Shieldon\Core\Contracts\Clock;
+use Shieldon\Laravel\Audit\AuditTrail;
+use Shieldon\Laravel\Enums\AuditEvent;
 use Shieldon\Laravel\Storage\LogoStore;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * The panel's custom logo: shieldon.panel.logo serves it, and
  * shieldon.panel.api.logo.* replace it or bring the default back, each
- * answering with PanelLogo::state().
+ * answering with PanelLogo::state(). Both changes go into the audit log.
  */
 final readonly class LogoController
 {
@@ -34,6 +36,7 @@ final readonly class LogoController
     public function __construct(
         private LogoStore $store,
         private PanelLogo $panel,
+        private AuditTrail $audit,
     ) {}
 
     /**
@@ -77,6 +80,7 @@ final readonly class LogoController
         }
 
         $this->store->put($logo, $clock->now()->getTimestamp());
+        $this->audit->record($request, AuditEvent::LogoUpdated, after: ['format' => $logo->format->value, 'bytes' => strlen($logo->bytes)]);
 
         return new JsonResponse($this->panel->state());
     }
@@ -84,9 +88,10 @@ final readonly class LogoController
     /**
      * DELETE logo: back to shieldon.panel.logo or Shieldon's own.
      */
-    public function destroy(): JsonResponse
+    public function destroy(Request $request): JsonResponse
     {
         $this->store->forget();
+        $this->audit->record($request, AuditEvent::LogoDeleted);
 
         return new JsonResponse($this->panel->state());
     }

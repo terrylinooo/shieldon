@@ -25,6 +25,7 @@ final readonly class DatabaseOptions
         'edge_syncs' => 'shieldon_edge_syncs',
         'edge_entries' => 'shieldon_edge_entries',
         'users' => 'shieldon_users',
+        'audit' => 'shieldon_audit',
     ];
 
     private const IDENTIFIER = '/^[A-Za-z_][A-Za-z0-9_]{0,62}\z/';

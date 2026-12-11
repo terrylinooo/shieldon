@@ -13,6 +13,7 @@ use Shieldon\Core\Logs\LogEntry;
 use Shieldon\Core\Queries\DailyCount;
 use Shieldon\Core\Queries\DashboardStats;
 use Shieldon\Core\Rules\Rule;
+use Shieldon\Laravel\Audit\AuditEntry;
 use Shieldon\Laravel\Auth\Account;
 
 /**
@@ -113,6 +114,31 @@ final class Json
             'last_login_at' => self::timestamp($account->lastLoginAt),
             'last_login_ip' => $account->lastLoginIp,
             'created_at' => self::timestamp($account->createdAt),
+        ];
+    }
+
+    /**
+     * An audit log entry; it holds no secret (AuditTrail).
+     *
+     * @return array<string, mixed>
+     */
+    public static function audit(AuditEntry $entry): array
+    {
+        return [
+            'id' => $entry->id,
+            'actor' => [
+                'type' => $entry->actor->type->value,
+                'id' => $entry->actor->id,
+                'name' => $entry->actor->name,
+            ],
+            'event' => $entry->event,
+            'resource' => $entry->resource,
+            'target' => $entry->target,
+            'before' => $entry->before,
+            'after' => $entry->after,
+            'ip' => $entry->ip,
+            'user_agent' => $entry->userAgent,
+            'created_at' => self::timestamp($entry->createdAt),
         ];
     }
 

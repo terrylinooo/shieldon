@@ -18,7 +18,9 @@ use Shieldon\Core\Contracts\Clock;
 use Shieldon\Core\Contracts\RuleRepository;
 use Shieldon\Core\Net\IpAddress;
 use Shieldon\Core\Settings\InvalidSetting;
+use Shieldon\Laravel\Audit\AuditTrail;
 use Shieldon\Laravel\Edge\EdgeSetup;
+use Shieldon\Laravel\Enums\AuditEvent;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
@@ -30,7 +32,8 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  * them, through the same actions as the Rules page: an address added is
  * a permanent ban (BanIp); an address removed has its ban lifted
  * (UnbanIp), or keeps it and goes into edge.never_block (KeepOffEdge).
- * Each queues a sync when sync_on_change is on, as any ban does.
+ * Each queues a sync when sync_on_change is on, as any ban does, and
+ * goes into the audit log.
  */
 final readonly class EdgeBlocklistController
 {
@@ -44,6 +47,7 @@ final readonly class EdgeBlocklistController
     public function __construct(
         private EdgeSetup $setup,
         private Validation $validation,
+        private AuditTrail $audit,
     ) {}
 
     /**
@@ -94,8 +98,11 @@ final readonly class EdgeBlocklistController
             return new JsonResponse(['message' => sprintf('%s already has a rule; change it on the Rules page.', $ip)], 409);
         }
 
+        $rule = $ban($ip);
+        $this->audit->record($request, AuditEvent::BlocklistAdded, $ip, after: RuleController::audited($rule));
+
         return new JsonResponse([
-            'data' => Json::rule($ban($ip), $clock->now()),
+            'data' => Json::rule($rule, $clock->now()),
             'sync_on_change' => $this->setup->syncOnChange(),
         ], 201);
     }
@@ -129,6 +136,8 @@ final readonly class EdgeBlocklistController
                 throw ValidationException::withMessages([$e instanceof InvalidSetting && $e->key !== null ? $e->key : 'addresses' => $e->getMessage()]);
             }
 
+            $this->audit->record($request, AuditEvent::BlocklistRemoved, implode(', ', $addresses), after: ['kept_off' => $addresses]);
+
             return new JsonResponse(['kept_off' => $addresses, 'never_block' => $neverBlock, 'sync_on_change' => $this->setup->syncOnChange()]);
         }
 
@@ -144,6 +153,10 @@ final readonly class EdgeBlocklistController
 
             $reset($ip);
             $lifted[] = $ip;
+        }
+
+        if ($lifted !== []) {
+            $this->audit->record($request, AuditEvent::BlocklistRemoved, implode(', ', $lifted), after: ['lifted' => $lifted]);
         }
 
         return new JsonResponse(['lifted' => $lifted, 'missing' => $missing, 'sync_on_change' => $this->setup->syncOnChange()]);

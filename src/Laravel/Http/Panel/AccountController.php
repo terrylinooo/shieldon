@@ -8,6 +8,7 @@ use Illuminate\Contracts\Validation\Factory as Validation;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
+use Shieldon\Laravel\Audit\AuditTrail;
 use Shieldon\Laravel\Auth\Account;
 use Shieldon\Laravel\Auth\AccountException;
 use Shieldon\Laravel\Auth\Accounts;
@@ -15,12 +16,14 @@ use Shieldon\Laravel\Auth\LoginThrottle;
 use Shieldon\Laravel\Auth\PanelAuth;
 use Shieldon\Laravel\Auth\TwoFactor;
 use Shieldon\Laravel\Auth\TwoFactorPolicy;
+use Shieldon\Laravel\Enums\AuditEvent;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * shieldon.panel.api.account.*: the signed-in account's own password and
  * second factor. The TOTP secret, its otpauth URI and the recovery codes
- * are in one answer each, and never again.
+ * are in one answer each, and never again. The audit log records each
+ * change (never the password, the secret or the codes).
  */
 final readonly class AccountController
 {
@@ -31,6 +34,7 @@ final readonly class AccountController
         private TwoFactorPolicy $policy,
         private LoginThrottle $throttle,
         private Validation $validation,
+        private AuditTrail $audit,
     ) {}
 
     /**
@@ -70,12 +74,14 @@ final readonly class AccountController
 
         if (! $this->accounts->checkPassword($account, (string) $input['current_password'])) {
             $this->throttle->failedCode($request, $account);
+            $this->audit->record($request, AuditEvent::ConfirmFailed, $account->username, after: ['with' => 'current_password']);
 
             throw ValidationException::withMessages(['current_password' => 'This password is not right.']);
         }
 
         $this->guard(fn () => $this->accounts->setPassword($account, (string) $input['password']));
         $this->auth->renew($request, $account);
+        $this->audit->record($request, AuditEvent::PasswordChanged, $account->username);
 
         return new JsonResponse(['csrf_token' => $request->session()->token()]);
     }
@@ -114,6 +120,7 @@ final readonly class AccountController
         }
 
         $this->throttle->passedCode($request, $account);
+        $this->audit->record($request, AuditEvent::TwoFactorEnabled, $account->username);
 
         return new JsonResponse(['recovery_codes' => $codes]);
     }
@@ -124,8 +131,10 @@ final readonly class AccountController
     public function recoveryCodes(Request $request): JsonResponse
     {
         $account = $this->account($request);
+        $codes = $this->guard(fn (): array => $this->twoFactor->regenerate($account));
+        $this->audit->record($request, AuditEvent::RecoveryCodesRegenerated, $account->username);
 
-        return new JsonResponse(['recovery_codes' => $this->guard(fn (): array => $this->twoFactor->regenerate($account))]);
+        return new JsonResponse(['recovery_codes' => $codes]);
     }
 
     /**
@@ -140,6 +149,7 @@ final readonly class AccountController
         }
 
         $this->twoFactor->disable($account);
+        $this->audit->record($request, AuditEvent::TwoFactorDisabled, $account->username);
 
         return new JsonResponse(null, 204);
     }

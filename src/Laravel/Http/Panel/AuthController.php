@@ -8,10 +8,13 @@ use Illuminate\Contracts\Validation\Factory as Validation;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
+use Shieldon\Laravel\Audit\AuditActor;
+use Shieldon\Laravel\Audit\AuditTrail;
 use Shieldon\Laravel\Auth\Accounts;
 use Shieldon\Laravel\Auth\LoginThrottle;
 use Shieldon\Laravel\Auth\PanelAuth;
 use Shieldon\Laravel\Auth\TwoFactor;
+use Shieldon\Laravel\Enums\AuditEvent;
 use Shieldon\Laravel\Enums\PanelAuthMode;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Throwable;
@@ -22,6 +25,9 @@ use Throwable;
  * A wrong username and a wrong password get the same answer, after the
  * same work, and count alike towards the throttle, so nothing says
  * whether an account exists. Passwords and codes are never logged.
+ *
+ * The audit log records every sign-in, every failed password or code
+ * (with the username tried, for a password) and every sign-out.
  */
 final readonly class AuthController
 {
@@ -31,6 +37,7 @@ final readonly class AuthController
         private TwoFactor $twoFactor,
         private LoginThrottle $throttle,
         private Validation $validation,
+        private AuditTrail $audit,
     ) {}
 
     /**
@@ -63,6 +70,7 @@ final readonly class AuthController
 
         if ($account === null) {
             $this->throttle->failedPassword($request, $username);
+            $this->audit->recordAs(AuditActor::guest(), $request, AuditEvent::LoginFailed, $username);
 
             throw ValidationException::withMessages(['username' => 'These credentials do not match an account.']);
         }
@@ -73,6 +81,7 @@ final readonly class AuthController
             $this->auth->challenge($request, $account);
         } else {
             $this->auth->login($request, $account);
+            $this->audit->recordAs(AuditActor::account($account), $request, AuditEvent::Login, $account->username, after: ['two_factor' => false]);
         }
 
         return new JsonResponse($this->state($request));
@@ -99,12 +108,14 @@ final readonly class AuthController
 
         if (! $this->twoFactor->verify($account, (string) $input['code'])) {
             $this->throttle->failedCode($request, $account);
+            $this->audit->recordAs(AuditActor::account($account), $request, AuditEvent::TwoFactorFailed, $account->username);
 
             throw ValidationException::withMessages(['code' => 'This code is not valid.']);
         }
 
         $this->throttle->passedCode($request, $account);
         $this->auth->login($request, $account);
+        $this->audit->recordAs(AuditActor::account($account), $request, AuditEvent::Login, $account->username, after: ['two_factor' => true]);
 
         return new JsonResponse($this->state($request));
     }
@@ -114,6 +125,10 @@ final readonly class AuthController
      */
     public function logout(Request $request): JsonResponse
     {
+        if ($this->auth->actor($request)?->account !== null) {
+            $this->audit->record($request, AuditEvent::Logout);
+        }
+
         $this->auth->logout($request);
 
         return new JsonResponse($this->state($request));
@@ -143,6 +158,7 @@ final readonly class AuthController
 
         if (! $ok) {
             $this->throttle->failedCode($request, $account);
+            $this->audit->recordAs(AuditActor::account($account), $request, AuditEvent::ConfirmFailed, $account->username, after: ['with' => $field]);
 
             throw ValidationException::withMessages([$field => $field === 'password' ? 'This password is not right.' : 'This code is not valid.']);
         }

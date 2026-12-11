@@ -196,7 +196,7 @@ it('publishes the config, the migrations and the panel on install', function () 
             ->assertSuccessful();
 
         expect(file_exists($config))->toBeTrue()
-            ->and(glob(database_path('migrations/*_create_shieldon_*.php')))->toHaveCount(4)
+            ->and(glob(database_path('migrations/*_create_shieldon_*.php')))->toHaveCount(5)
             ->and(file_get_contents($assets.'/manifest.json'))->toBe(file_get_contents(__DIR__.'/../../public/manifest.json'));
     } finally {
         @unlink($config);

@@ -21,6 +21,8 @@ use Shieldon\Core\Contracts\RuleRepository;
 use Shieldon\Core\Enums\RuleType;
 use Shieldon\Core\Net\IpAddress;
 use Shieldon\Core\Rules\Rule;
+use Shieldon\Laravel\Audit\AuditTrail;
+use Shieldon\Laravel\Enums\AuditEvent;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Throwable;
 
@@ -31,6 +33,7 @@ use Throwable;
  * the facade and the Artisan commands. An administrator stores an allow
  * (AllowIp) or a ban (BanIp), for good or for a number of seconds;
  * temporary bans are the firewall's own and can only be lifted here.
+ * Each change goes into the audit log, with the rule before and after.
  */
 final readonly class RuleController
 {
@@ -41,6 +44,7 @@ final readonly class RuleController
         private Clock $clock,
         private Validation $validation,
         private EdgeStatus $edge,
+        private AuditTrail $audit,
     ) {}
 
     /**
@@ -128,7 +132,10 @@ final readonly class RuleController
             return new JsonResponse(['message' => sprintf('%s already has a rule.', $ip)], 409);
         }
 
-        return new JsonResponse(['data' => Json::rule($this->save($ip, $input, $allow, $ban), $this->clock->now())], 201);
+        $rule = $this->save($ip, $input, $allow, $ban);
+        $this->audit->record($request, AuditEvent::RuleCreated, $ip, after: self::audited($rule));
+
+        return new JsonResponse(['data' => Json::rule($rule, $this->clock->now())], 201);
     }
 
     /**
@@ -139,8 +146,17 @@ final readonly class RuleController
     {
         $ip = IpAddress::canonical($ip) ?? throw new NotFoundHttpException;
         $input = $this->validate($request, withIp: false);
+        $before = $this->rules->find($ip);
+        $rule = $this->save($ip, $input, $allow, $ban);
+        $this->audit->record(
+            $request,
+            $before === null ? AuditEvent::RuleCreated : AuditEvent::RuleUpdated,
+            $ip,
+            $before === null ? null : self::audited($before),
+            self::audited($rule),
+        );
 
-        return new JsonResponse(['data' => Json::rule($this->save($ip, $input, $allow, $ban), $this->clock->now())]);
+        return new JsonResponse(['data' => Json::rule($rule, $this->clock->now())]);
     }
 
     /**
@@ -165,7 +181,23 @@ final readonly class RuleController
             $reset($deleted->ip);
         }
 
+        $this->audit->record($request, AuditEvent::RuleDeleted, $deleted->ip, self::audited($deleted), ['reset_counters' => $deleted->type !== RuleType::Allow && $resetCounters]);
+
         return new Response('', 204);
+    }
+
+    /**
+     * What the audit log keeps of a rule.
+     *
+     * @return array{type: string, reason: string, expires_at: ?string}
+     */
+    public static function audited(Rule $rule): array
+    {
+        return [
+            'type' => $rule->type->value,
+            'reason' => $rule->reason->value,
+            'expires_at' => Json::time($rule->expiresAt),
+        ];
     }
 
     /**

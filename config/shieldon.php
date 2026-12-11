@@ -476,6 +476,28 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Audit log
+    |--------------------------------------------------------------------------
+    |
+    | Who changed what: every change made in the admin panel (rules,
+    | settings and edge credentials, the edge blocklists and ranges, the
+    | logo, accounts and second factors), by shieldon:admin, shieldon:ban
+    | and shieldon:unban, and every sign-in, failed or not. Accounts with
+    | audit:view read it on the panel's Audit page. Secrets are never
+    | recorded: a credential shows only as set, cleared or forgotten.
+    |
+    | "retention_days" is how long shieldon:prune keeps entries (null keeps
+    | them forever). Keep it as long as your own policy on access records
+    | asks.
+    |
+    */
+
+    'audit' => [
+        'retention_days' => 365,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Notifications
     |--------------------------------------------------------------------------
     |
@@ -702,10 +724,10 @@ return [
     |--------------------------------------------------------------------------
     |
     | Stored rules, logs and settings live in these tables, the admin
-    | panel's accounts in "users", and its custom logo, its two-factor
-    | policy and the refreshed edge ranges in "files". Create
-    | them before enabling the middleware, and again after upgrading
-    | Shieldon:
+    | panel's accounts in "users", its audit log in "audit", and its
+    | custom logo, its two-factor policy and the refreshed edge ranges in
+    | "files". Create them before enabling the middleware, and again after
+    | upgrading Shieldon:
     |
     |     php artisan vendor:publish --tag=shieldon-migrations
     |     php artisan migrate
@@ -729,6 +751,7 @@ return [
             'settings' => 'shieldon_settings',
             'files' => 'shieldon_files',
             'users' => 'shieldon_users',
+            'audit' => 'shieldon_audit',
         ],
     ],
 

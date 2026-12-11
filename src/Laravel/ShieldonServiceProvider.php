@@ -106,6 +106,7 @@ use Shieldon\Laravel\Settings\EncrypterSecretBox;
 use Shieldon\Laravel\Settings\LazySecretBox;
 use Shieldon\Laravel\Settings\SettingsLoader;
 use Shieldon\Laravel\Storage\AccountStore;
+use Shieldon\Laravel\Storage\AuditStore;
 use Shieldon\Laravel\Storage\CacheCounterStore;
 use Shieldon\Laravel\Storage\DatabaseEdgeStateRepository;
 use Shieldon\Laravel\Storage\DatabaseOptions;
@@ -481,6 +482,7 @@ final class ShieldonServiceProvider extends ServiceProvider
                     $router->put('rules/{ip}', [Panel\RuleController::class, 'update'])->where('ip', $ip)->middleware($can('rules:update'))->name('rules.update');
                     $router->delete('rules/{ip}', [Panel\RuleController::class, 'destroy'])->where('ip', $ip)->middleware($can('rules:delete'))->name('rules.destroy');
                     $router->get('logs', Panel\LogController::class)->middleware($can('logs:view'))->name('logs');
+                    $router->get('audit', Panel\AuditController::class)->middleware($can('audit:view'))->name('audit');
                     $router->get('edge', [Panel\EdgeController::class, 'show'])->middleware($can('edge:view'))->name('edge');
                     // Each asks a provider or runs a sync: a few a minute is plenty.
                     // Each has its own counter (the prefix), not shared with the
@@ -559,7 +561,7 @@ final class ShieldonServiceProvider extends ServiceProvider
 
                 // The SPA's own pages; React Router takes over in the browser.
                 $router->get('{page?}', Panel\ShellController::class)
-                    ->where('page', 'rules|logs|edge|edge/blocklist/[a-z]+|edge/ranges/[a-z]+|settings|users|account')
+                    ->where('page', 'rules|logs|edge|edge/blocklist/[a-z]+|edge/ranges/[a-z]+|settings|users|audit|account')
                     ->name('shell');
             });
         });
@@ -616,6 +618,12 @@ final class ShieldonServiceProvider extends ServiceProvider
             $database = DatabaseOptions::from($app->make(Config::class));
 
             return new AccountStore($app->make(ConnectionResolverInterface::class), $database->connection, $database->table('users'));
+        });
+        // Who changed what in the panel, and every sign-in.
+        $this->app->singletonIf(AuditStore::class, static function (Application $app): AuditStore {
+            $database = DatabaseOptions::from($app->make(Config::class));
+
+            return new AuditStore($app->make(ConnectionResolverInterface::class), $database->connection, $database->table('audit'));
         });
         $this->app->singletonIf(TwoFactorPolicy::class, static function (Application $app): TwoFactorPolicy {
             $database = DatabaseOptions::from($app->make(Config::class));

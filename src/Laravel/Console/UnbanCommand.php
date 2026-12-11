@@ -6,6 +6,9 @@ namespace Shieldon\Laravel\Console;
 
 use Illuminate\Console\Command;
 use InvalidArgumentException;
+use Shieldon\Laravel\Audit\AuditTrail;
+use Shieldon\Laravel\Enums\AuditEvent;
+use Shieldon\Laravel\Http\Panel\RuleController;
 use Shieldon\Laravel\Shieldon;
 
 final class UnbanCommand extends Command
@@ -18,7 +21,10 @@ final class UnbanCommand extends Command
     /** @var string */
     protected $description = 'Lift the ban of an IP address and start its filter counts over';
 
-    public function handle(Shieldon $shieldon): int
+    /**
+     * A ban lifted goes into the audit log, by "artisan shieldon:unban".
+     */
+    public function handle(Shieldon $shieldon, AuditTrail $audit): int
     {
         $ip = $this->argument('ip');
         $ip = is_string($ip) ? $ip : '';
@@ -32,6 +38,10 @@ final class UnbanCommand extends Command
         }
 
         $counters = $this->option('keep-counters') ? '' : ' Its filter counts start over.';
+
+        if ($ban !== null) {
+            $audit->console('shieldon:unban', AuditEvent::RuleDeleted, $ban->ip, RuleController::audited($ban), ['reset_counters' => ! $this->option('keep-counters')]);
+        }
 
         $this->components->info($ban === null
             ? sprintf('%s was not banned.%s', $ip, $counters)

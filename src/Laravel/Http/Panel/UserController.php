@@ -14,17 +14,20 @@ use Shieldon\Core\Access\Permissions;
 use Shieldon\Core\Contracts\Clock;
 use Shieldon\Core\Enums\AccessResource;
 use Shieldon\Core\Enums\Role;
+use Shieldon\Laravel\Audit\AuditTrail;
 use Shieldon\Laravel\Auth\Account;
 use Shieldon\Laravel\Auth\AccountException;
 use Shieldon\Laravel\Auth\Accounts;
 use Shieldon\Laravel\Auth\TwoFactor;
 use Shieldon\Laravel\Auth\TwoFactorPolicy;
+use Shieldon\Laravel\Enums\AuditEvent;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * shieldon.panel.api.users.*: the panel's accounts, which only Owners
  * manage (users:*). Every change needs a recent confirmation (sudo mode);
- * the last Owner cannot be demoted or deleted.
+ * the last Owner cannot be demoted or deleted. The audit log records each
+ * change, with the name, role and permissions before and after.
  */
 final readonly class UserController
 {
@@ -34,6 +37,7 @@ final readonly class UserController
         private TwoFactorPolicy $policy,
         private Validation $validation,
         private Clock $clock,
+        private AuditTrail $audit,
     ) {}
 
     /**
@@ -85,6 +89,7 @@ final readonly class UserController
             Role::from((string) $input['role']),
             $this->permissions($input),
         ));
+        $this->audit->record($request, AuditEvent::UserCreated, $account->username, after: self::audited($account));
 
         return new JsonResponse(['data' => Json::account($account)], 201);
     }
@@ -100,14 +105,15 @@ final readonly class UserController
             ...$this->accessRules(),
         ])->validate();
 
-        $account = $this->guard(fn (): Account => $this->accounts->update(
+        $updated = $this->guard(fn (): Account => $this->accounts->update(
             $account,
             (string) ($input['name'] ?? ''),
             Role::from((string) $input['role']),
             $this->permissions($input),
         ));
+        $this->audit->record($request, AuditEvent::UserUpdated, $updated->username, self::audited($account), self::audited($updated));
 
-        return new JsonResponse(['data' => Json::account($account)]);
+        return new JsonResponse(['data' => Json::account($updated)]);
     }
 
     /**
@@ -119,6 +125,7 @@ final readonly class UserController
         $input = $this->validation->make($request->all(), ['password' => ['required', 'string']])->validate();
 
         $this->guard(fn () => $this->accounts->setPassword($account, (string) $input['password']));
+        $this->audit->record($request, AuditEvent::UserPasswordSet, $account->username);
 
         return new JsonResponse(null, 204);
     }
@@ -127,9 +134,11 @@ final readonly class UserController
      * DELETE users/{id}/two-factor: for an account that lost its phone and
      * its recovery codes.
      */
-    public function resetTwoFactor(string $id): JsonResponse
+    public function resetTwoFactor(Request $request, string $id): JsonResponse
     {
-        $this->twoFactor->disable($this->find($id));
+        $account = $this->find($id);
+        $this->twoFactor->disable($account);
+        $this->audit->record($request, AuditEvent::UserTwoFactorReset, $account->username, ['two_factor' => $account->twoFactor], ['two_factor' => false]);
 
         return new JsonResponse(null, 204);
     }
@@ -137,11 +146,12 @@ final readonly class UserController
     /**
      * DELETE users/{id}
      */
-    public function destroy(string $id): JsonResponse
+    public function destroy(Request $request, string $id): JsonResponse
     {
         $account = $this->find($id);
 
         $this->guard(fn () => $this->accounts->delete($account));
+        $this->audit->record($request, AuditEvent::UserDeleted, $account->username, before: self::audited($account));
 
         return new JsonResponse(null, 204);
     }
@@ -159,9 +169,25 @@ final readonly class UserController
 
         /** @var list<string> $roles */
         $roles = array_values($input['roles']);
+        $before = $this->policyRoles();
         $this->policy->put(array_map(Role::from(...), $roles), $this->clock->now()->getTimestamp());
+        $this->audit->record($request, AuditEvent::TwoFactorPolicyChanged, null, ['roles' => $before], ['roles' => $this->policyRoles()]);
 
         return new JsonResponse(['policy' => ['roles' => $this->policyRoles()]]);
+    }
+
+    /**
+     * What the audit log keeps of an account: never a secret.
+     *
+     * @return array{name: string, role: string, permissions: list<string>}
+     */
+    public static function audited(Account $account): array
+    {
+        return [
+            'name' => $account->name,
+            'role' => $account->role->value,
+            'permissions' => $account->permissions->toArray(),
+        ];
     }
 
     /**
