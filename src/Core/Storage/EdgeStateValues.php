@@ -6,6 +6,7 @@ namespace Shieldon\Core\Storage;
 
 use InvalidArgumentException;
 use JsonException;
+use Shieldon\Core\Net\IpAddress;
 
 /**
  * Checks and encodings the EdgeStateRepository implementations share, so
@@ -38,13 +39,15 @@ final class EdgeStateValues
     }
 
     /**
-     * $search as entries() compares it: lower case and trimmed, or null
-     * when it holds a character no canonical CIDR has (so it matches
-     * nothing; LIKE wildcards never get through).
+     * $search as entries() compares it: lower case and trimmed, a whole
+     * address in its canonical form, or null when it holds a character no
+     * canonical CIDR has (so it matches nothing; LIKE wildcards never get
+     * through).
      */
     public static function search(string $search): ?string
     {
         $search = strtolower(trim($search));
+        $search = IpAddress::canonical($search) ?? $search;
 
         return preg_match('~^[0-9a-f:./]*\z~', $search) === 1 ? $search : null;
     }

@@ -95,6 +95,7 @@ function edgeStateRepositoryContract(): void
             ->and($this->edgeState->entries('cloudflare', ' 198.51 ', 2))->toBe(['198.51.100.7/32', '198.51.100.8/32'])
             ->and($this->edgeState->countEntries('cloudflare', '198.51'))->toBe(3)
             ->and($this->edgeState->entries('cloudflare', '2001:DB8'))->toBe(['2001:db8::/48'])
+            ->and($this->edgeState->entries('cloudflare', ' 2001:0DB8:0:0:: '))->toBe(['2001:db8::/48'])
             ->and($this->edgeState->entries('cloudflare', '%'))->toBe([])
             ->and($this->edgeState->countEntries('cloudflare', '_'))->toBe(0)
             ->and($this->edgeState->entries('aws'))->toBe(['198.51.100.7/32'])

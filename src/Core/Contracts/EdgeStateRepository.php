@@ -50,9 +50,12 @@ interface EdgeStateRepository
 
     /**
      * The entries the provider $name held after its last run, sorted by
-     * CIDR, $limit of them from $offset, for an admin screen that pages
-     * through them. $search keeps those whose CIDR contains it (case is
-     * ignored); one with a character no CIDR has matches none.
+     * CIDR as text (byte order, so IPv4 and IPv6 interleave: a fixed order
+     * that pages stably, not a numeric one), $limit of them from $offset,
+     * for an admin screen that pages through them. $search keeps those
+     * whose CIDR contains it (case is ignored; a whole address is first
+     * written the canonical way, so 2001:0db8::1 finds 2001:db8::1/128);
+     * one with a character no CIDR has matches none.
      *
      * @return list<string> Canonical CIDRs.
      */
