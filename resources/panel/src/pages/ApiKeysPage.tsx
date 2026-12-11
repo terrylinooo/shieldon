@@ -3,8 +3,9 @@ import { useId, useState, type SyntheticEvent } from 'react';
 import { ApiError } from '../api/client';
 import { useApi } from '../api/context';
 import { keys, useApiKeys } from '../api/queries';
-import type { ApiKey, ApiKeysOverview, NewApiKey } from '../api/types';
+import type { ApiKey, ApiKeysOverview, McpInfo, NewApiKey } from '../api/types';
 import { useAuth } from '../auth';
+import { AgentSnippets, CONNECT_AGENT_ID, ConnectAgentCard, CopyButton, McpStatusNotice } from '../components/AgentConnect';
 import { PageHeading } from '../components/Layout';
 import { PermissionMatrix } from '../components/PermissionMatrix';
 import { Glyph } from '../components/icons';
@@ -283,31 +284,21 @@ function KeyForm({ overview, onCreated, onCancel }: { overview: ApiKeysOverview;
 
 /**
  * The new key's token, shown this once: the server keeps only its hash.
+ * The client setups for an agent come with it filled in, so they can be
+ * copied as they are; once this card is closed, the token is gone.
  */
-function NewKeyCard({ created, onDone }: { created: NewApiKey; onDone: () => void }) {
+function NewKeyCard({ created, mcp, onDone }: { created: NewApiKey; mcp: McpInfo; onDone: () => void }) {
   const { t } = useI18n();
   const id = useId();
-  const [copied, setCopied] = useState<boolean | null>(null);
-
-  const copy = () => {
-    navigator.clipboard.writeText(created.token).then(
-      () => {
-        setCopied(true);
-      },
-      () => {
-        setCopied(false);
-      },
-    );
-  };
 
   return (
     <Card title={t('apiKeys.createdTitle', { name: created.data.name })} intro={t('apiKeys.createdIntro')}>
-      <div className="grid gap-4">
+      <div className="grid gap-6">
         <div>
           <label htmlFor={`${id}-token`} className={labelClass}>
             {t('apiKeys.token')}
           </label>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-start gap-2">
             <input
               id={`${id}-token`}
               readOnly
@@ -318,16 +309,14 @@ function NewKeyCard({ created, onDone }: { created: NewApiKey; onDone: () => voi
                 event.target.select();
               }}
             />
-            <Button variant="primary" onClick={copy}>
-              {t('apiKeys.copy')}
-            </Button>
+            <CopyButton primary text={created.token} failed={t('apiKeys.copyFailed')} />
           </div>
-          {copied === true && (
-            <p role="status" className={hintClass}>
-              {t('apiKeys.copied')}
-            </p>
-          )}
-          {copied === false && <p className={errorClass}>{t('apiKeys.copyFailed')}</p>}
+        </div>
+        <div className="grid gap-3">
+          <h3 className="text-sm font-semibold text-ink">{t('mcp.withThisKey')}</h3>
+          <p className="text-sm text-muted">{t('mcp.withThisKeyIntro')}</p>
+          {mcp.status !== 'available' && <McpStatusNotice mcp={mcp} />}
+          <AgentSnippets mcp={mcp} apiKey={created.token} />
         </div>
         <Button className="justify-self-start" onClick={onDone}>
           {t('apiKeys.done')}
@@ -390,7 +379,8 @@ function Revoke({ apiKey, onMessage }: { apiKey: ApiKey; onMessage: (message: Me
 /**
  * The keys of the REST API and the MCP server: make one with scopes out of the person's own
  * permissions (read only unless more are ticked), see its token once,
- * see when each key was last used, and revoke any at once.
+ * see when each key was last used, and revoke any at once. Below the
+ * keys, how to connect an AI agent to the MCP server.
  */
 export function ApiKeysPage() {
   const { t, tag } = useI18n();
@@ -406,20 +396,27 @@ export function ApiKeysPage() {
         title={t('apiKeys.title')}
         intro={t('apiKeys.intro')}
         aside={
-          !adding &&
-          created === null &&
-          overview.data !== undefined &&
-          can('api_keys:create') && (
-            <Button
-              variant="primary"
-              onClick={() => {
-                setAdding(true);
-                setMessage(null);
-              }}
-            >
-              <Glyph name="plus" className="size-4" />
-              {t('apiKeys.add')}
-            </Button>
+          overview.data !== undefined && (
+            <div className="flex flex-wrap gap-2">
+              <a
+                href={`#${CONNECT_AGENT_ID}`}
+                className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-field/70 bg-surface px-4 py-2 text-sm font-semibold whitespace-nowrap text-ink transition hover:bg-hover"
+              >
+                {t('mcp.connect')}
+              </a>
+              {!adding && created === null && can('api_keys:create') && (
+                <Button
+                  variant="primary"
+                  onClick={() => {
+                    setAdding(true);
+                    setMessage(null);
+                  }}
+                >
+                  <Glyph name="plus" className="size-4" />
+                  {t('apiKeys.add')}
+                </Button>
+              )}
+            </div>
           )
         }
       />
@@ -434,16 +431,17 @@ export function ApiKeysPage() {
             }}
           />
         )}
-        {created !== null && (
-          <NewKeyCard
-            created={created}
-            onDone={() => {
-              setCreated(null);
-            }}
-          />
-        )}
         {overview.data !== undefined && (
           <>
+            {created !== null && (
+              <NewKeyCard
+                created={created}
+                mcp={overview.data.mcp}
+                onDone={() => {
+                  setCreated(null);
+                }}
+              />
+            )}
             {adding && (
               <KeyForm
                 overview={overview.data}
@@ -547,6 +545,7 @@ export function ApiKeysPage() {
                 </div>
               )}
             </Card>
+            <ConnectAgentCard mcp={overview.data.mcp} />
           </>
         )}
       </div>

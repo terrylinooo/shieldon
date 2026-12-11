@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ApiKey, ApiKeysOverview } from '../src/api/types';
+import type { ApiKey, ApiKeysOverview, McpInfo } from '../src/api/types';
 import { account, fakeFetch, fill, renderPanel, session } from './helpers';
 
 const TOKEN = 'shd_abcdefghij012345_ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmn';
@@ -27,8 +27,23 @@ function key(overrides: Partial<ApiKey> = {}): ApiKey {
   };
 }
 
-function overview(data: ApiKey[] = [key()], limits: Partial<ApiKeysOverview['limits']> = {}): ApiKeysOverview {
+const MCP_URL = 'https://waf.example.com/shieldon/mcp';
+
+function mcp(overrides: Partial<McpInfo> = {}): McpInfo {
   return {
+    status: 'available',
+    url: MCP_URL,
+    tools: [
+      { name: 'explain_ip', scopes: ['rules:view', 'logs:view'], writes: false },
+      { name: 'ban_ip', scopes: ['rules:create'], writes: true },
+    ],
+    ...overrides,
+  };
+}
+
+function overview(data: ApiKey[] = [key()], limits: Partial<ApiKeysOverview['limits']> = {}, agent: McpInfo = mcp()): ApiKeysOverview {
+  return {
+    mcp: agent,
     data,
     matrix: [
       { resource: 'dashboard', actions: ['view'], owner_only: false },
@@ -319,5 +334,120 @@ describe('ApiKeysPage', () => {
     });
     expect(screen.queryByRole('link', { name: 'API keys' })).toBeNull();
     expect(screen.getByRole('link', { name: 'Audit log' })).toBeInTheDocument();
+  });
+});
+
+describe('Connecting an AI agent', () => {
+  function card(): HTMLElement {
+    return screen.getByRole('heading', { name: 'Connect an AI agent (MCP)' }).closest('section') as HTMLElement;
+  }
+
+  it('shows the endpoint, the client setups with a placeholder, the advice and the tools', async () => {
+    const { fetcher } = fakeFetch({
+      'GET /shieldon/api/api-keys': { body: overview([], {}, mcp({ tools: [...mcp().tools, { name: 'future_tool', scopes: ['audit:view'], writes: false }] })) },
+    });
+    await renderPanel('/api-keys', fetcher);
+    await screen.findByRole('heading', { name: 'Connect an AI agent (MCP)' });
+
+    expect(screen.getByRole('link', { name: 'Connect an AI agent' })).toHaveAttribute('href', '#connect-agent');
+    expect(document.getElementById('connect-agent')).toContainElement(card());
+    expect(within(card()).getByText('Ready')).toBeInTheDocument();
+    expect(within(card()).getByLabelText('MCP endpoint')).toHaveValue(MCP_URL);
+    expect(within(card()).getByRole('link', { name: 'Read the guide' })).toHaveAttribute('href', 'https://github.com/terrylinooo/shieldon/blob/3.x/docs/3.x/AGENTS.md');
+    expect(within(card()).getByText('Recommended setup')).toBeInTheDocument();
+    expect(within(card()).getByLabelText('Claude Code')).toHaveTextContent(
+      `claude mcp add --transport http shieldon ${MCP_URL} \\ --header "Authorization: Bearer shd_YOUR_KEY"`,
+    );
+    expect(JSON.parse(within(card()).getByLabelText('Other MCP clients (mcpServers JSON)').textContent)).toEqual({
+      mcpServers: { shieldon: { type: 'http', url: MCP_URL, headers: { Authorization: 'Bearer shd_YOUR_KEY' } } },
+    });
+    expect(within(card()).queryByText('composer require laravel/mcp')).toBeNull();
+
+    const tools = within(card()).getByRole('table', { name: 'Tools' });
+    const explain = within(tools).getByRole('rowheader', { name: 'explain_ip' }).closest('tr') as HTMLElement;
+    const ban = within(tools).getByRole('rowheader', { name: 'ban_ip' }).closest('tr') as HTMLElement;
+    const future = within(tools).getByRole('rowheader', { name: 'future_tool' }).closest('tr') as HTMLElement;
+    expect(explain).toHaveTextContent('Why an address was blocked');
+    expect(explain).toHaveTextContent('rules:view, logs:view');
+    expect(explain).not.toHaveTextContent('Writes');
+    expect(ban).toHaveTextContent('Writes; waits for approval if the key says so');
+    expect(ban).toHaveTextContent('rules:create');
+    expect(future).toHaveTextContent('audit:view');
+  });
+
+  it('copies the endpoint and the setups, and says when the browser will not', async () => {
+    const { fetcher } = fakeFetch({ 'GET /shieldon/api/api-keys': { body: overview([]) } });
+    await renderPanel('/api-keys', fetcher);
+    await screen.findByRole('heading', { name: 'Connect an AI agent (MCP)' });
+
+    const copied = clipboard(() => Promise.resolve());
+    await userEvent.click(within(card()).getByRole('button', { name: 'Copy: MCP endpoint' }));
+    expect(await within(card()).findByText('Copied.')).toBeInTheDocument();
+    expect(copied).toHaveBeenCalledWith(MCP_URL);
+
+    clipboard(() => Promise.reject(new Error('denied')));
+    await userEvent.click(within(card()).getByRole('button', { name: 'Copy: Claude Code' }));
+    expect(await within(card()).findByText('The browser did not allow copying. Select the text and copy it by hand.')).toBeInTheDocument();
+  });
+
+  it('says when the MCP server is turned off', async () => {
+    const { fetcher } = fakeFetch({ 'GET /shieldon/api/api-keys': { body: overview([], {}, mcp({ status: 'disabled' })) } });
+    await renderPanel('/api-keys', fetcher);
+    await screen.findByRole('heading', { name: 'Connect an AI agent (MCP)' });
+
+    expect(within(card()).getByText('Turned off')).toBeInTheDocument();
+    expect(within(card()).getByText(/SHIELDON_MCP_ENABLED=false/)).toBeInTheDocument();
+    expect(within(card()).queryByText('Ready')).toBeNull();
+    expect(within(card()).queryByText('composer require laravel/mcp')).toBeNull();
+  });
+
+  it('says how to install laravel/mcp when it is missing', async () => {
+    const { fetcher } = fakeFetch({ 'GET /shieldon/api/api-keys': { body: overview([], {}, mcp({ status: 'not_installed' })) } });
+    await renderPanel('/api-keys', fetcher);
+    await screen.findByRole('heading', { name: 'Connect an AI agent (MCP)' });
+
+    expect(within(card()).getByText('Not installed')).toBeInTheDocument();
+    expect(within(card()).getByLabelText('Install laravel/mcp')).toHaveTextContent('composer require laravel/mcp');
+    expect(within(card()).getByRole('button', { name: 'Copy: Install laravel/mcp' })).toBeInTheDocument();
+  });
+
+  it('fills the new key into the setups once, and forgets it when the card is closed', async () => {
+    const { fetcher } = fakeFetch({
+      'GET /shieldon/api/api-keys': { body: overview([]) },
+      'POST /shieldon/api/api-keys': { status: 201, body: { data: key({ name: 'claude' }), token: TOKEN } },
+    });
+    await renderPanel('/api-keys', fetcher);
+    const created = await form();
+    await fill(within(created).getByLabelText('Name'), 'claude');
+    await userEvent.click(within(created).getByRole('button', { name: 'Create key' }));
+
+    const shown = (await screen.findByRole('heading', { name: 'The key claude is created' })).closest('section') as HTMLElement;
+    expect(within(shown).getByText('Use it with an AI agent (MCP)')).toBeInTheDocument();
+    expect(within(shown).getByLabelText('Claude Code')).toHaveTextContent(`--header "Authorization: Bearer ${TOKEN}"`);
+    expect(within(shown).getByLabelText('Other MCP clients (mcpServers JSON)')).toHaveTextContent(`"Authorization": "Bearer ${TOKEN}"`);
+    expect(within(shown).queryByText('Ready')).toBeNull();
+    expect(within(card()).getByLabelText('Claude Code')).not.toHaveTextContent(TOKEN);
+
+    const copied = clipboard(() => Promise.resolve());
+    await userEvent.click(within(shown).getByRole('button', { name: 'Copy: Claude Code' }));
+    expect(copied).toHaveBeenCalledWith(`claude mcp add --transport http shieldon ${MCP_URL} \\\n  --header "Authorization: Bearer ${TOKEN}"`);
+
+    await userEvent.click(screen.getByRole('button', { name: 'I have saved it' }));
+    expect(document.body).not.toHaveTextContent(TOKEN);
+  });
+
+  it('says with the new key when agents cannot connect yet', async () => {
+    const { fetcher } = fakeFetch({
+      'GET /shieldon/api/api-keys': { body: overview([], {}, mcp({ status: 'not_installed' })) },
+      'POST /shieldon/api/api-keys': { status: 201, body: { data: key(), token: TOKEN } },
+    });
+    await renderPanel('/api-keys', fetcher);
+    const created = await form();
+    await fill(within(created).getByLabelText('Name'), 'claude');
+    await userEvent.click(within(created).getByRole('button', { name: 'Create key' }));
+
+    const shown = (await screen.findByRole('heading', { name: 'The key deploy is created' })).closest('section') as HTMLElement;
+    expect(within(shown).getByText('Not installed')).toBeInTheDocument();
+    expect(within(shown).getByLabelText('Claude Code')).toHaveTextContent(TOKEN);
   });
 });

@@ -452,6 +452,29 @@ export interface ApiKeysOverview {
     default_bans_per_hour: number;
     max_bans_per_hour: number;
   };
+  /** How to connect an AI agent to the MCP server. */
+  mcp: McpInfo;
+}
+
+/**
+ * available: on, with laravel/mcp installed. disabled: turned off with
+ * SHIELDON_MCP_ENABLED=false. not_installed: laravel/mcp is missing.
+ */
+export type McpStatus = 'available' | 'disabled' | 'not_installed';
+
+/** A tool of the MCP server and the scopes a key needs for it. */
+export interface McpToolInfo {
+  name: string;
+  scopes: string[];
+  /** Whether it changes something (and so may wait for approval). */
+  writes: boolean;
+}
+
+export interface McpInfo {
+  status: McpStatus;
+  /** The endpoint's absolute URL, given even when it is not there. */
+  url: string;
+  tools: McpToolInfo[];
 }
 
 export interface ApiKeyInput {
