@@ -2,6 +2,9 @@
 
 declare(strict_types=1);
 
+// The keys, in dot notation, are those of
+// Shieldon\Core\Alerts\AlertComposer::MESSAGES; a test compares the English
+// wording of the two.
 return [
     'subject' => [
         'ban_escalated' => ':app: :ip is now banned for good',

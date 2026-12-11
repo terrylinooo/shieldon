@@ -10,9 +10,8 @@ use Shieldon\Core\Events\IpBanned;
 /**
  * What an alert to administrators is about.
  *
- * The values match the event names of shieldon.notifications.events and
- * the kinds of FirewallAlert in the Laravel layer (a test keeps them in
- * step), so one list of names serves both.
+ * The values double as the event names the framework integrations use in
+ * their configuration, so one list of names serves every platform.
  */
 enum AlertKind: string
 {

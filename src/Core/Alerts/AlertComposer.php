@@ -7,7 +7,6 @@ namespace Shieldon\Core\Alerts;
 use DateTimeImmutable;
 use DateTimeZone;
 use Exception;
-use LogicException;
 use Shieldon\Core\Contracts\AlertWriter;
 use Shieldon\Core\Enums\AlertKind;
 use Shieldon\Core\Events\BanEscalated;
@@ -17,13 +16,13 @@ use Shieldon\Core\Events\IpBanned;
  * Writes the alerts about the firewall's bans: in English, or in the
  * messages you give it.
  *
- * The keys follow the Laravel layer's translation file
- * (resources/lang/en/notifications.php): "subject.ban_escalated",
- * "intro.manual_ban", "reason" and so on, with ":app" for the site's name
- * and ":ip" for the address. The summaries add "summary.<kind>" (for the
- * three ban kinds) with ":count", written "one|many" when the plural
- * differs, and
- * "summary_intro"; the test message adds "test.subject" and "test.intro".
+ * MESSAGES lists every key: "subject.ban_escalated", "intro.manual_ban",
+ * "reason" and so on, with ":app" for the site's name and ":ip" for the
+ * address. "summary.<kind>" (for the three ban kinds) has ":count", written
+ * "one|many" when the plural differs. The labels of the details ("ip",
+ * "reason", "time", "from", "site"...) should differ from one another; when
+ * two come out the same, the second has its English label added in
+ * brackets, so no line is lost.
  */
 final readonly class AlertComposer implements AlertWriter
 {
@@ -101,15 +100,8 @@ final readonly class AlertComposer implements AlertWriter
         ]);
     }
 
-    /**
-     * @throws LogicException for test alerts, which AlertThrottle never holds back.
-     */
     public function summary(Suppressed $suppressed): Alert
     {
-        if ($suppressed->kind === AlertKind::Test) {
-            throw new LogicException('Test alerts are never held back, so they have no summary.');
-        }
-
         $forms = explode('|', $this->messages['summary.'.$suppressed->kind->value]);
         $subject = $suppressed->count === 1 || count($forms) === 1 ? $forms[0] : $forms[1];
 
@@ -152,7 +144,13 @@ final readonly class AlertComposer implements AlertWriter
         $labelled = [];
 
         foreach ($details as $key => $value) {
-            $labelled[$this->message($key)] = $value;
+            $label = $this->message($key);
+
+            if (array_key_exists($label, $labelled)) {
+                $label .= ' ('.self::MESSAGES[$key].')';
+            }
+
+            $labelled[$label] = $value;
         }
 
         return new Alert($kind, $subject, $intro, $labelled, $ip);

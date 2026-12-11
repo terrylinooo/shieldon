@@ -452,6 +452,11 @@ return [
     |                  site this is frequent
     |   manual_ban     an administrator banned an address
     |
+    | These names are the values of Shieldon\Core\Enums\AlertKind, and the
+    | message keys in lang/<locale>/notifications.php are those of
+    | Shieldon\Core\Alerts\AlertComposer::MESSAGES, so plain PHP alerts and
+    | these notifications share one list of names.
+    |
     | "routes" maps a channel to its route: "mail" to an address (or a list),
     | "slack" to an incoming webhook URL (https://hooks.slack.com/...). Other
     | channels work too: add the channel's route here and set "notification"
