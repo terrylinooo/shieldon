@@ -34,7 +34,9 @@ export function ShieldonMark() {
 
 /**
  * A logo image in a box of fixed height, so a logo of any shape fits: it
- * is scaled down to the box, never stretched. Only ever an <img>, never
+ * is scaled to the box's height, never stretched. The height is set, not
+ * just capped, because an SVG with only a viewBox has no size of its own
+ * and would otherwise shrink to nothing; its width follows its shape. Only ever an <img>, never
  * the file's markup, so an SVG logo cannot run script in the panel. Only
  * one logo can be set and most are dark on a transparent background, so
  * the dark theme puts it on a light plate rather than letting it vanish.
@@ -42,7 +44,7 @@ export function ShieldonMark() {
 export function LogoImage({ src, alt, className = '' }: { src: string; alt: string; className?: string }) {
   return (
     <span className={`flex h-10 min-w-0 items-center dark:rounded-lg dark:bg-white/90 dark:px-2 ${className}`}>
-      <img src={src} alt={alt} className="block max-h-10 w-auto max-w-full object-contain object-left" />
+      <img src={src} alt={alt} className="block h-10 w-auto max-w-full object-contain object-left" />
     </span>
   );
 }

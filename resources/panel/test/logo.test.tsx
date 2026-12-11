@@ -57,9 +57,10 @@ describe('the logo at the top left', () => {
 
     expect(image).toHaveAttribute('src', '/shieldon/logo?v=abc');
     expect(image.tagName).toBe('IMG');
-    // A box of fixed height takes a logo of any shape.
-    expect(image).toHaveClass('max-h-10', 'w-auto', 'object-contain');
-    expect(image.parentElement).toHaveClass('h-10');
+    // A fixed height takes a logo of any shape, even an SVG with no size of its own.
+    expect(image).toHaveClass('h-10', 'w-auto', 'object-contain');
+    // A light plate in the dark theme keeps dark artwork readable.
+    expect(image.parentElement).toHaveClass('h-10', 'dark:bg-white/90');
     expect(link.querySelector('svg')).toBeNull();
   });
 
