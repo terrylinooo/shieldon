@@ -93,11 +93,12 @@ final readonly class Accounts
      */
     public function update(Account $account, string $name, Role $role, ?Permissions $permissions = null): Account
     {
-        if ($account->isOwner() && $role !== Role::Owner) {
-            $this->assertNotLastOwner('role', 'The last Owner cannot be given another role: make someone else an Owner first.');
-        }
+        $name = $this->name($name, $account->username);
+        $write = fn () => $this->store->update($account->id, $name, $role, $role->grant($permissions), $this->now());
 
-        $this->store->update($account->id, $this->name($name, $account->username), $role, $role->grant($permissions), $this->now());
+        $role === Role::Owner
+            ? $write()
+            : $this->unlessLastOwner($account, 'role', 'The last Owner cannot be given another role: make someone else an Owner first.', $write);
 
         return $this->store->find($account->id) ?? $account;
     }
@@ -117,11 +118,7 @@ final readonly class Accounts
      */
     public function delete(Account $account): void
     {
-        if ($account->isOwner()) {
-            $this->assertNotLastOwner('account', 'The last Owner cannot be deleted: make someone else an Owner first.');
-        }
-
-        $this->store->delete($account->id);
+        $this->unlessLastOwner($account, 'account', 'The last Owner cannot be deleted: make someone else an Owner first.', fn () => $this->store->delete($account->id));
     }
 
     public function checkPassword(Account $account, #[SensitiveParameter] string $password): bool
@@ -183,11 +180,27 @@ final readonly class Accounts
         }
     }
 
-    private function assertNotLastOwner(string $field, string $message): void
+    /**
+     * Run $write, which takes away $account's Owner role, unless that
+     * leaves no Owner. The check and the write share a transaction that
+     * locks the Owners' rows, so two Owners removing each other at once
+     * cannot both succeed.
+     *
+     * @param  callable(): void  $write
+     *
+     * @throws AccountException
+     */
+    private function unlessLastOwner(Account $account, string $field, string $message, callable $write): void
     {
-        if ($this->store->owners() <= 1) {
-            throw new AccountException($field, $message);
-        }
+        $this->store->transaction(function () use ($account, $field, $message, $write): void {
+            $owners = $this->store->lockOwners();
+
+            if ($owners === [$account->id]) {
+                throw new AccountException($field, $message);
+            }
+
+            $write();
+        });
     }
 
     private function name(string $name, string $username): string

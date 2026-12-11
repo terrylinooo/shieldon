@@ -26,11 +26,6 @@ final readonly class Account
         public int $createdAt,
     ) {}
 
-    public function isOwner(): bool
-    {
-        return $this->role === Role::Owner;
-    }
-
     /**
      * Whether the permissions are the role's preset, or ticked by hand.
      */

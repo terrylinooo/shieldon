@@ -53,6 +53,28 @@ final readonly class AccountStore
     }
 
     /**
+     * The Owners' ids, their rows locked until the transaction ends, so
+     * two requests cannot each demote or delete a different last Owner.
+     *
+     * @return list<int>
+     */
+    public function lockOwners(): array
+    {
+        return array_values(array_map(intval(...), $this->query()->where('role', Role::Owner->value)->lockForUpdate()->pluck('id')->all()));
+    }
+
+    /**
+     * @template T
+     *
+     * @param  callable(): T  $work
+     * @return T
+     */
+    public function transaction(callable $work): mixed
+    {
+        return $this->db->connection($this->connection)->transaction($work);
+    }
+
+    /**
      * @param  array{username: string, name: string, password: string, role: Role, permissions: Permissions}  $account
      */
     public function insert(array $account, int $now): int

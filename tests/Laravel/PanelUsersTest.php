@@ -243,6 +243,21 @@ describe('the account rules', function () {
             ->and($this->accounts->update($this->owner, '  ', Role::Owner)->name)->toBe('admin');
     });
 
+    it('reads who is an Owner from the table, not from an account read earlier', function () {
+        $second = $this->accounts->create('second', '', 'second long password', Role::Owner);
+        $staleOwner = $this->owner;
+
+        $this->accounts->update($second, '', Role::Viewer);
+
+        expect(fn () => $this->accounts->delete($staleOwner))->toThrow(AccountException::class, 'The last Owner cannot be deleted')
+            ->and(fn () => $this->accounts->update($staleOwner, '', Role::Admin))->toThrow(AccountException::class, 'The last Owner cannot be given another role')
+            ->and($this->accounts->find($this->owner->id)?->role)->toBe(Role::Owner);
+
+        // A demoted Owner is no longer protected.
+        $this->accounts->delete($second);
+        expect($this->accounts->find($second->id))->toBeNull();
+    });
+
     it('refuses a password that is too long', function () {
         expect(fn () => Accounts::assertPassword(str_repeat('p', Accounts::MAX_PASSWORD + 1)))->toThrow(AccountException::class, 'A password has at most 256 characters.');
     });
