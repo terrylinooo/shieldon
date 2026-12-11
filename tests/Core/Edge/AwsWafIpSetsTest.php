@@ -273,6 +273,14 @@ it('refuses an update answer without the next lock token', function () {
     expectAwsFailure(fn () => awsWaf($http)->apply(new EdgeSet, [new EdgeEntry('2001:db8::1')], []), 'AWS WAF gave an unexpected answer: no lock token after the update.');
 });
 
+it('reaches a GovCloud Region at its amazonaws.com endpoint', function () {
+    $api = new FakeAwsWaf(region: 'us-gov-west-1');
+    $list = new AwsWafIpSets($api, FakeAwsWaf::KEY, FakeAwsWaf::SECRET, 'us-gov-west-1', ipv4SetName: 'shieldon-v4', ipv4SetId: FakeAwsWaf::V4_ID);
+
+    expect($list->read()->version('ipv4'))->toBe($api->sets[FakeAwsWaf::V4_ID]['LockToken'])
+        ->and($api->requests[0]['url'])->toBe('https://wafv2.us-gov-west-1.amazonaws.com/');
+});
+
 it('refuses malformed settings without quoting a secret', function (array $args, string $key) {
     try {
         new AwsWafIpSets(new FakeAwsWaf, FakeAwsWaf::KEY, FakeAwsWaf::SECRET, ...$args);
@@ -285,6 +293,8 @@ it('refuses malformed settings without quoting a secret', function (array $args,
     throw new LogicException('Not refused.');
 })->with([
     'CloudFront elsewhere' => [['eu-west-1', AwsWafScope::CloudFront, 'a', FakeAwsWaf::V4_ID], 'aws_region'],
+    'China Region' => [['cn-north-1', AwsWafScope::Regional, 'a', FakeAwsWaf::V4_ID], 'aws_region'],
+    'isolated Region' => [['us-isob-east-1', AwsWafScope::Regional, 'a', FakeAwsWaf::V4_ID], 'aws_region'],
     'no set' => [['us-east-1'], 'aws_ipv4_set_name'],
     'name without id' => [['us-east-1', AwsWafScope::Regional, 'shieldon-v4'], 'aws_ipv4_set_id'],
     'id without name' => [['us-east-1', AwsWafScope::Regional, null, null, null, FakeAwsWaf::V6_ID], 'aws_ipv6_set_name'],

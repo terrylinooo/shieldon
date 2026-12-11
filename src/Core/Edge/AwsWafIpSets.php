@@ -37,7 +37,8 @@ use Shieldon\Core\Enums\IpFamily;
  * Every address is sent in CIDR notation ("192.0.2.44/32"); every range
  * but /0 is accepted.
  *
- * Requests are JSON 1.1 to https://wafv2.{region}.amazonaws.com/ with
+ * Requests are JSON 1.1 to https://wafv2.{region}.amazonaws.com/ (the
+ * commercial and GovCloud Regions; China and isolated Regions are refused) with
  * X-Amz-Target "AWSWAF_20190729.{action}", signed with Signature Version
  * 4 for the service "wafv2" (AwsSigV4). The IAM identity needs
  * wafv2:GetIPSet and wafv2:UpdateIPSet on the two IP sets only. The
@@ -100,6 +101,14 @@ final readonly class AwsWafIpSets implements EdgeBlocklist
         ?Closure $pause = null,
     ) {
         $this->signer = new AwsSigV4($accessKeyId, $secretAccessKey, $region, 'wafv2', $sessionToken);
+
+        // The endpoint is wafv2.{region}.amazonaws.com, which serves the
+        // commercial and GovCloud Regions
+        // (https://docs.aws.amazon.com/general/latest/gr/waf.html); China
+        // (amazonaws.com.cn) and the isolated Regions use other domains.
+        if (str_starts_with($region, 'cn-') || preg_match('/-iso[a-z]?-/', $region) === 1) {
+            throw new InvalidEdgeSetting('AWS WAF is reached in the commercial and GovCloud Regions only; China and isolated Regions are not supported.', 'aws_region');
+        }
 
         if ($scope === AwsWafScope::CloudFront && $region !== 'us-east-1') {
             throw new InvalidEdgeSetting('AWS WAF IP sets for CloudFront are reached in the Region us-east-1.', 'aws_region');
