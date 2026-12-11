@@ -1,0 +1,76 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Shieldon\Core\Edge;
+
+/**
+ * How one provider's sync went, or would go in a dry run.
+ *
+ * $toAdd and $toRemove are the difference found between what the
+ * provider should hold and what it held; $added and $removed count what
+ * was applied, in batches, before any failure. $error is safe to log and
+ * to show (EdgeLog::describe()); a provider that failed is left as the
+ * applied batches made it, and the next run carries on from there.
+ */
+final readonly class EdgeSyncResult
+{
+    /**
+     * @param  string  $name  The provider's name in EdgeSync ("cloudflare").
+     * @param  string  $provider  The service ("Cloudflare").
+     * @param  list<EdgeEntry>  $toAdd
+     * @param  list<EdgeEntry>  $toRemove
+     * @param  int  $unchanged  Entries the provider held already and keeps.
+     * @param  array<string, int>  $excluded  Bans left out, by EdgeExclusion value.
+     * @param  int  $overCap  Bans left out because the cap was reached.
+     */
+    public function __construct(
+        public string $name,
+        public string $provider,
+        public bool $dryRun,
+        public array $toAdd = [],
+        public array $toRemove = [],
+        public int $added = 0,
+        public int $removed = 0,
+        public int $unchanged = 0,
+        public array $excluded = [],
+        public int $overCap = 0,
+        public ?string $error = null,
+    ) {}
+
+    public function succeeded(): bool
+    {
+        return $this->error === null;
+    }
+
+    /**
+     * One line for a log or a console: "cloudflare (Cloudflare): 2 added,
+     * 1 removed, 40 unchanged; left out: 1 reserved; 3 over the cap".
+     */
+    public function summary(): string
+    {
+        $counts = $this->dryRun
+            ? sprintf('dry run, would add %d and remove %d, %d unchanged', count($this->toAdd), count($this->toRemove), $this->unchanged)
+            : sprintf('%d added, %d removed, %d unchanged', $this->added, $this->removed, $this->unchanged);
+
+        if ($this->excluded !== []) {
+            $parts = [];
+
+            foreach ($this->excluded as $why => $count) {
+                $parts[] = $count.' '.$why;
+            }
+
+            $counts .= '; left out: '.implode(', ', $parts);
+        }
+
+        if ($this->overCap > 0) {
+            $counts .= sprintf('; %d over the cap', $this->overCap);
+        }
+
+        if ($this->error !== null) {
+            $counts .= '; failed: '.$this->error;
+        }
+
+        return sprintf('%s (%s): %s', $this->name, $this->provider, $counts);
+    }
+}

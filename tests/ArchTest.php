@@ -105,3 +105,18 @@ arch('alerts depend only on Core, PSR interfaces and PHP')
         'Psr\Http\Message',
         'Psr\EventDispatcher',
     ]);
+
+arch('edge classes are final')
+    ->expect('Shieldon\Core\Edge')
+    ->classes()
+    ->toBeFinal();
+
+// The edge sync runs in plain PHP and from a scheduler: Core, PSR
+// interfaces and PHP only, and no cloud SDK.
+arch('edge classes depend only on Core, PSR interfaces and PHP')
+    ->expect('Shieldon\Core\Edge')
+    ->toOnlyUse([
+        'Shieldon\Core',
+        'Psr\Http\Client',
+        'Psr\Http\Message',
+    ]);
