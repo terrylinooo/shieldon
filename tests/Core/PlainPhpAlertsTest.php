@@ -7,9 +7,9 @@ use Shieldon\Core\Actions\BanIp;
 use Shieldon\Core\Alerts\AlertChannels;
 use Shieldon\Core\Alerts\AlertComposer;
 use Shieldon\Core\Alerts\AlertThrottle;
+use Shieldon\Core\Alerts\Psr18WebhookPoster;
 use Shieldon\Core\Alerts\SendBanAlerts;
 use Shieldon\Core\Alerts\TelegramBotSender;
-use Shieldon\Core\Alerts\WebhookClient;
 use Shieldon\Core\Clock\FrozenClock;
 use Shieldon\Core\Dispatch\EventDispatcher;
 use Shieldon\Core\Enums\AlertKind;
@@ -40,7 +40,7 @@ beforeEach(function () {
 
     $this->http = new FakeHttpClient;
     $factory = new Psr17Factory;
-    $webhooks = new WebhookClient($this->http, $factory, $factory);
+    $webhooks = new Psr18WebhookPoster($this->http, $factory, $factory);
 
     $this->alerts = new SendBanAlerts(
         new AlertChannels([

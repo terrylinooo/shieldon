@@ -7,6 +7,7 @@ namespace Shieldon\Core\Alerts;
 use InvalidArgumentException;
 use SensitiveParameter;
 use Shieldon\Core\Contracts\AlertSender;
+use Shieldon\Core\Contracts\WebhookPoster;
 
 /**
  * Sends alerts to a Telegram chat through a bot, as plain text.
@@ -17,33 +18,43 @@ use Shieldon\Core\Contracts\AlertSender;
 final readonly class TelegramBotSender implements AlertSender
 {
     /**
-     * Telegram refuses longer messages.
+     * Telegram refuses longer messages, counted in UTF-16 code units.
      */
     public const MAX_LENGTH = 4096;
+
+    public const API = 'https://api.telegram.org';
+
+    private string $apiBase;
 
     /**
      * @param  string  $token  The bot token, "123456:ABC..."; keep it in your configuration, it is a secret.
      * @param  string  $chatId  The chat's numeric id ("-100..." for groups and channels) or a public channel's "@name".
+     * @param  string  $apiBase  The Bot API server: Telegram's, or your own (telegram-bot-api) or a proxy, over https.
      *
-     * @throws InvalidArgumentException when the token or the chat id is malformed; the message leaves the token out.
+     * @throws InvalidArgumentException when the token, the chat id or the API URL is malformed; the message leaves the token out.
      */
     public function __construct(
-        private WebhookClient $http,
+        private WebhookPoster $poster,
         #[SensitiveParameter] private string $token,
         private string $chatId,
+        string $apiBase = self::API,
     ) {
         if (preg_match('/^\d+:[A-Za-z0-9_-]+$/D', $token) !== 1) {
             throw new InvalidArgumentException('The Telegram bot token must look like "123456:ABC-DEF...".');
         }
 
-        if (preg_match('/^(-?\d+|@[A-Za-z][A-Za-z0-9_]{3,})$/D', $chatId) !== 1) {
+        // Usernames have at least five characters.
+        if (preg_match('/^(-?\d+|@[A-Za-z][A-Za-z0-9_]{4,})$/D', $chatId) !== 1) {
             throw new InvalidArgumentException('The Telegram chat id must be a number or a public channel\'s "@name".');
         }
+
+        WebhookUrl::assertHttps('The Telegram Bot API URL', $apiBase);
+        $this->apiBase = rtrim($apiBase, '/');
     }
 
     public function send(Alert $alert): void
     {
-        $this->http->post('Telegram', 'https://api.telegram.org/bot'.$this->token.'/sendMessage', $this->payload($alert));
+        $this->poster->post('Telegram', $this->apiBase.'/bot'.$this->token.'/sendMessage', $this->payload($alert));
     }
 
     /**
@@ -55,8 +66,18 @@ final readonly class TelegramBotSender implements AlertSender
     {
         return [
             'chat_id' => $this->chatId,
-            'text' => Truncate::to($alert->text(), self::MAX_LENGTH),
+            'text' => Truncate::to($alert->text(), self::MAX_LENGTH, utf16: true),
             'disable_web_page_preview' => true,
         ];
+    }
+
+    /**
+     * What var_dump() and print_r() show, without the secret token.
+     *
+     * @return array<string, mixed>
+     */
+    public function __debugInfo(): array
+    {
+        return ['poster' => $this->poster, 'token' => '[redacted]', 'chatId' => $this->chatId, 'apiBase' => $this->apiBase];
     }
 }

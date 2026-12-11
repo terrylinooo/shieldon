@@ -7,6 +7,7 @@ namespace Shieldon\Core\Alerts;
 use InvalidArgumentException;
 use SensitiveParameter;
 use Shieldon\Core\Contracts\AlertSender;
+use Shieldon\Core\Contracts\WebhookPoster;
 
 /**
  * Sends alerts to a Slack incoming webhook.
@@ -16,18 +17,18 @@ final readonly class SlackWebhookSender implements AlertSender
     /**
      * @param  string  $url  The webhook URL, https://hooks.slack.com/services/...; keep it in your configuration, it is a secret.
      *
-     * @throws InvalidArgumentException when $url is not an https URL.
+     * @throws InvalidArgumentException when $url is not an https URL; the message leaves the URL out.
      */
     public function __construct(
-        private WebhookClient $http,
+        private WebhookPoster $poster,
         #[SensitiveParameter] private string $url,
     ) {
-        WebhookClient::assertHttps('The Slack webhook URL', $url);
+        WebhookUrl::assertHttps('The Slack webhook URL', $url);
     }
 
     public function send(Alert $alert): void
     {
-        $this->http->post('Slack', $this->url, self::payload($alert));
+        $this->poster->post('Slack', $this->url, self::payload($alert));
     }
 
     /**
@@ -44,6 +45,16 @@ final readonly class SlackWebhookSender implements AlertSender
         }
 
         return ['text' => implode("\n", $lines)];
+    }
+
+    /**
+     * What var_dump() and print_r() show, without the secret URL.
+     *
+     * @return array<string, mixed>
+     */
+    public function __debugInfo(): array
+    {
+        return ['poster' => $this->poster, 'url' => '[redacted]'];
     }
 
     /**

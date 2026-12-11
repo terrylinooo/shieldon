@@ -10,9 +10,10 @@ use Psr\Http\Message\RequestInterface;
 use Shieldon\Core\Alerts\Alert;
 use Shieldon\Core\Alerts\AlertFailed;
 use Shieldon\Core\Alerts\DiscordWebhookSender;
+use Shieldon\Core\Alerts\Psr18WebhookPoster;
 use Shieldon\Core\Alerts\SlackWebhookSender;
 use Shieldon\Core\Alerts\TelegramBotSender;
-use Shieldon\Core\Alerts\WebhookClient;
+use Shieldon\Core\Contracts\WebhookPoster;
 use Shieldon\Core\Enums\AlertKind;
 use Shieldon\Tests\Core\Fakes\FakeHttpClient;
 
@@ -20,11 +21,11 @@ const SLACK_URL = 'https://hooks.slack.com/services/T000/B000/secret-slack';
 const DISCORD_URL = 'https://discord.com/api/webhooks/123/secret-discord';
 const TELEGRAM_TOKEN = '123456:secret-telegram_TOKEN';
 
-function webhookClient(FakeHttpClient $client): WebhookClient
+function webhookClient(FakeHttpClient $client): Psr18WebhookPoster
 {
     $factory = new Psr17Factory;
 
-    return new WebhookClient($client, $factory, $factory);
+    return new Psr18WebhookPoster($client, $factory, $factory);
 }
 
 function sampleAlert(): Alert
@@ -94,11 +95,13 @@ it('refuses malformed settings without quoting them', function (Closure $build, 
             ->and($e->getMessage())->not->toContain('secret');
     }
 })->with([
-    'slack over http' => [fn (WebhookClient $http) => new SlackWebhookSender($http, 'http://hooks.slack.com/secret'), 'The Slack webhook URL must be an https URL.'],
-    'slack without host' => [fn (WebhookClient $http) => new SlackWebhookSender($http, 'https:///secret'), 'The Slack webhook URL must be an https URL.'],
-    'discord not a URL' => [fn (WebhookClient $http) => new DiscordWebhookSender($http, 'secret'), 'The Discord webhook URL must be an https URL.'],
-    'telegram token' => [fn (WebhookClient $http) => new TelegramBotSender($http, 'secret token', '1'), 'The Telegram bot token must look like "123456:ABC-DEF...".'],
-    'telegram chat' => [fn (WebhookClient $http) => new TelegramBotSender($http, TELEGRAM_TOKEN, 'secret chat'), 'The Telegram chat id must be a number or a public channel\'s "@name".'],
+    'slack over http' => [fn (WebhookPoster $http) => new SlackWebhookSender($http, 'http://hooks.slack.com/secret'), 'The Slack webhook URL must be an https URL.'],
+    'slack without host' => [fn (WebhookPoster $http) => new SlackWebhookSender($http, 'https:///secret'), 'The Slack webhook URL must be an https URL.'],
+    'discord not a URL' => [fn (WebhookPoster $http) => new DiscordWebhookSender($http, 'secret'), 'The Discord webhook URL must be an https URL.'],
+    'telegram token' => [fn (WebhookPoster $http) => new TelegramBotSender($http, 'secret token', '1'), 'The Telegram bot token must look like "123456:ABC-DEF...".'],
+    'telegram chat' => [fn (WebhookPoster $http) => new TelegramBotSender($http, TELEGRAM_TOKEN, 'secret chat'), 'The Telegram chat id must be a number or a public channel\'s "@name".'],
+    'telegram name too short' => [fn (WebhookPoster $http) => new TelegramBotSender($http, TELEGRAM_TOKEN, '@abcd'), 'The Telegram chat id must be a number or a public channel\'s "@name".'],
+    'telegram API over http' => [fn (WebhookPoster $http) => new TelegramBotSender($http, TELEGRAM_TOKEN, '1', 'http://secret.example'), 'The Telegram Bot API URL must be an https URL.'],
 ]);
 
 it('reports failures without the URL or token', function (Closure $send, Response|Throwable $answer, string $message) {
@@ -111,10 +114,10 @@ it('reports failures without the URL or token', function (Closure $send, Respons
             ->and($e->getMessage())->not->toContain('secret');
     }
 })->with([
-    'slack status' => [fn (WebhookClient $http) => (new SlackWebhookSender($http, SLACK_URL))->send(sampleAlert()), new Response(404), 'Slack answered with HTTP 404.'],
-    'discord redirect' => [fn (WebhookClient $http) => (new DiscordWebhookSender($http, DISCORD_URL))->send(sampleAlert()), new Response(302), 'Discord answered with HTTP 302.'],
+    'slack status' => [fn (WebhookPoster $http) => (new SlackWebhookSender($http, SLACK_URL))->send(sampleAlert()), new Response(404), 'Slack answered with HTTP 404.'],
+    'discord redirect' => [fn (WebhookPoster $http) => (new DiscordWebhookSender($http, DISCORD_URL))->send(sampleAlert()), new Response(302), 'Discord answered with HTTP 302.'],
     'telegram network' => [
-        fn (WebhookClient $http) => (new TelegramBotSender($http, TELEGRAM_TOKEN, '1'))->send(sampleAlert()),
+        fn (WebhookPoster $http) => (new TelegramBotSender($http, TELEGRAM_TOKEN, '1'))->send(sampleAlert()),
         new class('Could not reach https://api.telegram.org/bot'.TELEGRAM_TOKEN) extends RuntimeException implements ClientExceptionInterface {},
         'Telegram could not be reached.',
     ],
@@ -136,9 +139,85 @@ it('reports a request that cannot be built without the URL', function () {
     };
 
     try {
-        (new WebhookClient(new FakeHttpClient, $requests, new Psr17Factory))->post('Slack', SLACK_URL, []);
+        (new Psr18WebhookPoster(new FakeHttpClient, $requests, new Psr17Factory))->post('Slack', SLACK_URL, []);
         $this->fail('No exception thrown.');
     } catch (AlertFailed $e) {
         expect($e->getMessage())->toBe('Slack: the request could not be built; check the webhook URL or token.');
     }
+});
+
+it('posts to a Telegram Bot API server of your own', function () {
+    $client = new FakeHttpClient;
+
+    (new TelegramBotSender(webhookClient($client), TELEGRAM_TOKEN, '@abcde', 'https://tg.example.com/'))->send(sampleAlert());
+
+    expect((string) $client->requests[0]->getUri())->toBe('https://tg.example.com/bot'.TELEGRAM_TOKEN.'/sendMessage');
+});
+
+it('counts the Telegram limit in UTF-16 code units, as Telegram does', function () {
+    $sender = new TelegramBotSender(webhookClient(new FakeHttpClient), TELEGRAM_TOKEN, '1');
+    $text = $sender->payload(new Alert(AlertKind::Test, 'S', str_repeat('🔥', 3000)))['text'];
+
+    expect(strlen((string) mb_convert_encoding($text, 'UTF-16LE', 'UTF-8')) / 2)->toBeLessThanOrEqual(TelegramBotSender::MAX_LENGTH)
+        ->and($text)->toEndWith('🔥…');
+});
+
+it('leaves no lone backslash where Discord\'s limit cuts an escape', function () {
+    // "**S**" and its newline take 6 characters; the cut falls inside the first escaped "*".
+    $intro = str_repeat('x', DiscordWebhookSender::MAX_LENGTH - 8).'*****';
+    $content = DiscordWebhookSender::payload(new Alert(AlertKind::Test, 'S', $intro))['content'];
+
+    expect($content)->toEndWith('x…')
+        ->and(mb_strlen($content))->toBeLessThanOrEqual(DiscordWebhookSender::MAX_LENGTH);
+});
+
+it('keeps an escaped backslash whole where Discord\'s limit cuts after it', function () {
+    $intro = str_repeat('x', DiscordWebhookSender::MAX_LENGTH - 9).'\\\\\\';
+    $content = DiscordWebhookSender::payload(new Alert(AlertKind::Test, 'S', $intro))['content'];
+
+    expect($content)->toEndWith('x\\\\…');
+});
+
+it('reports a payload that cannot be encoded as a request that cannot be built', function () {
+    try {
+        webhookClient(new FakeHttpClient)->post('Slack', SLACK_URL, ['text' => NAN]);
+        $this->fail('No exception thrown.');
+    } catch (AlertFailed $e) {
+        expect($e->getMessage())->toBe('Slack: the request could not be built; check the webhook URL or token.');
+    }
+});
+
+it('keeps the service\'s explanation of a refusal, without the secrets', function (string $channel, string $url, string $body, string $message) {
+    try {
+        webhookClient(new FakeHttpClient(new Response(400, [], $body)))->post($channel, $url, []);
+        $this->fail('No exception thrown.');
+    } catch (AlertFailed $e) {
+        expect($e->getMessage())->toBe($message)
+            ->and($e->getMessage())->not->toContain('secret');
+    }
+})->with([
+    'telegram' => ['Telegram', 'https://api.telegram.org/bot'.TELEGRAM_TOKEN.'/sendMessage', '{"ok":false,"error_code":400,"description":"Bad Request: chat not found"}', 'Telegram answered with HTTP 400: Bad Request: chat not found'],
+    'telegram quoting the token' => ['Telegram', 'https://api.telegram.org/bot'.TELEGRAM_TOKEN.'/sendMessage', '{"description":"Unauthorized: bot'.TELEGRAM_TOKEN.' or secret-telegram_TOKEN"}', 'Telegram answered with HTTP 400: Unauthorized: [redacted]:[redacted] or [redacted]'],
+    'discord' => ['Discord', DISCORD_URL, '{"message":"Cannot send an empty message\nat https://discord.com/api/webhooks/123/secret-discord","code":50006}', 'Discord answered with HTTP 400: Cannot send an empty message at [redacted]'],
+    'slack plain text' => ['Slack', SLACK_URL, "invalid_payload\n", 'Slack answered with HTTP 400: invalid_payload'],
+    'html error page' => ['Slack', SLACK_URL, "<html>\n<body>secret</body></html>", 'Slack answered with HTTP 400.'],
+    'json without an explanation' => ['Discord', DISCORD_URL, '{"code":0}', 'Discord answered with HTTP 400.'],
+    'long explanation' => ['Telegram', 'https://api.telegram.org/bot1:x/sendMessage', '{"description":"'.str_repeat('y', 300).'"}', 'Telegram answered with HTTP 400: '.str_repeat('y', AlertFailed::MAX_DETAIL - 1).'…'],
+]);
+
+it('keeps an explanation as it is when there is no URL to hide', function () {
+    expect(AlertFailed::status('Custom', 503, 'down for maintenance')->getMessage())->toBe('Custom answered with HTTP 503: down for maintenance');
+});
+
+it('hides the secrets from var_dump and print_r', function () {
+    $poster = webhookClient(new FakeHttpClient);
+    $dump = print_r([
+        new SlackWebhookSender($poster, SLACK_URL),
+        new DiscordWebhookSender($poster, DISCORD_URL),
+        new TelegramBotSender($poster, TELEGRAM_TOKEN, '-1001'),
+    ], true);
+
+    expect($dump)->not->toContain('secret')
+        ->and($dump)->toContain('[redacted]')
+        ->and($dump)->toContain('-1001');
 });

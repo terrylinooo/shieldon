@@ -5,23 +5,37 @@ declare(strict_types=1);
 namespace Shieldon\Core\Alerts;
 
 /**
- * Shortens a message to a chat service's limit, counted in characters.
+ * Shortens a message to a chat service's limit, ending it with "…".
+ *
+ * The limit counts characters, or UTF-16 code units for services that
+ * count like JavaScript (Telegram), where an emoji counts twice. Text that
+ * is not valid UTF-8 is cut by bytes.
  *
  * @internal
  */
 final class Truncate
 {
-    public static function to(string $text, int $max): string
+    public static function to(string $text, int $max, bool $utf16 = false): string
     {
-        if (strlen($text) <= $max || preg_match('/^.{0,'.$max.'}$/su', $text) === 1) {
-            return $text;
+        if (preg_match_all('/./su', $text, $matches) === false) {
+            return strlen($text) <= $max ? $text : substr($text, 0, $max - 3).'...';
         }
 
-        // Not valid UTF-8: count bytes instead.
-        if (preg_match('/^.{0,'.($max - 1).'}/su', $text, $match) !== 1) {
-            return substr($text, 0, $max - 3).'...';
+        $length = 0;
+        $kept = '';
+
+        foreach ($matches[0] as $char) {
+            $length += $utf16 && strlen($char) === 4 ? 2 : 1;
+
+            if ($length > $max) {
+                return $kept.'…';
+            }
+
+            if ($length < $max) {
+                $kept .= $char;
+            }
         }
 
-        return $match[0].'…';
+        return $text;
     }
 }
