@@ -8,9 +8,10 @@ use Illuminate\Contracts\Config\Repository as Config;
 use Illuminate\Http\Request;
 use InvalidArgumentException;
 use Shieldon\Core\Enums\TrustedEdge;
-use Shieldon\Core\Http\EdgeRanges;
+use Shieldon\Core\Http\ProxyRanges;
 use Shieldon\Core\Http\VisitorFactory as CoreVisitorFactory;
 use Shieldon\Core\Inspection\Visitor;
+use Shieldon\Laravel\Storage\EdgeRangesStore;
 use Shieldon\Laravel\Support\Options;
 
 /**
@@ -21,20 +22,37 @@ use Shieldon\Laravel\Support\Options;
  * shieldon.trusted_proxies.preset names the edge network the site sits
  * behind (cloudflare, aws, google or azure): then Core's factory reads
  * the edge's own header, and only when the connection comes from the
- * edge's published ranges or the configured proxies.
+ * edge's published ranges or the configured proxies. The ranges come
+ * from EdgeRangesStore, which every server shares; a long-running worker
+ * picks up a refresh within EdgeRangesStore::MEMORY_SECONDS.
  */
-final readonly class VisitorFactory
+final class VisitorFactory
 {
-    public function __construct(private ?CoreVisitorFactory $edge = null) {}
+    private ?CoreVisitorFactory $edge = null;
+
+    private ?ProxyRanges $builtFrom = null;
+
+    /**
+     * Without $preset (or $ranges), the client IP is left to TrustProxies.
+     *
+     * @param  list<string>  $proxies
+     *
+     * @throws InvalidArgumentException when a proxy is not valid.
+     */
+    public function __construct(
+        private readonly ?TrustedEdge $preset = null,
+        private readonly ?EdgeRangesStore $ranges = null,
+        private readonly array $proxies = [],
+    ) {
+        $this->edgeFactory();
+    }
 
     /**
      * The factory shieldon.trusted_proxies asks for.
      *
-     * @param  string  $rangesPath  Where shieldon:edge-ranges writes refreshed ranges, when the config names no other place.
-     *
      * @throws InvalidArgumentException when the preset or a proxy is not valid.
      */
-    public static function fromConfig(Config $config, string $rangesPath): self
+    public static function fromConfig(Config $config, EdgeRangesStore $ranges): self
     {
         $options = Options::from($config, 'trusted_proxies');
         $preset = trim((string) $options->nullableString('preset'));
@@ -43,23 +61,7 @@ final readonly class VisitorFactory
             return new self;
         }
 
-        $edge = TrustedEdge::fromName($preset);
-
-        return new self(CoreVisitorFactory::forEdge(
-            $edge,
-            EdgeRanges::load($edge, self::rangesPath($options, $rangesPath)),
-            $options->strings('proxies'),
-        ));
-    }
-
-    /**
-     * shieldon.trusted_proxies.ranges_path, or $default.
-     */
-    public static function rangesPath(Options $options, string $default): string
-    {
-        $path = trim((string) $options->nullableString('ranges_path'));
-
-        return $path === '' ? $default : $path;
+        return new self(TrustedEdge::fromName($preset), $ranges, $options->strings('proxies'));
     }
 
     public function fromRequest(Request $request): Visitor
@@ -71,9 +73,10 @@ final readonly class VisitorFactory
         }
 
         $remote = $request->server->get('REMOTE_ADDR');
-        $ip = $this->edge === null
+        $edge = $this->edgeFactory();
+        $ip = $edge === null
             ? $request->ip()
-            : $this->edge->clientIpFrom(is_string($remote) ? $remote : '', $headers);
+            : $edge->clientIpFrom(is_string($remote) ? $remote : '', $headers);
 
         return new Visitor(
             ip: $ip === null || $ip === '' ? '0.0.0.0' : $ip,
@@ -83,5 +86,25 @@ final readonly class VisitorFactory
             method: $request->getMethod(),
             path: '/'.ltrim($request->path(), '/'),
         );
+    }
+
+    /**
+     * Core's factory for the preset, built again when the ranges in force
+     * change.
+     */
+    private function edgeFactory(): ?CoreVisitorFactory
+    {
+        if ($this->preset === null || $this->ranges === null) {
+            return null;
+        }
+
+        $ranges = $this->ranges->ranges($this->preset);
+
+        if ($this->edge === null || $ranges !== $this->builtFrom) {
+            $this->edge = CoreVisitorFactory::forEdge($this->preset, $ranges, $this->proxies);
+            $this->builtFrom = $ranges;
+        }
+
+        return $this->edge;
     }
 }

@@ -133,6 +133,25 @@ it('falls back to the shipped ranges, and says why, when a refreshed file is bro
     'no ranges' => "<?php return ['updated' => 'x', 'source' => 'y'];",
 ]);
 
+it('keeps refreshed ranges as an array for a shared store, checked again as they are read', function () {
+    $data = EdgeRanges::toArray(TrustedEdge::Cloudflare, ['198.41.128.0/17', '173.245.48.0/20'], '2026-12-12', 'https://api.cloudflare.com/client/v4/ips');
+    $ranges = EdgeRanges::fromArray(TrustedEdge::Cloudflare, $data);
+
+    expect($data)->toBe(['updated' => '2026-12-12', 'source' => 'https://api.cloudflare.com/client/v4/ips', 'ranges' => ['173.245.48.0/20', '198.41.128.0/17']])
+        ->and($ranges->ranges)->toBe($data['ranges'])
+        ->and($ranges->refreshed)->toBeTrue()
+        ->and(EdgeRanges::shipped(TrustedEdge::Aws, 'why')->problem)->toBe('why')
+        ->and(EdgeRanges::shipped(TrustedEdge::Aws))->toEqual(EdgeRanges::load(TrustedEdge::Aws));
+});
+
+it('refuses an array that does not hold valid ranges', function (mixed $data) {
+    EdgeRanges::fromArray(TrustedEdge::Cloudflare, $data);
+})->throws(InvalidArgumentException::class)->with([
+    'not an array' => false,
+    'no date' => [['source' => 'y', 'ranges' => ['173.245.48.0/20']]],
+    'no ranges' => [['updated' => 'x', 'source' => 'y', 'ranges' => []]],
+]);
+
 it('says when the ranges cannot be written', function () {
     file_put_contents($this->dir, 'a file, not a directory');
 

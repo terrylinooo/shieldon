@@ -9,7 +9,6 @@ use DateTimeImmutable;
 use Illuminate\Console\Command;
 use Illuminate\Contracts\Config\Repository as Config;
 use Illuminate\Contracts\Container\Container;
-use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Database\ConnectionResolverInterface;
 use Illuminate\Database\Schema\Builder;
 use InvalidArgumentException;
@@ -22,7 +21,6 @@ use Shieldon\Core\Contracts\LogRepository;
 use Shieldon\Core\Contracts\RuleRepository;
 use Shieldon\Core\Contracts\SettingsRepository;
 use Shieldon\Core\Enums\TrustedEdge;
-use Shieldon\Core\Http\EdgeRanges;
 use Shieldon\Core\Http\ProxyRanges;
 use Shieldon\Core\Inspection\InspectionPipeline;
 use Shieldon\Core\Inspection\Rules\RuleListRule;
@@ -40,6 +38,7 @@ use Shieldon\Laravel\Notifications\FirewallAlert;
 use Shieldon\Laravel\Settings\SettingsLoader;
 use Shieldon\Laravel\Storage\CacheCounterStore;
 use Shieldon\Laravel\Storage\DatabaseOptions;
+use Shieldon\Laravel\Storage\EdgeRangesStore;
 use Shieldon\Laravel\Storage\EloquentLogRepository;
 use Shieldon\Laravel\Storage\EloquentRuleRepository;
 use Shieldon\Laravel\Storage\EloquentSettingsRepository;
@@ -428,13 +427,18 @@ final class DoctorCommand extends Command
 
         $ranges = null;
 
-        $ok = $this->check('Trusted proxy preset', function () use ($app, $config, $options, $preset, &$ranges): string {
-            VisitorFactory::fromConfig($config, $app->make(Application::class)->storagePath('app/shieldon/edge-ranges'));
+        $ok = $this->check('Trusted proxy preset', function () use ($app, $config, $preset, &$ranges): string {
+            $store = $app->make(EdgeRangesStore::class);
+            VisitorFactory::fromConfig($config, $store);
             $edge = TrustedEdge::fromName($preset);
-            $ranges = EdgeRanges::load($edge, VisitorFactory::rangesPath($options, $app->make(Application::class)->storagePath('app/shieldon/edge-ranges')));
+            $ranges = $store->ranges($edge);
 
-            return sprintf('%s, client IP from %s, %d ranges published %s (%s)', $edge->label(), $edge->header(), count($ranges->ranges), $ranges->updated, $ranges->refreshed ? 'refreshed' : 'shipped with Shieldon');
+            return sprintf('%s, client IP from %s, %d ranges published %s (%s)', $edge->label(), $edge->header(), count($ranges->ranges), $ranges->updated, $ranges->refreshed ? 'refreshed, shared by every server' : 'shipped with Shieldon');
         });
+
+        if (trim((string) $options->nullableString('ranges_path')) !== '') {
+            $this->report('Trusted proxy ranges', 'WARN', 'shieldon.trusted_proxies.ranges_path is no longer read: run "php artisan shieldon:edge-ranges", which stores the ranges in the database (UPGRADE.md)');
+        }
 
         if (! $ok || ! $ranges instanceof ProxyRanges) {
             return;

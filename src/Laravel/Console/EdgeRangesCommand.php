@@ -6,23 +6,27 @@ namespace Shieldon\Laravel\Console;
 
 use Illuminate\Console\Command;
 use Illuminate\Contracts\Config\Repository as Config;
-use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Http\Client\Factory as Http;
 use RuntimeException;
 use Shieldon\Core\Contracts\Clock;
 use Shieldon\Core\Enums\TrustedEdge;
 use Shieldon\Core\Http\EdgeRanges;
-use Shieldon\Laravel\Http\VisitorFactory;
+use Shieldon\Laravel\Storage\EdgeRangesStore;
 use Shieldon\Laravel\Support\Options;
 use Throwable;
 
 /**
  * Refresh the published ranges of the edge network the site sits behind
  * (shieldon.trusted_proxies.preset), so its trusted proxies follow the
- * provider's changes. Nothing is fetched on a request: this writes a file
- * the firewall reads instead of the ranges Shieldon ships.
+ * provider's changes. Nothing is fetched on a request: this stores the
+ * ranges in the database (EdgeRangesStore), where every server reads the
+ * same copy, instead of the ranges Shieldon ships. Run it on one server:
  *
- *     Schedule::command('shieldon:edge-ranges')->weekly();
+ *     Schedule::command('shieldon:edge-ranges')->weekly()->onOneServer();
+ *
+ * --path writes a file into a directory instead (the shipped files, or a
+ * plain PHP site's EdgeRanges::load() directory); the firewall in Laravel
+ * does not read it.
  *
  * Azure's file moves every week, so download it from the page the command
  * names and pass it with --file. Google publishes no list.
@@ -33,12 +37,23 @@ final class EdgeRangesCommand extends Command
     protected $signature = 'shieldon:edge-ranges
         {preset? : cloudflare, aws or azure; the configured preset by default}
         {--file= : A file downloaded from the provider instead of fetching it (Azure\'s service tags file)}
-        {--path= : The directory to write to, instead of shieldon.trusted_proxies.ranges_path}';
+        {--path= : Write a file into this directory instead of storing the ranges in the database}';
 
     /** @var string */
     protected $description = 'Refresh the published IP ranges of the edge network Shieldon trusts as proxies';
 
-    public function handle(Config $config, Application $app, Http $http, Clock $clock): int
+    /** @var string */
+    protected $help = <<<'HELP'
+        The ranges are stored in the database, where every server reads the same copy, so
+        with several servers run it on one of them only (see docs/3.x/SCALING.md):
+
+            Schedule::command('shieldon:edge-ranges')->weekly()->onOneServer();
+
+        --path writes a file instead, which only EdgeRanges::load() in plain PHP reads: run
+        it on every server then, or put the directory on storage they share.
+        HELP;
+
+    public function handle(Config $config, EdgeRangesStore $store, Http $http, Clock $clock): int
     {
         $options = Options::from($config, 'trusted_proxies');
         $argument = $this->argument('preset');
@@ -71,13 +86,10 @@ final class EdgeRangesCommand extends Command
             $body = $file === null ? $this->fetch($http, $source) : $this->read($file);
             $ranges = EdgeRanges::parse($edge, $body);
             $path = $this->option('path');
-            $written = EdgeRanges::write(
-                $edge,
-                $ranges,
-                $clock->now()->format('Y-m-d'),
-                $source,
-                is_string($path) && $path !== '' ? $path : VisitorFactory::rangesPath($options, $app->storagePath('app/shieldon/edge-ranges')),
-            );
+            $updated = $clock->now()->format('Y-m-d');
+            $written = is_string($path) && $path !== ''
+                ? EdgeRanges::write($edge, $ranges, $updated, $source, $path)
+                : $this->store($store, $edge, $ranges, $updated, $source);
         } catch (Throwable $e) {
             $this->components->error($e->getMessage());
 
@@ -87,6 +99,20 @@ final class EdgeRangesCommand extends Command
         $this->components->info(sprintf('Wrote %d %s ranges to %s.', count($ranges), $edge->label(), $written));
 
         return self::SUCCESS;
+    }
+
+    /**
+     * @param  list<string>  $ranges
+     */
+    private function store(EdgeRangesStore $store, TrustedEdge $edge, array $ranges, string $updated, string $source): string
+    {
+        try {
+            $store->put($edge, $ranges, $updated, $source);
+        } catch (Throwable $e) {
+            throw new RuntimeException(sprintf('The ranges could not be stored in the files table (%s): run "php artisan migrate" if it is missing.', get_debug_type($e)), 0, $e);
+        }
+
+        return 'the database, for every server';
     }
 
     private function fetch(Http $http, string $url): string

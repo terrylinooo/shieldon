@@ -5,14 +5,20 @@ declare(strict_types=1);
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Schema;
+use Shieldon\Core\Contracts\Clock;
 use Shieldon\Core\Enums\TrustedEdge;
 use Shieldon\Core\Http\EdgeRanges;
 use Shieldon\Laravel\Http\VisitorFactory;
+use Shieldon\Laravel\Storage\EdgeRangesStore;
 
 beforeEach(function () {
     $this->dir = sys_get_temp_dir().'/shieldon-laravel-ranges-'.bin2hex(random_bytes(6));
-    config()->set('shieldon.trusted_proxies.ranges_path', $this->dir);
+    // A shared store, as on several servers: the array store lives as long
+    // as the test's container.
+    config()->set('shieldon.settings.cache_store', 'array');
 });
 
 afterEach(function () {
@@ -49,7 +55,7 @@ describe('VisitorFactory', function () {
     it('trusts the proxies listed next to the edge, and a refreshed list', function () {
         config()->set('shieldon.trusted_proxies.preset', 'gcp');
         config()->set('shieldon.trusted_proxies.proxies', ['10.0.0.0/8']);
-        EdgeRanges::write(TrustedEdge::Google, ['35.191.0.0/16'], '2026-12-12', 'x', $this->dir);
+        app(EdgeRangesStore::class)->put(TrustedEdge::Google, ['35.191.0.0/16'], '2026-12-12', 'x');
 
         $visitor = app(VisitorFactory::class)->fromRequest(edgeRequest('10.1.2.3', ['X-Forwarded-For' => '6.6.6.6, 8.8.8.8, 34.1.1.1, 35.191.0.9']));
 
@@ -61,7 +67,26 @@ describe('VisitorFactory', function () {
         $request->server->remove('REMOTE_ADDR');
 
         expect((new VisitorFactory)->fromRequest($request)->ip)->toBe('0.0.0.0')
-            ->and(VisitorFactory::fromConfig(tap(config(), fn ($c) => $c->set('shieldon.trusted_proxies.preset', 'aws')), $this->dir)->fromRequest($request)->ip)->toBe('0.0.0.0');
+            ->and(VisitorFactory::fromConfig(tap(config(), fn ($c) => $c->set('shieldon.trusted_proxies.preset', 'aws')), app(EdgeRangesStore::class))->fromRequest($request)->ip)->toBe('0.0.0.0');
+    });
+
+    it('follows a refresh in a long-running worker, within a minute', function () {
+        Carbon::setTestNow(Carbon::create(2026, 12, 20));
+        config()->set('shieldon.trusted_proxies.preset', 'cloudflare');
+        $factory = app(VisitorFactory::class);
+        $request = edgeRequest('198.51.100.7', ['CF-Connecting-IP' => '8.8.8.8']);
+
+        expect($factory->fromRequest($request)->ip)->toBe('198.51.100.7');
+
+        // Another server refreshes the shared copy.
+        (new EdgeRangesStore(app('db'), app(Clock::class), app('cache')->store('array')))->put(TrustedEdge::Cloudflare, ['198.51.100.0/24'], '2026-12-20', 'x');
+
+        expect($factory->fromRequest($request)->ip)->toBe('198.51.100.7');
+
+        Carbon::setTestNow(Carbon::create(2026, 12, 20, 0, 1));
+
+        expect($factory->fromRequest($request)->ip)->toBe('8.8.8.8')
+            ->and($factory->fromRequest(edgeRequest('173.245.48.1', ['CF-Connecting-IP' => '8.8.8.8']))->ip)->toBe('173.245.48.1');
     });
 
     it('refuses an unknown preset', function () {
@@ -72,15 +97,16 @@ describe('VisitorFactory', function () {
 });
 
 describe('shieldon:edge-ranges', function () {
-    it('fetches Cloudflare\'s ranges and writes them where the firewall reads them', function () {
+    it('fetches Cloudflare\'s ranges and stores them where every server reads them', function () {
         Carbon::setTestNow(Carbon::create(2026, 12, 20));
         Http::fake(['api.cloudflare.com/*' => Http::response(['result' => ['ipv4_cidrs' => ['173.245.48.0/20'], 'ipv6_cidrs' => ['2400:cb00::/32']], 'success' => true])]);
 
         $this->artisan('shieldon:edge-ranges', ['preset' => 'cloudflare'])
-            ->expectsOutputToContain('Wrote 2 Cloudflare ranges to')
+            ->expectsOutputToContain('Wrote 2 Cloudflare ranges to the database, for every server.')
             ->assertSuccessful();
 
-        $ranges = EdgeRanges::load(TrustedEdge::Cloudflare, $this->dir);
+        // A server whose cache does not hold them yet reads the table.
+        $ranges = (new EdgeRangesStore(app('db'), app(Clock::class)))->ranges(TrustedEdge::Cloudflare);
 
         expect($ranges->ranges)->toBe(['173.245.48.0/20', '2400:cb00::/32'])
             ->and($ranges->updated)->toBe('2026-12-20')
@@ -88,18 +114,22 @@ describe('shieldon:edge-ranges', function () {
             ->and($ranges->refreshed)->toBeTrue();
     });
 
-    it('takes the configured preset, and the storage path by default', function () {
+    it('takes the configured preset', function () {
         config()->set('shieldon.trusted_proxies.preset', 'aws');
-        config()->set('shieldon.trusted_proxies.ranges_path', null);
         Http::fake(['ip-ranges.amazonaws.com/*' => Http::response(['prefixes' => [['ip_prefix' => '15.158.0.0/16', 'service' => 'CLOUDFRONT_ORIGIN_FACING']], 'ipv6_prefixes' => []])]);
 
-        try {
-            $this->artisan('shieldon:edge-ranges')->assertSuccessful();
+        $this->artisan('shieldon:edge-ranges')->assertSuccessful();
 
-            expect(EdgeRanges::load(TrustedEdge::Aws, storage_path('app/shieldon/edge-ranges'))->ranges)->toBe(['15.158.0.0/16']);
-        } finally {
-            (new Filesystem)->deleteDirectory(storage_path('app/shieldon'));
-        }
+        expect(app(EdgeRangesStore::class)->ranges(TrustedEdge::Aws)->ranges)->toBe(['15.158.0.0/16']);
+    });
+
+    it('says when the ranges cannot be stored', function () {
+        Schema::drop('shieldon_files');
+        Http::fake(['api.cloudflare.com/*' => Http::response(['result' => ['ipv4_cidrs' => ['173.245.48.0/20'], 'ipv6_cidrs' => []]])]);
+
+        $this->artisan('shieldon:edge-ranges', ['preset' => 'cloudflare'])
+            ->expectsOutputToContain('The ranges could not be stored in the files table')
+            ->assertFailed();
     });
 
     it('reads Azure\'s file from --file into --path', function () {
@@ -112,7 +142,8 @@ describe('shieldon:edge-ranges', function () {
             unlink($file);
         }
 
-        expect(EdgeRanges::load(TrustedEdge::Azure, $this->dir.'/other')->source)->toBe(EdgeRanges::AZURE_DOWNLOAD);
+        expect(EdgeRanges::load(TrustedEdge::Azure, $this->dir.'/other')->source)->toBe(EdgeRanges::AZURE_DOWNLOAD)
+            ->and(app(EdgeRangesStore::class)->ranges(TrustedEdge::Azure)->refreshed)->toBeFalse();
     });
 
     it('says what it cannot do', function (array $arguments, string $message, bool $succeeds) {
@@ -145,23 +176,24 @@ describe('shieldon:doctor', function () {
     it('says which edge and ranges are trusted', function () {
         Carbon::setTestNow(Carbon::create(2026, 12, 20));
         config()->set('shieldon.trusted_proxies.preset', 'cloudflare');
-        EdgeRanges::write(TrustedEdge::Cloudflare, ['173.245.48.0/20'], '2026-12-12', 'x', $this->dir);
+        app(EdgeRangesStore::class)->put(TrustedEdge::Cloudflare, ['173.245.48.0/20'], '2026-12-12', 'x');
 
         $this->artisan('shieldon:doctor')
-            ->expectsOutputToContain('Cloudflare, client IP from CF-Connecting-IP, 1 ranges published 2026-12-12 (refreshed)')
+            ->expectsOutputToContain('Cloudflare, client IP from CF-Connecting-IP, 1 ranges published 2026-12-12 (refreshed, shared by every server)')
             ->doesntExpectOutputToContain('older than')
             ->assertSuccessful();
     });
 
-    it('warns about a broken refreshed file and old ranges', function () {
+    it('warns about a broken stored copy, old ranges and a ranges_path no longer read', function () {
         Carbon::setTestNow(Carbon::create(2030, 1, 1));
         config()->set('shieldon.trusted_proxies.preset', 'aws');
-        mkdir($this->dir);
-        file_put_contents($this->dir.'/aws.php', '<?php return 1;');
+        config()->set('shieldon.trusted_proxies.ranges_path', $this->dir);
+        DB::table('shieldon_files')->insert(['name' => 'edge-ranges.aws', 'type' => 'application/json', 'content' => '{"updated":1}', 'updated_at' => 0]);
 
         $this->artisan('shieldon:doctor')
             ->expectsOutputToContain('(shipped with Shieldon)')
-            ->expectsOutputToContain('aws.php could not be used')
+            ->expectsOutputToContain('the refreshed ranges in the shieldon_files table could not be used')
+            ->expectsOutputToContain('shieldon.trusted_proxies.ranges_path is no longer read')
             ->expectsOutputToContain('older than 90 days: run "php artisan shieldon:edge-ranges"')
             ->assertSuccessful();
     });

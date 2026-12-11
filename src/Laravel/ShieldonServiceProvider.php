@@ -94,6 +94,7 @@ use Shieldon\Laravel\Settings\SettingsLoader;
 use Shieldon\Laravel\Storage\CacheCounterStore;
 use Shieldon\Laravel\Storage\DatabaseEdgeStateRepository;
 use Shieldon\Laravel\Storage\DatabaseOptions;
+use Shieldon\Laravel\Storage\EdgeRangesStore;
 use Shieldon\Laravel\Storage\EloquentLogRepository;
 use Shieldon\Laravel\Storage\EloquentRuleRepository;
 use Shieldon\Laravel\Storage\EloquentSettingsRepository;
@@ -252,9 +253,28 @@ final class ShieldonServiceProvider extends ServiceProvider
 
         $this->app->singleton(EdgeSetup::class);
 
+        // The refreshed edge ranges live in the database, so every server
+        // trusts the same copy; requests read it from the settings cache.
+        $this->app->singleton(EdgeRangesStore::class, static function (Application $app): EdgeRangesStore {
+            $config = $app->make(Config::class);
+            $database = DatabaseOptions::from($config);
+            $settings = Options::from($config, 'settings');
+            $ttl = $settings->int('cache_ttl', 3600);
+            $store = $settings->nullableString('cache_store');
+
+            return new EdgeRangesStore(
+                $app->make(ConnectionResolverInterface::class),
+                $app->make(Clock::class),
+                $ttl < 1 ? null : $app->make(CacheFactory::class)->store($store === '' ? null : $store),
+                $ttl,
+                $database->connection,
+                $database->table('files'),
+            );
+        });
+
         $this->app->singleton(VisitorFactory::class, static fn (Application $app): VisitorFactory => VisitorFactory::fromConfig(
             $app->make(Config::class),
-            $app->storagePath('app/shieldon/edge-ranges'),
+            $app->make(EdgeRangesStore::class),
         ));
     }
 

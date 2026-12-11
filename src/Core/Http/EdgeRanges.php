@@ -16,7 +16,9 @@ use Throwable;
  *
  * Shieldon ships them as data (EdgeRanges/<edge>.php) and never fetches
  * them on a request. They change from time to time, so a site refreshes
- * them into a directory of its own (load() prefers a file there), from:
+ * them into a directory of its own (load() prefers a file there), or into
+ * a store every server shares (toArray() and fromArray(), as the Laravel
+ * layer keeps them in its database), from:
  *
  * - Cloudflare: https://api.cloudflare.com/client/v4/ips
  *   (https://developers.cloudflare.com/api/resources/ips/methods/list/);
@@ -78,9 +80,46 @@ final class EdgeRanges
             }
         }
 
+        return self::shipped($edge, $problem);
+    }
+
+    /**
+     * The ranges Shieldon ships for $edge, with $problem saying why a
+     * refreshed copy was not used, when there is one.
+     */
+    public static function shipped(TrustedEdge $edge, ?string $problem = null): ProxyRanges
+    {
         $shipped = self::read($edge, self::file($edge, __DIR__.'/EdgeRanges'), refreshed: false);
 
         return new ProxyRanges($edge, $shipped->ranges, $shipped->updated, $shipped->source, false, $problem);
+    }
+
+    /**
+     * Refreshed ranges kept as toArray() gave them (in a database row or a
+     * cache entry, say), checked again as they are read.
+     *
+     * @throws InvalidArgumentException when $data is not such a list, or holds an invalid range.
+     */
+    public static function fromArray(TrustedEdge $edge, mixed $data): ProxyRanges
+    {
+        if (! is_array($data) || ! is_string($data['updated'] ?? null) || ! is_string($data['source'] ?? null)) {
+            throw new InvalidArgumentException('not a list of ranges written by Shieldon');
+        }
+
+        return new ProxyRanges($edge, self::canonical($edge, self::list($data['ranges'] ?? null)), $data['updated'], $data['source'], true);
+    }
+
+    /**
+     * $ranges for fromArray(), canonical and sorted.
+     *
+     * @param  list<string>  $ranges
+     * @return array{updated: string, source: string, ranges: list<string>}
+     *
+     * @throws InvalidArgumentException when there is no range, too many, or an invalid one.
+     */
+    public static function toArray(TrustedEdge $edge, array $ranges, string $updated, string $source): array
+    {
+        return ['updated' => $updated, 'source' => $source, 'ranges' => self::canonical($edge, $ranges)];
     }
 
     /**
@@ -171,13 +210,9 @@ final class EdgeRanges
      */
     private static function read(TrustedEdge $edge, string $file, bool $refreshed): ProxyRanges
     {
-        $data = is_readable($file) ? require $file : null;
+        $ranges = self::fromArray($edge, is_readable($file) ? require $file : null);
 
-        if (! is_array($data) || ! is_string($data['updated'] ?? null) || ! is_string($data['source'] ?? null)) {
-            throw new InvalidArgumentException('not a list of ranges written by Shieldon');
-        }
-
-        return new ProxyRanges($edge, self::canonical($edge, self::list($data['ranges'] ?? null)), $data['updated'], $data['source'], $refreshed);
+        return $refreshed ? $ranges : new ProxyRanges($edge, $ranges->ranges, $ranges->updated, $ranges->source);
     }
 
     /**

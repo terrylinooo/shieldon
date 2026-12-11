@@ -401,8 +401,10 @@ return [
     | this cache store (null for the default store) for "cache_ttl" seconds
     | (0 reads the table on every request); a change writes the new settings
     | into the cache at once, so servers sharing the store see them on their
-    | next request. Under Octane a worker keeps the settings it started with
-    | until it restarts.
+    | next request; with a store that is not shared (file), the other
+    | servers see a change when their cache expires. Under Octane a worker
+    | keeps the settings it started with until it restarts. The refreshed
+    | edge ranges (trusted_proxies) are cached here the same way.
     |
     | Every request through the shieldon middleware needs these settings,
     | whatever the stages: until the "settings" table exists, or while the
@@ -642,8 +644,12 @@ return [
     | Add to "proxies" whatever sits between the edge and PHP: an AWS
     | Application Load Balancer's subnet, a reverse proxy on the server.
     | The edge's ranges ship with Shieldon and change from time to time;
-    | refresh them into "ranges_path" (storage/app/shieldon/edge-ranges by
-    | default) with "php artisan shieldon:edge-ranges", scheduled weekly.
+    | "php artisan shieldon:edge-ranges" stores the provider's current list
+    | in the "files" table, where every server reads the same copy (cached
+    | like the settings). Schedule it weekly, on one server:
+    |
+    |     Schedule::command('shieldon:edge-ranges')->weekly()->onOneServer();
+    |
     | They are never fetched on a request. This covers Shieldon only: the
     | rest of the app still reads Request::ip(), so configure TrustProxies
     | as well (docs/3.x/EDGE.md).
@@ -653,7 +659,6 @@ return [
     'trusted_proxies' => [
         'preset' => env('SHIELDON_TRUSTED_PROXY_PRESET'),
         'proxies' => [],
-        'ranges_path' => null,
     ],
 
     /*
@@ -662,8 +667,9 @@ return [
     |--------------------------------------------------------------------------
     |
     | Stored rules, logs and settings live in these tables, and the admin
-    | panel's custom logo in "files". Create them before
-    | enabling the middleware, and again after upgrading Shieldon:
+    | panel's custom logo and the refreshed edge ranges in "files". Create
+    | them before enabling the middleware, and again after upgrading
+    | Shieldon:
     |
     |     php artisan vendor:publish --tag=shieldon-migrations
     |     php artisan migrate
