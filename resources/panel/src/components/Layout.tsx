@@ -18,6 +18,7 @@ export const PAGES: { to: string; label: MessageKey; icon: IconName; permission:
   { to: '/logs', label: 'nav.logs', icon: 'logs', permission: 'logs:view' },
   { to: '/edge', label: 'nav.edge', icon: 'edge', permission: 'edge:view' },
   { to: '/settings', label: 'nav.settings', icon: 'settings', permission: 'settings:view' },
+  { to: '/system', label: 'nav.system', icon: 'system', permission: 'system:view' },
   { to: '/users', label: 'nav.users', icon: 'users', permission: 'users:view' },
   { to: '/api-keys', label: 'nav.apiKeys', icon: 'key', permission: 'api_keys:view', accounts: true },
   { to: '/approvals', label: 'nav.approvals', icon: 'check', permission: 'approvals:view', accounts: true },

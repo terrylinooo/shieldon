@@ -1,6 +1,7 @@
 import { useId, useState } from 'react';
-import type { McpInfo } from '../api/types';
+import type { McpInfo, McpStatus } from '../api/types';
 import { useI18n } from '../i18n';
+import type { MessageKey } from '../i18n/en';
 import { Badge, Button, Card, errorClass, hintClass, labelClass, linkClass, tableClass, tdClass, thClass, rowClass } from './ui';
 
 /** The guide to the MCP server, on GitHub. */
@@ -90,6 +91,17 @@ export function AgentSnippets({ mcp, apiKey }: { mcp: McpInfo; apiKey: string })
   );
 }
 
+const MCP_HINTS = {
+  disabled: 'mcp.disabledHint',
+  not_installed: 'mcp.notInstalledHint',
+  not_routed: 'mcp.notRoutedHint',
+} as const;
+
+/** What to do about an MCP server that is not there. */
+export function mcpHint(status: Exclude<McpStatus, 'available'>): MessageKey {
+  return MCP_HINTS[status];
+}
+
 /** Whether agents can connect now, and what to do if not. */
 export function McpStatusNotice({ mcp }: { mcp: McpInfo }) {
   const { t } = useI18n();
@@ -106,8 +118,8 @@ export function McpStatusNotice({ mcp }: { mcp: McpInfo }) {
   return (
     <div className="grid gap-3 rounded-xl border border-warn/25 bg-warn-soft px-4 py-3 text-sm text-ink">
       <p className="flex flex-wrap items-center gap-2">
-        <Badge tone="warn">{t(mcp.status === 'disabled' ? 'mcp.status.disabled' : 'mcp.status.not_installed')}</Badge>
-        {t(mcp.status === 'disabled' ? 'mcp.disabledHint' : 'mcp.notInstalledHint')}
+        <Badge tone="warn">{t(`mcp.status.${mcp.status}`)}</Badge>
+        {t(mcpHint(mcp.status))}
       </p>
       {mcp.status === 'not_installed' && <CodeBlock title={t('mcp.install')} code="composer require laravel/mcp" />}
     </div>

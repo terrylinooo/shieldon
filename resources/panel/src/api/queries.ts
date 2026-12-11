@@ -16,6 +16,7 @@ export const keys = {
   logs: (filters: LogFilters) => ['logs', filters] as const,
   audit: (filters: AuditFilters) => ['audit', filters] as const,
   settings: ['settings'] as const,
+  system: ['system'] as const,
   blocklist: (provider: string, filters: { view: BlocklistView; search?: string | undefined; page: number }) =>
     ['edge-blocklist', provider, filters] as const,
   allBlocklists: ['edge-blocklist'] as const,
@@ -69,6 +70,12 @@ export function useSettings() {
   const api = useApi();
 
   return useQuery({ queryKey: keys.settings, queryFn: () => api.settings() });
+}
+
+export function useSystem() {
+  const api = useApi();
+
+  return useQuery({ queryKey: keys.system, queryFn: () => api.system() });
 }
 
 export function useBlocklist(provider: string, filters: { view: BlocklistView; search?: string | undefined; page: number }) {

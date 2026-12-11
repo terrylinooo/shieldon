@@ -22,6 +22,7 @@ import { LoginPage } from './pages/LoginPage';
 import { LogsPage } from './pages/LogsPage';
 import { RulesPage } from './pages/RulesPage';
 import { SettingsPage } from './pages/SettingsPage';
+import { SystemPage } from './pages/SystemPage';
 import { UsersPage } from './pages/UsersPage';
 
 export function createQueryClient(): QueryClient {
@@ -73,6 +74,7 @@ export function Pages() {
         <Route path="edge/blocklist/:provider" element={<Allowed permission="edge:view"><EdgeBlocklistPage /></Allowed>} />
         <Route path="edge/ranges/:edge" element={<Allowed permission="edge:view"><EdgeRangesPage /></Allowed>} />
         <Route path="settings" element={<Allowed permission="settings:view"><SettingsPage /></Allowed>} />
+        <Route path="system" element={<Allowed permission="system:view"><SystemPage /></Allowed>} />
         <Route path="users" element={<Allowed permission="users:view"><UsersPage /></Allowed>} />
         <Route path="api-keys" element={<Allowed permission="api_keys:view"><ApiKeysPage /></Allowed>} />
         <Route path="approvals" element={<Allowed permission="approvals:view"><ApprovalsPage /></Allowed>} />

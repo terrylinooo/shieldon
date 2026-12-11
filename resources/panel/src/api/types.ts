@@ -459,8 +459,10 @@ export interface ApiKeysOverview {
 /**
  * available: on, with laravel/mcp installed. disabled: turned off with
  * SHIELDON_MCP_ENABLED=false. not_installed: laravel/mcp is missing.
+ * not_routed: on and installed, but the cached routes were made without
+ * /mcp (php artisan route:cache again).
  */
-export type McpStatus = 'available' | 'disabled' | 'not_installed';
+export type McpStatus = 'available' | 'disabled' | 'not_installed' | 'not_routed';
 
 /** A tool of the MCP server and the scopes a key needs for it. */
 export interface McpToolInfo {
@@ -526,4 +528,50 @@ export interface Approval {
 export interface ApprovalsPage {
   data: Approval[];
   meta: Paging & { waiting: number };
+}
+
+/** The panel pages a row of the System page can be changed on. */
+export type SystemPageLink = 'settings' | 'edge' | 'users' | 'api_keys';
+
+/**
+ * A row of the System page. kind "secret": value is only whether it is
+ * set; "status": a word such as available, ready or off.
+ */
+export interface SystemRow {
+  /** What it is (mcp, debug...), or the variable's name among the variables. */
+  id: string;
+  value: string | number | boolean | null;
+  kind: 'text' | 'number' | 'bool' | 'status' | 'secret';
+  /** The config key, such as shieldon.mcp.enabled. */
+  config: string | null;
+  /** The environment variable config/shieldon.php reads it from. */
+  env: string | null;
+  page: SystemPageLink | null;
+  /** A value stored from the panel is in force over the configuration. */
+  stored: boolean;
+  /** The command that changes it. */
+  command: string | null;
+}
+
+export type HealthStatus = 'ok' | 'warn' | 'fail' | 'skip';
+
+/** A check of shieldon:doctor; an empty label continues the one before. */
+export interface HealthCheck {
+  label: string;
+  status: HealthStatus;
+  detail: string;
+}
+
+export interface SystemInfo {
+  install: SystemRow[];
+  features: SystemRow[];
+  variables: SystemRow[];
+  health: {
+    /** Whether the edge firewalls were asked for their lists. */
+    network: boolean;
+    counts: Record<HealthStatus, number>;
+    checks: HealthCheck[];
+  };
+  /** The configuration file the variables were read from. */
+  config_file: string | null;
 }

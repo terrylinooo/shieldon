@@ -99,6 +99,7 @@ export const ALL_PERMISSIONS = [
   'approvals:view',
   'approvals:update',
   'audit:view',
+  'system:view',
 ];
 
 export const VIEWER_PERMISSIONS = ['dashboard:view', 'rules:view', 'logs:view', 'edge:view', 'edge_credentials:view', 'settings:view'];

@@ -31,6 +31,7 @@ import type {
   Session,
   Setting,
   SettingValue,
+  SystemInfo,
   TwoFactorSecret,
   UsersOverview,
 } from './types';
@@ -192,6 +193,16 @@ export class ApiClient {
 
   reject(id: number): Promise<{ data: Approval }> {
     return this.request('POST', `/approvals/${id}/reject`);
+  }
+
+  /** How the install is set up and the doctor's checks, without network calls. */
+  system(): Promise<SystemInfo> {
+    return this.request('GET', '/system');
+  }
+
+  /** The same, after asking each edge firewall for its list. */
+  systemNetworkChecks(): Promise<SystemInfo> {
+    return this.request('POST', '/system/network-checks');
   }
 
   dashboard(): Promise<Dashboard> {
