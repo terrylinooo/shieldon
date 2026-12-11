@@ -95,7 +95,7 @@ setups without Laravel.
   Laravel session auth with CSRF: dashboard stats, rules CRUD, logs with
   filters and pagination, settings read and update.
 - React 19 + TypeScript + Tailwind CSS 4 + Vite SPA in `resources/panel`:
-  dashboard, rules, logs, settings. Accessible, dark mode, i18n.
+  dashboard, rules, logs, settings. Accessible, light only (no dark mode), i18n.
 - Built assets in `public/`, published by `shieldon:install`; a Blade shell
   view serves the SPA.
 - API feature tests; frontend lint, typecheck, Vitest component tests, build.

@@ -19,5 +19,9 @@ Rebuild and commit `public/` whenever you change anything here.
 lines; CI runs it. Cover a new branch with a test, or remove it if no
 input can reach it.
 
+The panel is light only: one palette in `src/index.css`, no `dark:`
+variants and no theme switcher. `:root` sets `color-scheme: light` so
+native controls stay light on a dark system; keep it that way.
+
 Translations live in `src/i18n`: `en.ts` defines the keys, and the type
 checker refuses a language that misses one.

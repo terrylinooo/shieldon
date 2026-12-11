@@ -264,7 +264,9 @@ tests/Core  tests/Laravel  tests/ArchTest.php
   server state, React Router. No jQuery, no Bootstrap.
 - Talks only to the package's JSON API. Built assets live in `public/` and are
   published to the host app; the host app never needs Node.
-- Accessible (labels, focus management, contrast), dark mode, i18n strings.
+- Accessible (labels, focus management, contrast), i18n strings. Light only:
+  one light design, no dark mode or theme switcher; `color-scheme: light`
+  keeps native controls light on a dark system.
 
 ## Testing and quality
 

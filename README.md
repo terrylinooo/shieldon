@@ -282,7 +282,8 @@ Setting up each provider, the limits and the design:
 The panel lives at `/shieldon` (`shieldon.panel.path`): a dashboard of
 blocked requests, the stored rules, the logs with filters, and the run-time
 settings. Its JSON API runs under the `web` middleware, so it uses your
-session and checks the CSRF token.
+session and checks the CSRF token. The panel has one light design; it stays
+light on a system set to dark.
 
 Only users the `viewShieldon` gate allows get in; until you define it, the
 panel opens in the local environment only. Define it in a service provider:
