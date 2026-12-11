@@ -139,9 +139,10 @@ minute before it expires; a sync run from cron signs in once per run.
 
 ## Laravel
 
-The Laravel layer (P3) reads `shieldon.edge` in `config/shieldon.php`;
-`config/shieldon.php` documents every key next to it. The credentials
-come from `.env` only:
+The Laravel layer (P3) reads `shieldon.edge` in `config/shieldon.php`,
+with the values saved on the panel's Edge firewalls page over it (see
+[The panel](#the-panel) below); `config/shieldon.php` documents every key
+next to it. In `.env`:
 
 ```dotenv
 SHIELDON_EDGE_DRIVERS=cloudflare           # or "cloudflare,aws" (cloudflare, aws, google or gcp, azure); empty turns the sync off
@@ -199,6 +200,50 @@ list in force (settings and config) is never pushed either.
   built, the exclusions, the cap, the dry run, the queue and the last
   run; `--edge` also asks each provider for its list, which proves the
   credentials and the permissions without changing anything.
+
+### The panel
+
+The panel's **Edge firewalls** page (`{panel}/edge`) sets up the same
+keys without a deploy: the switch of each provider (`edge.drivers`),
+`dry_run`, `sync_on_change`, `skip_trusted_bots`, `max_entries`,
+`never_block`, and every field of every provider
+(`edge.providers.<provider>.<field>`, the names above). They are
+run-time settings (`SettingsSchema`), so the same rules hold as on the
+Settings page:
+
+- A value saved there replaces the one in `config/shieldon.php` and
+  `.env`; "Use config value" forgets it and brings that one back. Each
+  field says where its value comes from.
+- `EdgeSetup` reads the settings in force on every run and builds the
+  drivers again when their settings change, so the next sync uses the
+  change; with `sync_on_change`, the change itself queues one.
+- Switching a provider on is refused when it cannot be built (a missing
+  or malformed field), with the message next to the field.
+- Credentials (`cloudflare.api_token`, `aws.secret_access_key`,
+  `aws.session_token`, `google.credentials`, `azure.client_secret`) are
+  `SettingType::Secret`: stored only encrypted with Laravel's encrypter
+  (`APP_KEY`), never sent back to the browser (the API says only whether
+  one is set and where it comes from), never logged, and never in a
+  message. The page offers Enter or Replace, Clear (no credential, even
+  if `.env` has one) and Use config value. The Google key must be the
+  JSON itself (pasted or loaded from its file); a path to the key file
+  is read only from `config/shieldon.php`, so the panel cannot make the
+  server read files.
+- After `APP_KEY` changes, the stored credentials cannot be decrypted
+  unless the old key is listed in `APP_PREVIOUS_KEYS`: those providers
+  report "stored encrypted with another key", and `shieldon:doctor`
+  names the settings to enter again.
+- **Test connection** (`POST {panel}/api/edge/test/{provider}`) builds
+  the provider from the saved settings, whether it is switched on or
+  not, and reads its list: the number of entries held, or the provider's
+  safe message. **Sync now** (`POST {panel}/api/edge/sync`) queues
+  `SyncEdgeFirewall` at once, as a ban does, so `dry_run` and the lock
+  apply; on the `sync` connection it runs before the page hears back.
+  Both are behind the `viewShieldon` gate, CSRF-checked, and limited to
+  10 and 6 a minute.
+- The trusted-proxy preset (`shieldon.trusted_proxies.preset`) is shown
+  read-only: it is read once per process, and a wrong edge would give
+  every visitor the edge's own address.
 
 ## Providers
 

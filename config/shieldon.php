@@ -394,11 +394,12 @@ return [
     | Some options can be changed without a deploy, from the admin panel or
     | with Shieldon::updateSettings(): the lists of the rules, the filter
     | limits and windows, bans and escalation, the CAPTCHA driver, the page
-    | options, the log retention and the notification events (see
-    | Shieldon\Core\Settings\SettingsSchema for the exact keys). A stored
-    | value replaces the one in this file; forgetting it brings this file's
-    | value back. The stage list, connections, credentials and routes are
-    | only ever read from this file.
+    | options, the log retention, the notification events and the edge
+    | firewalls (see Shieldon\Core\Settings\SettingsSchema for the exact
+    | keys). A stored value replaces the one in this file; forgetting it
+    | brings this file's value back. The stage list, connections, routes
+    | and every credential but the edge firewalls' are only ever read from
+    | this file.
     |
     | Stored settings are read from the "settings" table once and cached in
     | this cache store (null for the default store) for "cache_ttl" seconds
@@ -572,8 +573,14 @@ return [
     | "dry_run" makes every run only report what it would change, as
     | shieldon:edge-sync --dry-run does.
     |
-    | Credentials are secrets: keep them in .env, as below. They are never
-    | shown in errors, logs, the panel or the queue. "timeout" is how long
+    | Everything here but "delay", "timeout", "lock_store" and "queue" can
+    | also be set on the panel's Edge firewalls page, without a deploy: a
+    | value saved there replaces the one here, and "Use config value"
+    | brings this one back. Credentials are secrets: keep them in .env, as
+    | below, or enter them on that page, which stores them encrypted with
+    | APP_KEY (after rotating APP_KEY, list the old key in
+    | APP_PREVIOUS_KEYS or enter them again). They are never shown in
+    | errors, logs, the panel or the queue. "timeout" is how long
     | each API call may take. php artisan shieldon:doctor --edge checks
     | that each provider answers with the permissions it needs.
     |

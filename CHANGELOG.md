@@ -120,6 +120,25 @@ permanent; an admin panel; notifications) on a new code base. See
 - `shieldon:doctor` checks the edge drivers, the exclusions, the cap and
   the last sync; `--edge` asks each provider for its list to prove the
   credentials and permissions.
+- An Edge firewalls page in the panel: the sync status, the options
+  every sync follows (dry run, sync on change, verified crawlers, cap,
+  `never_block`), and one card per provider with its switch, its fields,
+  a link to its least-privilege setup in `docs/3.x/EDGE.md`, a "Test
+  connection" button (reads the provider's list, changes nothing) and
+  "Sync now" (queues the usual job; the dry run applies). Both actions
+  are POST, CSRF-checked, behind `viewShieldon` and rate limited. The
+  values are run-time settings (`edge.*` in `SettingsSchema`), so a value
+  saved there replaces the `config/shieldon.php` one at the next sync and
+  "Use config value" brings it back; a change queues a sync. The
+  trusted-proxy preset is shown read-only. All four locales.
+- `SettingType::Secret` for credentials stored as settings:
+  `UpdateSettings` stores them only sealed by a `SecretBox` (in Laravel,
+  the encrypter, keyed by `APP_KEY`), the settings API answers only
+  whether one is set, and `Settings::secret()` opens one where it is
+  used. `UnreadableSecret` names a stored credential that cannot be
+  opened, and `shieldon:doctor` lists them. `SettingType::Names` reads a
+  list of names, or names separated by commas as an environment variable
+  gives them.
 - Trusted-proxy presets for the client IP behind an edge network:
   `TrustedEdge` (`cloudflare`, `aws`, `google` or `gcp`, `azure`) with
   each edge's header and its published ranges, shipped as data;

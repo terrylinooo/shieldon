@@ -151,6 +151,23 @@ code, configuration and the database together.
 
 ## From a 3.0 development build
 
+- The edge options (`shieldon.edge.drivers`, `dry_run`, `max_entries`,
+  `never_block`, `skip_trusted_bots`, `sync_on_change` and the fields of
+  each provider) are now run-time settings, edited on the panel's Edge
+  firewalls page. Like every setting, their values in
+  `config/shieldon.php` and `.env` are checked on every request: a
+  malformed `never_block` address or a `max_entries` that is not a
+  number from 1 to 1,000,000 now fails each request through the
+  middleware, as a malformed `rules.ip.allow` does, instead of only the
+  sync. `php artisan shieldon:doctor` names it. A list given to
+  `drivers` must hold strings only.
+- Credentials saved on the Edge firewalls page are encrypted with
+  `APP_KEY`. If you rotate the key, list the old one in
+  `APP_PREVIOUS_KEYS` (Laravel 11 and later) until you have entered them
+  again; otherwise those providers stop syncing with "stored encrypted
+  with another key" and `shieldon:doctor` lists the settings to enter
+  again. Credentials kept in `.env` are not affected.
+
 - `shieldon.trusted_proxies.ranges_path` is gone. `shieldon:edge-ranges`
   now stores the refreshed edge ranges in the database (the
   `shieldon_files` table, which the migrations already create), where

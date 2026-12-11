@@ -243,8 +243,10 @@ malformed. `shieldon:doctor` checks the routes too, without sending.
 ## Edge firewalls
 
 Permanent bans can be pushed to Cloudflare, AWS WAF, Google Cloud Armor
-or Azure WAF. Temporary bans stay in the application. Name the providers
-and their credentials in `.env` (`config/shieldon.php` lists every key):
+or Azure WAF. Temporary bans stay in the application. Set them up on the
+panel's **Edge firewalls** page (switch a provider on, fill in its
+fields, "Test connection", "Sync now"), or name the providers and their
+credentials in `.env` (`config/shieldon.php` lists every key):
 
 ```dotenv
 SHIELDON_EDGE_DRIVERS=cloudflare
@@ -271,6 +273,14 @@ allow list, verified crawlers and `shieldon.edge.never_block` are never
 pushed: list your own servers and office there. The dashboard shows the
 last sync of each provider, and the Rules page whether each ban has
 reached the edge. A provider that is down never slows a request.
+
+A value saved on the Edge firewalls page replaces the one in `.env` from
+the next sync, without a deploy, and "Use config value" brings that one
+back. Credentials saved there are encrypted with `APP_KEY` and never
+shown again, only whether one is set: after rotating `APP_KEY`, keep the
+old key in `APP_PREVIOUS_KEYS` or enter them again
+(`shieldon:doctor` lists them). The trusted-proxy preset below is read
+from the configuration only.
 
 Behind an edge, the connection comes from the edge. Set
 `SHIELDON_TRUSTED_PROXY_PRESET` to `cloudflare`, `aws`, `google` or
@@ -299,14 +309,16 @@ queue workers, scheduling, trusted proxies and the plain PHP equivalent.
 ## Admin panel
 
 The panel lives at `/shieldon` (`shieldon.panel.path`): a dashboard of
-blocked requests, the stored rules, the logs with filters, and the run-time
-settings. Its JSON API runs under the `web` middleware, so it uses your
+blocked requests, the stored rules, the logs with filters, the edge
+firewalls, and the run-time settings. Its JSON API runs under the `web` middleware, so it uses your
 session and checks the CSRF token. The panel has one light design; it stays
 light on a system set to dark.
 
 | Rules | Logs |
 | --- | --- |
 | ![The Rules page: add an allow or a ban for an IP address, and the stored rules with where each ban stands at the edge.](docs/images/panel-rules.png) | ![The Logs page: filters by IP address, action, reason and time, and the requests the firewall stopped.](docs/images/panel-logs.png) |
+
+![The Edge firewalls page: the last sync of each provider, the options every sync follows, the providers switched on, the edge in front of the site, and the Cloudflare card with its write-only API token, its fields, a link to its setup guide and a connection test.](docs/images/panel-edge.png)
 
 ![The Settings page: your own logo, and the run-time settings such as escalation, bans, the CAPTCHA and the JavaScript cookie, each showing its config value.](docs/images/panel-settings.png)
 
