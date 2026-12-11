@@ -132,6 +132,7 @@ describe('EdgeSetup', function () {
     })->with([
         'string' => [' Cloudflare, aws,,cloudflare ', ['cloudflare', 'aws']],
         'list' => [['google', 7, 'azure'], ['google', 'azure']],
+        'gcp for google' => ['gcp,google,aws', ['google', 'aws']],
         'empty' => ['', []],
         'null' => [null, []],
     ]);

@@ -294,8 +294,9 @@ P3 decisions:
   `normalize()`, so a ban a provider cannot hold (an IPv6 ban without an
   IPv6 set) shows as kept off it ("unsupported"), not as waiting.
 - One preset at a time, since the edges send different headers; `gcp`
-  is accepted for `google`, the driver's name. Laravel's `TrustProxies`
-  is left alone: the preset changes only the address Shieldon sees.
+  is accepted for `google`, the driver's name, in the presets and in
+  `shieldon.edge.drivers`. Laravel's `TrustProxies` is left alone: the
+  preset changes only the address Shieldon sees.
 - The Google preset skips the load balancer's appended address only after
   a hop from Google's ranges, so a reverse proxy in front of PHP does not
   shift the client.

@@ -53,6 +53,11 @@ final class EdgeSetup
         'azure' => AzureWafPolicy::PROVIDER,
     ];
 
+    /**
+     * Other names a driver is listed by.
+     */
+    private const ALIASES = ['gcp' => 'google'];
+
     /** @var array{array<string, EdgeBlocklist>, array<string, string>}|null */
     private ?array $built = null;
 
@@ -65,7 +70,8 @@ final class EdgeSetup
 
     /**
      * The drivers named in "drivers" (a list, or names separated by
-     * commas as SHIELDON_EDGE_DRIVERS gives them).
+     * commas as SHIELDON_EDGE_DRIVERS gives them). "gcp" is taken for
+     * "google", as the trusted-proxy presets take it.
      *
      * @return list<string>
      */
@@ -77,6 +83,7 @@ final class EdgeSetup
 
         foreach ($names as $name) {
             $name = is_string($name) ? strtolower(trim($name)) : '';
+            $name = self::ALIASES[$name] ?? $name;
 
             if ($name !== '' && ! in_array($name, $list, true)) {
                 $list[] = $name;

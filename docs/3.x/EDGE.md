@@ -144,7 +144,7 @@ The Laravel layer (P3) reads `shieldon.edge` in `config/shieldon.php`;
 come from `.env` only:
 
 ```dotenv
-SHIELDON_EDGE_DRIVERS=cloudflare           # or "cloudflare,aws"; empty turns the sync off
+SHIELDON_EDGE_DRIVERS=cloudflare           # or "cloudflare,aws" (cloudflare, aws, google or gcp, azure); empty turns the sync off
 SHIELDON_EDGE_MAX_ENTRIES=1000
 SHIELDON_EDGE_DRY_RUN=false
 

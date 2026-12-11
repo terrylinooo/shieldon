@@ -536,7 +536,8 @@ return [
     | they reach the server: a Cloudflare IP list, AWS WAF IP sets, Google
     | Cloud Armor address groups or an Azure WAF policy. Set up each
     | provider as docs/3.x/EDGE.md says, then list it in "drivers"
-    | (SHIELDON_EDGE_DRIVERS=cloudflare,aws). Nothing is pushed while
+    | (cloudflare, aws, google or gcp, azure:
+    | SHIELDON_EDGE_DRIVERS=cloudflare,aws). Nothing is pushed while
     | "drivers" is empty.
     |
     | The sync reconciles: each run diffs the bans against what the
