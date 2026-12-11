@@ -181,8 +181,11 @@ describe('accounts', function () {
             ->assertCreated()
             ->json('data.id');
         $this->putJson('/shieldon/api/users/'.$id, ['name' => 'Victor', 'role' => 'operator', 'permissions' => ['rules:view']])->assertOk();
+        // Saved again without a change: nothing new in the log.
+        $this->putJson('/shieldon/api/users/'.$id, ['name' => 'Victor', 'role' => 'operator', 'permissions' => ['rules:view']])->assertOk();
         $this->putJson('/shieldon/api/users/'.$id.'/password', ['password' => 'another long password'])->assertNoContent();
         $this->deleteJson('/shieldon/api/users/'.$id.'/two-factor')->assertNoContent();
+        $this->putJson('/shieldon/api/users/two-factor-policy', ['roles' => ['admin']])->assertOk();
         $this->putJson('/shieldon/api/users/two-factor-policy', ['roles' => ['admin']])->assertOk();
         $this->deleteJson('/shieldon/api/users/'.$id)->assertNoContent();
 

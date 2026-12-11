@@ -112,7 +112,13 @@ final readonly class UserController
             Role::from((string) $input['role']),
             $this->permissions($input),
         ));
-        $this->audit->record($request, AuditEvent::UserUpdated, $updated->username, AuditedValues::account($account), AuditedValues::account($updated));
+        $before = AuditedValues::account($account);
+        $after = AuditedValues::account($updated);
+
+        // Saved without a change: nothing for the log.
+        if ($before !== $after) {
+            $this->audit->record($request, AuditEvent::UserUpdated, $updated->username, $before, $after);
+        }
 
         return new JsonResponse(['data' => Json::account($updated)]);
     }
@@ -172,9 +178,13 @@ final readonly class UserController
         $roles = array_values($input['roles']);
         $before = $this->policyRoles();
         $this->policy->put(array_map(Role::from(...), $roles), $this->clock->now()->getTimestamp());
-        $this->audit->record($request, AuditEvent::TwoFactorPolicyChanged, null, ['roles' => $before], ['roles' => $this->policyRoles()]);
+        $after = $this->policyRoles();
 
-        return new JsonResponse(['policy' => ['roles' => $this->policyRoles()]]);
+        if ($before !== $after) {
+            $this->audit->record($request, AuditEvent::TwoFactorPolicyChanged, null, ['roles' => $before], ['roles' => $after]);
+        }
+
+        return new JsonResponse(['policy' => ['roles' => $after]]);
     }
 
     /**
