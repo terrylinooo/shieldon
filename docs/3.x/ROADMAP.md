@@ -316,14 +316,48 @@ Future work:
 
 - Passkeys (WebAuthn) as a second factor, and as a way to sign in
   without a password.
-- An audit log of who changed what (the `audit` area is in the matrix
-  already), and API keys for scripts (`api_keys`).
+- API keys for scripts (`api_keys`).
 - A logs export endpoint for `logs:export`, which is in the matrix ahead
   of it.
 - The API and MCP tools check permissions the way the panel does: each
   endpoint or tool names its permission and calls
   `PanelAuth::authorize()` before its Core Action (see ARCHITECTURE,
   "Where the permission is checked").
+
+## Audit log (done)
+
+Who changed what: every change made in the panel and by `shieldon:admin`,
+`shieldon:ban` and `shieldon:unban`, and every sign-in, failed or not, in
+`shieldon_audit`, read on the panel's Audit log page (`audit:view`) and
+pruned by `shieldon:prune` (`shieldon.audit.retention_days`, 365).
+
+Decisions:
+
+- The log is Laravel's own (`AuditStore`), as the accounts it names are:
+  it records who used the Laravel panel and its commands. If another
+  integration needs one, it moves behind a Core contract.
+- It is written at the entry points, next to the permission each one
+  declares, after the change succeeds; Core's Actions stay unaware of who
+  calls them. Changes with no person behind them are not audited: a
+  filter's ban (in the logs), the facade called by the app's code, and
+  the commands meant for the scheduler (`shieldon:edge-sync`,
+  `shieldon:edge-ranges`, `shieldon:prune`).
+- Synchronous, one insert per change: the panel is not the hot path, and
+  a queued write could be lost. A failed write is reported, never undoing
+  a change already made or locking administrators out.
+- Secrets never reach it: an edge credential is recorded only as set,
+  cleared or forgotten, by key, and any value under a secret's key is
+  redacted as a second line. A failed sign-in records the username tried,
+  never the password.
+- A sign-in throttled before the password is checked is not recorded
+  (its earlier failures are); the throttle itself limits how many there
+  can be.
+
+Future work:
+
+- API keys (P3) and MCP tools (P4) record through the same `AuditTrail`,
+  with the key's id and name as the actor.
+- An export of the audit log, and sending entries to a SIEM.
 
 ## Several servers (done)
 

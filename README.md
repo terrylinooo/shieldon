@@ -326,7 +326,8 @@ queue workers, scheduling, trusted proxies and the plain PHP equivalent.
 The panel lives at `/shieldon` (`shieldon.panel.path`): a dashboard of
 blocked requests, the stored rules, the logs with filters, the edge
 firewalls (with the addresses each provider holds and the edge
-networks' ranges, both editable), and the run-time settings. Its JSON API runs under the `web` middleware, so it uses your
+networks' ranges, both editable), the run-time settings, the accounts and
+an audit log of who changed what. Its JSON API runs under the `web` middleware, so it uses your
 session and checks the CSRF token. The panel has one light design; it stays
 light on a system set to dark.
 
@@ -408,6 +409,32 @@ and reset another account's.
 credentials and second factors asks for the password (or a code) again
 when it was last given more than 15 minutes earlier (with Shieldon's own
 accounts; in gate mode it is up to your app, see below).
+
+### Audit log
+
+Every change made in the panel goes into an audit log (the
+`shieldon_audit` table): rules, settings and edge credentials, the edge
+blocklists and ranges, a sync asked for, the logo, accounts, roles and
+permissions, the two-factor requirement, and each person's own password
+and second factor. So does every sign-in, failed password or code (with
+the username tried) and sign-out, and what `shieldon:admin`,
+`shieldon:ban` and `shieldon:unban` change, by "artisan" and the command's
+name. Each entry says who (the account, or in gate mode the app user's
+email, name or id), what, the address or account it was about, the values
+before and after, and the address and browser it came from.
+
+Secrets are never recorded: no password, code, TOTP secret or recovery
+code, and an edge credential only as set, cleared or forgotten, by its
+key. The name is copied into the entry, so it still reads after the
+account is deleted.
+
+The Audit log page (accounts with `audit:view`: Owners and Admins by
+default) lists the entries newest first, filtered by who, area, event and
+time; each opens to what changed. `shieldon:prune` deletes entries older
+than `shieldon.audit.retention_days` (365 days; null keeps them all), or
+`--audit-days`.
+
+![The Audit log page filtered to the rules: bans added and changed by an account and by shieldon:ban on the command line, each opened to its type, reason and expiry, with the address and browser it came from.](docs/images/panel-audit.png)
 
 ### Using your app's users instead
 
@@ -494,7 +521,7 @@ only `img-src 'self'` for it; the preview before saving uses a `blob:` URL.
 | `shieldon:ban {ip} [--seconds=]` | Ban an address, for good or for a while. |
 | `shieldon:unban {ip} [--keep-counters]` | Lift a ban and start the address's counts over. |
 | `shieldon:list [--type=] [--limit=] [--page=]` | List the stored allows and bans. |
-| `shieldon:prune [--log-days=]` | Delete expired rules and old logs; schedule it daily. |
+| `shieldon:prune [--log-days=] [--audit-days=]` | Delete expired rules, old logs and old audit log entries; schedule it daily. |
 | `shieldon:migrate-config {path} [--dry-run]` | Convert a 2.x `config.json` into settings. |
 | `shieldon:alert-test` | Send a test alert to every route and report each one. |
 | `shieldon:edge-sync [--dry-run]` | Push the permanent bans to the edge firewalls; schedule it. |

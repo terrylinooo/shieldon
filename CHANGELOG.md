@@ -200,6 +200,14 @@ permanent; an admin panel; notifications) on a new code base. See
   a QR code drawn in the panel, 10 hashed single-use recovery codes and
   replay protection; Owners can require it per role and reset it.
   Sensitive changes ask for the password again after 15 minutes.
+- An audit log (`shieldon_audit` table) of every change made in the
+  panel or by `shieldon:admin`, `shieldon:ban` and `shieldon:unban`, and
+  of every sign-in, failed password or code, and sign-out: who, what, the
+  target, the values before and after (secrets never recorded), the
+  address and the user agent. The panel's Audit log page (`audit:view`)
+  filters it by who, area, event and time; `shieldon:prune` deletes
+  entries older than `shieldon.audit.retention_days` (365) or
+  `--audit-days`.
 - `shieldon:admin create|password|delete|list|reset-2fa`;
   `shieldon:install` offers to create the first Owner; `shieldon:doctor`
   checks the panel's sign-in.

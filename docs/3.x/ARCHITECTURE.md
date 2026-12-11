@@ -206,8 +206,9 @@ src/Laravel/
   ShieldonServiceProvider.php, Facades/
   Http/         Middleware (AuthorizePanel, RequirePermission, RequireConfirmation, RequireAccounts), VisitorFactory, VerdictResponder, Panel API controllers
   Auth/         PanelAuth (session or gate), Accounts, TwoFactor, TwoFactorPolicy, LoginThrottle, PanelActor, PermissionDenied, ClosedGate
-  Enums/        Laravel-only enums: PanelAuthMode
-  Storage/      Eloquent models + repositories, DatabaseEdgeStateRepository, cache counter store, LogoStore, EdgeRangesStore, AccountStore
+  Audit/        AuditTrail (writes the audit log, redacts secrets), AuditActor, AuditEntry, AuditQuery
+  Enums/        Laravel-only enums: PanelAuthMode, AuditEvent, AuditActorType
+  Storage/      Eloquent models + repositories, DatabaseEdgeStateRepository, cache counter store, LogoStore, EdgeRangesStore, AccountStore, AuditStore
   Edge/         EdgeSetup (shieldon.edge to drivers), EdgeRunner (one locked run), HttpEdgeHttp, EdgeRangesEditor
   Console/      Artisan commands
   Listeners/    SendFirewallAlert, QueueLogEntry, RefreshCachedSettings, QueueEdgeSync
@@ -262,6 +263,23 @@ tests/Core  tests/Laravel  tests/ArchTest.php
   endpoint or tool names its permission and calls the same
   `authorize()` for its actor (a key's scopes) before the Action, so
   there is no second table of Actions and permissions to keep in step.
+- Audit log: every change made in the panel, by `shieldon:admin`,
+  `shieldon:ban` or `shieldon:unban`, and every sign-in (failed or not)
+  and sign-out is recorded in `shieldon_audit` (`AuditStore`, a
+  Laravel-only store like the accounts it names) with who, the event,
+  the target, the values before and after, the address and the user
+  agent. Like the permission, it is recorded at the entry point, the one
+  place that knows who is acting, right after the Core Action (or the
+  Laravel store) succeeds; Core's Actions stay unaware of who calls them,
+  and changes with no one behind them (a filter's ban, the facade from
+  the app's code, the commands meant for the scheduler) are not audited. No secret
+  is recorded: callers pass none, an edge credential is recorded only as
+  set, cleared or forgotten, by key, and `AuditTrail::redact()` replaces
+  any value under a secret's key as a second line. A failed write is
+  reported and never undoes the change or fails the request. Entries are
+  never changed; `shieldon:prune` deletes those older than
+  `shieldon.audit.retention_days`. The API (P3) and MCP tools (P4) record
+  through the same `AuditTrail`, with the key as the actor.
 - Sudo mode: changes to accounts, permissions, edge credentials and the
   second factor answer 423 unless the password or a code was given in the
   last 15 minutes (`RequireConfirmation`).

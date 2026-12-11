@@ -80,6 +80,10 @@ code, configuration and the database together.
    with roles, permissions and an optional second factor (see the
    README's Admin panel section). To let your app's users in instead, set
    `SHIELDON_PANEL_AUTH=gate` and define the `viewShieldon` gate.
+   Changes made in the panel, and every sign-in, are kept in an audit log
+   (`shieldon_audit`, created by the same migrations) for
+   `shieldon.audit.retention_days`; the scheduled `shieldon:prune`
+   deletes older entries.
 
 ## What changed
 
