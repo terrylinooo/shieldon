@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Shieldon\Core\Access\Permissions;
 use Shieldon\Core\Enums\Role;
+use Shieldon\Laravel\Agents\McpEndpoint;
 use Shieldon\Laravel\Auth\Accounts;
 use Shieldon\Laravel\Auth\ApiKeyException;
 use Shieldon\Laravel\Auth\ApiKeys;
@@ -80,6 +81,39 @@ describe('the API keys screen', function () {
                 'max_bans_per_hour' => 1000,
             ])
             ->and($response->getContent())->not->toContain('secret_hash');
+    });
+
+    it('says how to connect an AI agent: the MCP URL, that it is on, and each tool with its scopes', function () {
+        $mcp = $this->getJson('/shieldon/api/api-keys')->assertOk()->json('mcp');
+
+        expect($mcp['status'])->toBe('available')
+            ->and($mcp['url'])->toBe('http://localhost/shieldon/mcp')
+            ->and(array_column($mcp['tools'], 'name'))->toBe(['get_dashboard', 'search_logs', 'list_rules', 'check_ip', 'explain_ip', 'get_edge_status', 'ban_ip', 'unban_ip', 'sync_edge'])
+            ->and($mcp['tools'][4])->toBe(['name' => 'explain_ip', 'scopes' => ['rules:view', 'logs:view'], 'writes' => false])
+            ->and($mcp['tools'][6])->toBe(['name' => 'ban_ip', 'scopes' => ['rules:create'], 'writes' => true])
+            ->and(array_column($mcp['tools'], 'writes'))->toBe([false, false, false, false, false, false, true, true, true]);
+    });
+
+    it('says when the MCP server is turned off', function () {
+        config()->set('shieldon.mcp.enabled', false);
+
+        $this->getJson('/shieldon/api/api-keys')
+            ->assertJsonPath('mcp.status', 'disabled')
+            ->assertJsonPath('mcp.url', 'http://localhost/shieldon/mcp');
+    });
+
+    it('says when laravel/mcp is not installed', function () {
+        app()->bind(McpEndpoint::class, fn (): McpEndpoint => new McpEndpoint(app('config'), app('url'), false));
+
+        $this->getJson('/shieldon/api/api-keys')->assertJsonPath('mcp.status', 'not_installed');
+
+        // Turned off wins: installing the package would not be enough.
+        config()->set('shieldon.mcp.enabled', false);
+        $this->getJson('/shieldon/api/api-keys')->assertJsonPath('mcp.status', 'disabled');
+    });
+
+    it('gives the MCP URL on the host and scheme the panel is reached at', function () {
+        $this->getJson('https://waf.example.com/shieldon/api/api-keys')->assertJsonPath('mcp.url', 'https://waf.example.com/shieldon/mcp');
     });
 
     it('makes a key whose token is shown once and stored only as a hash', function () {

@@ -15,23 +15,28 @@ use Shieldon\Core\Net\IpAddress;
 use Shieldon\Laravel\Agents\AgentRefused;
 use Shieldon\Laravel\Auth\PanelAuth;
 use Shieldon\Laravel\Auth\PermissionDenied;
+use Shieldon\Laravel\Enums\McpTool;
 
 /**
- * A tool of Shieldon's MCP server. Like a REST API endpoint, each names
- * the permissions it needs and checks them with PanelAuth::authorize()
- * on the key's actor before it calls anything; a tool the key lacks a
- * permission for is not even listed. Its answer is structured JSON; a
+ * A tool of Shieldon's MCP server, one of McpTool, whose value is its
+ * $name. Like a REST API endpoint, it needs the permissions McpTool
+ * names and checks them with PanelAuth::authorize() on the key's actor
+ * before it calls anything; a tool the key lacks a permission for is not
+ * even listed. Its answer is structured JSON; a
  * refusal is a tool error with a message the agent can act on, never an
  * exception's text.
  */
 abstract class ShieldonTool extends Tool
 {
     /**
-     * The permissions the key must hold.
+     * The permissions the key must hold, as McpTool names them.
      *
      * @return list<string>
      */
-    abstract public function permissions(): array;
+    public function permissions(): array
+    {
+        return McpTool::from($this->name)->permissions();
+    }
 
     /**
      * What the tool answers, given its arguments, on the key's request.

@@ -10,23 +10,19 @@ use Laravel\Mcp\Server\Tools\Annotations\IsDestructive;
 use Shieldon\Core\Actions\BanIp as BanAction;
 use Shieldon\Laravel\Agents\AgentRequests;
 use Shieldon\Laravel\Enums\AgentWrite;
+use Shieldon\Laravel\Enums\McpTool;
 use Shieldon\Laravel\Mcp\ShieldonTool;
 
 #[IsDestructive]
 final class BanIp extends ShieldonTool
 {
-    protected string $name = 'ban_ip';
+    protected string $name = McpTool::BanIp->value;
 
     protected string $title = 'Ban an IP address';
 
     protected string $description = 'Ban an IP address: every request from it is refused, for "seconds" or for good, and the ban is pushed to the edge firewalls. Only an address with no rule yet. Never a private or reserved range, the server\'s own addresses, an allowed address or a verified crawler, and only so many bans an hour per key. Try it with dry_run first. With a key whose writes need approval, it waits for a person to approve it. Needs rules:create.';
 
     public function __construct(private readonly AgentRequests $requests) {}
-
-    public function permissions(): array
-    {
-        return [AgentWrite::BanIp->permission()];
-    }
 
     public function schema(JsonSchema $schema): array
     {

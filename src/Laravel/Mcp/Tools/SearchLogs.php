@@ -10,24 +10,20 @@ use Illuminate\Http\Request;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 use Shieldon\Core\Enums\Action;
 use Shieldon\Core\Enums\Reason;
+use Shieldon\Laravel\Enums\McpTool;
 use Shieldon\Laravel\Http\Panel\LogController;
 use Shieldon\Laravel\Mcp\ShieldonTool;
 
 #[IsReadOnly]
 final class SearchLogs extends ShieldonTool
 {
-    protected string $name = 'search_logs';
+    protected string $name = McpTool::SearchLogs->value;
 
     protected string $title = 'Search the firewall log';
 
     protected string $description = 'What the firewall did to visitors, newest first: the address, the action (deny, challenge, queue), the reason, the request and when, with filters and pages. Needs logs:view.';
 
     public function __construct(private readonly Container $app) {}
-
-    public function permissions(): array
-    {
-        return ['logs:view'];
-    }
 
     public function schema(JsonSchema $schema): array
     {

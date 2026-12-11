@@ -8,22 +8,18 @@ use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Http\Request;
 use Shieldon\Laravel\Agents\AgentRequests;
 use Shieldon\Laravel\Enums\AgentWrite;
+use Shieldon\Laravel\Enums\McpTool;
 use Shieldon\Laravel\Mcp\ShieldonTool;
 
 final class UnbanIp extends ShieldonTool
 {
-    protected string $name = 'unban_ip';
+    protected string $name = McpTool::UnbanIp->value;
 
     protected string $title = 'Lift the ban of an IP address';
 
     protected string $description = 'Lift the ban of an IP address, a person\'s or the firewall\'s own, and start its filter counts over unless reset_counters is false. Try it with dry_run first. With a key whose writes need approval, it waits for a person to approve it. Needs rules:delete.';
 
     public function __construct(private readonly AgentRequests $requests) {}
-
-    public function permissions(): array
-    {
-        return [AgentWrite::UnbanIp->permission()];
-    }
 
     public function schema(JsonSchema $schema): array
     {

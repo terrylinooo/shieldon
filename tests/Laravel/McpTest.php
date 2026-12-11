@@ -29,6 +29,7 @@ use Shieldon\Laravel\Agents\AgentRefused;
 use Shieldon\Laravel\Agents\AgentRequests;
 use Shieldon\Laravel\Agents\AgentWrites;
 use Shieldon\Laravel\Agents\BanGuard;
+use Shieldon\Laravel\Agents\McpEndpoint;
 use Shieldon\Laravel\Auth\Accounts;
 use Shieldon\Laravel\Auth\ApiKeys;
 use Shieldon\Laravel\Auth\PanelActor;
@@ -37,10 +38,10 @@ use Shieldon\Laravel\Auth\PermissionDenied;
 use Shieldon\Laravel\Auth\TwoFactorPolicy;
 use Shieldon\Laravel\Enums\AgentWrite;
 use Shieldon\Laravel\Enums\BanRefusal;
+use Shieldon\Laravel\Enums\McpTool;
 use Shieldon\Laravel\Http\Middleware\AuthenticateApiKey;
 use Shieldon\Laravel\Jobs\SyncEdgeFirewall;
 use Shieldon\Laravel\Listeners\QueueEdgeSync;
-use Shieldon\Laravel\Mcp\ShieldonServer;
 use Shieldon\Laravel\Mcp\Tools\CheckIp;
 use Shieldon\Laravel\ShieldonServiceProvider;
 use Shieldon\Laravel\Storage\ApprovalStore;
@@ -150,7 +151,12 @@ describe('the MCP endpoint', function () {
         $on = $boot(true)->getRoutes()->getByName('shieldon.mcp');
         $off = $boot(false)->getRoutes()->getByName('shieldon.mcp');
 
-        expect($on->uri())->toBe('shieldon/mcp')
+        // Without laravel/mcp there is nothing to register.
+        app()->bind(McpEndpoint::class, fn (): McpEndpoint => new McpEndpoint(app('config'), app('url'), false));
+        $missing = $boot(true)->getRoutes()->getByName('shieldon.mcp');
+
+        expect($missing)->toBeNull()
+            ->and($on->uri())->toBe('shieldon/mcp')
             ->and($on->gatherMiddleware())->toContain(AuthenticateApiKey::class.':mcp')
             ->and($on->gatherMiddleware())->not->toContain('web')
             ->and($off)->toBeNull();
@@ -504,8 +510,19 @@ describe('the pieces', function () {
             ->and((string) $response->content())->toBe('This key may not do this: it needs the "rules:view" scope.');
     });
 
-    it('lists the tools of the server', function () {
-        expect((new ReflectionProperty(ShieldonServer::class, 'tools'))->getDefaultValue())->toHaveCount(9);
+    it('takes its tools, their names and their scopes from McpTool, as the panel does', function () {
+        foreach (McpTool::cases() as $tool) {
+            $class = app($tool->tool());
+
+            expect($class->name())->toBe($tool->value)
+                ->and($class->permissions())->toBe($tool->permissions());
+
+            if ($tool->write() !== null) {
+                expect($tool->permissions())->toBe([$tool->write()->permission()]);
+            }
+        }
+
+        expect(McpTool::cases())->toHaveCount(9);
     });
 
     it('lets a person\'s ban through the guard untouched', function () {

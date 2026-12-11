@@ -6,6 +6,7 @@ namespace Shieldon\Laravel\Mcp;
 
 use Laravel\Mcp\Server;
 use Shieldon\Core\Firewall;
+use Shieldon\Laravel\Enums\McpTool;
 
 /**
  * Shieldon's MCP server, at {panel.path}/mcp (laravel/mcp's Streamable
@@ -35,15 +36,11 @@ final class ShieldonServer extends Server
           also has a limit of bans an hour. A refusal says which; do not try to work around it.
         MARKDOWN;
 
-    protected array $tools = [
-        Tools\GetDashboard::class,
-        Tools\SearchLogs::class,
-        Tools\ListRules::class,
-        Tools\CheckIp::class,
-        Tools\ExplainIp::class,
-        Tools\GetEdgeStatus::class,
-        Tools\BanIp::class,
-        Tools\UnbanIp::class,
-        Tools\SyncEdge::class,
-    ];
+    /**
+     * The tools, from McpTool: the list the panel shows too.
+     */
+    protected function boot(): void
+    {
+        $this->tools = array_map(static fn (McpTool $tool): string => $tool->tool(), McpTool::cases());
+    }
 }

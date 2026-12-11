@@ -70,6 +70,7 @@ use Shieldon\Core\Queries\Dashboard;
 use Shieldon\Core\Rules\TemporaryBans;
 use Shieldon\Core\Settings\Settings;
 use Shieldon\Core\Settings\SettingsSchema;
+use Shieldon\Laravel\Agents\McpEndpoint;
 use Shieldon\Laravel\Auth\ClosedGate;
 use Shieldon\Laravel\Auth\TwoFactor;
 use Shieldon\Laravel\Auth\TwoFactorPolicy;
@@ -88,6 +89,7 @@ use Shieldon\Laravel\Console\PruneCommand;
 use Shieldon\Laravel\Console\UnbanCommand;
 use Shieldon\Laravel\Edge\EdgeSetup;
 use Shieldon\Laravel\Edge\HttpEdgeHttp;
+use Shieldon\Laravel\Enums\McpStatus;
 use Shieldon\Laravel\Events\LaravelEventDispatcher;
 use Shieldon\Laravel\Http\Api;
 use Shieldon\Laravel\Http\Controllers\ChallengeController;
@@ -365,6 +367,13 @@ final class ShieldonServiceProvider extends ServiceProvider
             __DIR__.'/../../public',
         ));
 
+        // Not a singleton: the config and the request are read each time.
+        $this->app->bind(McpEndpoint::class, fn (Application $app): McpEndpoint => new McpEndpoint(
+            $app->make(Config::class),
+            $app->make(UrlGenerator::class),
+            class_exists(McpRegistrar::class),
+        ));
+
         $this->app->singleton(Dashboard::class, fn (Application $app): Dashboard => new Dashboard(
             $app->make(RuleRepository::class),
             $app->make(LogRepository::class),
@@ -608,11 +617,11 @@ final class ShieldonServiceProvider extends ServiceProvider
      */
     private function registerMcp(Router $router, string $prefix, ?string $domain): void
     {
-        $options = Options::from($this->app->make(Config::class), 'mcp');
-
-        if (! $options->bool('enabled', true) || ! class_exists(McpRegistrar::class)) {
+        if ($this->app->make(McpEndpoint::class)->status() !== McpStatus::Available) {
             return;
         }
+
+        $options = Options::from($this->app->make(Config::class), 'mcp');
 
         $router->group([
             'prefix' => $prefix,

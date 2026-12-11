@@ -12,6 +12,7 @@ use InvalidArgumentException;
 use Shieldon\Core\Access\Permissions;
 use Shieldon\Core\Contracts\Clock;
 use Shieldon\Core\Enums\AccessResource;
+use Shieldon\Laravel\Agents\McpEndpoint;
 use Shieldon\Laravel\Audit\AuditedValues;
 use Shieldon\Laravel\Audit\AuditTrail;
 use Shieldon\Laravel\Auth\Account;
@@ -42,11 +43,14 @@ final readonly class ApiKeyController
         private Validation $validation,
         private AuditTrail $audit,
         private Clock $clock,
+        private McpEndpoint $mcp,
     ) {}
 
     /**
      * GET api-keys: the keys, the scopes the signed-in account may give
-     * one, as rows of the matrix, and the limits on expiry and rate.
+     * one, as rows of the matrix, the limits on expiry and rate, and how
+     * to connect an AI agent to the MCP server: its URL, whether it is
+     * there and its tools with their scopes.
      */
     public function index(Request $request): JsonResponse
     {
@@ -87,6 +91,7 @@ final readonly class ApiKeyController
                 'default_bans_per_hour' => $this->keys->defaultBansPerHour(),
                 'max_bans_per_hour' => ApiKeys::MAX_BANS_PER_HOUR,
             ],
+            'mcp' => $this->mcp->toArray(),
         ]);
     }
 
