@@ -245,6 +245,70 @@ export interface LogFilters {
   page?: number;
 }
 
+/** What the audit log records, as "<resource>.<what happened>" (AuditEvent on the server). */
+export const AUDIT_EVENTS = [
+  'session.login',
+  'session.login_failed',
+  'session.two_factor_failed',
+  'session.confirm_failed',
+  'session.logout',
+  'account.password',
+  'account.two_factor_enabled',
+  'account.two_factor_disabled',
+  'account.recovery_codes',
+  'users.create',
+  'users.update',
+  'users.password',
+  'users.two_factor_reset',
+  'users.delete',
+  'users.two_factor_policy',
+  'rules.create',
+  'rules.update',
+  'rules.delete',
+  'settings.update',
+  'settings.logo_update',
+  'settings.logo_delete',
+  'edge_credentials.update',
+  'edge.sync',
+  'edge.blocklist_add',
+  'edge.blocklist_remove',
+  'edge.ranges_add',
+  'edge.ranges_remove',
+  'edge.ranges_reset',
+  'edge.ranges_refresh',
+] as const;
+
+export type AuditEvent = (typeof AUDIT_EVENTS)[number];
+
+/** The part of each event before the dot, in the order the events list them. */
+export const AUDIT_RESOURCES = [...new Set(AUDIT_EVENTS.map((event) => event.slice(0, event.indexOf('.'))))];
+
+export type AuditActorType = 'account' | 'app_user' | 'console' | 'guest';
+
+/** One entry of the audit log; it never holds a secret. */
+export interface AuditEntry {
+  id: number;
+  actor: { type: AuditActorType; id: string | null; name: string };
+  /** An AuditEvent, or one a newer server records. */
+  event: string;
+  resource: string;
+  target: string | null;
+  before: Record<string, unknown> | null;
+  after: Record<string, unknown> | null;
+  ip: string | null;
+  user_agent: string | null;
+  created_at: string;
+}
+
+export interface AuditFilters {
+  actor?: string;
+  resource?: string;
+  event?: string;
+  since?: string;
+  until?: string;
+  page?: number;
+}
+
 /** The logo at the top left, as the shell and the logo endpoints give it. */
 export interface LogoState {
   /** The logo to show; null for Shieldon's own. */

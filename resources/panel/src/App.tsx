@@ -11,6 +11,7 @@ import { Notice } from './components/ui';
 import type { PanelConfig } from './config';
 import { I18nProvider, useI18n } from './i18n';
 import { AccountPage, RequiredSetupPage } from './pages/AccountPage';
+import { AuditPage } from './pages/AuditPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { EdgeBlocklistPage } from './pages/EdgeBlocklistPage';
 import { EdgePage } from './pages/EdgePage';
@@ -71,6 +72,7 @@ export function Pages() {
         <Route path="edge/ranges/:edge" element={<Allowed permission="edge:view"><EdgeRangesPage /></Allowed>} />
         <Route path="settings" element={<Allowed permission="settings:view"><SettingsPage /></Allowed>} />
         <Route path="users" element={<Allowed permission="users:view"><UsersPage /></Allowed>} />
+        <Route path="audit" element={<Allowed permission="audit:view"><AuditPage /></Allowed>} />
         <Route path="account" element={<AccountPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

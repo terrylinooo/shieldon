@@ -15,6 +15,7 @@ export const PAGES: { to: string; label: MessageKey; icon: IconName; permission:
   { to: '/edge', label: 'nav.edge', icon: 'edge', permission: 'edge:view' },
   { to: '/settings', label: 'nav.settings', icon: 'settings', permission: 'settings:view' },
   { to: '/users', label: 'nav.users', icon: 'users', permission: 'users:view' },
+  { to: '/audit', label: 'nav.audit', icon: 'audit', permission: 'audit:view' },
   { to: '/account', label: 'nav.account', icon: 'account', permission: null },
 ];
 

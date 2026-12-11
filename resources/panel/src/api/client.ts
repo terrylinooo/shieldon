@@ -2,6 +2,8 @@ import type {
   Account,
   AccountDetails,
   AccountInput,
+  AuditEntry,
+  AuditFilters,
   BlocklistPage,
   BlocklistRemoved,
   BlocklistView,
@@ -243,6 +245,10 @@ export class ApiClient {
 
   logs(filters: LogFilters): Promise<Page<LogEntry>> {
     return this.request('GET', '/logs', { query: { ...filters, per_page: 25 } });
+  }
+
+  audit(filters: AuditFilters): Promise<Page<AuditEntry>> {
+    return this.request('GET', '/audit', { query: { ...filters, per_page: 25 } });
   }
 
   settings(): Promise<{ settings: Setting[] }> {

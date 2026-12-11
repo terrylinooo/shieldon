@@ -24,6 +24,7 @@ export type IconName =
   | 'users'
   | 'account'
   | 'key'
+  | 'audit'
   | 'logout';
 
 const paths: Record<IconName, ReactNode> = {
@@ -129,6 +130,13 @@ const paths: Record<IconName, ReactNode> = {
     <>
       <circle cx="8" cy="14" r="4" />
       <path d="m11 11 8.5-8.5M16.5 5.5l2.5 2.5M14 8l2 2" />
+    </>
+  ),
+  audit: (
+    <>
+      <path d="M9 3.5h6a1 1 0 0 1 1 1v1.5H8V4.5a1 1 0 0 1 1-1Z" />
+      <path d="M8 5H6.5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2H16" />
+      <path d="M8.5 11h7M8.5 14.5h7M8.5 18h4" />
     </>
   ),
   logout: (

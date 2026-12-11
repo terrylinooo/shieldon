@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useApi } from './context';
-import type { BlocklistView, LogFilters, RuleType } from './types';
+import type { AuditFilters, BlocklistView, LogFilters, RuleType } from './types';
 
 export const keys = {
   session: ['session'] as const,
@@ -11,6 +11,7 @@ export const keys = {
   rules: (filters: { type?: RuleType | undefined; ip?: string | undefined; page: number }) => ['rules', filters] as const,
   allRules: ['rules'] as const,
   logs: (filters: LogFilters) => ['logs', filters] as const,
+  audit: (filters: AuditFilters) => ['audit', filters] as const,
   settings: ['settings'] as const,
   blocklist: (provider: string, filters: { view: BlocklistView; search?: string | undefined; page: number }) =>
     ['edge-blocklist', provider, filters] as const,
@@ -47,6 +48,16 @@ export function useLogs(filters: LogFilters) {
   return useQuery({
     queryKey: keys.logs(filters),
     queryFn: () => api.logs(filters),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useAudit(filters: AuditFilters) {
+  const api = useApi();
+
+  return useQuery({
+    queryKey: keys.audit(filters),
+    queryFn: () => api.audit(filters),
     placeholderData: keepPreviousData,
   });
 }
