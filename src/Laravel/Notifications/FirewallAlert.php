@@ -88,10 +88,8 @@ class FirewallAlert extends Notification implements ShouldQueue
      */
     public function toSlackWebhook(object $notifiable): array
     {
-        // The payload does not depend on the kind; a custom one counts as a test.
-        $kind = AlertKind::tryFrom($this->kind) ?? AlertKind::Test;
-
-        return SlackWebhookSender::payload(new Alert($kind, $this->subject, $this->intro, $this->details, $this->ip));
+        // A test or custom alert has no AlertKind; the payload does not depend on it.
+        return SlackWebhookSender::payload(new Alert(AlertKind::tryFrom($this->kind), $this->subject, $this->intro, $this->details, $this->ip));
     }
 
     /**

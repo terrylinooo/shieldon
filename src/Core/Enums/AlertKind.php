@@ -8,7 +8,8 @@ use Shieldon\Core\Events\BanEscalated;
 use Shieldon\Core\Events\IpBanned;
 
 /**
- * What an alert to administrators is about.
+ * Which kind of ban an alert to administrators is about. A test alert, or
+ * a message of your own, has no kind (Alert::$kind is null).
  *
  * The values double as the event names the framework integrations use in
  * their configuration, so one list of names serves every platform.
@@ -23,9 +24,6 @@ enum AlertKind: string
 
     /** An administrator banned an address. */
     case ManualBan = 'manual_ban';
-
-    /** A test message, to check that a channel works. AlertThrottle never holds it back. */
-    case Test = 'test';
 
     /**
      * The kind of alert a ban event calls for.

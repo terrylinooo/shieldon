@@ -142,12 +142,15 @@ it('posts to a Slack incoming webhook', function () {
         && $request['unfurl_links'] === false);
 });
 
-it('writes the Slack payload as Core\'s sender does, whatever the kind', function (string $kind) {
+it('writes the Slack payload as Core\'s sender does, whatever the kind', function (string $kind, ?AlertKind $coreKind) {
     $alert = new FirewallAlert($kind, '192.0.2.1', 'A <b> & c', 'Intro', ['IP address' => '192.0.2.1']);
 
     expect($alert->toSlackWebhook(new AnonymousNotifiable))
-        ->toBe(SlackWebhookSender::payload(new Alert(AlertKind::ManualBan, 'A <b> & c', 'Intro', ['IP address' => '192.0.2.1'], '192.0.2.1')));
-})->with(['manual_ban', 'custom']);
+        ->toBe(SlackWebhookSender::payload(new Alert($coreKind, 'A <b> & c', 'Intro', ['IP address' => '192.0.2.1'], '192.0.2.1')));
+})->with([
+    'a ban' => ['manual_ban', AlertKind::ManualBan],
+    'a custom kind' => ['custom', null],
+]);
 
 it('keeps Core\'s English alert messages in step with the translation file', function () {
     /** @var array<string, mixed> $translations */

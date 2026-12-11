@@ -15,13 +15,14 @@ use Shieldon\Core\Enums\AlertKind;
 final readonly class Alert
 {
     /**
+     * @param  AlertKind|null  $kind  The kind of ban it is about; null for a test or another message of your own.
      * @param  string  $subject  One line that says what happened.
      * @param  string  $intro  A sentence or two of explanation.
      * @param  array<string, string>  $details  Labels and values, in order.
      * @param  string|null  $ip  The address the alert is about, if any.
      */
     public function __construct(
-        public AlertKind $kind,
+        public ?AlertKind $kind,
         public string $subject,
         public string $intro,
         public array $details = [],

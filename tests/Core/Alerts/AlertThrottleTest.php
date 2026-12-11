@@ -128,16 +128,6 @@ it('drops a summary older than the lookback', function () {
         ->and($throttle->due([AlertKind::BanEscalated]))->toBe([]);
 });
 
-it('never holds back or counts a test alert', function () {
-    expect($this->throttle->hit(AlertKind::Test)->send)->toBeTrue()
-        ->and($this->throttle->hit(AlertKind::Test)->send)->toBeTrue()
-        ->and($this->counters->get('shieldon:alert:test:600:'.intdiv(1_700_000_400, 600)))->toBe(0);
-
-    $this->clock->advance(600);
-
-    expect($this->throttle->due([AlertKind::Test]))->toBe([]);
-});
-
 it('takes the window length from its argument', function () {
     $throttle = new AlertThrottle($this->counters, $this->clock, window: 60);
 

@@ -22,8 +22,7 @@ use Shieldon\Core\Enums\AlertKind;
  * per kind, so a hit never brings more than one summary with it. Counts
  * are kept for $lookback windows after their own (an hour by default), so
  * a late or skipped run still finds them; a window older than that, with
- * no alert and no due() since, is dropped unreported. Test alerts are
- * never held back or counted.
+ * no alert and no due() since, is dropped unreported.
  *
  * The counts live in the CounterStore, so every worker sharing the store
  * shares the throttle; a store kept in the PHP process throttles nothing
@@ -68,10 +67,6 @@ final readonly class AlertThrottle
      */
     public function hit(AlertKind $kind): ThrottleDecision
     {
-        if ($kind === AlertKind::Test) {
-            return new ThrottleDecision(true);
-        }
-
         $index = $this->index();
         $first = $this->counters->increment($this->key($kind, $index), $this->ttl()) === 1;
 
@@ -93,7 +88,7 @@ final readonly class AlertThrottle
         $due = [];
 
         foreach ($kinds as $kind) {
-            $summary = $kind === AlertKind::Test ? null : $this->claimAll($kind, $index);
+            $summary = $this->claimAll($kind, $index);
 
             if ($summary !== null) {
                 $due[] = $summary;

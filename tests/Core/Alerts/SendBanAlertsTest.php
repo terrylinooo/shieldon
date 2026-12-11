@@ -211,7 +211,7 @@ it('reports a writer that throws and sends nothing for it', function () {
 
         public function test(DateTimeImmutable $now): Alert
         {
-            return new Alert(AlertKind::Test, 'test', '');
+            return new Alert(null, 'test', '');
         }
     };
 

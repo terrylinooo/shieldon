@@ -62,10 +62,6 @@ it('writes the summary of held back alerts', function (AlertKind $kind, int $cou
     [AlertKind::ManualBan, 3, 'Shieldon: 3 more manual bans during this period'],
 ]);
 
-it('has no summary of test alerts, which are never held back', function () {
-    new Suppressed(AlertKind::Test, 4, Timestamp::at(1_700_000_000), Timestamp::at(1_700_000_600));
-})->throws(InvalidArgumentException::class, 'Test alerts are never held back, so they have no summary.');
-
 it('has no summary of nothing', function () {
     new Suppressed(AlertKind::ManualBan, 0, Timestamp::at(1_700_000_000), Timestamp::at(1_700_000_600));
 })->throws(InvalidArgumentException::class, 'A summary counts at least one alert held back, 0 given.');
@@ -80,7 +76,7 @@ it('keeps every detail when two labels are worded the same', function () {
 it('writes a test alert', function () {
     $alert = (new AlertComposer('example.com'))->test(Timestamp::at(1_700_000_000));
 
-    expect($alert->kind)->toBe(AlertKind::Test)
+    expect($alert->kind)->toBeNull()
         ->and($alert->subject)->toBe('example.com: test alert')
         ->and($alert->details)->toBe(['Time' => '2023-11-14 22:13:20 UTC', 'Site' => 'example.com']);
 });

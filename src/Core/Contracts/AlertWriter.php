@@ -24,13 +24,12 @@ interface AlertWriter
     public function forEvent(IpBanned|BanEscalated $event): Alert;
 
     /**
-     * The summary of the alerts of one kind AlertThrottle held back. Its
-     * kind is never AlertKind::Test: test alerts are never held back.
+     * The summary of the alerts of one kind AlertThrottle held back.
      */
     public function summary(Suppressed $suppressed): Alert;
 
     /**
-     * A message to check that a channel works.
+     * A message to check that a channel works; its kind is null.
      */
     public function test(DateTimeImmutable $now): Alert;
 }

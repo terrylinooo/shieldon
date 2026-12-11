@@ -68,7 +68,7 @@ it('posts a Discord message that pings no one and previews no links, with Markdo
 });
 
 it('escapes Discord headings, lists and tags', function (string $intro, string $escaped) {
-    $content = DiscordWebhookSender::payload(new Alert(AlertKind::Test, 'S', $intro))['content'];
+    $content = DiscordWebhookSender::payload(new Alert(null, 'S', $intro))['content'];
 
     expect($content)->toBe("**S**\n".$escaped);
 })->with([
@@ -81,7 +81,7 @@ it('escapes Discord headings, lists and tags', function (string $intro, string $
 ]);
 
 it('keeps Slack, Discord and Telegram messages within their limits', function () {
-    $long = new Alert(AlertKind::Test, 'S', str_repeat('x', 50000));
+    $long = new Alert(null, 'S', str_repeat('x', 50000));
 
     expect(mb_strlen(SlackWebhookSender::payload($long)['text']))->toBe(SlackWebhookSender::MAX_LENGTH)
         ->and(mb_strlen(DiscordWebhookSender::payload($long)['content']))->toBe(DiscordWebhookSender::MAX_LENGTH)
@@ -235,7 +235,7 @@ it('posts to a Telegram Bot API server of your own', function () {
 });
 
 it('counts the Telegram limit in UTF-16 code units, as Telegram does', function () {
-    $text = TelegramBotSender::payload(new Alert(AlertKind::Test, 'S', str_repeat('🔥', 3000)), '1')['text'];
+    $text = TelegramBotSender::payload(new Alert(null, 'S', str_repeat('🔥', 3000)), '1')['text'];
 
     expect(strlen((string) mb_convert_encoding($text, 'UTF-16LE', 'UTF-8')) / 2)->toBeLessThanOrEqual(TelegramBotSender::MAX_LENGTH)
         ->and($text)->toEndWith('🔥…');
@@ -244,7 +244,7 @@ it('counts the Telegram limit in UTF-16 code units, as Telegram does', function 
 it('leaves no lone backslash where Discord\'s limit cuts an escape', function () {
     // "**S**" and its newline take 6 characters; the cut falls inside the first escaped "*".
     $intro = str_repeat('x', DiscordWebhookSender::MAX_LENGTH - 8).'*****';
-    $content = DiscordWebhookSender::payload(new Alert(AlertKind::Test, 'S', $intro))['content'];
+    $content = DiscordWebhookSender::payload(new Alert(null, 'S', $intro))['content'];
 
     expect($content)->toEndWith('x…')
         ->and(mb_strlen($content))->toBeLessThanOrEqual(DiscordWebhookSender::MAX_LENGTH);
@@ -252,7 +252,7 @@ it('leaves no lone backslash where Discord\'s limit cuts an escape', function ()
 
 it('keeps an escaped backslash whole where Discord\'s limit cuts after it', function () {
     $intro = str_repeat('x', DiscordWebhookSender::MAX_LENGTH - 9).'\\\\\\';
-    $content = DiscordWebhookSender::payload(new Alert(AlertKind::Test, 'S', $intro))['content'];
+    $content = DiscordWebhookSender::payload(new Alert(null, 'S', $intro))['content'];
 
     expect($content)->toEndWith('x\\\\…');
 });

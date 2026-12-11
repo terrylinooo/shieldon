@@ -115,7 +115,7 @@ final readonly class AlertComposer implements AlertWriter
 
     public function test(DateTimeImmutable $now): Alert
     {
-        return $this->write(AlertKind::Test, $this->message('test.subject'), $this->message('test.intro'), ['time' => $this->time($now)]);
+        return $this->write(null, $this->message('test.subject'), $this->message('test.intro'), ['time' => $this->time($now)]);
     }
 
     /**
@@ -135,7 +135,7 @@ final readonly class AlertComposer implements AlertWriter
     /**
      * @param  array<string, string>  $details  Values by message key.
      */
-    private function write(AlertKind $kind, string $subject, string $intro, array $details, ?string $ip = null): Alert
+    private function write(?AlertKind $kind, string $subject, string $intro, array $details, ?string $ip = null): Alert
     {
         if ($this->site !== '') {
             $details['site'] = $this->site;
