@@ -193,7 +193,7 @@ export function LogsPage() {
                     <th scope="col" className={thClass}>
                       {t('logs.colRequest')}
                     </th>
-                    <th scope="col" className={thClass}>
+                    <th scope="col" className={`${thClass} hidden xl:table-cell`}>
                       {t('logs.colUserAgent')}
                     </th>
                   </tr>
@@ -201,7 +201,7 @@ export function LogsPage() {
                 <tbody>
                   {logs.data.data.map((entry, index) => (
                     <tr key={entry.id ?? `${entry.occurred_at}-${String(index)}`} className={rowClass}>
-                      <td className={`${tdClass} whitespace-nowrap text-muted`}>{formatDateTime(entry.occurred_at, tag)}</td>
+                      <td className={`${tdClass} min-w-24 text-muted xl:whitespace-nowrap`}>{formatDateTime(entry.occurred_at, tag)}</td>
                       <td className={`${tdClass} whitespace-nowrap font-mono text-[13px]`}>{entry.ip}</td>
                       <td className={tdClass}>
                         <Badge tone={ACTION_TONE[entry.action]}>{t(`action.${entry.action}`)}</Badge>
@@ -212,13 +212,15 @@ export function LogsPage() {
                           <span className="mt-0.5 block font-mono text-xs text-muted">{entry.detail}</span>
                         )}
                       </td>
-                      <td className={`${tdClass} max-w-xs min-w-44 break-all font-mono text-xs`}>
+                      <td className={`${tdClass} max-w-xs min-w-28 break-all font-mono text-xs`}>
                         <span className="mr-1.5 rounded-md bg-subtle px-1.5 py-0.5 text-[11px] font-bold text-muted ring-1 ring-line ring-inset">
                           {entry.method}
                         </span>{' '}
                         {entry.path}
+                        {/* Narrower screens drop the user agent column and show it here. */}
+                        <span className="mt-1 block font-sans text-muted xl:hidden">{entry.user_agent}</span>
                       </td>
-                      <td className={`${tdClass} max-w-xs break-all text-xs text-muted`}>{entry.user_agent}</td>
+                      <td className={`${tdClass} hidden max-w-xs break-all text-xs text-muted xl:table-cell`}>{entry.user_agent}</td>
                     </tr>
                   ))}
                 </tbody>

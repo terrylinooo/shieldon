@@ -37,7 +37,7 @@ function Kpi({ stats, entry }: { stats: Dashboard['stats']; entry: (typeof ACTIO
           {formatNumber(stats.period[entry.action], tag)}
         </dd>
         <dt className="sr-only order-3">{t('dashboard.lastDay')}</dt>
-        <dd className="order-4 mt-3 rounded-full bg-subtle px-2.5 py-1 font-medium ring-1 ring-line ring-inset">
+        <dd className="order-4 mt-3 font-medium lg:rounded-full lg:bg-subtle lg:px-2.5 lg:py-1 lg:ring-1 lg:ring-line lg:ring-inset">
           {t('dashboard.inLastDay', { count: formatNumber(stats.last_day[entry.action], tag) })}
         </dd>
       </dl>

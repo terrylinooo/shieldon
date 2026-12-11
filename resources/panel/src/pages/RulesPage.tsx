@@ -444,13 +444,13 @@ export function RulesPage() {
                     <th scope="col" className={thClass}>
                       {t('rules.colReason')}
                     </th>
-                    <th scope="col" className={thClass}>
+                    <th scope="col" className={`${thClass} hidden xl:table-cell`}>
                       {t('rules.colCreated')}
                     </th>
                     <th scope="col" className={thClass}>
                       {t('rules.colExpires')}
                     </th>
-                    <th scope="col" className={thClass}>
+                    <th scope="col" className={`${thClass} hidden xl:table-cell`}>
                       {t('rules.colAttempts')}
                     </th>
                     <th scope="col" className={thClass}>
@@ -468,12 +468,12 @@ export function RulesPage() {
                         <Badge tone={TYPE_TONE[rule.type]}>{t(`ruleType.${rule.type}`)}</Badge>
                       </td>
                       <td className={tdClass}>{t(`reason.${rule.reason}`)}</td>
-                      <td className={`${tdClass} whitespace-nowrap text-muted`}>{formatDateTime(rule.created_at, tag)}</td>
-                      <td className={`${tdClass} whitespace-nowrap text-muted`}>
+                      <td className={`${tdClass} hidden whitespace-nowrap text-muted xl:table-cell`}>{formatDateTime(rule.created_at, tag)}</td>
+                      <td className={`${tdClass} text-muted xl:whitespace-nowrap`}>
                         {rule.expires_at === null ? t('common.never') : formatDateTime(rule.expires_at, tag)}
                       </td>
-                      <td className={`${tdClass} tabular-nums`}>{rule.attempts}</td>
-                      <td className={`${tdClass} whitespace-nowrap`}>
+                      <td className={`${tdClass} hidden tabular-nums xl:table-cell`}>{rule.attempts}</td>
+                      <td className={tdClass}>
                         <span className="inline-flex flex-wrap gap-2">
                           <Button
                             small

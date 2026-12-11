@@ -42,7 +42,7 @@ describe('LogsPage', () => {
     });
     renderPanel('/logs', fetcher);
 
-    await screen.findByText('curl/8');
+    await screen.findByRole('cell', { name: 'curl/8' });
     await userEvent.type(screen.getByRole('textbox', { name: 'IP address' }), '2001:db8::1');
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Action' }), 'deny');
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Reason' }), 'fake_trusted_bot');
@@ -62,7 +62,7 @@ describe('LogsPage', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Clear' }));
 
-    expect(await screen.findByText('curl/8')).toBeInTheDocument();
+    expect(await screen.findByRole('cell', { name: 'curl/8' })).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: 'IP address' })).toHaveValue('');
   });
 
@@ -122,6 +122,6 @@ describe('LogsPage', () => {
     answer = { status: 200, body: { data: [entry], meta: { total: 1, page: 1, per_page: 25, last_page: 1 } } };
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
 
-    expect(await screen.findByText('curl/8')).toBeInTheDocument();
+    expect(await screen.findByRole('cell', { name: 'curl/8' })).toBeInTheDocument();
   });
 });
