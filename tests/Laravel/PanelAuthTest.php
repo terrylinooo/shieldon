@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Illuminate\Auth\GenericUser;
 use Illuminate\Filesystem\Filesystem;
+use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
@@ -187,7 +188,7 @@ describe('signing in', function () {
     });
 
     it('finds no one on a request without a session', function () {
-        expect(app(PanelAuth::class)->actor(Illuminate\Http\Request::create('/shieldon')))->toBeNull();
+        expect(app(PanelAuth::class)->actor(Request::create('/shieldon')))->toBeNull();
     });
 
     it('refuses a mode it does not know', function () {
@@ -415,7 +416,7 @@ describe('gate mode', function () {
         $this->actingAs(new GenericUser(['id' => 1]))->getJson('/shieldon/api/dashboard')->assertForbidden();
         expect(ClosedGate::callback()())->toBeFalse()
             ->and(ClosedGate::is(fn () => false))->toBeFalse()
-            ->and(ClosedGate::is("strlen"))->toBeFalse();
+            ->and(ClosedGate::is('strlen'))->toBeFalse();
     });
 
     it('grants every permission but the accounts\', or what each shieldon:* gate allows', function () {

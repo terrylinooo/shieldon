@@ -129,7 +129,7 @@ final readonly class AuthController
             'code' => ['required_without:password', 'string', 'max:32'],
         ])->validate();
         // Behind AuthorizePanel and RequireAccounts: one of the panel's accounts.
-        $account = $this->auth->actor($request)?->account ?? throw new AccessDeniedHttpException;
+        $account = $this->auth->actor($request)->account ?? throw new AccessDeniedHttpException;
         $wait = $this->throttle->codeWait($request, $account);
 
         if ($wait > 0) {
