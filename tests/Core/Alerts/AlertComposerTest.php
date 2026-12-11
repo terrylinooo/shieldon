@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Shieldon\Core\Alerts\AlertComposer;
+use Shieldon\Core\Alerts\InvalidAlertSetting;
 use Shieldon\Core\Alerts\Suppressed;
 use Shieldon\Core\Clock\Timestamp;
 use Shieldon\Core\Enums\AlertKind;
@@ -61,6 +62,27 @@ it('writes the summary of held back alerts', function (AlertKind $kind, int $cou
     [AlertKind::TemporaryBan, 2, 'Shieldon: 2 more temporary bans during this period'],
     [AlertKind::ManualBan, 3, 'Shieldon: 3 more manual bans during this period'],
 ]);
+
+it('refuses an unknown time zone with an alert setting error', function () {
+    new AlertComposer(timezone: 'Mars/Olympus_Mons');
+})->throws(InvalidAlertSetting::class, 'The alert time zone "Mars/Olympus_Mons" is not a known time zone.');
+
+it('asks a messages closure for the messages only when it writes an alert', function () {
+    $calls = 0;
+    $composer = new AlertComposer('example.com', messages: function () use (&$calls): array {
+        $calls++;
+
+        return ['test.subject' => ':app：測試'];
+    });
+
+    expect($calls)->toBe(0);
+
+    $alert = $composer->test(Timestamp::at(1_700_000_000));
+
+    expect($calls)->toBeGreaterThan(0)
+        ->and($alert->subject)->toBe('example.com：測試')
+        ->and($alert->intro)->toBe(AlertComposer::MESSAGES['test.intro']);
+});
 
 it('has no summary of nothing', function () {
     new Suppressed(AlertKind::ManualBan, 0, Timestamp::at(1_700_000_000), Timestamp::at(1_700_000_600));

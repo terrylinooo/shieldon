@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Shieldon\Core\Alerts;
 
+use Closure;
 use DateTimeImmutable;
 use DateTimeZone;
 use Exception;
@@ -55,23 +56,29 @@ final readonly class AlertComposer implements AlertWriter
 
     private DateTimeZone $timezone;
 
-    /** @var array<string, string> */
-    private array $messages;
-
     /**
      * @param  string  $site  Your site's name or URL, to tell sites apart in a shared channel.
      * @param  DateTimeZone|string  $timezone  The zone the times are written in.
-     * @param  array<string, string>  $messages  Messages to use instead of the English ones, by key (see above); missing keys stay English.
+     * @param  array<string, string>|(Closure(): array<string, string>)  $messages  Messages to use instead of the English ones, by key (see above); missing keys stay English. A closure is called each time a message is needed, not before, for translations that are not loaded yet when the composer is built.
      *
-     * @throws Exception when $timezone is not a known time zone.
+     * @throws InvalidAlertSetting when $timezone is not a known time zone. Strict on purpose: pass a constant, or validate a zone that comes from a user's settings first.
      */
     public function __construct(
         private string $site = '',
         DateTimeZone|string $timezone = 'UTC',
-        array $messages = [],
+        private array|Closure $messages = [],
     ) {
-        $this->timezone = is_string($timezone) ? new DateTimeZone($timezone) : $timezone;
-        $this->messages = [...self::MESSAGES, ...$messages];
+        if ($timezone instanceof DateTimeZone) {
+            $this->timezone = $timezone;
+
+            return;
+        }
+
+        try {
+            $this->timezone = new DateTimeZone($timezone);
+        } catch (Exception) {
+            throw new InvalidAlertSetting(sprintf('The alert time zone "%s" is not a known time zone.', $timezone));
+        }
     }
 
     public function forEvent(IpBanned|BanEscalated $event): Alert
@@ -102,7 +109,7 @@ final readonly class AlertComposer implements AlertWriter
 
     public function summary(Suppressed $suppressed): Alert
     {
-        $forms = explode('|', $this->messages['summary.'.$suppressed->kind->value]);
+        $forms = explode('|', $this->raw('summary.'.$suppressed->kind->value));
         $subject = $suppressed->count === 1 || count($forms) === 1 ? $forms[0] : $forms[1];
 
         return $this->write(
@@ -161,7 +168,17 @@ final readonly class AlertComposer implements AlertWriter
      */
     private function message(string $key, array $replace = []): string
     {
-        return $this->replace($this->messages[$key], $replace);
+        return $this->replace($this->raw($key), $replace);
+    }
+
+    /**
+     * The message $key, before its placeholders are replaced.
+     */
+    private function raw(string $key): string
+    {
+        $messages = $this->messages instanceof Closure ? ($this->messages)() : $this->messages;
+
+        return $messages[$key] ?? self::MESSAGES[$key];
     }
 
     /**
