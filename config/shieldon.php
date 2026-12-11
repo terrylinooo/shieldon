@@ -463,7 +463,8 @@ return [
     |   slack     an incoming webhook URL (https://hooks.slack.com/...)
     |   discord   a webhook URL (https://discord.com/api/webhooks/...)
     |   telegram  a bot's "token" (from @BotFather) and the "chat_id" to post
-    |             to; "api_base" points at your own Bot API server
+    |             to (a number or a string); "api_base" points at your own
+    |             Bot API server
     |
     | Webhook URLs and bot tokens are secrets: keep them in .env, as below.
     | They are read from here when an alert is sent, never stored in the

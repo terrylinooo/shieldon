@@ -335,8 +335,12 @@ it('maps the webhook routes to Core\'s settings, refusing a wrong type', functio
 })->with([
     'slack' => [['slack' => ['x']], 'slack_webhook_url'],
     'discord' => [['discord' => 1], 'discord_webhook_url'],
-    'telegram chat' => [['telegram' => ['token' => 'a', 'chat_id' => -100]], 'telegram_chat_id'],
+    'telegram chat' => [['telegram' => ['token' => 'a', 'chat_id' => -100.5]], 'telegram_chat_id'],
 ]);
+
+it('takes a Telegram chat id written as a number', function () {
+    expect(AlertRoutes::settings(['telegram' => ['token' => 'a', 'chat_id' => -1001234567890]])['telegram_chat_id'])->toBe('-1001234567890');
+});
 
 it('maps every webhook route to Core\'s settings and leaves the others out', function () {
     expect(AlertRoutes::settings(webhookRoutes() + ['mail' => 'ops@example.com']))->toBe([

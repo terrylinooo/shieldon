@@ -113,7 +113,9 @@ final readonly class AlertRoutes
             }
 
             $settings['telegram_bot_token'] = self::string($telegram['token'] ?? null, 'telegram_bot_token');
-            $settings['telegram_chat_id'] = self::string($telegram['chat_id'] ?? null, 'telegram_chat_id');
+            // A numeric chat id may be written as a number in the config.
+            $chat = $telegram['chat_id'] ?? null;
+            $settings['telegram_chat_id'] = self::string(is_int($chat) ? (string) $chat : $chat, 'telegram_chat_id');
             $settings['telegram_api_base'] = self::string($telegram['api_base'] ?? null, 'telegram_api_base');
         }
 
