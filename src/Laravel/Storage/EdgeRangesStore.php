@@ -8,6 +8,7 @@ use Illuminate\Contracts\Cache\Repository as Cache;
 use Illuminate\Database\ConnectionResolverInterface;
 use Illuminate\Database\Query\Builder;
 use InvalidArgumentException;
+use RuntimeException;
 use Shieldon\Core\Contracts\Clock;
 use Shieldon\Core\Enums\TrustedEdge;
 use Shieldon\Core\Http\EdgeRanges;
@@ -80,12 +81,18 @@ final class EdgeRangesStore
     {
         $data = EdgeRanges::toArray($edge, $ranges, $updated, $source);
 
-        $this->query()->upsert([[
-            'name' => self::PREFIX.$edge->value,
-            'type' => 'application/json',
-            'content' => json_encode($data, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES),
-            'updated_at' => $this->clock->now()->getTimestamp(),
-        ]], ['name'], ['type', 'content', 'updated_at']);
+        $content = json_encode($data, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
+
+        try {
+            $this->query()->upsert([[
+                'name' => self::PREFIX.$edge->value,
+                'type' => 'application/json',
+                'content' => $content,
+                'updated_at' => $this->clock->now()->getTimestamp(),
+            ]], ['name'], ['type', 'content', 'updated_at']);
+        } catch (Throwable $e) {
+            throw new RuntimeException(sprintf('The ranges could not be stored in the files table (%s: %s): run "php artisan migrate" if it is missing.', get_debug_type($e), $e->getMessage()), 0, $e);
+        }
 
         if ($this->cache !== null) {
             try {
@@ -93,7 +100,7 @@ final class EdgeRangesStore
             } catch (Throwable $e) {
                 $this->cache->forget(self::CACHE_KEY.$edge->value);
 
-                throw $e;
+                throw new RuntimeException(sprintf('The ranges are stored in the files table, but the settings cache store could not take them (%s: %s): check that store.', get_debug_type($e), $e->getMessage()), 0, $e);
             }
         }
 

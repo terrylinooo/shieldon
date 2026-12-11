@@ -179,11 +179,12 @@ list in force (settings and config) is never pushed either.
   fails the request that banned.
 - The command and the job take one cache lock (`lock_store`, 30
   minutes), so they never run at once (on several servers, only when
-  `lock_store` is a store they share: redis, memcached or database;
-  `shieldon:doctor` warns about file and array); a busy lock skips the run
-  (exit 0) or makes the job queue a new one 30 seconds later (unless a
-  ban has queued one since); the job never releases itself, since with
-  one try a released job would fail on its next pickup.
+  `lock_store` is a store they share: redis, memcached, database or
+  dynamodb; `shieldon:doctor` warns about file and array); a busy lock
+  skips the run (exit 0) or makes the job queue a new one 30 seconds
+  later (unless a ban has queued one since); the job never releases
+  itself, since with one try a released job would fail on its next
+  pickup.
 - `HttpEdgeHttp` sends through Laravel's HTTP client (so `Http::fake()`
   works in tests), without following redirects, within `timeout`
   seconds, and names only the provider and the class of a failure.

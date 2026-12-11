@@ -106,11 +106,7 @@ final class EdgeRangesCommand extends Command
      */
     private function store(EdgeRangesStore $store, TrustedEdge $edge, array $ranges, string $updated, string $source): string
     {
-        try {
-            $store->put($edge, $ranges, $updated, $source);
-        } catch (Throwable $e) {
-            throw new RuntimeException(sprintf('The ranges could not be stored in the files table (%s): run "php artisan migrate" if it is missing.', get_debug_type($e)), 0, $e);
-        }
+        $store->put($edge, $ranges, $updated, $source);
 
         return 'the database, for every server';
     }
