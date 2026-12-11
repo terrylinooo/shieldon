@@ -45,7 +45,7 @@ final readonly class AuthorizePanel
             }
 
             return $request->expectsJson()
-                ? new JsonResponse(['message' => 'Unauthenticated.'], 401)
+                ? new JsonResponse(['message' => 'Unauthenticated.', 'reason' => 'unauthenticated'], 401)
                 : new RedirectResponse($this->urls->route('shieldon.panel.login'));
         }
 

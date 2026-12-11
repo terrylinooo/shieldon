@@ -56,7 +56,7 @@ final readonly class AuthController
         $wait = $this->throttle->passwordWait($request, $username);
 
         if ($wait > 0) {
-            return self::tooMany($wait);
+            return Json::tooMany($wait);
         }
 
         $account = $this->accounts->attempt($username, (string) $input['password']);
@@ -94,7 +94,7 @@ final readonly class AuthController
         $wait = $this->throttle->codeWait($request, $account);
 
         if ($wait > 0) {
-            return self::tooMany($wait);
+            return Json::tooMany($wait);
         }
 
         if (! $this->twoFactor->verify($account, (string) $input['code'])) {
@@ -133,7 +133,7 @@ final readonly class AuthController
         $wait = $this->throttle->codeWait($request, $account);
 
         if ($wait > 0) {
-            return self::tooMany($wait);
+            return Json::tooMany($wait);
         }
 
         $field = isset($input['password']) ? 'password' : 'code';
@@ -187,14 +187,5 @@ final readonly class AuthController
             // The users table is missing: the same advice, run the migrations first.
             return false;
         }
-    }
-
-    private static function tooMany(int $seconds): JsonResponse
-    {
-        return new JsonResponse([
-            'message' => sprintf('Too many attempts. Try again in %d seconds.', $seconds),
-            'reason' => 'throttled',
-            'retry_after' => $seconds,
-        ], 429, ['Retry-After' => (string) $seconds]);
     }
 }

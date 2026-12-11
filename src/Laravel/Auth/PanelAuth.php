@@ -111,6 +111,16 @@ final readonly class PanelAuth
      */
     public function login(Request $request, Account $account): void
     {
+        $this->renew($request, $account);
+        $this->accounts->recordLogin($account, $request->ip());
+    }
+
+    /**
+     * Keep $account signed in on a new session id, after its password
+     * changed, without counting a new sign-in.
+     */
+    public function renew(Request $request, Account $account): void
+    {
         $session = $request->session();
         $session->forget(self::CHALLENGE);
         $session->regenerate();
@@ -121,7 +131,6 @@ final readonly class PanelAuth
             'confirmed' => $this->now(),
         ]);
         $request->attributes->remove(self::ATTRIBUTE);
-        $this->accounts->recordLogin($account, $request->ip());
     }
 
     /**

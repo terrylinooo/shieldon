@@ -65,7 +65,7 @@ final readonly class AccountController
         $wait = $this->throttle->codeWait($request, $account);
 
         if ($wait > 0) {
-            throw ValidationException::withMessages(['current_password' => sprintf('Too many attempts. Try again in %d seconds.', $wait)]);
+            return Json::tooMany($wait);
         }
 
         if (! $this->accounts->checkPassword($account, (string) $input['current_password'])) {
@@ -75,7 +75,7 @@ final readonly class AccountController
         }
 
         $this->guard(fn () => $this->accounts->setPassword($account, (string) $input['password']));
-        $this->auth->login($request, $account);
+        $this->auth->renew($request, $account);
 
         return new JsonResponse(['csrf_token' => $request->session()->token()]);
     }
@@ -102,7 +102,7 @@ final readonly class AccountController
         $wait = $this->throttle->codeWait($request, $account);
 
         if ($wait > 0) {
-            throw ValidationException::withMessages(['code' => sprintf('Too many attempts. Try again in %d seconds.', $wait)]);
+            return Json::tooMany($wait);
         }
 
         $codes = $this->twoFactor->confirm($account, (string) $input['code']);

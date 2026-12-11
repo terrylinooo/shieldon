@@ -161,6 +161,9 @@ describe('the Account screen', function () {
     });
 
     it('changes its own password with the current one, and stays signed in', function () {
+        $signedInAt = $this->accounts->find($this->owner->id)->lastLoginAt;
+        Carbon::setTestNow(Carbon::now()->addMinute());
+
         $this->putJson('/shieldon/api/account/password', ['current_password' => 'wrong password!!', 'password' => 'a brand new password', 'password_confirmation' => 'a brand new password'])
             ->assertUnprocessable()
             ->assertJsonValidationErrors('current_password');
@@ -177,6 +180,8 @@ describe('the Account screen', function () {
 
         expect($token)->toBeString();
         $this->getJson('/shieldon/api/dashboard')->assertOk();
+        // A new password is not a new sign-in.
+        expect($this->accounts->find($this->owner->id)->lastLoginAt)->toBe($signedInAt);
         expect($this->accounts->attempt('admin', 'a brand new password'))->not->toBeNull();
     });
 
@@ -186,8 +191,9 @@ describe('the Account screen', function () {
         }
 
         $this->putJson('/shieldon/api/account/password', ['current_password' => 'correct horse battery', 'password' => 'a brand new password', 'password_confirmation' => 'a brand new password'])
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors(['current_password' => 'Too many attempts']);
+            ->assertStatus(429)
+            ->assertHeader('Retry-After')
+            ->assertJson(['reason' => 'throttled']);
     });
 
     it('sets up two-factor authentication with a QR code, then shows the recovery codes once', function () {
@@ -222,8 +228,8 @@ describe('the Account screen', function () {
         }
 
         $this->postJson('/shieldon/api/account/two-factor/confirm', ['code' => '000000'])
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors(['code' => 'Too many attempts']);
+            ->assertStatus(429)
+            ->assertJson(['reason' => 'throttled']);
     });
 
     it('refuses to confirm what was never begun', function () {

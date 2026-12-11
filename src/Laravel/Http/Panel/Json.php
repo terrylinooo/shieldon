@@ -7,6 +7,7 @@ namespace Shieldon\Laravel\Http\Panel;
 use DateTimeImmutable;
 use DateTimeInterface;
 use DateTimeZone;
+use Illuminate\Http\JsonResponse;
 use Shieldon\Core\Edge\EdgeSyncRecord;
 use Shieldon\Core\Logs\LogEntry;
 use Shieldon\Core\Queries\DailyCount;
@@ -126,6 +127,18 @@ final class Json
             'per_page' => $perPage,
             'last_page' => max(1, (int) ceil($total / $perPage)),
         ];
+    }
+
+    /**
+     * 429 for too many sign-in, code or password attempts.
+     */
+    public static function tooMany(int $seconds): JsonResponse
+    {
+        return new JsonResponse([
+            'message' => sprintf('Too many attempts. Try again in %d seconds.', $seconds),
+            'reason' => 'throttled',
+            'retry_after' => $seconds,
+        ], 429, ['Retry-After' => (string) $seconds]);
     }
 
     public static function timestamp(?int $time): ?string

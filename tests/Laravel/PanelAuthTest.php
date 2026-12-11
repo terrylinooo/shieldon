@@ -39,7 +39,7 @@ function signIn(object $test, string $username = 'admin', string $password = 'co
 
 describe('signing in', function () {
     it('keeps guests out of every page and endpoint', function (string $method, string $uri) {
-        $this->json($method, $uri)->assertUnauthorized()->assertExactJson(['message' => 'Unauthenticated.']);
+        $this->json($method, $uri)->assertUnauthorized()->assertExactJson(['message' => 'Unauthenticated.', 'reason' => 'unauthenticated']);
     })->with([
         ['GET', '/shieldon/api/dashboard'],
         ['POST', '/shieldon/api/rules'],
