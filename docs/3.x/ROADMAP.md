@@ -460,6 +460,12 @@ Decisions:
   rate limiter, shared by the REST API and MCP; a dry run does not count, and a request for approval counts when it is asked for, approved or not.
 - A key may have 50 requests waiting; requests expire after a day by
   default and are pruned with the rest by `shieldon:prune`.
+- The panel's API keys page shows how to connect an agent (endpoint,
+  status, tools, client setup), with the new key filled in only on the
+  card that shows it once. The tools, their names and scopes are listed
+  once, in the `McpTool` enum, which the server registers from and the
+  panel reads; naming the classes there loads nothing, so the panel can
+  list the tools and say `laravel/mcp` is missing without it.
 - Every refusal by a hard limit, request, decision and change is in the
   audit log; a dry run is not.
 

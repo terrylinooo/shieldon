@@ -231,7 +231,11 @@ permanent; an admin panel; notifications) on a new code base. See
   reserved range, an address in `edge.never_block`, an allowed address or
   a verified crawler, or more than its bans an hour
   (`shieldon.api.bans_per_hour`, 20). `shieldon.mcp` configures it; see
-  [docs/3.x/AGENTS.md](docs/3.x/AGENTS.md).
+  [docs/3.x/AGENTS.md](docs/3.x/AGENTS.md). The panel's API keys page
+  shows how to connect an agent: the endpoint URL, whether the server is
+  ready, turned off or missing `laravel/mcp`, the tools and their scopes,
+  and the client setup to copy, with the key filled in right after it is
+  made.
 - `shieldon:admin create|password|delete|list|reset-2fa`;
   `shieldon:install` offers to create the first Owner; `shieldon:doctor`
   checks the panel's sign-in.

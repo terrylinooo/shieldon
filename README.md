@@ -623,6 +623,14 @@ blocked (`explain_ip`), and ban, unban or sync the edge firewalls. It
 signs in with an API key from the API keys page and can do no more than
 its scopes.
 
+The panel's **API keys** page shows how to connect one, in its
+**Connect an AI agent (MCP)** card (the button at the top of the page
+jumps to it): this install's endpoint URL, whether the server is ready,
+turned off or waiting for `laravel/mcp`, the recommended key, the
+tools with the scopes each needs, and the Claude Code command and an
+`mcpServers` block to copy. Right after a key is made, the same setup is
+shown with the new key filled in, that once.
+
 ```bash
 claude mcp add --transport http shieldon https://example.com/shieldon/mcp \
   --header "Authorization: Bearer $SHIELDON_KEY"

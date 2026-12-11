@@ -8,6 +8,30 @@ the bans to the edge firewalls. It signs in with an API key, the same
 keys as the [REST API](../../README.md#api), and it can do no more than
 the key's scopes.
 
+## In the panel
+
+The panel's **API keys** page has a **Connect an AI agent (MCP)** card
+(the button at the top of the page jumps to it). It shows:
+
+- this install's endpoint URL, built from the address the panel is
+  reached at and `shieldon.panel.path` (and `shieldon.panel.domain`);
+- whether the server is ready, turned off with
+  `SHIELDON_MCP_ENABLED=false`, or waiting for `laravel/mcp`, with the
+  `composer require` line to run;
+- the recommended key (below), the tools with the scopes each needs, and
+  the Claude Code command and an `mcpServers` block to copy, with
+  `shd_YOUR_KEY` in place of the key.
+
+Right after a key is made, the same command and block are shown with the
+new key filled in. That is the only time: Shieldon keeps only the key's
+hash, so once the card is closed the key cannot be shown again.
+
+The card reads `GET {panel.path}/api/api-keys` (`api_keys:view`), whose
+`mcp` field holds `status` (`available`, `disabled` or `not_installed`),
+`url` and `tools` (each with its `name`, `scopes` and whether it
+`writes`). The tool list comes from `Shieldon\Laravel\Enums\McpTool`,
+the same list the server registers its tools from.
+
 ## Turning it on
 
 The server is built on the official [laravel/mcp](https://github.com/laravel/mcp)
