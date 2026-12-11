@@ -1,0 +1,1548 @@
+{
+    "openapi": "3.1.0",
+    "info": {
+        "title": "Shieldon REST API",
+        "version": "1.0.0",
+        "summary": "The firewall's rules, logs, edge firewalls and audit log, for scripts and agents.",
+        "description": "Every request carries an API key made on the panel's API keys screen: `Authorization: Bearer shd_...`. A key holds scopes (\"resource:action\") its account holds itself, and is checked again on every request: it stops working when revoked, expired, used from an address outside its allow list, or when its account is deleted, and loses a scope as soon as its account does.\n\nErrors share one shape: `{\"error\": {\"code\", \"message\"}}`, with `fields` on 422, `permission` on 403 and `retry_after` on 429. Each key has a rate limit a minute (`X-RateLimit-Limit`, `X-RateLimit-Remaining`); past it the answer is 429 with `Retry-After`.\n\nEvery change made with a key is recorded in the audit log under the key's name. Times are ISO 8601 in UTC.",
+        "license": {
+            "name": "MIT",
+            "identifier": "MIT"
+        }
+    },
+    "servers": [
+        {
+            "url": "/shieldon/api/v1"
+        }
+    ],
+    "security": [
+        {
+            "apiKey": []
+        }
+    ],
+    "tags": [
+        {
+            "name": "key",
+            "description": "The key in use."
+        },
+        {
+            "name": "dashboard",
+            "description": "What the firewall stopped lately."
+        },
+        {
+            "name": "rules",
+            "description": "Stored allows and bans."
+        },
+        {
+            "name": "logs",
+            "description": "Blocked and challenged requests."
+        },
+        {
+            "name": "edge",
+            "description": "The edge firewalls: status, sync and blocklists."
+        },
+        {
+            "name": "settings",
+            "description": "The settings in force (read only; credentials never shown)."
+        },
+        {
+            "name": "audit",
+            "description": "Who changed what."
+        }
+    ],
+    "paths": {
+        "/key": {
+            "get": {
+                "tags": [
+                    "key"
+                ],
+                "operationId": "getKey",
+                "summary": "The key in use: its name, scopes and limits.",
+                "responses": {
+                    "200": {
+                        "description": "OK.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/Key"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthenticated"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Throttled"
+                    }
+                }
+            }
+        },
+        "/openapi.json": {
+            "get": {
+                "tags": [
+                    "key"
+                ],
+                "operationId": "getOpenApi",
+                "summary": "This document.",
+                "responses": {
+                    "200": {
+                        "description": "OK.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthenticated"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Throttled"
+                    }
+                }
+            }
+        },
+        "/dashboard": {
+            "get": {
+                "tags": [
+                    "dashboard"
+                ],
+                "operationId": "getDashboard",
+                "summary": "The dashboard's figures and how the firewall is set up.",
+                "x-shieldon-permission": "dashboard:view",
+                "responses": {
+                    "200": {
+                        "description": "OK.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "stats": {
+                                            "$ref": "#/components/schemas/Stats"
+                                        },
+                                        "status": {
+                                            "type": "object"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthenticated"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Throttled"
+                    }
+                }
+            }
+        },
+        "/rules": {
+            "get": {
+                "tags": [
+                    "rules"
+                ],
+                "operationId": "listRules",
+                "summary": "The stored rules, newest first; ?ip= for one address.",
+                "x-shieldon-permission": "rules:view",
+                "parameters": [
+                    {
+                        "name": "ip",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "type",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "allow",
+                                "deny",
+                                "temporary_deny"
+                            ]
+                        }
+                    },
+                    {
+                        "$ref": "#/components/parameters/page"
+                    },
+                    {
+                        "$ref": "#/components/parameters/per_page"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/Rule"
+                                            }
+                                        },
+                                        "meta": {
+                                            "$ref": "#/components/schemas/Meta"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthenticated"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Invalid"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Throttled"
+                    }
+                }
+            },
+            "post": {
+                "tags": [
+                    "rules"
+                ],
+                "operationId": "createRule",
+                "summary": "Allow or ban an address, for good or for a number of seconds. 409 when it has a rule already.",
+                "x-shieldon-permission": "rules:create",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": [
+                                    "ip",
+                                    "type"
+                                ],
+                                "properties": {
+                                    "ip": {
+                                        "type": "string",
+                                        "description": "An IPv4 or IPv6 address."
+                                    },
+                                    "type": {
+                                        "type": "string",
+                                        "enum": [
+                                            "allow",
+                                            "deny"
+                                        ]
+                                    },
+                                    "seconds": {
+                                        "type": [
+                                            "integer",
+                                            "null"
+                                        ],
+                                        "minimum": 1,
+                                        "maximum": 3153600000,
+                                        "description": "For how long; null or left out for good."
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "OK.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/Rule"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Conflict"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthenticated"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Invalid"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Throttled"
+                    }
+                }
+            }
+        },
+        "/rules/{ip}": {
+            "parameters": [
+                {
+                    "$ref": "#/components/parameters/ip"
+                }
+            ],
+            "get": {
+                "tags": [
+                    "rules"
+                ],
+                "operationId": "getRule",
+                "summary": "The rule of one address.",
+                "x-shieldon-permission": "rules:view",
+                "responses": {
+                    "200": {
+                        "description": "OK.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/Rule"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFound"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthenticated"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Throttled"
+                    }
+                }
+            },
+            "put": {
+                "tags": [
+                    "rules"
+                ],
+                "operationId": "putRule",
+                "summary": "Store a rule for the address, replacing any it has.",
+                "x-shieldon-permission": "rules:update",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": [
+                                    "type"
+                                ],
+                                "properties": {
+                                    "type": {
+                                        "type": "string",
+                                        "enum": [
+                                            "allow",
+                                            "deny"
+                                        ]
+                                    },
+                                    "seconds": {
+                                        "type": [
+                                            "integer",
+                                            "null"
+                                        ],
+                                        "minimum": 1,
+                                        "maximum": 3153600000,
+                                        "description": "For how long; null or left out for good."
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "OK.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/Rule"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFound"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthenticated"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Invalid"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Throttled"
+                    }
+                }
+            },
+            "delete": {
+                "tags": [
+                    "rules"
+                ],
+                "operationId": "deleteRule",
+                "summary": "Lift a ban or take an allow back. Lifting a ban starts the address's filter counts over unless reset_counters is 0.",
+                "x-shieldon-permission": "rules:delete",
+                "parameters": [
+                    {
+                        "name": "reset_counters",
+                        "in": "query",
+                        "schema": {
+                            "type": "boolean",
+                            "default": true
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "Removed."
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFound"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthenticated"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Invalid"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Throttled"
+                    }
+                }
+            }
+        },
+        "/logs": {
+            "get": {
+                "tags": [
+                    "logs"
+                ],
+                "operationId": "listLogs",
+                "summary": "The log of blocked and challenged requests, newest first.",
+                "x-shieldon-permission": "logs:view",
+                "parameters": [
+                    {
+                        "name": "ip",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "action",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "allow",
+                                "deny",
+                                "challenge",
+                                "queue"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "reason",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "ip_allowed",
+                                "trusted_bot",
+                                "ip_denied",
+                                "user_agent_denied",
+                                "header_denied",
+                                "rdns_denied",
+                                "fake_trusted_bot",
+                                "manual_ban",
+                                "secondly_limit",
+                                "minutely_limit",
+                                "hourly_limit",
+                                "daily_limit",
+                                "missing_js_cookie",
+                                "missing_referer",
+                                "too_many_sessions",
+                                "online_limit_reached",
+                                "custom_rule"
+                            ]
+                        }
+                    },
+                    {
+                        "$ref": "#/components/parameters/since"
+                    },
+                    {
+                        "$ref": "#/components/parameters/until"
+                    },
+                    {
+                        "$ref": "#/components/parameters/page"
+                    },
+                    {
+                        "$ref": "#/components/parameters/per_page"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/LogEntry"
+                                            }
+                                        },
+                                        "meta": {
+                                            "$ref": "#/components/schemas/Meta"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthenticated"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Invalid"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Throttled"
+                    }
+                }
+            }
+        },
+        "/edge": {
+            "get": {
+                "tags": [
+                    "edge"
+                ],
+                "operationId": "getEdge",
+                "summary": "How the edge firewalls are set up and what the last sync of each did. Never a credential.",
+                "x-shieldon-permission": "edge:view",
+                "responses": {
+                    "200": {
+                        "description": "OK.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthenticated"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Throttled"
+                    }
+                }
+            }
+        },
+        "/edge/sync": {
+            "post": {
+                "tags": [
+                    "edge"
+                ],
+                "operationId": "syncEdge",
+                "summary": "Queue a sync of the edge firewalls now. 422 when none is switched on.",
+                "x-shieldon-permission": "edge:sync",
+                "responses": {
+                    "200": {
+                        "description": "OK.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "queued": {
+                                            "type": "boolean"
+                                        },
+                                        "dry_run": {
+                                            "type": "boolean"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Invalid"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthenticated"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Throttled"
+                    }
+                }
+            }
+        },
+        "/edge/test/{provider}": {
+            "parameters": [
+                {
+                    "$ref": "#/components/parameters/provider"
+                }
+            ],
+            "post": {
+                "tags": [
+                    "edge"
+                ],
+                "operationId": "testEdge",
+                "summary": "Read the provider's list with the saved settings; nothing is changed. A failure is \"ok\": false with a safe message.",
+                "x-shieldon-permission": "edge:test",
+                "responses": {
+                    "200": {
+                        "description": "OK.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "ok": {
+                                            "type": "boolean"
+                                        },
+                                        "provider": {
+                                            "type": "string"
+                                        },
+                                        "held": {
+                                            "type": "integer"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFound"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthenticated"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Throttled"
+                    }
+                }
+            }
+        },
+        "/edge/blocklist/{provider}": {
+            "parameters": [
+                {
+                    "$ref": "#/components/parameters/provider"
+                }
+            ],
+            "get": {
+                "tags": [
+                    "edge"
+                ],
+                "operationId": "getBlocklist",
+                "summary": "What the provider holds after its last sync, or the bans pending or kept off it.",
+                "x-shieldon-permission": "edge:view",
+                "parameters": [
+                    {
+                        "name": "view",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "held",
+                                "pending",
+                                "excluded"
+                            ],
+                            "default": "held"
+                        }
+                    },
+                    {
+                        "name": "search",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 64
+                        }
+                    },
+                    {
+                        "$ref": "#/components/parameters/page"
+                    },
+                    {
+                        "$ref": "#/components/parameters/per_page"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object"
+                                            }
+                                        },
+                                        "meta": {
+                                            "type": "object"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFound"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthenticated"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Invalid"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Throttled"
+                    }
+                }
+            }
+        },
+        "/edge/blocklist": {
+            "post": {
+                "tags": [
+                    "edge"
+                ],
+                "operationId": "banOnEdge",
+                "summary": "Ban an address for good; the next sync pushes it to every provider. 409 when it has a rule already.",
+                "x-shieldon-permission": "edge:create",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": [
+                                    "ip"
+                                ],
+                                "properties": {
+                                    "ip": {
+                                        "type": "string",
+                                        "description": "An IPv4 or IPv6 address."
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "OK.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/Rule"
+                                        },
+                                        "sync_on_change": {
+                                            "type": "boolean"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Conflict"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthenticated"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Invalid"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Throttled"
+                    }
+                }
+            }
+        },
+        "/edge/blocklist/remove": {
+            "post": {
+                "tags": [
+                    "edge"
+                ],
+                "operationId": "removeFromEdge",
+                "summary": "Take addresses off the edge firewalls: lift their bans, or keep the bans and list the addresses in never_block.",
+                "x-shieldon-permission": "edge:delete",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": [
+                                    "addresses",
+                                    "keep_ban"
+                                ],
+                                "properties": {
+                                    "addresses": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "string",
+                                            "description": "An IPv4 or IPv6 address."
+                                        },
+                                        "minItems": 1,
+                                        "maxItems": 100
+                                    },
+                                    "keep_ban": {
+                                        "type": "boolean"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "OK.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthenticated"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Invalid"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Throttled"
+                    }
+                }
+            }
+        },
+        "/settings": {
+            "get": {
+                "tags": [
+                    "settings"
+                ],
+                "operationId": "getSettings",
+                "summary": "The settings in force, each with its value, default and whether it is stored.",
+                "x-shieldon-permission": "settings:view",
+                "responses": {
+                    "200": {
+                        "description": "OK.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "settings": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthenticated"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Throttled"
+                    }
+                }
+            }
+        },
+        "/audit": {
+            "get": {
+                "tags": [
+                    "audit"
+                ],
+                "operationId": "listAudit",
+                "summary": "The audit log, newest first.",
+                "x-shieldon-permission": "audit:view",
+                "parameters": [
+                    {
+                        "name": "actor",
+                        "in": "query",
+                        "description": "Part of the name an entry was recorded under, in any case.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "resource",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "session",
+                                "account",
+                                "users",
+                                "api_keys",
+                                "rules",
+                                "settings",
+                                "edge_credentials",
+                                "edge"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "event",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "session.login",
+                                "session.login_failed",
+                                "session.two_factor_failed",
+                                "session.confirm",
+                                "session.confirm_failed",
+                                "session.logout",
+                                "account.password",
+                                "account.two_factor_enabled",
+                                "account.two_factor_setup_failed",
+                                "account.two_factor_disabled",
+                                "account.recovery_codes",
+                                "users.create",
+                                "users.update",
+                                "users.password",
+                                "users.two_factor_reset",
+                                "users.delete",
+                                "users.two_factor_policy",
+                                "api_keys.create",
+                                "api_keys.delete",
+                                "api_keys.refused",
+                                "rules.create",
+                                "rules.update",
+                                "rules.delete",
+                                "settings.update",
+                                "settings.logo_update",
+                                "settings.logo_delete",
+                                "edge_credentials.update",
+                                "edge.sync",
+                                "edge.blocklist_add",
+                                "edge.blocklist_remove",
+                                "edge.ranges_add",
+                                "edge.ranges_remove",
+                                "edge.ranges_reset",
+                                "edge.ranges_refresh"
+                            ]
+                        }
+                    },
+                    {
+                        "$ref": "#/components/parameters/since"
+                    },
+                    {
+                        "$ref": "#/components/parameters/until"
+                    },
+                    {
+                        "$ref": "#/components/parameters/page"
+                    },
+                    {
+                        "$ref": "#/components/parameters/per_page"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/AuditEntry"
+                                            }
+                                        },
+                                        "meta": {
+                                            "$ref": "#/components/schemas/Meta"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthenticated"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Invalid"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Throttled"
+                    }
+                }
+            }
+        }
+    },
+    "components": {
+        "securitySchemes": {
+            "apiKey": {
+                "type": "http",
+                "scheme": "bearer",
+                "description": "An API key: \"shd_\" followed by its id and secret."
+            }
+        },
+        "parameters": {
+            "page": {
+                "name": "page",
+                "in": "query",
+                "schema": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "default": 1
+                }
+            },
+            "per_page": {
+                "name": "per_page",
+                "in": "query",
+                "schema": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100,
+                    "default": 25
+                }
+            },
+            "since": {
+                "name": "since",
+                "in": "query",
+                "description": "ISO 8601, inclusive.",
+                "schema": {
+                    "type": "string",
+                    "examples": [
+                        "2026-12-01T00:00:00+08:00"
+                    ]
+                }
+            },
+            "until": {
+                "name": "until",
+                "in": "query",
+                "description": "ISO 8601, exclusive.",
+                "schema": {
+                    "type": "string"
+                }
+            },
+            "ip": {
+                "name": "ip",
+                "in": "path",
+                "required": true,
+                "description": "An IPv4 or IPv6 address.",
+                "schema": {
+                    "type": "string"
+                }
+            },
+            "provider": {
+                "name": "provider",
+                "in": "path",
+                "required": true,
+                "schema": {
+                    "type": "string",
+                    "enum": [
+                        "cloudflare",
+                        "aws",
+                        "google",
+                        "azure"
+                    ]
+                }
+            }
+        },
+        "responses": {
+            "Unauthenticated": {
+                "description": "No key, or a key that is unknown, revoked, expired, used from an address it does not allow, or whose account is gone.",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$ref": "#/components/schemas/Error"
+                        }
+                    }
+                }
+            },
+            "Forbidden": {
+                "description": "The key lacks the permission (error.permission), or its account does.",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$ref": "#/components/schemas/Error"
+                        }
+                    }
+                }
+            },
+            "NotFound": {
+                "description": "Not found.",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$ref": "#/components/schemas/Error"
+                        }
+                    }
+                }
+            },
+            "Conflict": {
+                "description": "The address has a rule already.",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$ref": "#/components/schemas/Error"
+                        }
+                    }
+                }
+            },
+            "Invalid": {
+                "description": "The input is refused; error.fields has the messages by input.",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$ref": "#/components/schemas/Error"
+                        }
+                    }
+                }
+            },
+            "Throttled": {
+                "description": "Past the key's rate limit, or too many refused keys from this address; see Retry-After.",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$ref": "#/components/schemas/Error"
+                        }
+                    }
+                }
+            }
+        },
+        "schemas": {
+            "Error": {
+                "type": "object",
+                "required": [
+                    "error"
+                ],
+                "properties": {
+                    "error": {
+                        "type": "object",
+                        "required": [
+                            "code",
+                            "message"
+                        ],
+                        "properties": {
+                            "code": {
+                                "type": "string",
+                                "enum": [
+                                    "bad_request",
+                                    "unauthenticated",
+                                    "forbidden",
+                                    "not_found",
+                                    "method_not_allowed",
+                                    "conflict",
+                                    "too_large",
+                                    "unsupported_media_type",
+                                    "invalid",
+                                    "throttled",
+                                    "server_error",
+                                    "error"
+                                ]
+                            },
+                            "message": {
+                                "type": "string"
+                            },
+                            "fields": {
+                                "type": "object",
+                                "additionalProperties": {
+                                    "type": "array",
+                                    "items": {
+                                        "type": "string"
+                                    }
+                                }
+                            },
+                            "permission": {
+                                "type": "string"
+                            },
+                            "retry_after": {
+                                "type": "integer"
+                            }
+                        }
+                    }
+                }
+            },
+            "Meta": {
+                "type": "object",
+                "properties": {
+                    "total": {
+                        "type": "integer"
+                    },
+                    "page": {
+                        "type": "integer"
+                    },
+                    "per_page": {
+                        "type": "integer"
+                    },
+                    "last_page": {
+                        "type": "integer"
+                    }
+                }
+            },
+            "Key": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "description": "The public id, after \"shd_\"."
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "account": {
+                        "type": "object",
+                        "properties": {
+                            "id": {
+                                "type": "integer"
+                            },
+                            "username": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "scopes": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "enum": [
+                                "dashboard:view",
+                                "rules:view",
+                                "rules:create",
+                                "rules:update",
+                                "rules:delete",
+                                "logs:view",
+                                "edge:view",
+                                "edge:create",
+                                "edge:delete",
+                                "edge:sync",
+                                "edge:test",
+                                "settings:view",
+                                "audit:view"
+                            ]
+                        },
+                        "description": "What the key was given."
+                    },
+                    "permissions": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "description": "What it may do now: its scopes its account still holds."
+                    },
+                    "allowed_ips": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "rate_limit": {
+                        "type": "integer",
+                        "description": "Requests a minute."
+                    },
+                    "expires_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time"
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                }
+            },
+            "Stats": {
+                "type": "object",
+                "properties": {
+                    "generated_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "days": {
+                        "type": "integer"
+                    },
+                    "rules": {
+                        "type": "object"
+                    },
+                    "last_day": {
+                        "type": "object"
+                    },
+                    "period": {
+                        "type": "object"
+                    },
+                    "daily": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "since": {
+                                    "type": "string",
+                                    "format": "date-time"
+                                },
+                                "count": {
+                                    "type": "integer"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "Rule": {
+                "type": "object",
+                "properties": {
+                    "ip": {
+                        "type": "string"
+                    },
+                    "type": {
+                        "type": "string",
+                        "enum": [
+                            "allow",
+                            "deny",
+                            "temporary_deny"
+                        ]
+                    },
+                    "reason": {
+                        "type": "string"
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "expires_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time"
+                    },
+                    "seconds_left": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "attempts": {
+                        "type": "integer"
+                    },
+                    "last_attempt_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time"
+                    },
+                    "edge": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "description": "Where the rule stands at the edge firewalls; null for a rule never pushed."
+                    }
+                }
+            },
+            "LogEntry": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "ip": {
+                        "type": "string"
+                    },
+                    "action": {
+                        "type": "string"
+                    },
+                    "reason": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "detail": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "method": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "path": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "user_agent": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "occurred_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                }
+            },
+            "AuditEntry": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "actor": {
+                        "type": "object",
+                        "properties": {
+                            "type": {
+                                "type": "string",
+                                "enum": [
+                                    "account",
+                                    "app_user",
+                                    "api_key",
+                                    "console",
+                                    "guest"
+                                ]
+                            },
+                            "id": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            },
+                            "name": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "event": {
+                        "type": "string"
+                    },
+                    "resource": {
+                        "type": "string"
+                    },
+                    "target": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "before": {
+                        "type": [
+                            "object",
+                            "array",
+                            "null"
+                        ]
+                    },
+                    "after": {
+                        "type": [
+                            "object",
+                            "array",
+                            "null"
+                        ]
+                    },
+                    "ip": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "user_agent": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                }
+            }
+        }
+    }
+}

@@ -106,10 +106,21 @@ final readonly class PanelAuth
     }
 
     /**
+     * The actor of an API request, once its key is checked: from here on
+     * actor() and authorize() answer for the key, as they do for a
+     * session.
+     */
+    public function actAs(Request $request, PanelActor $actor): void
+    {
+        $request->attributes->set(self::ATTRIBUTE, $actor);
+    }
+
+    /**
      * The one place a permission is checked: every panel endpoint (through
      * RequirePermission, or inside a controller for a permission that
-     * depends on the input) and, later, every API endpoint and MCP tool
-     * calls this before the Core Action it runs.
+     * depends on the input), every REST API endpoint (the same
+     * middleware, with the key's actor) and, later, every MCP tool calls
+     * this before the Core Action it runs.
      *
      * @throws PermissionDenied when no one is signed in or the actor lacks $permission.
      */

@@ -13,9 +13,9 @@ use Shieldon\Laravel\Storage\AuditStore;
 use Throwable;
 
 /**
- * Writes the audit log: every change made in the panel or with an
- * Artisan command that changes rules or accounts, and every sign-in,
- * failed or not. Each entry names who (AuditActor), what (AuditEvent),
+ * Writes the audit log: every change made in the panel, through the
+ * REST API or with an Artisan command that changes rules or accounts,
+ * every sign-in, failed or not, and every API key refused. Each entry names who (AuditActor), what (AuditEvent),
  * the target, what it was before and after, and the address and user
  * agent of the request.
  *
@@ -85,6 +85,7 @@ final readonly class AuditTrail
         $actor = $this->auth->actor($request);
 
         return match (true) {
+            $actor?->apiKey !== null => AuditActor::apiKey($actor->apiKey, $actor->account),
             $actor?->account !== null => AuditActor::account($actor->account),
             $actor !== null => AuditActor::appUser($request->user()),
             default => AuditActor::guest(),

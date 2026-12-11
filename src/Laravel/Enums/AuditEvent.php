@@ -32,6 +32,10 @@ enum AuditEvent: string
     case UserDeleted = 'users.delete';
     case TwoFactorPolicyChanged = 'users.two_factor_policy';
 
+    case ApiKeyCreated = 'api_keys.create';
+    case ApiKeyRevoked = 'api_keys.delete';
+    case ApiKeyRefused = 'api_keys.refused';
+
     case RuleCreated = 'rules.create';
     case RuleUpdated = 'rules.update';
     case RuleDeleted = 'rules.delete';

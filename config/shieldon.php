@@ -409,6 +409,39 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | REST API
+    |--------------------------------------------------------------------------
+    |
+    | The REST API under {panel.path}/api/v1, for scripts and agents. It
+    | takes an API key in the Authorization header ("Bearer shd_..."), made
+    | on the panel's API keys screen by a signed-in account: no session, no
+    | cookie, no CSRF token. A key holds scopes the account holds itself
+    | (read-only unless more are ticked) and never more than the account
+    | holds on each request: a key stops working when its account is
+    | deleted, and loses a scope the moment the account does. Keys belong
+    | to the panel's own accounts, so the API is off in gate mode. The
+    | OpenAPI 3.1 document is at {panel.path}/api/v1/openapi.json.
+    |
+    | "key_days" is how long a new key lasts unless its maker picks another
+    | length, at most "max_key_days"; only Owners may make a key that never
+    | expires. "rate_limit" is how many requests a key may send a minute
+    | unless it was given its own limit, at most "max_rate_limit".
+    | "middleware" runs before the key is checked (the panel's "web" group
+    | is not used: the API is stateless).
+    |
+    */
+
+    'api' => [
+        'enabled' => env('SHIELDON_API_ENABLED', true),
+        'key_days' => 90,
+        'max_key_days' => 365,
+        'rate_limit' => 60,
+        'max_rate_limit' => 1000,
+        'middleware' => [],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Settings edited at run time
     |--------------------------------------------------------------------------
     |
@@ -724,9 +757,9 @@ return [
     |--------------------------------------------------------------------------
     |
     | Stored rules, logs and settings live in these tables, the admin
-    | panel's accounts in "users", its audit log in "audit", and its
-    | custom logo, its two-factor policy and the refreshed edge ranges in
-    | "files". Create them before enabling the middleware, and again after
+    | panel's accounts in "users", its audit log in "audit", its API keys
+    | in "api_keys", and its custom logo, its two-factor policy and the
+    | refreshed edge ranges in "files". Create them before enabling the middleware, and again after
     | upgrading Shieldon:
     |
     |     php artisan vendor:publish --tag=shieldon-migrations
@@ -752,6 +785,7 @@ return [
             'files' => 'shieldon_files',
             'users' => 'shieldon_users',
             'audit' => 'shieldon_audit',
+            'api_keys' => 'shieldon_api_keys',
         ],
     ],
 

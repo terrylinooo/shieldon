@@ -1,0 +1,262 @@
+<?php
+
+declare(strict_types=1);
+
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Routing\Router;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
+use Shieldon\Core\Access\Permissions;
+use Shieldon\Core\Contracts\RuleRepository;
+use Shieldon\Core\Enums\Role;
+use Shieldon\Laravel\Auth\Accounts;
+use Shieldon\Laravel\Auth\ApiKeys;
+use Shieldon\Laravel\Auth\TwoFactorPolicy;
+use Shieldon\Laravel\Http\Api\KeyController;
+use Shieldon\Laravel\Http\Api\OpenApi;
+use Shieldon\Laravel\Http\Middleware\ApiResponses;
+use Shieldon\Laravel\Http\Middleware\AuthenticateApiKey;
+use Shieldon\Laravel\ShieldonServiceProvider;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\UnauthorizedHttpException;
+
+beforeEach(function () {
+    Carbon::setTestNow(Carbon::createFromTimestamp(1_700_000_000));
+    config()->set('hashing.bcrypt.rounds', 4);
+    $this->accounts = app(Accounts::class);
+    $this->keys = app(ApiKeys::class);
+    $this->owner = $this->accounts->create('admin', 'Ada Admin', 'correct horse battery', Role::Owner);
+    [$this->key, $this->token] = $this->keys->create($this->owner, 'ci', Permissions::of(['rules:view', 'rules:create', 'rules:delete', 'logs:view']), 90);
+});
+
+afterEach(function () {
+    Carbon::setTestNow();
+});
+
+function api(string $token): array
+{
+    return ['Authorization' => 'Bearer '.$token];
+}
+
+describe('signing in with a key', function () {
+    it('refuses a request without a key, in the API\'s error shape', function () {
+        $this->get('/shieldon/api/v1/rules')
+            ->assertUnauthorized()
+            ->assertHeader('WWW-Authenticate', 'Bearer')
+            ->assertHeader('Cache-Control', 'no-store, private')
+            ->assertExactJson(['error' => ['code' => 'unauthenticated', 'message' => 'A valid API key is needed: "Authorization: Bearer shd_...".']]);
+    });
+
+    it('records a refused key only when the key exists, never why in the answer', function () {
+        $wrong = substr($this->token, 0, -1).(str_ends_with($this->token, 'a') ? 'b' : 'a');
+
+        $this->getJson('/shieldon/api/v1/rules', api('shd_nope'))->assertUnauthorized();
+        $this->getJson('/shieldon/api/v1/rules', api('shd_aaaaaaaaaaaaaaaa_'.str_repeat('A', 40)))->assertUnauthorized();
+        $this->getJson('/shieldon/api/v1/rules', api($wrong))->assertUnauthorized()->assertJsonMissingPath('error.reason');
+
+        $rows = DB::table('shieldon_audit')->where('event', 'api_keys.refused')->get();
+
+        expect($rows)->toHaveCount(1)
+            ->and($rows[0]->actor_type)->toBe('guest')
+            ->and($rows[0]->target)->toBe($this->key->prefix())
+            ->and(json_decode($rows[0]->after, true))->toBe(['reason' => 'wrong_secret']);
+    });
+
+    it('refuses an expired key, a key from another address and a key whose account is gone', function () {
+        [, $fenced] = $this->keys->create($this->owner, 'fenced', Permissions::of(['rules:view']), 30, ['10.0.0.0/8']);
+
+        $this->getJson('/shieldon/api/v1/rules', api($fenced))->assertUnauthorized();
+        $this->withServerVariables(['REMOTE_ADDR' => '10.1.2.3'])->getJson('/shieldon/api/v1/rules', api($fenced))->assertOk();
+
+        Carbon::setTestNow(Carbon::now()->addDays(90));
+        $this->getJson('/shieldon/api/v1/rules', api($this->token))->assertUnauthorized();
+
+        $other = $this->accounts->create('other', '', 'other long password', Role::Owner);
+        [, $orphan] = $this->keys->create($other, 'orphan', Permissions::of(['rules:view']), 30);
+        $this->accounts->delete($other);
+        $this->getJson('/shieldon/api/v1/rules', api($orphan))->assertUnauthorized();
+
+        expect(DB::table('shieldon_audit')->where('event', 'api_keys.refused')->pluck('after')->map(fn ($after) => json_decode($after, true)['reason'])->all())
+            ->toBe(['address_not_allowed', 'expired', 'account_deleted']);
+    });
+
+    it('turns an address away after too many refused keys', function () {
+        for ($i = 0; $i < AuthenticateApiKey::FAILURES; $i++) {
+            $this->getJson('/shieldon/api/v1/rules', api('shd_bad'))->assertUnauthorized();
+        }
+
+        $this->getJson('/shieldon/api/v1/rules', api($this->token))
+            ->assertStatus(429)
+            ->assertJsonPath('error.code', 'throttled')
+            ->assertJsonPath('error.retry_after', 60);
+    });
+
+    it('holds a key to its rate limit', function () {
+        [, $slow] = $this->keys->create($this->owner, 'slow', Permissions::of(['rules:view']), 30, [], 2);
+
+        $this->getJson('/shieldon/api/v1/rules', api($slow))->assertOk()->assertHeader('X-RateLimit-Limit', '2')->assertHeader('X-RateLimit-Remaining', '1');
+        $this->getJson('/shieldon/api/v1/rules', api($slow))->assertOk()->assertHeader('X-RateLimit-Remaining', '0');
+        $this->getJson('/shieldon/api/v1/rules', api($slow))
+            ->assertStatus(429)
+            ->assertHeader('Retry-After')
+            ->assertHeader('X-RateLimit-Remaining', '0')
+            ->assertJsonPath('error.code', 'throttled');
+    });
+
+    it('is stateless: no session, no cookie, no CSRF token', function () {
+        $response = $this->post('/shieldon/api/v1/rules', ['ip' => '192.0.2.1', 'type' => 'deny'], api($this->token))->assertCreated();
+        $routes = collect(Route::getRoutes()->getRoutes())->filter(fn ($route) => str_starts_with((string) $route->getName(), 'shieldon.api.v1.'));
+
+        expect($response->headers->getCookies())->toBe([])
+            ->and($routes)->toHaveCount(18)
+            ->and($routes->contains(fn ($route) => in_array('web', $route->gatherMiddleware(), true)))->toBeFalse();
+    });
+
+    it('notes when and where a key was last used', function () {
+        $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.4'])->getJson('/shieldon/api/v1/key', api($this->token))->assertOk();
+
+        $row = DB::table('shieldon_api_keys')->first();
+
+        expect((int) $row->last_used_at)->toBe(1_700_000_000)->and($row->last_used_ip)->toBe('198.51.100.4');
+    });
+
+    it('is not found in gate mode', function () {
+        config()->set('shieldon.panel.auth', 'gate');
+
+        $this->getJson('/shieldon/api/v1/key', api($this->token))->assertNotFound()->assertJsonPath('error.code', 'not_found');
+    });
+});
+
+describe('what a key may do', function () {
+    it('tells a key what it holds', function () {
+        $this->getJson('/shieldon/api/v1/key', api($this->token))
+            ->assertOk()
+            ->assertExactJson(['data' => [
+                'id' => $this->key->keyId,
+                'name' => 'ci',
+                'account' => ['id' => $this->owner->id, 'username' => 'admin'],
+                'scopes' => ['rules:view', 'rules:create', 'rules:delete', 'logs:view'],
+                'permissions' => ['rules:view', 'rules:create', 'rules:delete', 'logs:view'],
+                'allowed_ips' => [],
+                'rate_limit' => 60,
+                'expires_at' => '2024-02-12T22:13:20+00:00',
+                'created_at' => '2023-11-14T22:13:20+00:00',
+            ]]);
+    });
+
+    it('refuses what the key was not given', function () {
+        $this->getJson('/shieldon/api/v1/audit', api($this->token))
+            ->assertForbidden()
+            ->assertExactJson(['error' => ['code' => 'forbidden', 'message' => 'You do not have permission to do this.', 'permission' => 'audit:view']]);
+    });
+
+    it('loses a scope as soon as its account does', function () {
+        $this->accounts->update($this->owner, 'Ada', Role::Owner);
+        $viewer = $this->accounts->create('viewer', '', 'viewer long password', Role::Owner);
+        [, $token] = $this->keys->create($viewer, 'v', Permissions::of(['rules:view', 'rules:create']), 30);
+        $this->accounts->update($viewer, 'Vic', Role::Viewer);
+
+        $this->getJson('/shieldon/api/v1/rules', api($token))->assertOk();
+        $this->postJson('/shieldon/api/v1/rules', ['ip' => '192.0.2.1', 'type' => 'deny'], api($token))->assertForbidden();
+        $this->getJson('/shieldon/api/v1/key', api($token))->assertJsonPath('data.permissions', ['rules:view']);
+    });
+
+    it('does nothing while its account must set up a second factor', function () {
+        app(TwoFactorPolicy::class)->put([Role::Owner], Carbon::now()->getTimestamp());
+
+        $this->getJson('/shieldon/api/v1/rules', api($this->token))->assertForbidden();
+        $this->getJson('/shieldon/api/v1/key', api($this->token))->assertOk()->assertJsonPath('data.permissions', []);
+    });
+});
+
+describe('the endpoints', function () {
+    it('changes rules through the same actions, recorded under the key', function () {
+        $this->postJson('/shieldon/api/v1/rules', ['ip' => '192.0.2.1', 'type' => 'deny', 'seconds' => 600], api($this->token))
+            ->assertCreated()
+            ->assertJsonPath('data.ip', '192.0.2.1');
+        $this->getJson('/shieldon/api/v1/rules', api($this->token))->assertOk()->assertJsonPath('meta.total', 1);
+        $this->getJson('/shieldon/api/v1/rules/192.0.2.1', api($this->token))->assertOk()->assertJsonPath('data.type', 'deny');
+        $this->deleteJson('/shieldon/api/v1/rules/192.0.2.1', [], api($this->token))->assertNoContent();
+
+        expect(app(RuleRepository::class)->find('192.0.2.1'))->toBeNull();
+
+        $rows = DB::table('shieldon_audit')->whereIn('event', ['rules.create', 'rules.delete'])->orderBy('id')->get();
+
+        expect($rows->pluck('event')->all())->toBe(['rules.create', 'rules.delete'])
+            ->and($rows[0]->actor_type)->toBe('api_key')
+            ->and($rows[0]->actor_id)->toBe($this->key->keyId)
+            ->and($rows[0]->actor_name)->toBe('ci (admin)')
+            ->and($rows[0]->target)->toBe('192.0.2.1');
+    });
+
+    it('answers a refused input, a conflict and a missing rule in one shape', function () {
+        $this->postJson('/shieldon/api/v1/rules', ['ip' => 'nope', 'type' => 'deny'], api($this->token))
+            ->assertUnprocessable()
+            ->assertExactJson(['error' => ['code' => 'invalid', 'message' => '"nope" is not a valid IP address.', 'fields' => ['ip' => ['"nope" is not a valid IP address.']]]]);
+
+        $this->postJson('/shieldon/api/v1/rules', ['ip' => '192.0.2.1', 'type' => 'deny'], api($this->token))->assertCreated();
+        $this->postJson('/shieldon/api/v1/rules', ['ip' => '192.0.2.1', 'type' => 'deny'], api($this->token))
+            ->assertStatus(409)
+            ->assertExactJson(['error' => ['code' => 'conflict', 'message' => '192.0.2.1 already has a rule.']]);
+
+        $this->getJson('/shieldon/api/v1/rules/192.0.2.9', api($this->token))->assertNotFound()->assertJsonPath('error.code', 'not_found');
+        $this->get('/shieldon/api/v1/nothing/here', api($this->token))
+            ->assertNotFound()
+            ->assertExactJson(['error' => ['code' => 'not_found', 'message' => 'There is no such endpoint; see openapi.json.']]);
+    });
+
+    it('reads the logs, the dashboard, the edge, the settings and the audit log with the scopes for them', function () {
+        [, $token] = $this->keys->create($this->owner, 'all', $this->keys->scopes(), 30);
+
+        $this->getJson('/shieldon/api/v1/logs', api($token))->assertOk()->assertJsonPath('meta.total', 0);
+        $this->getJson('/shieldon/api/v1/dashboard', api($token))->assertOk()->assertJsonStructure(['stats', 'status']);
+        $this->getJson('/shieldon/api/v1/edge', api($token))->assertOk()->assertJsonStructure(['drivers', 'syncs']);
+        $this->postJson('/shieldon/api/v1/edge/sync', [], api($token))->assertUnprocessable()->assertJsonPath('error.message', 'No edge firewall is switched on.');
+        $this->getJson('/shieldon/api/v1/settings', api($token))->assertOk()->assertJsonStructure(['settings']);
+        $this->getJson('/shieldon/api/v1/audit', api($token))->assertOk()->assertJsonPath('meta.total', 0);
+    });
+
+    it('serves its OpenAPI document with the site\'s URL, the one committed in docs', function () {
+        $response = $this->getJson('/shieldon/api/v1/openapi.json', api($this->token))->assertOk();
+
+        expect($response->json('openapi'))->toBe('3.1.0')
+            ->and($response->json('servers'))->toBe([['url' => 'http://localhost/shieldon/api/v1']])
+            ->and($response->json('paths./rules.post.x-shieldon-permission'))->toBe('rules:create');
+
+        $committed = __DIR__.'/../../docs/3.x/openapi.json';
+        $document = json_encode(OpenApi::document(), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)."\n";
+
+        // After changing the API, write it again (README, "API"):
+        // php -r 'require "vendor/autoload.php"; echo json_encode(Shieldon\Laravel\Http\Api\OpenApi::document(), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), "\n";' > docs/3.x/openapi.json
+        expect(file_get_contents($committed))->toBe($document);
+    });
+
+    it('can be switched off', function () {
+        config()->set('shieldon.api.enabled', false);
+        $router = new Router(app('events'), app());
+        (new ShieldonServiceProvider(app()))->boot($router);
+        $router->getRoutes()->refreshNameLookups();
+
+        expect($router->getRoutes()->getByName('shieldon.api.v1.key'))->toBeNull()
+            ->and($router->getRoutes()->getByName('shieldon.panel.api.api-keys.index'))->not->toBeNull();
+    });
+});
+
+describe('the error shape', function () {
+    it('hides a server error and names a status it has no word for', function () {
+        $hidden = ApiResponses::error(new JsonResponse(['message' => 'SQLSTATE secret detail', 'exception' => 'PDOException'], 500));
+        $plain = ApiResponses::error(new Response('<html>', 418));
+        $empty = ApiResponses::error(new Response('', 599));
+
+        expect($hidden->getData(true))->toBe(['error' => ['code' => 'server_error', 'message' => 'Something went wrong on the server.']])
+            ->and($plain->getData(true))->toBe(['error' => ['code' => 'error', 'message' => 'I\'m a teapot']])
+            ->and($empty->getData(true))->toBe(['error' => ['code' => 'server_error', 'message' => 'Something went wrong on the server.']])
+            ->and($plain->headers->get('Content-Type'))->toBe('application/json');
+    });
+
+    it('needs a key in the request', function () {
+        app(KeyController::class)->show(Request::create('/shieldon/api/v1/key'));
+    })->throws(UnauthorizedHttpException::class);
+});

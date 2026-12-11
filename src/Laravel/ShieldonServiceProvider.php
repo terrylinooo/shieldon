@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Shieldon\Laravel;
 
+use Closure;
 use Illuminate\Contracts\Auth\Access\Gate;
 use Illuminate\Contracts\Cache\Factory as CacheFactory;
 use Illuminate\Contracts\Config\Repository as Config;
@@ -87,7 +88,10 @@ use Shieldon\Laravel\Console\UnbanCommand;
 use Shieldon\Laravel\Edge\EdgeSetup;
 use Shieldon\Laravel\Edge\HttpEdgeHttp;
 use Shieldon\Laravel\Events\LaravelEventDispatcher;
+use Shieldon\Laravel\Http\Api;
 use Shieldon\Laravel\Http\Controllers\ChallengeController;
+use Shieldon\Laravel\Http\Middleware\ApiResponses;
+use Shieldon\Laravel\Http\Middleware\AuthenticateApiKey;
 use Shieldon\Laravel\Http\Middleware\AuthorizePanel;
 use Shieldon\Laravel\Http\Middleware\FirewallMiddleware;
 use Shieldon\Laravel\Http\Middleware\PanelHeaders;
@@ -106,6 +110,7 @@ use Shieldon\Laravel\Settings\EncrypterSecretBox;
 use Shieldon\Laravel\Settings\LazySecretBox;
 use Shieldon\Laravel\Settings\SettingsLoader;
 use Shieldon\Laravel\Storage\AccountStore;
+use Shieldon\Laravel\Storage\ApiKeyStore;
 use Shieldon\Laravel\Storage\AuditStore;
 use Shieldon\Laravel\Storage\CacheCounterStore;
 use Shieldon\Laravel\Storage\DatabaseEdgeStateRepository;
@@ -542,6 +547,15 @@ final class ShieldonServiceProvider extends ServiceProvider
                         $router->delete('account/two-factor', [Panel\AccountController::class, 'disable'])->middleware($sudo)->name('account.two-factor.disable');
                     });
 
+                    // The REST API's keys: a new one in sudo mode, revoked at once.
+                    $router->middleware($accounts)->prefix('api-keys')->name('api-keys.')->group(static function (Router $router) use ($can, $sudo): void {
+                        $router->get('/', [Panel\ApiKeyController::class, 'index'])->middleware($can('api_keys:view'))->name('index');
+                        $router->post('/', [Panel\ApiKeyController::class, 'store'])
+                            ->middleware([$can('api_keys:create'), $sudo, ThrottleRequests::class.':10,1,shieldon-api-keys'])
+                            ->name('store');
+                        $router->delete('{id}', [Panel\ApiKeyController::class, 'destroy'])->where('id', '[0-9]+')->middleware($can('api_keys:delete'))->name('destroy');
+                    });
+
                     // The accounts: Owners only (users:*), every change in sudo mode.
                     $router->middleware($accounts)->prefix('users')->name('users.')->group(static function (Router $router) use ($can, $sudo): void {
                         $id = '[0-9]+';
@@ -561,9 +575,69 @@ final class ShieldonServiceProvider extends ServiceProvider
 
                 // The SPA's own pages; React Router takes over in the browser.
                 $router->get('{page?}', Panel\ShellController::class)
-                    ->where('page', 'rules|logs|edge|edge/blocklist/[a-z]+|edge/ranges/[a-z]+|settings|users|audit|account')
+                    ->where('page', 'rules|logs|edge|edge/blocklist/[a-z]+|edge/ranges/[a-z]+|settings|users|api-keys|audit|account')
                     ->name('shell');
             });
+        });
+
+        $this->registerApi($router, $prefix, $domain === '' ? null : $domain, $can);
+    }
+
+    /**
+     * The REST API v1 under {panel.path}/api/v1, for scripts and agents:
+     * stateless (no "web" group, so no session, cookie or CSRF token), an
+     * API key on every request (AuthenticateApiKey), each endpoint its
+     * permission (RequirePermission, on the key's scopes), and every
+     * answer and error in the API's shape (ApiResponses). The endpoints
+     * are the panel's own controllers, so a change made with a key goes
+     * through the same Core Action and into the same audit log.
+     *
+     * @param  Closure(string): string  $can
+     */
+    private function registerApi(Router $router, string $prefix, ?string $domain, Closure $can): void
+    {
+        $options = Options::from($this->app->make(Config::class), 'api');
+
+        if (! $options->bool('enabled', true)) {
+            return;
+        }
+
+        $router->group([
+            'prefix' => $prefix.'/api/v1',
+            'domain' => $domain,
+            'middleware' => [ApiResponses::class, ...$options->strings('middleware'), AuthenticateApiKey::class],
+            'as' => 'shieldon.api.v1.',
+        ], static function (Router $router) use ($can): void {
+            $ip = '[0-9A-Fa-f:.]{2,45}';
+            $providers = array_keys(EdgeSetup::DRIVERS);
+
+            $router->get('key', [Api\KeyController::class, 'show'])->name('key');
+            $router->get('openapi.json', [Api\KeyController::class, 'openApi'])->name('openapi');
+            $router->get('dashboard', Panel\DashboardController::class)->middleware($can('dashboard:view'))->name('dashboard');
+            $router->get('rules', [Panel\RuleController::class, 'index'])->middleware($can('rules:view'))->name('rules.index');
+            $router->post('rules', [Panel\RuleController::class, 'store'])->middleware($can('rules:create'))->name('rules.store');
+            $router->get('rules/{ip}', [Panel\RuleController::class, 'show'])->where('ip', $ip)->middleware($can('rules:view'))->name('rules.show');
+            $router->put('rules/{ip}', [Panel\RuleController::class, 'update'])->where('ip', $ip)->middleware($can('rules:update'))->name('rules.update');
+            $router->delete('rules/{ip}', [Panel\RuleController::class, 'destroy'])->where('ip', $ip)->middleware($can('rules:delete'))->name('rules.destroy');
+            $router->get('logs', Panel\LogController::class)->middleware($can('logs:view'))->name('logs');
+            $router->get('audit', Panel\AuditController::class)->middleware($can('audit:view'))->name('audit');
+            $router->get('edge', [Panel\EdgeController::class, 'show'])->middleware($can('edge:view'))->name('edge');
+            $router->post('edge/test/{provider}', [Panel\EdgeController::class, 'test'])
+                ->whereIn('provider', $providers)
+                ->middleware([$can('edge:test'), ThrottleRequests::class.':10,1,shieldon-api-edge-test'])
+                ->name('edge.test');
+            $router->post('edge/sync', [Panel\EdgeController::class, 'sync'])
+                ->middleware([$can('edge:sync'), ThrottleRequests::class.':6,1,shieldon-api-edge-sync'])
+                ->name('edge.sync');
+            $router->get('edge/blocklist/{provider}', [Panel\EdgeBlocklistController::class, 'show'])
+                ->whereIn('provider', $providers)
+                ->middleware($can('edge:view'))
+                ->name('edge.blocklist.show');
+            $router->post('edge/blocklist', [Panel\EdgeBlocklistController::class, 'store'])->middleware($can('edge:create'))->name('edge.blocklist.store');
+            $router->post('edge/blocklist/remove', [Panel\EdgeBlocklistController::class, 'remove'])->middleware($can('edge:delete'))->name('edge.blocklist.remove');
+            $router->get('settings', [Panel\SettingsController::class, 'show'])->middleware($can('settings:view'))->name('settings');
+            // Anything else: a 404 in the API's shape, not the app's page.
+            $router->any('{path}', [Api\KeyController::class, 'missing'])->where('path', '.*')->name('missing');
         });
     }
 
@@ -618,6 +692,11 @@ final class ShieldonServiceProvider extends ServiceProvider
             $database = DatabaseOptions::from($app->make(Config::class));
 
             return new AccountStore($app->make(ConnectionResolverInterface::class), $database->connection, $database->table('users'));
+        });
+        $this->app->singletonIf(ApiKeyStore::class, static function (Application $app): ApiKeyStore {
+            $database = DatabaseOptions::from($app->make(Config::class));
+
+            return new ApiKeyStore($app->make(ConnectionResolverInterface::class), $database->connection, $database->table('api_keys'));
         });
         // Who changed what in the panel, and every sign-in.
         $this->app->singletonIf(AuditStore::class, static function (Application $app): AuditStore {

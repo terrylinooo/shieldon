@@ -6,6 +6,7 @@ namespace Shieldon\Laravel\Audit;
 
 use Illuminate\Contracts\Auth\Authenticatable;
 use Shieldon\Laravel\Auth\Account;
+use Shieldon\Laravel\Auth\ApiKey;
 use Shieldon\Laravel\Enums\AuditActorType;
 
 /**
@@ -51,6 +52,15 @@ final readonly class AuditActor
         }
 
         return new self(AuditActorType::AppUser, $id === '' ? null : $id, $name === '' ? '#'.$id : $name);
+    }
+
+    /**
+     * An API key, by its public id, named by its own name and its
+     * account's username, so the entry reads after either is gone.
+     */
+    public static function apiKey(ApiKey $key, ?Account $account): self
+    {
+        return new self(AuditActorType::ApiKey, $key->keyId, $key->name.' ('.($account === null ? '#'.$key->userId : $account->username).')');
     }
 
     /**

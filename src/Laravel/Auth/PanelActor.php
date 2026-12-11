@@ -7,8 +7,10 @@ namespace Shieldon\Laravel\Auth;
 use Shieldon\Core\Access\Permissions;
 
 /**
- * Who is using the panel on this request, and what they may do: one of
- * the panel's accounts, or in gate mode one of the app's users.
+ * Who is using the panel or the REST API on this request, and what they
+ * may do: one of the panel's accounts, in gate mode one of the app's
+ * users, or an API key (acting for the account that made it, with the
+ * key's scopes).
  */
 final readonly class PanelActor
 {
@@ -17,6 +19,8 @@ final readonly class PanelActor
         public ?Account $account = null,
         /** Signed in with a password only, by a role an Owner requires a second factor of. */
         public bool $mustSetUpTwoFactor = false,
+        /** The API key the request came with; null in the panel. */
+        public ?ApiKey $apiKey = null,
     ) {}
 
     public function can(string $permission): bool
