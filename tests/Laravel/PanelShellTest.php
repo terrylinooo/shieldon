@@ -64,7 +64,7 @@ it('serves the SPA with its settings on every panel page', function (string $pag
         'appName' => 'Laravel',
         'logo' => ['url' => null, 'custom' => false, 'max_bytes' => 262144],
     ]);
-})->with(['', '/', '/rules', '/logs', '/edge', '/settings']);
+})->with(['', '/', '/rules', '/logs', '/edge', '/edge/blocklist/cloudflare', '/edge/ranges/aws', '/settings']);
 
 it('forbids framing the panel and its API, refusals included', function () {
     foreach (['/shieldon', '/shieldon/settings', '/shieldon/api/dashboard'] as $uri) {

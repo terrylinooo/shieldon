@@ -22,6 +22,7 @@ use Illuminate\View\Compilers\BladeCompiler;
 use InvalidArgumentException;
 use Shieldon\Core\Actions\AllowIp;
 use Shieldon\Core\Actions\BanIp;
+use Shieldon\Core\Actions\KeepOffEdge;
 use Shieldon\Core\Actions\PruneExpired;
 use Shieldon\Core\Actions\ResetCounters;
 use Shieldon\Core\Actions\ResolveChallenge;
@@ -41,6 +42,7 @@ use Shieldon\Core\Contracts\SettingsRepository;
 use Shieldon\Core\Contracts\WebhookPoster;
 use Shieldon\Core\Dns\CachedResolver;
 use Shieldon\Core\Dns\SystemResolver;
+use Shieldon\Core\Enums\TrustedEdge;
 use Shieldon\Core\Events\BanEscalated;
 use Shieldon\Core\Events\ExpiredPruned;
 use Shieldon\Core\Events\IpAllowed;
@@ -315,6 +317,10 @@ final class ShieldonServiceProvider extends ServiceProvider
             $app->make(InspectionPipeline::class), $app->make(LaravelEventDispatcher::class),
         ));
 
+        $this->app->singleton(KeepOffEdge::class, fn (Application $app): KeepOffEdge => new KeepOffEdge(
+            $app->make(UpdateSettings::class),
+        ));
+
         $this->app->singleton(UpdateSettings::class, fn (Application $app): UpdateSettings => new UpdateSettings(
             $app->make(SettingsRepository::class),
             $app->make(SettingsSchema::class),
@@ -449,6 +455,38 @@ final class ShieldonServiceProvider extends ServiceProvider
                 $router->post('edge/sync', [Panel\EdgeController::class, 'sync'])
                     ->middleware(ThrottleRequests::class.':6,1,shieldon-edge-sync')
                     ->name('edge.sync');
+                // What each provider blocks, and the bans changed from there.
+                $router->get('edge/blocklist/{provider}', [Panel\EdgeBlocklistController::class, 'show'])
+                    ->whereIn('provider', array_keys(EdgeSetup::DRIVERS))
+                    ->name('edge.blocklist.show');
+                $router->post('edge/blocklist', [Panel\EdgeBlocklistController::class, 'store'])
+                    ->middleware(ThrottleRequests::class.':30,1,shieldon-edge-blocklist')
+                    ->name('edge.blocklist.store');
+                $router->post('edge/blocklist/remove', [Panel\EdgeBlocklistController::class, 'remove'])
+                    ->middleware(ThrottleRequests::class.':30,1,shieldon-edge-blocklist')
+                    ->name('edge.blocklist.remove');
+                // The edge networks' published ranges, as the trusted-proxy presets read them.
+                $edges = array_map(static fn (TrustedEdge $edge): string => $edge->value, TrustedEdge::cases());
+                $router->get('edge/ranges', [Panel\EdgeRangesController::class, 'index'])->name('edge.ranges.index');
+                $router->get('edge/ranges/{edge}', [Panel\EdgeRangesController::class, 'show'])->whereIn('edge', $edges)->name('edge.ranges.show');
+                $router->get('edge/ranges/{edge}/check', [Panel\EdgeRangesController::class, 'check'])->whereIn('edge', $edges)->name('edge.ranges.check');
+                $router->post('edge/ranges/{edge}', [Panel\EdgeRangesController::class, 'store'])
+                    ->whereIn('edge', $edges)
+                    ->middleware(ThrottleRequests::class.':30,1,shieldon-edge-ranges')
+                    ->name('edge.ranges.store');
+                $router->delete('edge/ranges/{edge}', [Panel\EdgeRangesController::class, 'destroy'])
+                    ->whereIn('edge', $edges)
+                    ->middleware(ThrottleRequests::class.':30,1,shieldon-edge-ranges')
+                    ->name('edge.ranges.destroy');
+                $router->post('edge/ranges/{edge}/reset', [Panel\EdgeRangesController::class, 'reset'])
+                    ->whereIn('edge', $edges)
+                    ->middleware(ThrottleRequests::class.':30,1,shieldon-edge-ranges')
+                    ->name('edge.ranges.reset');
+                // Fetches the provider's list: a few a minute is plenty.
+                $router->post('edge/ranges/{edge}/refresh', [Panel\EdgeRangesController::class, 'refresh'])
+                    ->whereIn('edge', $edges)
+                    ->middleware(ThrottleRequests::class.':6,1,shieldon-edge-refresh')
+                    ->name('edge.ranges.refresh');
                 $router->get('settings', [Panel\SettingsController::class, 'show'])->name('settings.show');
                 $router->put('settings', [Panel\SettingsController::class, 'update'])->name('settings.update');
                 $router->post('logo', [Panel\LogoController::class, 'store'])->name('logo.store');
@@ -459,7 +497,9 @@ final class ShieldonServiceProvider extends ServiceProvider
             $router->get('logo', [Panel\LogoController::class, 'show'])->name('logo');
 
             // The SPA's own pages; React Router takes over in the browser.
-            $router->get('{page?}', Panel\ShellController::class)->where('page', 'rules|logs|edge|settings')->name('shell');
+            $router->get('{page?}', Panel\ShellController::class)
+                ->where('page', 'rules|logs|edge|edge/blocklist/[a-z]+|edge/ranges/[a-z]+|settings')
+                ->name('shell');
         });
     }
 

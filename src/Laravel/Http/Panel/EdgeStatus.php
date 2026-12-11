@@ -37,20 +37,76 @@ final readonly class EdgeStatus
      */
     public function forRules(array $rules): array
     {
-        $drivers = $this->setup->drivers();
+        $states = array_fill_keys(array_map(static fn (Rule $rule): string => $rule->ip, $rules), null);
+
+        foreach ($this->classify($rules, $this->setup->drivers()) as $ip => $forDriver) {
+            $reason = null;
+            $providers = [];
+
+            foreach ($forDriver as $name => ['held' => $held, 'reason' => $why]) {
+                $reason ??= $why;
+                $providers[$name] = match (true) {
+                    $held => 'synced',
+                    $why !== null => 'excluded',
+                    default => 'pending',
+                };
+            }
+
+            $synced = count(array_keys($providers, 'synced', true));
+
+            $states[$ip] = [
+                'state' => match (true) {
+                    $synced === count($providers) => 'synced',
+                    $synced > 0 => 'partial',
+                    ! in_array('pending', $providers, true) => 'excluded',
+                    default => 'pending',
+                },
+                'reason' => $reason,
+                'providers' => $providers,
+            ];
+        }
+
+        return $states;
+    }
+
+    /**
+     * Where each permanent ban of $rules stands with the provider $name
+     * alone: whether it held the entry after its last sync, why the ban
+     * is kept off it (an EdgeExclusion value) and the entry as it is
+     * pushed (null when the provider cannot hold it). Other rules are
+     * left out, and all of them when $name is not configured.
+     *
+     * @param  list<Rule>  $rules
+     * @return array<string, array{held: bool, reason: ?string, cidr: ?string}> Keyed by IP.
+     */
+    public function forProvider(string $name, array $rules): array
+    {
         $states = [];
+
+        foreach ($this->classify($rules, in_array($name, $this->setup->drivers(), true) ? [$name] : []) as $ip => $forDriver) {
+            $states[$ip] = $forDriver[$name];
+        }
+
+        return $states;
+    }
+
+    /**
+     * @param  list<Rule>  $rules
+     * @param  list<string>  $drivers
+     * @return array<string, array<string, array{held: bool, reason: ?string, cidr: ?string}>> By IP, then by driver.
+     */
+    private function classify(array $rules, array $drivers): array
+    {
         $entries = [];
 
         foreach ($rules as $rule) {
-            $states[$rule->ip] = null;
-
             if ($drivers !== [] && $rule->type === RuleType::Deny) {
                 $entries[$rule->ip] = EdgeEntry::fromRule($rule);
             }
         }
 
         if ($entries === []) {
-            return $states;
+            return [];
         }
 
         // Each entry as each built driver stores it (null: it cannot hold
@@ -70,33 +126,16 @@ final readonly class EdgeStatus
 
         $holders = $this->state->holders(array_values(array_unique($cidrs)));
         $safety = $this->safety();
+        $states = [];
 
         foreach ($own as $ip => $forDriver) {
-            $reason = null;
-            $providers = [];
-
             foreach ($forDriver as $name => $entry) {
-                $why = $entry === null ? EdgeExclusion::Unsupported->value : $safety?->exclusion($entry)?->value;
-                $reason ??= $why;
-                $providers[$name] = match (true) {
-                    $entry !== null && in_array($name, $holders[$entry->cidr] ?? [], true) => 'synced',
-                    $why !== null => 'excluded',
-                    default => 'pending',
-                };
+                $states[$ip][$name] = [
+                    'held' => $entry !== null && in_array($name, $holders[$entry->cidr] ?? [], true),
+                    'reason' => $entry === null ? EdgeExclusion::Unsupported->value : $safety?->exclusion($entry)?->value,
+                    'cidr' => $entry?->cidr,
+                ];
             }
-
-            $synced = count(array_keys($providers, 'synced', true));
-
-            $states[$ip] = [
-                'state' => match (true) {
-                    $synced === count($providers) => 'synced',
-                    $synced > 0 => 'partial',
-                    ! in_array('pending', $providers, true) => 'excluded',
-                    default => 'pending',
-                },
-                'reason' => $reason,
-                'providers' => $providers,
-            ];
         }
 
         return $states;
