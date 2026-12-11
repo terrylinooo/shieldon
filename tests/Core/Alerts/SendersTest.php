@@ -140,6 +140,8 @@ it('refuses malformed settings without quoting them', function (Closure $build, 
     'telegram chat' => [fn (WebhookPoster $http) => new TelegramBotSender($http, TELEGRAM_TOKEN, 'secret chat'), 'The Telegram chat id must be a number or a public channel\'s "@name".'],
     'telegram name too short' => [fn (WebhookPoster $http) => new TelegramBotSender($http, TELEGRAM_TOKEN, '@abcd'), 'The Telegram chat id must be a number or a public channel\'s "@name".'],
     'telegram API over http' => [fn (WebhookPoster $http) => new TelegramBotSender($http, TELEGRAM_TOKEN, '1', 'http://secret.example'), 'The Telegram Bot API URL must be an https URL.'],
+    'telegram API with credentials' => [fn (WebhookPoster $http) => new TelegramBotSender($http, TELEGRAM_TOKEN, '1', 'https://user:secret@proxy.example'), 'The Telegram Bot API URL must not carry a user name or password; put the credentials in the HTTP client instead.'],
+    'slack with a user name' => [fn (WebhookPoster $http) => new SlackWebhookSender($http, 'https://secret@hooks.slack.com/services/T0/B0/x'), 'The Slack webhook URL must not carry a user name or password; put the credentials in the HTTP client instead.'],
 ]);
 
 it('reports failures without the URL or token', function (Closure $send, Response|Throwable $answer, string $message) {
