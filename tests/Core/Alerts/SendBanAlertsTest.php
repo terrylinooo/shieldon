@@ -6,6 +6,7 @@ use Shieldon\Core\Alerts\Alert;
 use Shieldon\Core\Alerts\AlertChannels;
 use Shieldon\Core\Alerts\AlertComposer;
 use Shieldon\Core\Alerts\AlertFailed;
+use Shieldon\Core\Alerts\AlertLog;
 use Shieldon\Core\Alerts\AlertThrottle;
 use Shieldon\Core\Alerts\DiscordWebhookSender;
 use Shieldon\Core\Alerts\InvalidAlertSetting;
@@ -497,3 +498,18 @@ it('refuses an unknown kind, so a typo never silences the alerts', function (mix
     'a misspelled value' => ['manual_bans', '"manual_bans"'],
     'a number' => [1, 'int'],
 ]);
+
+it('names the channel next to the service in the error log, to tell two webhooks of one service apart', function () {
+    $log = errorLogOf(fn () => SendBanAlerts::unthrottled(new AlertChannels([
+        'ops' => new RecordingSender(AlertFailed::status('Slack', 404)),
+        'security' => new RecordingSender(AlertFailed::status('Slack', 404)),
+    ]))(escalated()));
+
+    expect($log)->toContain('Shieldon could not send an alert through ops: Slack answered with HTTP 404.')
+        ->and($log)->toContain('Shieldon could not send an alert through security: Slack answered with HTTP 404.');
+});
+
+it('describes a failure safely for a logger of your own', function () {
+    expect(AlertLog::describe(AlertFailed::status('Slack', 404)))->toBe('Slack answered with HTTP 404.')
+        ->and(AlertLog::describe(new RuntimeException('https://hooks.slack.com/services/T0/B0/secret')))->toBe('RuntimeException');
+});

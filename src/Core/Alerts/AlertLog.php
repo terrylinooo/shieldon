@@ -15,13 +15,14 @@ use Throwable;
  * Only the messages Core vouches for (AlertFailed, InvalidAlertSetting)
  * are logged in full. Anything else, such as an HTTP client's exception
  * thrown by your own sender, may quote a webhook URL or a bot token, so
- * only its class is named.
- *
- * @internal
+ * only its class is named. describe() is public for a report closure of
+ * your own, so it logs the same safe text (see README).
  */
 final class AlertLog
 {
     /**
+     * @internal
+     *
      * @param  (Closure(Throwable, string): void)|null  $report
      * @param  string  $source  The channel's name, or "@throttle" or "@writer".
      * @param  string  $what  What failed, for the log: "send an alert through slack".
@@ -42,6 +43,10 @@ final class AlertLog
         }
     }
 
+    /**
+     * What $e says, safe to log: the message of Core's own exceptions, the
+     * class of any other, which may quote a webhook URL or a bot token.
+     */
     public static function describe(Throwable $e): string
     {
         if ($e instanceof AlertFailed || $e instanceof InvalidAlertSetting) {

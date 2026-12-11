@@ -22,6 +22,9 @@ final class AlertFailed extends RuntimeException
      */
     public const MAX_DETAIL = 200;
 
+    /**
+     * @param  string  $channel  The service ("Slack"), not the name the channel has in AlertChannels ("ops"), which the report closure and the error log give alongside.
+     */
     private function __construct(public readonly string $channel, string $message)
     {
         parent::__construct($message);

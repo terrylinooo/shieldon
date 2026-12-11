@@ -21,7 +21,7 @@ use Shieldon\Core\Alerts\AlertFailed;
 interface WebhookPoster
 {
     /**
-     * @param  string  $channel  The channel's name for error messages, such as "Slack".
+     * @param  string  $channel  The service, for error messages, such as "Slack"; AlertChannels adds the channel's own name ("ops") when it reports.
      * @param  string  $url  The webhook or bot API URL; a secret.
      * @param  array<string, mixed>  $payload  Encoded as JSON.
      *
