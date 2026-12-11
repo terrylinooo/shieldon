@@ -46,6 +46,7 @@
     },
     "suggest": {
         "ext-gd": "Required for the image CAPTCHA.",
+        "ext-openssl": "Required for Shieldon\\Core\\Edge\\GoogleAddressGroups, which signs in to Google Cloud with a service account's key.",
         "ext-pdo": "Required for the PDO stores of Shieldon\\Core (MySQL, PostgreSQL, SQLite).",
         "laravel/framework": "Required for the Laravel integration (^12.0 || ^13.0).",
         "psr/http-client": "For Shieldon\\Core\\Captcha\\Psr18FormPoster, Shieldon\\Core\\Alerts\\Psr18WebhookPoster and Shieldon\\Core\\Edge\\Psr18EdgeHttp, which send CAPTCHA checks, Slack, Discord and Telegram alerts and edge firewall updates through a PSR-18 client outside Laravel.",
