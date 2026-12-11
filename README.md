@@ -378,25 +378,26 @@ use Shieldon\Core\Events\VisitorBlocked;
 $factory = new HttpFactory;
 $poster = new Psr18WebhookPoster(new Client(['timeout' => 3]), $factory, $factory);
 
-// Only the channels you configured.
-$senders = [];
+// Only the channels you configured. A malformed setting (a token with a
+// typo) costs its own channel, logged, not the request.
+$factories = [];
 
-if (! empty($config['slack_webhook_url'])) {
-    $senders['slack'] = new SlackWebhookSender($poster, $config['slack_webhook_url']);
+if (($config['slack_webhook_url'] ?? '') !== '') {
+    $factories['slack'] = fn () => new SlackWebhookSender($poster, $config['slack_webhook_url']);
 }
 
-if (! empty($config['discord_webhook_url'])) {
-    $senders['discord'] = new DiscordWebhookSender($poster, $config['discord_webhook_url']);
+if (($config['discord_webhook_url'] ?? '') !== '') {
+    $factories['discord'] = fn () => new DiscordWebhookSender($poster, $config['discord_webhook_url']);
 }
 
 // Telegram needs both the bot's token and the chat's id.
-if (! empty($config['telegram_bot_token']) && ! empty($config['telegram_chat_id'])) {
-    $senders['telegram'] = new TelegramBotSender($poster, $config['telegram_bot_token'], $config['telegram_chat_id']);
+if (($config['telegram_bot_token'] ?? '') !== '' && ($config['telegram_chat_id'] ?? '') !== '') {
+    $factories['telegram'] = fn () => new TelegramBotSender($poster, $config['telegram_bot_token'], $config['telegram_chat_id']);
 }
 
-$channels = new AlertChannels($senders);
+$channels = AlertChannels::build($factories);
 
-$alerts = new SendBanAlerts(
+$alerts = SendBanAlerts::throttled(
     $channels,
     // One alert per kind every 10 minutes, then "N more bans during this period".
     new AlertThrottle($counters, $clock, window: 600),
@@ -415,15 +416,24 @@ $ban = new BanIp($rules, $clock, $events); // manual bans alert too
 - Keep the webhook URLs and the bot token in your configuration, outside
   the web root: they are secrets. They never appear in what the senders
   throw or log, nor in `var_dump()` or `print_r()` of them.
-- A sender's constructor throws `InvalidArgumentException` when its URL,
-  token or chat id is malformed (an `http://` URL, a token with a typo), so
-  a broken setting shows up when you deploy. Build only the channels you
-  configured, as above, or an empty value takes the site down with it.
+- A sender's constructor throws `InvalidAlertSetting` (an
+  `InvalidArgumentException`) when its URL, token or chat id is malformed
+  (an `http://` URL, a token with a typo). `AlertChannels::build()` takes a
+  closure per channel and catches that: the channel is left out, the
+  error goes to PHP's error log (or to `build()`'s second argument, a
+  `report` closure), and the other channels and the request carry on.
+  Build only the channels you configured, as above, or an empty value is
+  logged on every request.
 - `kinds` defaults to permanent bans only (`BanEscalated`), as in 2.x.
-- The throttle is a required argument: without it (`null`), every ban
-  sends its alert while the request waits, so a flood of bans slows the
-  site down and floods the channels. Pass `null` only for kinds a flood
-  cannot cause, such as `ManualBan` alone.
+- `SendBanAlerts::unthrottled($channels, kinds: [AlertKind::ManualBan])`
+  sends every ban's alert while the request waits, so a flood of bans
+  would slow the site down and flood the channels. Use it only for kinds
+  a flood cannot cause, such as `ManualBan` alone.
+- With the throttle, a ban sends at most two messages per channel (the
+  summary of earlier windows, then its own alert), so the request that
+  caused it waits at worst about 2 × channels × the client's timeout.
+  Keep the timeout short. With no channel configured, the alerts do
+  nothing and touch no store.
 - The throttle counts in the `CounterStore`, so every PHP worker sharing
   it shares the limit. A window's summary goes out with the first alert
   of a later window; to send it even when no ban follows, call
@@ -432,19 +442,24 @@ $ban = new BanIp($rules, $clock, $events); // manual bans alert too
   `AlertThrottle` to keep it longer. With `PdoCounterStore` only one worker
   sends the first alert of a window and each summary; with
   `SimpleCacheCounterStore`, which reads and then writes, two workers now
-  and then both send one, and a count may come out short.
+  and then both send one, and a count may come out short. When the store
+  fails, no alert is sent (sending without the count could flood the
+  channels); the failure is logged.
 - A channel that fails does not stop the others, and nothing is thrown
   into the request: failures go to PHP's error log, or to the `report`
-  closure you pass (`fn (Throwable $e, string $channel) => ...`). A
-  failure names the channel and what the service answered ("Telegram
-  answered with HTTP 400: Bad Request: chat not found").
+  closure you pass (`fn (Throwable $e, string $channel) => ...`; the
+  throttle's store and the writer report as `@throttle` and `@writer`, so
+  don't start a channel's name with `@`). A failure names the channel and
+  what the service answered ("Telegram answered with HTTP 400: Bad
+  Request: chat not found"). The error log only quotes Core's own
+  messages; for anything else, such as an HTTP client's exception from
+  your own sender, which may quote a URL, it names the class alone.
 - To check the channels, send a test message:
   `$channels->send((new AlertComposer)->test(new DateTimeImmutable))`
   returns each channel's failure, or null when it was delivered.
 - To word the alerts your way, pass `messages` to `AlertComposer`, keyed
-  as `resources/lang/en/notifications.php` is (`subject.ban_escalated`,
-  `intro.temporary_ban`, `reason`, ...; the full list is
-  `AlertComposer::MESSAGES`), or implement
+  as `AlertComposer::MESSAGES` is (`subject.ban_escalated`,
+  `intro.temporary_ban`, `reason`, ...), or implement
   `Shieldon\Core\Contracts\AlertWriter`.
 - For another service, implement `Shieldon\Core\Contracts\AlertSender`
   and add it to `AlertChannels`. To post through another HTTP client,
@@ -459,10 +474,12 @@ themes. Build the `PDO` connection from `DB_HOST`, `DB_NAME`, `DB_USER` and
 the tables on plugin activation, and leave `wp-admin` and `wp-cron.php` out
 if your own logins must never be challenged. Use `wp_die()` with a status
 code instead of `exit` to show the pages in the site's style. For alerts,
-pass the site's name, time zone and translations to `AlertComposer`:
+pass the site's name, time zone and translations to `AlertComposer`.
+WordPress stores the name HTML-escaped ("Terry&#039;s Blog"), and the
+alerts are plain text, so decode it:
 
 ```php
-new AlertComposer(get_bloginfo('name'), wp_timezone(), [
+new AlertComposer(wp_specialchars_decode(get_bloginfo('name'), ENT_QUOTES), wp_timezone(), [
     'subject.ban_escalated' => __(':app: :ip is now banned for good', 'my-plugin'),
     'subject.temporary_ban' => __(':app: :ip is banned for a while', 'my-plugin'),
     // ...

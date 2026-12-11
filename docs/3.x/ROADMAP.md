@@ -146,8 +146,12 @@ P1 (done): `Shieldon\Core\Alerts` for plain PHP and WordPress. `Alert`,
 the `AlertSender`, `AlertWriter` and `WebhookPoster` contracts, Slack,
 Discord and Telegram senders on `Psr18WebhookPoster`, `AlertThrottle` on
 `CounterStore` + `Clock` (one alert per kind per window, then one summary,
-late summaries kept for `lookback` windows), and `SendBanAlerts`, a PSR-14
-listener for `IpBanned` and `BanEscalated`.
+late summaries kept for `lookback` windows and summed into one),
+`AlertChannels::build()` (a malformed setting drops its channel, not the
+request), and `SendBanAlerts`, a PSR-14 listener for `IpBanned` and
+`BanEscalated`. The three senders' payloads are static
+(`TelegramBotSender::payload($alert, $chatId)` too), so a framework layer
+can reuse them without building a sender.
 
 P2 (Laravel):
 
@@ -158,7 +162,11 @@ P2 (Laravel):
   `AlertKind::fromEvent()`) instead of their own string constants and
   `match`, and `AlertThrottle` for flood protection, configurable window.
 - `php artisan shieldon:alert-test`, on `AlertChannels::send()` and the
-  test alert, reporting each channel's `AlertFailed` message.
+  test alert, reporting each channel's `AlertFailed` message; it and
+  `shieldon:doctor` build the senders directly, so their strict
+  constructors report a malformed setting (`InvalidAlertSetting`).
+- `SlackWebhookChannel` posts through `SlackWebhookSender` and drops its
+  own https check.
 - One set of wordings: the Laravel translations and
   `AlertComposer::MESSAGES` share their keys and English text (a test in
   `NotificationsTest` checks it); build the Core composer's messages from

@@ -51,9 +51,12 @@ permanent; an admin panel; notifications) on a new code base. See
   `AlertThrottle` sending at most one alert per kind every 10 minutes
   (shared by every worker through the `CounterStore`) and then one
   "N more bans during this period" summary, kept for an hour if no job
-  sends it sooner. `SendBanAlerts` listens to `IpBanned` and
-  `BanEscalated`; `AlertComposer` words the alerts in English or in the
-  messages you give it; `Shieldon\Core\Dispatch\EventDispatcher` is a
+  sends it sooner (late windows are summed into one, so a ban sends at
+  most two messages per channel). `SendBanAlerts` (`throttled()` or
+  `unthrottled()`) listens to `IpBanned` and `BanEscalated`;
+  `AlertChannels::build()` leaves out a channel whose setting is
+  malformed instead of failing the request; `AlertComposer` words the
+  alerts in English or in the messages you give it; `Shieldon\Core\Dispatch\EventDispatcher` is a
   minimal PSR-14 dispatcher to register it with. The messages show no
   link previews and cannot ping anyone or format themselves; a failure
   names the channel and the kind of error, never the URL or token. The
