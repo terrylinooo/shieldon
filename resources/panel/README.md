@@ -23,5 +23,12 @@ The panel is light only: one palette in `src/index.css`, no `dark:`
 variants and no theme switcher. `:root` sets `color-scheme: light` so
 native controls stay light on a dark system; keep it that way.
 
+The Shieldon logo (`src/assets/shieldon-logo.png`) is imported, so Vite
+puts it in `assets/` under a hashed name and the bundle finds it relative
+to the script. The favicons in `public/` (`favicon-32.png`,
+`apple-touch-icon.png`, cut from the logo's shield) are copied as they are,
+beside `manifest.json`, where `PanelAssets` points the Blade shell at them.
+Use the official logo file unchanged; optimise images losslessly only.
+
 Translations live in `src/i18n`: `en.ts` defines the keys, and the type
 checker refuses a language that misses one.

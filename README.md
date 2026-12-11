@@ -330,10 +330,12 @@ php artisan vendor:publish --tag=shieldon-assets --force
 
 The Shieldon logo at the top left can be replaced from the Settings screen:
 pick a PNG, JPEG, WebP or SVG file of up to 256 KB, check the preview, and
-save it. "Restore the default logo" brings the previous one back. The logo
+save it. "Restore the default logo" brings back the one set in
+`config/shieldon.php`, or else the Shieldon logo. The logo
 is kept in the `shieldon_files` table, so every server shows the same one,
 and is drawn in a box 40 pixels high, its alt text the app's name
-(`app.name`).
+(`app.name`). The Shieldon logo is drawn in the same box and ships with
+the panel's built files, as does the favicon, cut from its shield.
 
 To set one when you deploy instead, give `shieldon.panel.logo` (or
 `SHIELDON_PANEL_LOGO`) a URL or a path under `public/`; a logo uploaded in

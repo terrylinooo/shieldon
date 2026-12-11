@@ -153,6 +153,11 @@ permanent; an admin panel; notifications) on a new code base. See
   WebP or SVG, up to 256 KB, kept in the new `shieldon_files` table) or set
   with `shieldon.panel.logo`. `Shieldon\Core\Branding\Logo` checks a file
   by its content and refuses SVGs that could run script.
+- The panel shows the official Shieldon logo (the shield, the elephant and
+  the wordmark) when no custom logo is set, and the browser tab and a
+  phone's home screen show a favicon cut from its shield. Both ship with
+  the panel's built files, so a Content-Security-Policy with
+  `img-src 'self'` allows them.
 
 ### Changed
 
