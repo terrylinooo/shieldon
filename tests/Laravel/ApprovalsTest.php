@@ -166,6 +166,7 @@ describe('the Approvals screen', function () {
             ->and(json_decode(approvalAudit('approvals.approve_failed')[0]['after'], true)['error'])->toBe($error);
     })->with([
         'the key was revoked' => [fn () => $this->keys->revoke($this->key), 'the key that asked for it has been revoked.'],
+        'the key expired' => [fn () => DB::table('shieldon_api_keys')->where('id', $this->key->id)->update(['expires_at' => 1_700_000_000 - 1]), 'the key that asked for it has expired.'],
         'the key lost the scope' => [function () {
             // The careful agent's key now belongs to an account without rules:create.
             $other = $this->accounts->create('other', '', 'other long password', Role::Viewer);

@@ -34,7 +34,7 @@ use Throwable;
  * approves what they could not do themselves.
  *
  * Before an approved request runs, it is checked again: the key that
- * asked must still exist and hold the permission, and the change must
+ * asked must still exist, not have expired, and hold the permission, and the change must
  * still be possible (the hard limits on bans included). If not, the
  * request fails and nothing is done. A request is decided once, and one
  * past its expiry cannot be. Every decision goes into the audit log.
@@ -150,8 +150,8 @@ final readonly class ApprovalController
     }
 
     /**
-     * The key that asked must still exist, be the same key, and hold the
-     * permission today.
+     * The key that asked must still exist, be the same key, not have
+     * expired, and hold the permission today.
      *
      * @throws AgentRefused
      */
@@ -161,6 +161,10 @@ final readonly class ApprovalController
 
         if ($key === null || $key->keyId !== $approval->keyId) {
             throw new AgentRefused('the key that asked for it has been revoked.', 422);
+        }
+
+        if ($key->expired($this->now())) {
+            throw new AgentRefused('the key that asked for it has expired.', 422);
         }
 
         $account = $this->accounts->find($key->userId);

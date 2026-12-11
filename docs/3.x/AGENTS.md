@@ -101,7 +101,7 @@ do themselves) makes the change at once, recorded under the person who
 approved it; rejecting one does nothing. Each request is decided once.
 
 Before an approved request runs it is checked again: the key must still
-exist and hold the scope, and the change must still be possible, hard
+exist, not have expired and hold the scope, and the change must still be possible, hard
 limits included. If not, it is marked failed, nothing is done, and the
 page says why. A request not decided within `shieldon.mcp.approval_minutes`
 (1440, a day) expires. `shieldon:prune` deletes requests decided or
