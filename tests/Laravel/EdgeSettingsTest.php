@@ -399,16 +399,6 @@ describe('panel actions', function () {
 });
 
 describe('shieldon:doctor', function () {
-    beforeEach(function () {
-        config()->set('cache.default', 'file');
-        Cache::store('file')->flush();
-    });
-
-    // The file store outlives the test: leave no settings in it.
-    afterEach(function () {
-        Cache::store('file')->flush();
-    });
-
     it('says the stored credentials can be opened', function () {
         app(UpdateSettings::class)(['edge.providers.aws.secret_access_key' => 'secret', 'edge.providers.aws.session_token' => null]);
 
