@@ -1,18 +1,18 @@
 {
-  "src/assets/shieldon-logo.png": {
-    "file": "assets/shieldon-logo-Bi9GFgRT.png",
-    "src": "src/assets/shieldon-logo.png"
+  "src/assets/shieldon-logo.svg": {
+    "file": "assets/shieldon-logo-nL8JFz3E.svg",
+    "src": "src/assets/shieldon-logo.svg"
   },
   "src/main.tsx": {
-    "file": "assets/main-C7NgGd-B.js",
+    "file": "assets/main-z3VcNYyT.js",
     "name": "main",
     "src": "src/main.tsx",
     "isEntry": true,
     "css": [
-      "assets/main-DJHGdZHH.css"
+      "assets/main-DNa6NSNP.css"
     ],
     "assets": [
-      "assets/shieldon-logo-Bi9GFgRT.png"
+      "assets/shieldon-logo-nL8JFz3E.svg"
     ]
   }
 }

@@ -41,6 +41,22 @@ describe('Layout', () => {
     const logo = screen.getByRole('link', { name: 'Shieldon' });
     expect(logo.closest('aside')).not.toBeNull();
     expect(within(logo).getByRole('img', { name: 'Shieldon' })).toBeInTheDocument();
+    // The brand has a box of its own above the menu, not a place in it.
+    expect(logo.closest('nav')).toBeNull();
+    const menu = screen.getByRole('navigation', { name: 'Main' });
+    const brand = logo.parentElement?.parentElement as HTMLElement;
+    expect(brand.compareDocumentPosition(menu) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // It is as tall as the top bar, with the same stripe and bottom border,
+    // so the two read as one header row; only the menu below it scrolls.
+    const bar = screen.getByRole('banner');
+    expect(logo.parentElement).toHaveClass('h-16');
+    expect(bar.lastElementChild).toHaveClass('h-16');
+    expect(brand).toHaveClass('shrink-0', 'border-b', 'border-line');
+    expect(bar).toHaveClass('border-b', 'border-line');
+    expect(brand.firstElementChild).toHaveClass('h-[3px]', 'bg-brand', 'bg-fixed');
+    expect(bar.firstElementChild).toHaveClass('h-[3px]', 'bg-brand', 'bg-fixed');
+    expect(logo.closest('aside')).toHaveClass('md:sticky', 'md:h-screen');
+    expect(menu).toHaveClass('md:overflow-y-auto');
     expect(screen.getByRole('banner')).toHaveTextContent('Shieldon/Logs');
 
     await userEvent.click(logo);

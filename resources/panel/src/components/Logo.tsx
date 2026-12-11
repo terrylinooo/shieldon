@@ -1,23 +1,26 @@
 import { Link } from 'react-router';
-import shieldonLogo from '../assets/shieldon-logo.png';
+import shieldonLogo from '../assets/shieldon-logo.svg?no-inline';
 import { useBrand } from '../brand';
 import { useI18n } from '../i18n';
 
 /**
- * The official Shieldon logo, shield and wordmark, shown when no custom
- * logo is set. Vite bundles it into the built assets, so it is served from
- * the panel's own address like the script, and a Content-Security-Policy
- * with img-src 'self' allows it. At 162 pixels high it stays sharp in the
- * 40-pixel box on screens of up to 4x.
+ * The official Shieldon logo, shield, elephant and wordmark, shown when no
+ * custom logo is set. It is a vector file, so it stays sharp at any size and
+ * screen density. Vite bundles it into the built assets as a file of its own
+ * (?no-inline: never a data: URL), so it is served from the panel's own
+ * address like the script, and a Content-Security-Policy with img-src 'self'
+ * allows it.
  */
 export const SHIELDON_LOGO: string = shieldonLogo;
 
 /**
  * A logo image in a box of fixed height, so a logo of any shape fits: it
- * is scaled to the box's height, never stretched. The height is set, not
- * just capped, because an SVG with only a viewBox has no size of its own
- * and would otherwise shrink to nothing; its width follows its shape. Only ever an <img>, never
- * the file's markup, so an SVG logo cannot run script in the panel.
+ * is scaled to the box's height and, if it is too wide for the box, shrunk
+ * whole, never stretched or squashed (object-contain keeps its shape). The
+ * height is set, not just capped, because an SVG with only a viewBox has no
+ * size of its own and would otherwise shrink to nothing; its width follows
+ * its shape. Only ever an <img>, never the file's markup, so an SVG logo
+ * cannot run script in the panel.
  */
 export function LogoImage({ src, alt, className = '' }: { src: string; alt: string; className?: string }) {
   return (
@@ -39,7 +42,7 @@ export function Logo() {
   const { appName, logo } = useBrand();
 
   return (
-    <Link to="/" className="flex min-w-0 items-center rounded-xl px-1 py-1">
+    <Link to="/" className="flex min-w-0 max-w-full items-center rounded-lg">
       <LogoImage
         src={logo.url ?? SHIELDON_LOGO}
         alt={logo.url === null ? t('app.title') : appName}

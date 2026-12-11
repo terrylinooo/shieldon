@@ -70,9 +70,10 @@ describe('the logo at the top left', () => {
     const link = within(screen.getByRole('complementary')).getByRole('link', { name: 'Shieldon' });
     const image = within(link).getByRole('img', { name: 'Shieldon' });
 
-    // Imported through Vite, so it ships with the built assets: no outside URL.
-    expect(image).toHaveAttribute('src', expect.stringMatching(/shieldon-logo.*\.png$/) as string);
-    expect(image.getAttribute('src')).not.toMatch(/^(https?:)?\/\//);
+    // The vector logo, imported through Vite, so it ships with the built
+    // assets as a file of its own: no outside URL and no data: URL.
+    expect(image).toHaveAttribute('src', expect.stringMatching(/shieldon-logo[^/]*\.svg/) as string);
+    expect(image.getAttribute('src')).not.toMatch(/^((https?:)?\/\/|data:)/);
     // The same box as a custom logo, so both line up alike.
     expect(image).toHaveClass('h-10', 'w-auto', 'object-contain');
     expect(image.parentElement).toHaveClass('h-10');
@@ -110,7 +111,7 @@ describe('the logo card on the Settings screen', () => {
 
       if (logo.url === null) {
         const image = within(figure).getByRole('img', { name: 'Shieldon' });
-        expect(image).toHaveAttribute('src', expect.stringMatching(/shieldon-logo.*\.png$/) as string);
+        expect(image).toHaveAttribute('src', expect.stringMatching(/shieldon-logo[^/]*\.svg/) as string);
         expect(image).toHaveClass('h-10');
       } else {
         expect(within(figure).getByRole('img', { name: 'Acme' })).toHaveAttribute('src', logo.url);
@@ -244,7 +245,7 @@ describe('the logo card on the Settings screen', () => {
     const top = within(screen.getByRole('complementary')).getByRole('link', { name: 'Shieldon' });
     expect(within(top).getByRole('img', { name: 'Shieldon' })).toHaveAttribute(
       'src',
-      expect.stringMatching(/shieldon-logo.*\.png$/) as string,
+      expect.stringMatching(/shieldon-logo[^/]*\.svg/) as string,
     );
     const figure = within(card()).getByRole('figure');
     expect(figure).toHaveTextContent('Current logoShieldon’s own logo');

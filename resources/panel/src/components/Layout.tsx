@@ -40,9 +40,21 @@ export function Layout({ children }: { children: ReactNode }) {
       >
         {t('app.skip')}
       </a>
-      <aside className="flex flex-col gap-4 border-b border-line bg-surface px-4 py-3 md:sticky md:top-0 md:h-screen md:gap-10 md:border-r md:border-b-0 md:px-4 md:py-7 xl:px-5">
-        <Logo />
-        <nav aria-label={t('nav.label')}>
+      {/*
+        The brand box sits above the menu, not in it, and is exactly as tall
+        as the top bar (the same 3-pixel stripe, height and bottom border), so
+        the two read as one header row. On wider screens the column is pinned
+        to the window and only the menu below scrolls, so the logo stays put.
+      */}
+      <aside className="flex flex-col border-b border-line bg-surface md:sticky md:top-0 md:h-screen md:border-r md:border-b-0">
+        <div className="shrink-0 border-b border-line">
+          {/* bg-fixed: the stripe's gradient spans the window, so it runs on into the top bar's without a seam. */}
+          <div aria-hidden="true" className="h-[3px] bg-brand bg-fixed" />
+          <div className="flex h-16 items-center px-4 xl:px-5">
+            <Logo />
+          </div>
+        </div>
+        <nav aria-label={t('nav.label')} className="px-4 py-3 md:min-h-0 md:flex-1 md:overflow-y-auto md:py-6 xl:px-5">
           <ul className="flex flex-wrap gap-1 md:flex-col md:gap-1.5">
             {links.map((link) => (
               <li key={link.to}>
@@ -64,9 +76,10 @@ export function Layout({ children }: { children: ReactNode }) {
         </nav>
       </aside>
       <div className="min-w-0">
-        <header className="border-b border-line bg-surface">
-          <div aria-hidden="true" className="h-[3px] bg-brand" />
-          <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-10">
+        <header className="border-b border-line bg-surface md:sticky md:top-0 md:z-10">
+          {/* On a small screen the brand box above already carries the stripe. */}
+          <div aria-hidden="true" className="hidden h-[3px] bg-brand bg-fixed md:block" />
+          <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-10">
             <p className="flex min-w-0 items-center gap-2 text-sm">
               <span className="text-muted">{t('app.title')}</span>
               {current !== undefined && (
