@@ -22,8 +22,6 @@ use Shieldon\Core\Contracts\RuleRepository;
 use Shieldon\Core\Contracts\SettingsRepository;
 use Shieldon\Core\Enums\TrustedEdge;
 use Shieldon\Core\Http\ProxyRanges;
-use Shieldon\Core\Inspection\Filters\MultiSessionFilter;
-use Shieldon\Core\Inspection\Filters\SessionLimitFilter;
 use Shieldon\Core\Inspection\InspectionPipeline;
 use Shieldon\Core\Inspection\Rules\RuleListRule;
 use Shieldon\Core\Inspection\Visitor;
@@ -251,8 +249,10 @@ final class DoctorCommand extends Command
 
     /**
      * What must be shared when the site runs on several servers: the
-     * settings cache, the edge sync's lock and, for the session filters,
-     * the session. A single server is fine without, so these are warnings.
+     * settings cache and the edge sync's lock. A single server is fine
+     * without, so these are warnings. The session driver is not: the
+     * session filters count by the id in the session cookie, which
+     * Laravel keeps on every server that can decrypt it (one APP_KEY).
      */
     private function checkSharedState(Config $config, bool $edge): void
     {
@@ -284,21 +284,6 @@ final class DoctorCommand extends Command
                 )),
                 default => null,
             };
-        }
-
-        $stages = (array) $config->get('shieldon.stages', []);
-        $sessions = in_array(MultiSessionFilter::class, $stages, true) || in_array(SessionLimitFilter::class, $stages, true);
-        $session = $config->get('session.driver');
-
-        if ($sessions && $session === 'array') {
-            $this->report('Session driver', 'WARN', '"array" forgets the session after each request: the session filters take every request for a new session');
-        }
-
-        if ($sessions && $session === 'file') {
-            $this->report('Session driver', 'WARN', sprintf(
-                '"file" keeps sessions on each server: a visitor sent to another server starts a new one, which the session filters count again. Fine on a single server or with sticky sessions (%s)',
-                self::SCALING,
-            ));
         }
     }
 

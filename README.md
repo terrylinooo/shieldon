@@ -285,8 +285,8 @@ Setting up each provider, the limits and the design:
 
 One server needs no extra setup. Behind a load balancer, every server
 must share one database, one cache store with atomic locks (`redis`,
-`memcached` or `database`) for the counters, the settings cache and the
-edge sync lock, and, with a session filter on, a shared session driver.
+`memcached`, `database` or `dynamodb`) for the counters, the settings
+cache and the edge sync lock, and the same `APP_KEY`.
 Otherwise each server counts on its own and a client spreading its
 requests over them slips under the limits. Run the scheduled commands
 with `->onOneServer()`. `php artisan shieldon:doctor` warns about stores

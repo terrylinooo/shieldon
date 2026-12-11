@@ -18,7 +18,7 @@ would break once a second server joins.
 | Filter counters (frequency, cookie, referer, multi-session), session-limit pools, used CAPTCHA tokens, trusted-bot lookup budgets, alert throttle | cache store `shieldon.counters.cache_store` (`CounterStore`) | the cache store |
 | DNS answers for the trusted-bot and rDNS rules | cache store `shieldon.dns.cache_store` | nothing needed: a per-server cache only looks up again |
 | Edge sync lock | cache store `shieldon.edge.lock_store` | the cache store |
-| Session id (the multi-session and session-limit filters count by it) | Laravel's session driver | the session store |
+| Session id (the multi-session and session-limit filters count by it) | the visitor's session cookie, encrypted with `APP_KEY`; the counts are in the counter store | the same `APP_KEY` on every server (any session driver) |
 | CAPTCHA tokens | the visitor's form, signed with `APP_KEY` (or `SHIELDON_CAPTCHA_SECRET`) | the same key on every server |
 
 The image CAPTCHA keeps nothing in the session: its token is signed for
@@ -40,13 +40,14 @@ provider.
   server. Point `shieldon.counters.cache_store`,
   `shieldon.settings.cache_store` and `shieldon.edge.lock_store` at it,
   or leave them null and make it the default store (`CACHE_STORE`).
-- **A shared session driver** when `MultiSessionFilter` or
-  `SessionLimitFilter` is in `shieldon.stages`: `database`, `redis`,
-  `memcached` or `dynamodb`. `cookie` also works on several servers,
-  since the session travels with the visitor (with one `APP_KEY`). Sticky
-  sessions at the load balancer are the alternative.
 - **The same `APP_KEY`** (and `SHIELDON_CAPTCHA_SECRET` when set) on
-  every server.
+  every server. The session filters (`MultiSessionFilter`,
+  `SessionLimitFilter`) count by the session id in the visitor's cookie,
+  never by what the session holds, and Laravel keeps a valid id from the
+  cookie on whichever server decrypts it, even when that server's session
+  driver has no data for it. So they need the shared counter store and
+  one `APP_KEY`, not a shared session driver or sticky sessions; your
+  application may still want a shared session driver for its own data.
 
 ## What breaks when it is not
 
@@ -65,13 +66,14 @@ provider.
   `array`, two processes) may sync at once. The sync converges anyway,
   but some providers refuse concurrent changes (Cloudflare allows one
   bulk operation at a time; AWS WAF and Azure check a lock token).
-- **Sessions in the `file` (or `array`) driver** with a session filter on.
-  A visitor sent to another server has no session there and gets a new
-  one, which the multi-session filter counts as another session and the
-  session limit as another seat: real visitors get challenged or queued.
-  Without a session filter, Shieldon does not use the session.
+- **A different `APP_KEY` on each server.** A server that cannot decrypt
+  the session cookie starts a new session, which the multi-session filter
+  counts as another session and the session limit as another seat: real
+  visitors get challenged or queued. A CAPTCHA token signed on one server
+  is refused on another.
 
-`php artisan shieldon:doctor` warns about each of these.
+`php artisan shieldon:doctor` warns about each store above; it cannot see
+whether every server has the same `APP_KEY`.
 
 ## Queue workers
 

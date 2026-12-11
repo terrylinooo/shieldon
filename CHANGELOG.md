@@ -133,12 +133,14 @@ permanent; an admin panel; notifications) on a new code base. See
   own. `VisitorFactory` can skip the entries a proxy appends after
   the client's address (Google's load balancer).
 - [docs/3.x/SCALING.md](docs/3.x/SCALING.md): running on several servers
-  behind a load balancer (what lives in the database, the cache store and
-  the session; what must be shared; queue workers; `onOneServer()`;
+  behind a load balancer (what lives in the database and the cache store;
+  what must be shared; queue workers; `onOneServer()`;
   trusted proxies; plain PHP). `shieldon:doctor` warns, without failing,
   when the counter, settings or edge lock cache store uses the file or
-  array driver, or the session driver is file or array while a session
-  filter is on. Every schedule example uses `->onOneServer()`.
+  array driver. The session filters count by the id in the session
+  cookie, which Laravel keeps on every server with the same `APP_KEY`, so
+  the session driver needs no sharing and is not warned about. Every
+  schedule example uses `->onOneServer()`.
 - Artisan: `shieldon:install`, `shieldon:doctor`, `shieldon:ban`,
   `shieldon:unban`, `shieldon:list`, `shieldon:prune`, and
   `shieldon:migrate-config` to convert a 2.x `config.json`.

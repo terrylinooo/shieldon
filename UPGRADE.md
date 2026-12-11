@@ -60,7 +60,7 @@ code, configuration and the database together.
 5. Schedule `php artisan shieldon:prune` daily (`->onOneServer()` when
    there are several servers) and run a queue worker: logs and
    notifications are queued. On several servers behind a load balancer,
-   share the database, the cache store and the session driver: see
+   share the database and the cache store, and use one `APP_KEY`: see
    `docs/3.x/SCALING.md`.
 
 6. Optional: push the permanent bans to an edge firewall (Cloudflare, AWS

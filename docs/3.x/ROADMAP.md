@@ -308,14 +308,13 @@ P3 decisions:
 ## Several servers (done)
 
 Running behind a load balancer is documented in [SCALING.md](SCALING.md):
-what lives in the database, the cache store and the session, what must
-be shared, queue workers, `onOneServer()` and trusted proxies.
+what lives in the database and the cache store, what must be shared, queue workers, `onOneServer()` and trusted proxies.
 
 Decisions:
 
 - A single server keeps working with no extra setup. What only works on
   one server (counters, the settings cache or the edge lock in a file or
-  array store; file or array sessions with a session filter on) is a
+  array store) is a
   `shieldon:doctor` warning, never a failure.
 - The refreshed edge ranges live in the database (`EdgeRangesStore`, a
   row of `shieldon_files`) instead of a per-server file, cached in the
@@ -323,7 +322,10 @@ Decisions:
   workers; the shipped ranges stay the fallback, and nothing is fetched
   on a request. `ranges_path` is gone; `--path` still writes files for
   plain PHP.
-- The cookie session driver is not warned about: the session travels with
-  the visitor, so it works on every server with one `APP_KEY`. The CAPTCHA
+- The session driver is not warned about: the session filters count by
+  the id in the session cookie, never by the session's data, and
+  Laravel's session store keeps a valid id from the cookie whether or not
+  its driver has data for it. Any driver works on several servers with
+  one `APP_KEY` and the shared counter store. The CAPTCHA
   needs no session (its token is signed and its use recorded in the
   counter store), so it needs the shared counter store and key instead.

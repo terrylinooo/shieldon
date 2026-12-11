@@ -181,8 +181,9 @@ return [
 
         // Distinct sessions per client. Needs the session middleware to
         // run before Shieldon's. A solved CAPTCHA starts the count over.
-        // On several servers, both session filters need a session driver
-        // they share (or sticky sessions): docs/3.x/SCALING.md.
+        // On several servers, both session filters need the shared counter
+        // store and one APP_KEY (they count by the id in the session
+        // cookie), whatever the session driver: docs/3.x/SCALING.md.
         'multi_session' => [
             'limit' => 5,
             'window' => 3600,

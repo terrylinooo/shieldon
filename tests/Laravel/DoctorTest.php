@@ -9,7 +9,6 @@ use Illuminate\Support\Facades\Schema;
 use Shieldon\Core\Branding\Logo;
 use Shieldon\Core\Contracts\CounterStore;
 use Shieldon\Core\Contracts\RuleRepository;
-use Shieldon\Core\Inspection\Filters\FrequencyFilter;
 use Shieldon\Core\Inspection\Filters\MultiSessionFilter;
 use Shieldon\Core\Inspection\Filters\SessionLimitFilter;
 use Shieldon\Core\Inspection\Rules\RuleListRule;
@@ -171,14 +170,16 @@ describe('several servers', function () {
         config()->set('cache.default', 'shared');
         config()->set('shieldon.counters.cache_store', 'array');
         config()->set('shieldon.settings.cache_store', 'shared');
-        config()->set('session.driver', 'database');
-        config()->set('shieldon.stages', [MultiSessionFilter::class]);
+        // The session filters count by the id in the cookie, which Laravel
+        // keeps on any server, so a per-server session driver is fine.
+        config()->set('session.driver', 'file');
+        config()->set('shieldon.stages', [MultiSessionFilter::class, SessionLimitFilter::class]);
         config()->set('shieldon.edge.drivers', 'cloudflare');
         config()->set('shieldon.edge.providers.cloudflare', ['api_token' => FakeCloudflare::TOKEN, 'account_id' => FakeCloudflare::ACCOUNT, 'list_id' => FakeCloudflare::LIST]);
         config()->set('shieldon.edge.lock_store', 'shared');
     });
 
-    it('says nothing when the stores and the session are shared', function () {
+    it('says nothing when the stores are shared, whatever the session driver', function () {
         $this->artisan('shieldon:doctor')
             ->doesntExpectOutputToContain('SCALING.md')
             ->doesntExpectOutputToContain('Session driver')
@@ -227,23 +228,6 @@ describe('several servers', function () {
         'array' => ['array', 'array driver, which locks within one process only'],
     ]);
 
-    it('warns, without failing, about sessions kept on each server while a session filter is on', function (string $stage, string $driver, string $message) {
-        config()->set('shieldon.stages', [$stage]);
-        config()->set('session.driver', $driver);
-
-        $this->artisan('shieldon:doctor')
-            ->expectsOutputToContain('Session driver "'.$driver.'" '.$message)
-            ->assertSuccessful();
-
-        config()->set('shieldon.stages', [FrequencyFilter::class]);
-
-        $this->artisan('shieldon:doctor')
-            ->doesntExpectOutputToContain('Session driver')
-            ->assertSuccessful();
-    })->with([
-        'file, multi-session' => [MultiSessionFilter::class, 'file', 'keeps sessions on each server'],
-        'array, session limit' => [SessionLimitFilter::class, 'array', 'forgets the session after each request'],
-    ]);
 });
 
 it('warns about counters in the array store and a sync queue, without failing', function () {
