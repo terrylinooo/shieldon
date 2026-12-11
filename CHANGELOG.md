@@ -126,8 +126,19 @@ permanent; an admin panel; notifications) on a new code base. See
   `VisitorFactory::forEdge()` in Core and
   `shieldon.trusted_proxies.preset` (`SHIELDON_TRUSTED_PROXY_PRESET`) in
   Laravel. `php artisan shieldon:edge-ranges` refreshes the ranges into
-  storage. `VisitorFactory` can skip the entries a proxy appends after
+  the database (`shieldon_files`), where every server reads the same
+  copy through the settings cache; `--path` writes a file instead
+  (`EdgeRanges::write()`, read by `EdgeRanges::load()` in plain PHP), and
+  `EdgeRanges::toArray()`/`fromArray()` keep them in a store of your
+  own. `VisitorFactory` can skip the entries a proxy appends after
   the client's address (Google's load balancer).
+- [docs/3.x/SCALING.md](docs/3.x/SCALING.md): running on several servers
+  behind a load balancer (what lives in the database, the cache store and
+  the session; what must be shared; queue workers; `onOneServer()`;
+  trusted proxies; plain PHP). `shieldon:doctor` warns, without failing,
+  when the counter, settings or edge lock cache store uses the file or
+  array driver, or the session driver is file or array while a session
+  filter is on. Every schedule example uses `->onOneServer()`.
 - Artisan: `shieldon:install`, `shieldon:doctor`, `shieldon:ban`,
   `shieldon:unban`, `shieldon:list`, `shieldon:prune`, and
   `shieldon:migrate-config` to convert a 2.x `config.json`.

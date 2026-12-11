@@ -57,8 +57,11 @@ code, configuration and the database together.
 
 4. Add the middleware (see the README) and run `php artisan shieldon:doctor`.
 
-5. Schedule `php artisan shieldon:prune` daily and run a queue worker: logs
-   and notifications are queued.
+5. Schedule `php artisan shieldon:prune` daily (`->onOneServer()` when
+   there are several servers) and run a queue worker: logs and
+   notifications are queued. On several servers behind a load balancer,
+   share the database, the cache store and the session driver: see
+   `docs/3.x/SCALING.md`.
 
 6. Optional: push the permanent bans to an edge firewall (Cloudflare, AWS
    WAF, Google Cloud Armor, Azure WAF) and read the client IP behind it.
@@ -66,9 +69,10 @@ code, configuration and the database together.
    `edge` section of `config/shieldon.php` lists them; the migration of
    step 2 created its `shieldon_edge_syncs` and `shieldon_edge_entries`
    tables), run `php artisan shieldon:doctor --edge`, then schedule
-   `php artisan shieldon:edge-sync`. Behind an edge, set
+   `php artisan shieldon:edge-sync` (`->onOneServer()`). Behind an edge, set
    `SHIELDON_TRUSTED_PROXY_PRESET` so Shieldon bans the client, not the
-   edge. See `docs/3.x/EDGE.md`.
+   edge, and schedule `php artisan shieldon:edge-ranges` weekly
+   (`->onOneServer()`). See `docs/3.x/EDGE.md`.
 
 7. Define the `viewShieldon` gate for the admin panel. 2.x protected its
    panel with a user name and password in `config.json`; 3.x has no
@@ -144,3 +148,19 @@ code, configuration and the database together.
   on, with a note. Read its note in `config/shieldon.php` before keeping it.
 - Pages and JSON answers show no reason code unless `pages.show_reason` is
   on, and send `Retry-After` when the block ends.
+
+## From a 3.0 development build
+
+- `shieldon.trusted_proxies.ranges_path` is gone. `shieldon:edge-ranges`
+  now stores the refreshed edge ranges in the database (the
+  `shieldon_files` table, which the migrations already create), where
+  every server reads the same copy, and the firewall no longer reads
+  files from `storage/app/shieldon/edge-ranges`. Until the next refresh it
+  uses the ranges Shieldon ships, which are as new as the release. To
+  move over: remove `ranges_path` from your published
+  `config/shieldon.php`, run `php artisan shieldon:edge-ranges` once (with
+  `--file` for Azure), schedule it with
+  `->weekly()->onOneServer()`, and delete the old directory.
+  `shieldon:doctor` warns while `ranges_path` is still set. `--path`
+  still writes a file, for plain PHP (`EdgeRanges::load()`) and for the
+  shipped data.

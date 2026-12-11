@@ -101,7 +101,9 @@ Finally:
 - run a queue worker: blocked requests are logged and notifications sent
   by queued jobs, never while the visitor waits;
 - schedule the clean-up in `routes/console.php`:
-  `Schedule::command('shieldon:prune')->daily();`
+  `Schedule::command('shieldon:prune')->daily()->onOneServer();`
+  (`onOneServer()` matters once there are several servers; see
+  [Running on several servers](#running-on-several-servers));
 - define the `viewShieldon` gate to open the admin panel outside the local
   environment (see [Admin panel](#admin-panel)).
 
@@ -256,7 +258,8 @@ php artisan shieldon:edge-sync --dry-run    # what a sync would change
 
 ```php
 // routes/console.php
-Schedule::command('shieldon:edge-sync')->everyFiveMinutes();
+Schedule::command('shieldon:edge-sync')->everyFiveMinutes()->withoutOverlapping()->onOneServer();
+Schedule::command('shieldon:edge-ranges')->weekly()->onOneServer(); // with a trusted-proxy preset
 ```
 
 Each sync reconciles the provider's list with the active permanent bans,
@@ -271,11 +274,25 @@ Behind an edge, the connection comes from the edge. Set
 `SHIELDON_TRUSTED_PROXY_PRESET` to `cloudflare`, `aws`, `google` or
 `azure` and Shieldon reads the client from the edge's header, only when
 the connection comes from the edge's published ranges. Refresh those
-with `php artisan shieldon:edge-ranges`, weekly. The rest of your app
+with `php artisan shieldon:edge-ranges`, weekly: it stores them in the
+database, so every server trusts the same copy. The rest of your app
 still uses Laravel's `TrustProxies`.
 
 Setting up each provider, the limits and the design:
 [docs/3.x/EDGE.md](docs/3.x/EDGE.md).
+
+## Running on several servers
+
+One server needs no extra setup. Behind a load balancer, every server
+must share one database, one cache store with atomic locks (`redis`,
+`memcached` or `database`) for the counters, the settings cache and the
+edge sync lock, and, with a session filter on, a shared session driver.
+Otherwise each server counts on its own and a client spreading its
+requests over them slips under the limits. Run the scheduled commands
+with `->onOneServer()`. `php artisan shieldon:doctor` warns about stores
+that only work on one server;
+[docs/3.x/SCALING.md](docs/3.x/SCALING.md) lists what lives where,
+queue workers, scheduling, trusted proxies and the plain PHP equivalent.
 
 ## Admin panel
 
@@ -343,7 +360,7 @@ only `img-src 'self'` for it; the preview before saving uses a `blob:` URL.
 | `shieldon:migrate-config {path} [--dry-run]` | Convert a 2.x `config.json` into settings. |
 | `shieldon:alert-test` | Send a test alert to every route and report each one. |
 | `shieldon:edge-sync [--dry-run]` | Push the permanent bans to the edge firewalls; schedule it. |
-| `shieldon:edge-ranges [preset] [--file=]` | Refresh the edge's published ranges for the trusted-proxy preset. |
+| `shieldon:edge-ranges [preset] [--file=]` | Refresh the edge's published ranges for the trusted-proxy preset, in the database every server reads; schedule it weekly. |
 
 The same actions from code:
 
@@ -506,7 +523,9 @@ if (! $verdict->isAllowed()) {
   `Shieldon\Core\Storage` include `PdoLogRepository` for the logs.
 - Schedule `PruneExpired` (expired rules and old logs) and
   `PdoCounterStore::prune()` (expired counters) instead of running them
-  on requests.
+  on requests, on one server.
+- On several servers, share the database and the counter store; see
+  [docs/3.x/SCALING.md](docs/3.x/SCALING.md#without-laravel).
 
 **Alerts.** Core sends ban alerts to a Slack or Discord webhook and to a
 Telegram chat through any PSR-18 HTTP client, for example

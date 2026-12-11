@@ -166,8 +166,10 @@ list in force (settings and config) is never pushed either.
 - `php artisan shieldon:edge-sync [--dry-run]` reconciles every listed
   provider, prints one line per provider (`+added -removed`, held,
   left out, over the cap; `-v` lists the changes) and exits with 1 when
-  one failed. Schedule it, for instance
-  `Schedule::command('shieldon:edge-sync')->everyFiveMinutes()`.
+  one failed. Schedule it once for all your servers, for instance
+  `Schedule::command('shieldon:edge-sync')->everyFiveMinutes()->withoutOverlapping()->onOneServer()`
+  (`onOneServer()` needs a default cache store every server shares; see
+  [SCALING.md](SCALING.md#scheduling)).
 - With `sync_on_change` (on by default), a permanent ban, an unban of a
   permanent ban, an allow, a change to the allow list in the settings
   (`rules.ip.allow`), an escalation or a prune that removed rules
@@ -176,7 +178,9 @@ list in force (settings and config) is never pushed either.
   A queue that is down is reported to the exception handler and never
   fails the request that banned.
 - The command and the job take one cache lock (`lock_store`, 30
-  minutes), so they never run at once; a busy lock skips the run
+  minutes), so they never run at once (on several servers, only when
+  `lock_store` is a store they share: redis, memcached or database;
+  `shieldon:doctor` warns about file and array); a busy lock skips the run
   (exit 0) or makes the job queue a new one 30 seconds later (unless a
   ban has queued one since); the job never releases itself, since with
   one try a released job would fail on its next pickup.
@@ -531,12 +535,22 @@ to them), walking `X-Forwarded-For` from the right as before.
   publication date. `php artisan shieldon:edge-ranges [preset]` fetches
   Cloudflare's and AWS's lists (or reads Azure's service tags file with
   `--file`, since Microsoft publishes it behind a download page) and
-  writes them atomically into `storage/app/shieldon/edge-ranges`
-  (`ranges_path`), which then wins over the shipped data. Nothing is
-  fetched on a request. Google documents its ranges in prose only, so
-  they change with a Shieldon release. `shieldon:doctor` warns when the
-  ranges in use are more than 90 days old or a refreshed file cannot be
-  read.
+  stores them in the database (`EdgeRangesStore`, a row of the
+  `shieldon_files` table), which then wins over the shipped data. Every
+  server reads that one copy, so run it on one server:
+  `Schedule::command('shieldon:edge-ranges')->weekly()->onOneServer()`.
+  A request reads the copy from the settings cache store (the table on a
+  miss, then once per `cache_ttl`), and a refresh writes it into the
+  cache at once; a long-running worker keeps it in memory for a minute.
+  Nothing is fetched on a request. Google documents its ranges in prose
+  only, so they change with a Shieldon release. `shieldon:doctor` warns
+  when the ranges in use are more than 90 days old or the stored copy
+  cannot be read or used.
+- Plain PHP reads refreshed files with `EdgeRanges::load($edge,
+  $directory)`; `shieldon:edge-ranges --path=<dir>` writes one
+  (atomically), as does `EdgeRanges::write()`. Files are per server:
+  refresh them on each, or keep the directory on shared storage
+  ([SCALING.md](SCALING.md#without-laravel)).
 - Maintainers refresh the shipped files the same way
   (`shieldon:edge-ranges --path=src/Core/Http/EdgeRanges`) before a
   release.

@@ -64,6 +64,7 @@ The core never reads superglobals, never sends headers, never exits.
 | Settings | Layered resolution | Laravel: `config/shieldon.php` for static settings, a `SettingsRepository` for values edited in the panel, merged into a typed, validated `Settings` object. |
 | Responses | Responder per platform | Laravel: publishable Blade views for HTML, JSON for `expectsJson()` requests. |
 | Alerts outside Laravel | Listener + senders in `Shieldon\Core\Alerts` | Throttled through `CounterStore`; see [Alerts](#alerts) below. |
+| Several servers | Shared stores, no per-server state | Rules, logs, settings, the logo, the refreshed edge ranges and the edge sync state live in the database; counters, the settings cache and locks in a cache store every server must share. A single server needs nothing more; `shieldon:doctor` warns about per-server stores. See [SCALING.md](SCALING.md). |
 | Edge firewalls | Reconciler + drivers in `Shieldon\Core\Edge` | Permanent bans synced to Cloudflare, AWS WAF, Google Cloud Armor or Azure WAF by diffing the desired set against the provider's; the `SyncEdge` action records each run through `EdgeStateRepository`; see [EDGE.md](EDGE.md). |
 | Facade | Thin, Laravel only | `Shieldon::ban($ip)` resolves from the container; no static state. |
 
@@ -202,7 +203,7 @@ src/Core/
 src/Laravel/
   ShieldonServiceProvider.php, Facades/
   Http/         Middleware, VisitorFactory, VerdictResponder, Panel API controllers
-  Storage/      Eloquent models + repositories, DatabaseEdgeStateRepository, cache counter store, LogoStore
+  Storage/      Eloquent models + repositories, DatabaseEdgeStateRepository, cache counter store, LogoStore, EdgeRangesStore
   Edge/         EdgeSetup (shieldon.edge to drivers), EdgeRunner (one locked run), HttpEdgeHttp
   Console/      Artisan commands
   Listeners/    SendFirewallAlert, QueueLogEntry, RefreshCachedSettings, QueueEdgeSync
