@@ -5,19 +5,25 @@ declare(strict_types=1);
 namespace Shieldon\Laravel\Console;
 
 use Closure;
+use DateTimeImmutable;
 use Illuminate\Console\Command;
 use Illuminate\Contracts\Config\Repository as Config;
 use Illuminate\Contracts\Container\Container;
+use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Database\ConnectionResolverInterface;
 use Illuminate\Database\Schema\Builder;
 use InvalidArgumentException;
 use RuntimeException;
 use Shieldon\Core\Captcha\FormOptions;
+use Shieldon\Core\Contracts\Clock;
 use Shieldon\Core\Contracts\CounterStore;
 use Shieldon\Core\Contracts\EdgeStateRepository;
 use Shieldon\Core\Contracts\LogRepository;
 use Shieldon\Core\Contracts\RuleRepository;
 use Shieldon\Core\Contracts\SettingsRepository;
+use Shieldon\Core\Enums\TrustedEdge;
+use Shieldon\Core\Http\EdgeRanges;
+use Shieldon\Core\Http\ProxyRanges;
 use Shieldon\Core\Inspection\InspectionPipeline;
 use Shieldon\Core\Inspection\Rules\RuleListRule;
 use Shieldon\Core\Inspection\Visitor;
@@ -27,6 +33,7 @@ use Shieldon\Laravel\Captcha\CaptchaManager;
 use Shieldon\Laravel\Edge\EdgeSetup;
 use Shieldon\Laravel\Http\Panel\PanelAssets;
 use Shieldon\Laravel\Http\Panel\PanelLogo;
+use Shieldon\Laravel\Http\VisitorFactory;
 use Shieldon\Laravel\Notifications\AlertNotifier;
 use Shieldon\Laravel\Notifications\AlertRoutes;
 use Shieldon\Laravel\Notifications\FirewallAlert;
@@ -63,6 +70,10 @@ final class DoctorCommand extends Command
     /** @var string */
     protected $description = 'Check that the Shieldon tables, settings, stages, counters, CAPTCHA, alerts, edge firewalls and panel work';
 
+    /**
+     * Days after which the edge ranges in use are called old.
+     */
+    public const RANGES_MAX_AGE_DAYS = 90;
 
     private bool $failed = false;
 
@@ -100,6 +111,7 @@ final class DoctorCommand extends Command
         $this->checkQueue($config, $edgeQueue);
         $this->checkAlerts($app, $config);
         $this->checkEdge($app, $config, (bool) $this->option('edge'));
+        $this->checkTrustedProxies($app, $config);
         $this->checkPanel($app, $config);
 
         if ($this->failed) {
@@ -396,6 +408,47 @@ final class DoctorCommand extends Command
                 $sync->succeeded() ? 'OK' : 'WARN',
                 sprintf('%s UTC%s', $sync->syncedAt->format('Y-m-d H:i:s'), $sync->error === null ? '' : ': '.$sync->error),
             );
+        }
+    }
+
+    /**
+     * The edge network the client IP is read behind
+     * (shieldon.trusted_proxies), and how old its ranges are.
+     */
+    private function checkTrustedProxies(Container $app, Config $config): void
+    {
+        $options = Options::from($config, 'trusted_proxies');
+        $preset = trim((string) $options->nullableString('preset'));
+
+        if ($preset === '') {
+            $this->report('Trusted proxy preset', 'OK', 'none: the client IP is Request::ip() (TrustProxies)');
+
+            return;
+        }
+
+        $ranges = null;
+
+        $ok = $this->check('Trusted proxy preset', function () use ($app, $config, $options, $preset, &$ranges): string {
+            VisitorFactory::fromConfig($config, $app->make(Application::class)->storagePath('app/shieldon/edge-ranges'));
+            $edge = TrustedEdge::fromName($preset);
+            $ranges = EdgeRanges::load($edge, VisitorFactory::rangesPath($options, $app->make(Application::class)->storagePath('app/shieldon/edge-ranges')));
+
+            return sprintf('%s, client IP from %s, %d ranges published %s (%s)', $edge->label(), $edge->header(), count($ranges->ranges), $ranges->updated, $ranges->refreshed ? 'refreshed' : 'shipped with Shieldon');
+        });
+
+        if (! $ok || ! $ranges instanceof ProxyRanges) {
+            return;
+        }
+
+        if ($ranges->problem !== null) {
+            $this->report('Trusted proxy ranges', 'WARN', $ranges->problem);
+        }
+
+        $published = DateTimeImmutable::createFromFormat('!Y-m-d', $ranges->updated);
+        $now = $app->make(Clock::class)->now();
+
+        if ($ranges->edge !== TrustedEdge::Google && $published !== false && $now->getTimestamp() - $published->getTimestamp() > self::RANGES_MAX_AGE_DAYS * 86400) {
+            $this->report('Trusted proxy ranges', 'WARN', sprintf('older than %d days: run "php artisan shieldon:edge-ranges" and schedule it weekly', self::RANGES_MAX_AGE_DAYS));
         }
     }
 

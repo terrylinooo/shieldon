@@ -68,6 +68,7 @@ use Shieldon\Laravel\Captcha\HttpFormPoster;
 use Shieldon\Laravel\Console\AlertTestCommand;
 use Shieldon\Laravel\Console\BanCommand;
 use Shieldon\Laravel\Console\DoctorCommand;
+use Shieldon\Laravel\Console\EdgeRangesCommand;
 use Shieldon\Laravel\Console\EdgeSyncCommand;
 use Shieldon\Laravel\Console\InstallCommand;
 use Shieldon\Laravel\Console\ListCommand;
@@ -82,6 +83,7 @@ use Shieldon\Laravel\Http\Middleware\AuthorizePanel;
 use Shieldon\Laravel\Http\Middleware\FirewallMiddleware;
 use Shieldon\Laravel\Http\Middleware\PanelHeaders;
 use Shieldon\Laravel\Http\Panel;
+use Shieldon\Laravel\Http\VisitorFactory;
 use Shieldon\Laravel\Inspection\StageFactory;
 use Shieldon\Laravel\Listeners\QueueEdgeSync;
 use Shieldon\Laravel\Listeners\QueueLogEntry;
@@ -207,6 +209,7 @@ final class ShieldonServiceProvider extends ServiceProvider
                 MigrateConfigCommand::class,
                 AlertTestCommand::class,
                 EdgeSyncCommand::class,
+                EdgeRangesCommand::class,
             ]);
         }
     }
@@ -224,7 +227,8 @@ final class ShieldonServiceProvider extends ServiceProvider
     }
 
     /**
-     * The edge firewall sync (shieldon.edge).
+     * The edge firewall sync (shieldon.edge) and the edge networks the
+     * client IP is read behind (shieldon.trusted_proxies).
      */
     private function registerEdge(): void
     {
@@ -248,6 +252,10 @@ final class ShieldonServiceProvider extends ServiceProvider
 
         $this->app->singleton(EdgeSetup::class);
 
+        $this->app->singleton(VisitorFactory::class, static fn (Application $app): VisitorFactory => VisitorFactory::fromConfig(
+            $app->make(Config::class),
+            $app->storagePath('app/shieldon/edge-ranges'),
+        ));
     }
 
     /**

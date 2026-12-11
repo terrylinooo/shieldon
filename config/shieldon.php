@@ -626,6 +626,36 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Trusted proxies behind an edge network
+    |--------------------------------------------------------------------------
+    |
+    | Behind Cloudflare, Amazon CloudFront, Google's load balancer or Azure
+    | Front Door, the connection comes from the edge, not the client. Name
+    | the edge in "preset" (cloudflare, aws, google or azure) and Shieldon
+    | reads the client's address from the edge's header (CF-Connecting-IP,
+    | X-Forwarded-For, X-Forwarded-For, X-Azure-SocketIP), but only when
+    | the connection comes from the edge's published ranges or "proxies".
+    | Null leaves it to Laravel's TrustProxies (Request::ip()).
+    |
+    | Add to "proxies" whatever sits between the edge and PHP: an AWS
+    | Application Load Balancer's subnet, a reverse proxy on the server.
+    | The edge's ranges ship with Shieldon and change from time to time;
+    | refresh them into "ranges_path" (storage/app/shieldon/edge-ranges by
+    | default) with "php artisan shieldon:edge-ranges", scheduled weekly.
+    | They are never fetched on a request. This covers Shieldon only: the
+    | rest of the app still reads Request::ip(), so configure TrustProxies
+    | as well (docs/3.x/EDGE.md).
+    |
+    */
+
+    'trusted_proxies' => [
+        'preset' => env('SHIELDON_TRUSTED_PROXY_PRESET'),
+        'proxies' => [],
+        'ranges_path' => null,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Database
     |--------------------------------------------------------------------------
     |
