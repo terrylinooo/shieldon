@@ -60,6 +60,7 @@ final readonly class AlertComposer implements AlertWriter
      * @param  string  $site  Your site's name or URL, to tell sites apart in a shared channel.
      * @param  DateTimeZone|string  $timezone  The zone the times are written in.
      * @param  array<string, string>|(Closure(): array<string, string>)  $messages  Messages to use instead of the English ones, by key (see above); missing keys stay English. A closure is called once per alert, when it is written, not before, for translations that are not loaded yet when the composer is built.
+     * @param  string  $url  Your site's address, shown after its name in the "site" detail ("Shop (https://shop.example)") but not in the subject, so sites with the same name can be told apart.
      *
      * @throws InvalidAlertSetting when $timezone is not a known time zone. Strict on purpose: pass a constant, or validate a zone that comes from a user's settings first.
      */
@@ -67,6 +68,7 @@ final readonly class AlertComposer implements AlertWriter
         private string $site = '',
         DateTimeZone|string $timezone = 'UTC',
         private array|Closure $messages = [],
+        private string $url = '',
     ) {
         if ($timezone instanceof DateTimeZone) {
             $this->timezone = $timezone;
@@ -163,8 +165,14 @@ final readonly class AlertComposer implements AlertWriter
      */
     private function write(array $messages, ?AlertKind $kind, string $subject, string $intro, array $details, ?string $ip = null): Alert
     {
-        if ($this->site !== '') {
-            $details['site'] = $this->site;
+        $site = match (true) {
+            $this->url === '' => $this->site,
+            $this->site === '' => $this->url,
+            default => sprintf('%s (%s)', $this->site, $this->url),
+        };
+
+        if ($site !== '') {
+            $details['site'] = $site;
         }
 
         $labelled = [];

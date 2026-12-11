@@ -124,6 +124,16 @@ it('writes a test alert', function () {
         ->and($alert->details)->toBe(['Time' => '2023-11-14 22:13:20 UTC', 'Site' => 'example.com']);
 });
 
+it('adds the site\'s address to its line, not to the subject', function (string $site, string $line, string $subject) {
+    $alert = (new AlertComposer($site, url: 'https://shop.example'))->test(Timestamp::at(1_700_000_000));
+
+    expect($alert->subject)->toBe($subject)
+        ->and($alert->details['Site'])->toBe($line);
+})->with([
+    'with a name' => ['Shop', 'Shop (https://shop.example)', 'Shop: test alert'],
+    'without one' => ['', 'https://shop.example', 'Shieldon: test alert'],
+]);
+
 it('words the alerts in the messages it is given, keyed as the Laravel translations are', function () {
     $composer = new AlertComposer('範例網站', 'Asia/Taipei', [
         'subject.ban_escalated' => ':app：:ip 已永久封鎖',
