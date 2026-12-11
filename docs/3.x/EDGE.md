@@ -187,7 +187,9 @@ list in force (settings and config) is never pushed either.
   a dry run is not). The panel's dashboard shows the last run of each
   provider, and each permanent ban on the Rules page says whether it is
   at the edge, partly, waiting for the next sync, or kept off it and
-  why. `GET {panel}/api/edge` returns the same.
+  why (a safety exclusion, or a provider that cannot hold it, such as an
+  IPv6 ban without an AWS IPv6 set). `GET {panel}/api/edge` returns
+  the same.
 - `php artisan shieldon:doctor` checks that each listed driver can be
   built, the exclusions, the cap, the dry run, the queue and the last
   run; `--edge` also asks each provider for its list, which proves the

@@ -290,6 +290,9 @@ P3 decisions:
   30 seconds later instead of releasing itself, which a job of one try
   cannot do), and the job is never retried: the next scheduled run
   converges anyway.
+- A rule's state on the Rules page asks each built driver's
+  `normalize()`, so a ban a provider cannot hold (an IPv6 ban without an
+  IPv6 set) shows as kept off it ("unsupported"), not as waiting.
 - One preset at a time, since the edges send different headers; `gcp`
   is accepted for `google`, the driver's name. Laravel's `TrustProxies`
   is left alone: the preset changes only the address Shieldon sees.

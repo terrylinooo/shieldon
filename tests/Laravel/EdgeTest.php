@@ -43,6 +43,7 @@ use Shieldon\Laravel\Events\LaravelEventDispatcher;
 use Shieldon\Laravel\Jobs\SyncEdgeFirewall;
 use Shieldon\Laravel\Listeners\QueueEdgeSync;
 use Shieldon\Laravel\ShieldonServiceProvider;
+use Shieldon\Tests\Core\Fakes\FakeAwsWaf;
 use Shieldon\Tests\Core\Fakes\FakeCloudflare;
 use Shieldon\Tests\Laravel\Fixtures\LocklessStore;
 
@@ -518,6 +519,28 @@ describe('panel', function () {
             '1.1.1.9' => ['state' => 'pending', 'reason' => null, 'providers' => ['cloudflare' => 'pending', 'aws' => 'pending']],
             '2.2.2.2' => ['state' => 'excluded', 'reason' => 'never_block', 'providers' => ['cloudflare' => 'excluded', 'aws' => 'excluded']],
             '3.3.3.3' => null,
+        ]);
+    });
+
+    it('shows a ban a provider cannot hold as kept off it', function () {
+        configureCloudflare();
+        config()->set('shieldon.edge.drivers', 'cloudflare,aws');
+        config()->set('shieldon.edge.providers.aws', [
+            'access_key_id' => FakeAwsWaf::KEY,
+            'secret_access_key' => FakeAwsWaf::SECRET,
+            'region' => 'us-east-1',
+            'ipv4_set_name' => 'shieldon-v4',
+            'ipv4_set_id' => FakeAwsWaf::V4_ID,
+        ]);
+        $this->rules->save(Rule::deny('2001:db8:1::7', Reason::ManualBan, $this->now));
+        $this->rules->save(Rule::deny('2606:4700::7', Reason::ManualBan, $this->now->modify('-1 second')));
+        app(EdgeStateRepository::class)->record(new EdgeSyncResult('cloudflare', 'Cloudflare', false, held: ['2606:4700::7/128']), $this->now);
+
+        $response = $this->actingAs($this->admin)->getJson('/shieldon/api/rules')->assertOk();
+
+        expect(array_column($response->json('data'), 'edge', 'ip'))->toBe([
+            '2001:db8:1::7' => ['state' => 'excluded', 'reason' => 'reserved', 'providers' => ['cloudflare' => 'excluded', 'aws' => 'excluded']],
+            '2606:4700::7' => ['state' => 'partial', 'reason' => 'unsupported', 'providers' => ['cloudflare' => 'synced', 'aws' => 'excluded']],
         ]);
     });
 

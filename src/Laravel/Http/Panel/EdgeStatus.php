@@ -7,6 +7,7 @@ namespace Shieldon\Laravel\Http\Panel;
 use Shieldon\Core\Contracts\EdgeStateRepository;
 use Shieldon\Core\Edge\EdgeEntry;
 use Shieldon\Core\Edge\EdgeSafety;
+use Shieldon\Core\Enums\EdgeExclusion;
 use Shieldon\Core\Enums\RuleType;
 use Shieldon\Core\Rules\Rule;
 use Shieldon\Laravel\Edge\EdgeSetup;
@@ -15,12 +16,13 @@ use Throwable;
 /**
  * Where each permanent ban stands with the edge firewalls, for the
  * panel's rules: held by a provider after its last sync ("synced"), kept
- * off the edge for a reason ("excluded", with the EdgeExclusion value),
- * or not there yet ("pending": the next sync adds it, unless the cap
- * keeps it out).
+ * off the edge for a reason ("excluded", with the EdgeExclusion value:
+ * a safety exclusion, or "unsupported" when the driver cannot hold it,
+ * such as an IPv6 ban without an IPv6 set), or not there yet ("pending":
+ * the next sync adds it, unless the cap keeps it out).
  *
- * It reads only what the sync recorded and the exclusions in force,
- * never a provider.
+ * It reads only what the sync recorded, the exclusions in force and
+ * the drivers' normalize(), never a provider.
  */
 final readonly class EdgeStatus
 {
@@ -51,18 +53,34 @@ final readonly class EdgeStatus
             return $states;
         }
 
-        $holders = $this->state->holders(array_values(array_map(static fn (EdgeEntry $entry): string => $entry->cidr, $entries)));
-        $safety = $this->safety();
+        // Each entry as each built driver stores it (null: it cannot hold
+        // it), as the sync pushes it; a driver that could not be built
+        // takes it as it is.
+        [$built] = $this->setup->providers();
+        $own = [];
+        $cidrs = [];
 
         foreach ($entries as $ip => $entry) {
-            $held = $holders[$entry->cidr] ?? [];
-            $reason = $safety?->exclusion($entry)?->value;
+            foreach ($drivers as $name) {
+                $edge = $built[$name] ?? null;
+                $own[$ip][$name] = $edge === null ? $entry : $edge->normalize($entry);
+                $cidrs[] = ($own[$ip][$name] ?? $entry)->cidr;
+            }
+        }
+
+        $holders = $this->state->holders(array_values(array_unique($cidrs)));
+        $safety = $this->safety();
+
+        foreach ($own as $ip => $forDriver) {
+            $reason = null;
             $providers = [];
 
-            foreach ($drivers as $name) {
+            foreach ($forDriver as $name => $entry) {
+                $why = $entry === null ? EdgeExclusion::Unsupported->value : $safety?->exclusion($entry)?->value;
+                $reason ??= $why;
                 $providers[$name] = match (true) {
-                    in_array($name, $held, true) => 'synced',
-                    $reason !== null => 'excluded',
+                    $entry !== null && in_array($name, $holders[$entry->cidr] ?? [], true) => 'synced',
+                    $why !== null => 'excluded',
                     default => 'pending',
                 };
             }
@@ -71,9 +89,9 @@ final readonly class EdgeStatus
 
             $states[$ip] = [
                 'state' => match (true) {
-                    $reason !== null => 'excluded',
                     $synced === count($providers) => 'synced',
                     $synced > 0 => 'partial',
+                    ! in_array('pending', $providers, true) => 'excluded',
                     default => 'pending',
                 },
                 'reason' => $reason,
