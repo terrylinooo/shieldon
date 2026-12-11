@@ -227,3 +227,40 @@ export const thClass =
   'whitespace-nowrap border-y border-line bg-subtle px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-muted first:pl-5 last:pr-5 sm:first:pl-6 sm:last:pr-6';
 export const tdClass = 'border-b border-line px-3 py-3 align-top text-ink first:pl-5 last:pr-5 sm:first:pl-6 sm:last:pr-6';
 export const rowClass = 'transition-colors hover:bg-hover/60 [&:last-child>*]:border-b-0';
+
+/**
+ * Asks before a change that removes something: the question, any choice
+ * that goes with it, and Confirm / Cancel. Confirm takes focus.
+ */
+export function Confirm({
+  label,
+  children,
+  pending,
+  onConfirm,
+  onCancel,
+}: {
+  label: string;
+  children: ReactNode;
+  pending: boolean;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  const { t } = useI18n();
+
+  return (
+    <div role="group" aria-label={label} className="flex flex-wrap items-center gap-3 rounded-xl bg-bad-soft px-4 py-3 text-sm text-bad">
+      <div className="min-w-0 flex-1 font-medium">{children}</div>
+      <span className="flex gap-2">
+        <Button small variant="danger" autoFocus disabled={pending} onClick={onConfirm}>
+          {t('common.confirm')}
+        </Button>
+        <Button small onClick={onCancel}>
+          {t('common.cancel')}
+        </Button>
+      </span>
+    </div>
+  );
+}
+
+/** A link styled as the panel's links. */
+export const linkClass = 'font-semibold text-accent hover:underline';

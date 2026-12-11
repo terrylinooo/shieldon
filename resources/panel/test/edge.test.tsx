@@ -76,6 +76,17 @@ describe('the edge firewalls on the dashboard', () => {
     expect(azure).toHaveTextContent('shieldon.edge.providers.azure is empty.');
     expect(google).toHaveTextContent('Synced');
     expect(google).not.toHaveTextContent('left out');
+    // The addresses of each provider switched on that could be built.
+    expect(within(cloudflare).getByRole('link', { name: 'View the addresses Cloudflare blocks' })).toHaveAttribute('href', '/shieldon/edge/blocklist/cloudflare');
+    expect(within(aws).getByRole('link', { name: 'View the addresses AWS WAF blocks' })).toHaveAttribute('href', '/shieldon/edge/blocklist/aws');
+    expect(within(azure).queryByRole('link')).not.toBeInTheDocument();
+    expect(within(google).queryByRole('link')).not.toBeInTheDocument();
+  });
+
+  it('opens the addresses of a provider not synced yet', async () => {
+    const card = await edgeCard({ body: overview({ drivers: ['cloudflare'] }) });
+
+    expect(await within(card).findByRole('link', { name: 'View the addresses cloudflare blocks' })).toBeInTheDocument();
   });
 
   it('says how to configure one when none is', async () => {

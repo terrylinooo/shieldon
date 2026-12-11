@@ -83,6 +83,89 @@ export interface EdgeSyncQueued {
   dry_run: boolean;
 }
 
+/** Which part of a provider's blocklist to list. */
+export type BlocklistView = 'held' | 'pending' | 'excluded';
+
+/** One entry of a provider's blocklist. */
+export interface BlocklistItem {
+  /** As the provider holds it, or would. */
+  cidr: string;
+  /** The same, without the prefix of a single address. */
+  address: string;
+  /** kept / removing: held after the last sync, and what the next sync does with it. */
+  status: 'kept' | 'removing' | 'pending' | 'excluded';
+  /** Why it is kept off or removed. */
+  reason: EdgeExclusion | 'over_cap' | 'no_ban' | null;
+  /** The permanent ban it stands for, if any. */
+  rule: Rule | null;
+}
+
+export interface BlocklistPage {
+  data: BlocklistItem[];
+  meta: Paging & {
+    name: string;
+    provider: string;
+    view: BlocklistView;
+    counts: { held: number; pending: number; excluded: number; removing: number };
+    over_cap: number;
+    max_entries: number;
+    dry_run: boolean;
+    sync_on_change: boolean;
+    /** A sync is queued and has not started. */
+    sync_queued: boolean;
+    /** The last sync the list reflects; null before the first. */
+    sync: EdgeSync | null;
+  };
+}
+
+export interface BlocklistRemoved {
+  /** Bans lifted, and addresses that had none (keep_ban false). */
+  lifted?: string[];
+  missing?: string[];
+  /** Addresses added to never_block, and the list now (keep_ban true). */
+  kept_off?: string[];
+  never_block?: string[];
+  sync_on_change: boolean;
+}
+
+/** One edge network's ranges, as the trusted-proxy presets read them. */
+export interface EdgeRangesSummary {
+  edge: string;
+  label: string;
+  /** The preset in shieldon.trusted_proxies.preset. */
+  active: boolean;
+  /** From the copy in the database rather than the ranges Shieldon ships. */
+  refreshed: boolean;
+  /** When an administrator last changed them, if ever. */
+  edited: string | null;
+  updated: string;
+  source: string;
+  /** Why the copy in the database cannot be used. */
+  problem: string | null;
+  ipv4: number;
+  ipv6: number;
+  /** The panel can fetch the provider's list. */
+  refreshable: boolean;
+  /** Where the provider publishes its list, if anywhere. */
+  published: string | null;
+}
+
+export interface EdgeRangesOverview {
+  preset: string | null;
+  edges: EdgeRangesSummary[];
+}
+
+export interface EdgeRangeList {
+  data: string[];
+  meta: Paging & { edge: EdgeRangesSummary };
+}
+
+export interface EdgeRangeCheck {
+  ip: string;
+  inside: boolean;
+  range: string | null;
+}
+
 export interface LogEntry {
   id: number | null;
   ip: string;

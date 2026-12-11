@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useApi } from './context';
-import type { LogFilters, RuleType } from './types';
+import type { BlocklistView, LogFilters, RuleType } from './types';
 
 export const keys = {
   dashboard: ['dashboard'] as const,
@@ -9,6 +9,11 @@ export const keys = {
   allRules: ['rules'] as const,
   logs: (filters: LogFilters) => ['logs', filters] as const,
   settings: ['settings'] as const,
+  blocklist: (provider: string, filters: { view: BlocklistView; search?: string | undefined; page: number }) =>
+    ['edge-blocklist', provider, filters] as const,
+  allBlocklists: ['edge-blocklist'] as const,
+  edgeRanges: ['edge-ranges'] as const,
+  edgeRangeList: (edge: string, filters: { search?: string | undefined; page: number }) => ['edge-ranges', edge, filters] as const,
 };
 
 export function useDashboard() {
@@ -47,4 +52,30 @@ export function useSettings() {
   const api = useApi();
 
   return useQuery({ queryKey: keys.settings, queryFn: () => api.settings() });
+}
+
+export function useBlocklist(provider: string, filters: { view: BlocklistView; search?: string | undefined; page: number }) {
+  const api = useApi();
+
+  return useQuery({
+    queryKey: keys.blocklist(provider, filters),
+    queryFn: () => api.edgeBlocklist(provider, filters),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useEdgeRanges() {
+  const api = useApi();
+
+  return useQuery({ queryKey: keys.edgeRanges, queryFn: () => api.edgeRanges() });
+}
+
+export function useEdgeRangeList(edge: string, filters: { search?: string | undefined; page: number }) {
+  const api = useApi();
+
+  return useQuery({
+    queryKey: keys.edgeRangeList(edge, filters),
+    queryFn: () => api.edgeRangeList(edge, filters),
+    placeholderData: keepPreviousData,
+  });
 }

@@ -55,6 +55,15 @@ describe('RulesPage', () => {
     });
   });
 
+  it('finds the address a link names', async () => {
+    const { fetcher, calls } = fakeFetch({ 'GET /shieldon/api/rules': page([rule('198.51.100.7', 'deny')]) });
+    renderPanel('/rules?ip=198.51.100.7', fetcher);
+
+    await screen.findByRole('rowheader', { name: '198.51.100.7' });
+    expect(screen.getByRole('searchbox', { name: 'Find an IP address' })).toHaveValue('198.51.100.7');
+    expect(calls[0]?.url.search).toBe('?ip=198.51.100.7&page=1&per_page=25');
+  });
+
   it('pages through the rules', async () => {
     const { fetcher, calls } = fakeFetch({
       'GET /shieldon/api/rules': ({ url }) => page([rule(`192.0.2.${url.searchParams.get('page') ?? '0'}`, 'deny')], {

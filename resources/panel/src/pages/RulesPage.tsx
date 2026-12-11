@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState, type SyntheticEvent } from 'react';
+import { useSearchParams } from 'react-router';
 import { ApiError } from '../api/client';
 import { useApi } from '../api/context';
 import { keys, useRules } from '../api/queries';
@@ -315,8 +316,10 @@ function DeleteButton({
 export function RulesPage() {
   const { t, tag } = useI18n();
   const [type, setType] = useState<RuleType | undefined>(undefined);
-  const [search, setSearch] = useState('');
-  const [ip, setIp] = useState<string | undefined>(undefined);
+  // A link from another page (an edge provider's blocklist) can name the address: ?ip=
+  const [params] = useSearchParams();
+  const [search, setSearch] = useState(params.get('ip') ?? '');
+  const [ip, setIp] = useState<string | undefined>(params.get('ip') ?? undefined);
   const [page, setPage] = useState(1);
   const [editing, setEditing] = useState<Rule | null>(null);
   const [message, setMessage] = useState<Message>(null);

@@ -5,6 +5,7 @@ import { useApi } from '../api/context';
 import { keys, useEdge, useSettings } from '../api/queries';
 import type { EdgeTestResult, Setting, SettingValue } from '../api/types';
 import { EdgeCard } from '../components/Edge';
+import { EdgeRangesCard } from '../components/EdgeRanges';
 import { PageHeading } from '../components/Layout';
 import { changedValues, SettingField, SourceActions, switchClass, withDraft, type Raw } from '../components/SettingField';
 import { Button, Card, ErrorNotice, Loading, Notice, useErrorMessage } from '../components/ui';
@@ -354,6 +355,7 @@ export function EdgePage() {
           </div>
         </form>
       )}
+      <EdgeRangesCard className="mt-6" />
     </>
   );
 }

@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react';
+import { Link } from 'react-router';
 import { useEdge } from '../api/queries';
 import type { EdgeOverview, EdgeSync, RuleEdge } from '../api/types';
 import { formatDateTime, formatNumber } from '../format';
 import { useI18n } from '../i18n';
-import { Badge, Card, Empty, Loading, rowClass, tableClass, tdClass, thClass, useErrorMessage, type Tone } from './ui';
+import { Badge, Card, Empty, linkClass, Loading, rowClass, tableClass, tdClass, thClass, useErrorMessage, type Tone } from './ui';
 
 const STATE_TONE: Record<RuleEdge['state'], Tone> = {
   synced: 'good',
@@ -34,7 +35,7 @@ function excludedCount(sync: EdgeSync): number {
   return Object.values(sync.excluded).reduce((sum, count) => sum + count, 0);
 }
 
-function SyncRow({ name, sync, problem }: { name: string; sync: EdgeSync | undefined; problem: string | undefined }) {
+function SyncRow({ name, sync, problem, on }: { name: string; sync: EdgeSync | undefined; problem: string | undefined; on: boolean }) {
   const { t, tag } = useI18n();
   const failed = problem !== undefined || (sync !== undefined && !sync.succeeded);
   const message = problem ?? sync?.error ?? null;
@@ -59,7 +60,18 @@ function SyncRow({ name, sync, problem }: { name: string; sync: EdgeSync | undef
         {message !== null && <p className="mt-1.5 max-w-md text-xs text-bad">{message}</p>}
       </td>
       <td className={`${tdClass} tabular-nums`}>
-        {sync === undefined ? t('common.none') : sync.held === null ? t('edge.unknown') : formatNumber(sync.held, tag)}
+        <span className="flex flex-col items-start gap-0.5">
+          <span>{sync === undefined ? t('common.none') : sync.held === null ? t('edge.unknown') : formatNumber(sync.held, tag)}</span>
+          {on && (
+            <Link
+              to={`/edge/blocklist/${name}`}
+              className={`${linkClass} whitespace-nowrap text-xs`}
+              aria-label={t('edge.viewAddressesOf', { provider: sync?.provider ?? name })}
+            >
+              {t('edge.viewAddresses')}
+            </Link>
+          )}
+        </span>
       </td>
       <td className={`${tdClass} text-muted tabular-nums`}>
         {sync === undefined ? (
@@ -114,7 +126,13 @@ function Overview({ edge }: { edge: EdgeOverview }) {
           </thead>
           <tbody>
             {names.map((name) => (
-              <SyncRow key={name} name={name} sync={syncs.find((sync) => sync.name === name)} problem={edge.problems[name]} />
+              <SyncRow
+                key={name}
+                name={name}
+                sync={syncs.find((sync) => sync.name === name)}
+                problem={edge.problems[name]}
+                on={edge.drivers.includes(name) && edge.problems[name] === undefined}
+              />
             ))}
           </tbody>
         </table>

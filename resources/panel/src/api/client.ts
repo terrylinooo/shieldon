@@ -1,4 +1,25 @@
-import type { Dashboard, EdgeOverview, EdgeSyncQueued, EdgeTestResult, LogEntry, LogFilters, LogoState, Page, Rule, RuleInput, RuleType, Setting, SettingValue } from './types';
+import type {
+  BlocklistPage,
+  BlocklistRemoved,
+  BlocklistView,
+  Dashboard,
+  EdgeOverview,
+  EdgeRangeCheck,
+  EdgeRangeList,
+  EdgeRangesOverview,
+  EdgeRangesSummary,
+  EdgeSyncQueued,
+  EdgeTestResult,
+  LogEntry,
+  LogFilters,
+  LogoState,
+  Page,
+  Rule,
+  RuleInput,
+  RuleType,
+  Setting,
+  SettingValue,
+} from './types';
 
 /**
  * A failed API call: the HTTP status, Laravel's message and, for a
@@ -49,6 +70,51 @@ export class ApiClient {
   /** Queue a sync of the edge firewalls now. */
   syncEdge(): Promise<EdgeSyncQueued> {
     return this.request('POST', '/edge/sync');
+  }
+
+  /** What a provider holds after its last sync, or the bans pending or kept off it; read from the sync state only. */
+  edgeBlocklist(provider: string, filters: { view: BlocklistView; search?: string | undefined; page: number }): Promise<BlocklistPage> {
+    return this.request('GET', `/edge/blocklist/${encodeURIComponent(provider)}`, { query: { ...filters, per_page: 25 } });
+  }
+
+  /** Ban an address for good, which the next sync pushes to every provider. */
+  banOnEdge(ip: string): Promise<{ data: Rule; sync_on_change: boolean }> {
+    return this.request('POST', '/edge/blocklist', { body: { ip } });
+  }
+
+  /** Take addresses off the edge: lift their bans, or keep them and list the addresses in never_block. */
+  removeFromEdge(addresses: string[], keepBan: boolean): Promise<BlocklistRemoved> {
+    return this.request('POST', '/edge/blocklist/remove', { body: { addresses, keep_ban: keepBan } });
+  }
+
+  edgeRanges(): Promise<EdgeRangesOverview> {
+    return this.request('GET', '/edge/ranges');
+  }
+
+  edgeRangeList(edge: string, filters: { search?: string | undefined; page: number }): Promise<EdgeRangeList> {
+    return this.request('GET', `/edge/ranges/${encodeURIComponent(edge)}`, { query: { ...filters, per_page: 50 } });
+  }
+
+  checkEdgeRange(edge: string, ip: string): Promise<EdgeRangeCheck> {
+    return this.request('GET', `/edge/ranges/${encodeURIComponent(edge)}/check`, { query: { ip } });
+  }
+
+  addEdgeRanges(edge: string, ranges: string[]): Promise<{ added: number; edge: EdgeRangesSummary }> {
+    return this.request('POST', `/edge/ranges/${encodeURIComponent(edge)}`, { body: { ranges } });
+  }
+
+  removeEdgeRanges(edge: string, ranges: string[]): Promise<{ removed: number; edge: EdgeRangesSummary }> {
+    return this.request('DELETE', `/edge/ranges/${encodeURIComponent(edge)}`, { body: { ranges } });
+  }
+
+  /** Back to the ranges Shieldon ships. */
+  resetEdgeRanges(edge: string): Promise<{ edge: EdgeRangesSummary }> {
+    return this.request('POST', `/edge/ranges/${encodeURIComponent(edge)}/reset`);
+  }
+
+  /** The provider's published list in place of the copy, edits included. */
+  refreshEdgeRanges(edge: string): Promise<{ edge: EdgeRangesSummary }> {
+    return this.request('POST', `/edge/ranges/${encodeURIComponent(edge)}/refresh`);
   }
 
   rules(filters: { type?: RuleType | undefined; ip?: string | undefined; page?: number }): Promise<Page<Rule>> {
