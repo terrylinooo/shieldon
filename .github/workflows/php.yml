@@ -29,6 +29,10 @@ jobs:
           # advisory ranges on Packagist. Back to v2 once the data is fixed.
           - laravel: '12'
             composer: '2.8'
+          # Line coverage must stay at 100%; measured on one combination.
+          - php: '8.4'
+            laravel: '13'
+            coverage: true
     name: PHP ${{ matrix.php }} / Laravel ${{ matrix.laravel }}
 
     # The PDO storage contract tests run against these; SQLite needs no server.
@@ -71,7 +75,7 @@ jobs:
           php-version: ${{ matrix.php }}
           extensions: gd, pdo_mysql, pdo_pgsql, pdo_sqlite
           tools: composer:${{ matrix.composer || 'v2' }}
-          coverage: none
+          coverage: ${{ matrix.coverage && 'pcov' || 'none' }}
 
       - name: Install dependencies
         run: |
@@ -79,7 +83,7 @@ jobs:
           composer update --prefer-dist --no-interaction
 
       - name: Tests
-        run: composer test
+        run: composer test -- ${{ matrix.coverage && '--coverage --min=100' || '' }}
 
   quality:
     runs-on: ubuntu-latest
