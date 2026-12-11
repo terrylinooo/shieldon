@@ -191,7 +191,8 @@ src/Core/
   Logs/         LogEntry, LogQuery
   Storage/      in-memory fakes; Pdo/ (MySQL, PostgreSQL, SQLite), SimpleCache/ (PSR-16)
   Actions/      BanIp, UnbanIp, UpdateSettings, ...
-  Enums/        every enum: Action, Reason, RuleType, SettingType, ChallengeOutcome, Dialect, AlertKind
+  Enums/        every enum: Action, Reason, RuleType, SettingType, ChallengeOutcome, Dialect, AlertKind, LogoFormat, LogoProblem
+  Branding/     Logo, InvalidLogo: a panel logo checked by its content
   Alerts/       Alert, AlertChannels, AlertComposer, AlertThrottle, SendBanAlerts, DeferredAlerts, Secret, Slack/Discord/Telegram senders, Psr18WebhookPoster
   Dispatch/     EventDispatcher, a minimal PSR-14 dispatcher for setups without one
   Queries/      read models for the panel: Dashboard (DashboardStats, DailyCount)
@@ -199,7 +200,7 @@ src/Core/
 src/Laravel/
   ShieldonServiceProvider.php, Facades/
   Http/         Middleware, VisitorFactory, VerdictResponder, Panel API controllers
-  Storage/      Eloquent models + repositories, cache counter store
+  Storage/      Eloquent models + repositories, cache counter store, LogoStore
   Console/      Artisan commands
   Listeners/    SendFirewallAlert, QueueLogEntry, RefreshCachedSettings
   Notifications/  FirewallAlert, AlertNotifier, AlertRoutes, HttpWebhookPoster, Slack/Discord/Telegram channels
@@ -227,6 +228,11 @@ tests/Core  tests/Laravel  tests/ArchTest.php
 - File writes are atomic (temp file + rename) with restrictive permissions;
   file and table names built from input are validated against an allowlist.
 - Visitors never see internal reason codes unless the app opts in.
+- A custom panel logo is judged by its content (`Core\Branding\Logo`),
+  never by its name or declared type, and shown only through `<img>`. It is
+  served same-origin with its own Content-Type, `nosniff` and a sandboxing
+  CSP, so an SVG opened directly runs nothing; refusing SVGs with scripts
+  or embedded documents is a further layer, not the guarantee.
 
 ## Performance baseline
 
@@ -237,6 +243,9 @@ tests/Core  tests/Laravel  tests/ArchTest.php
   in the middleware.
 - The settings in force are one cache read per request (the settings table
   on a miss) and are resolved over the static configuration once per request.
+- The panel's logo is not a setting: it lives in its own table
+  (`shieldon_files`, `LogoStore`) and is read only by the panel, so a
+  256 KB image never reaches the settings cache on the request path.
 
 ## Frontend (admin panel)
 
