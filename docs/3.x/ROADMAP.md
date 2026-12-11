@@ -203,3 +203,36 @@ P2 decisions:
   locale: `App::setLocale()` also rewrites `app.locale`, so the
   configured locale cannot be told apart from a visitor's. The config and
   README say to set it when a middleware switches the locale per visitor.
+
+## Edge firewalls (after 3.0)
+
+Design and setup: [EDGE.md](EDGE.md). Decided: only permanent bans are
+pushed; the sync reconciles (desired set diffed against the provider's,
+applied in batches, dry run) instead of streaming changes; no cloud SDK
+dependencies; the system layer (nftables, iptables) is future work.
+
+P1 (Core, done): the `EdgeBlocklist` and `EdgeHttp` contracts, `EdgeEntry`
+and `EdgeSet`, `EdgeSafety` (special-purpose ranges, never-block
+addresses, the allow list, verified crawlers through
+`TrustedBotRule::isVerified()`), `DesiredBlocklist` (active `Deny` rules,
+most recent first, capped), `EdgeSync` with per-provider
+`EdgeSyncResult`s and redacted errors, `EdgeProviders::fromSettings()`,
+`Psr18EdgeHttp`, and the Cloudflare driver (`CloudflareIpList`: Lists API,
+cursor pagination, bulk operations polled one at a time).
+
+P1 decisions:
+
+- "Permanent bans" are the active `RuleType::Deny` rules, manual bans with
+  an expiry included: they block at the firewall until they expire, and
+  the next sync after that removes them from the edge.
+- The sync owns the provider's list: entries it did not put there are
+  removed, so a hand edit converges and the setup asks for a list of its
+  own.
+- A failure to read the bans or to run a safety check pushes nothing, so a
+  half-read set never empties the edge.
+- Removals are applied before additions, so a full list has room.
+- `Alerts\Secret` is reused for the edge credentials; its refusal to
+  serialize now speaks of secrets in general.
+
+P2 (Laravel), P3 (AWS WAF), P4 (Cloud Armor), P5 (Azure WAF), P6
+(trusted-proxy presets): see [EDGE.md](EDGE.md#phases).
