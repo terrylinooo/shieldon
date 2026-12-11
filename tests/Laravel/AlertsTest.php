@@ -373,3 +373,61 @@ it('posts the payload as JSON and succeeds on a 2xx answer', function () {
         && $request->body() === '{"text":"café �"}'
         && $request->hasHeader('Accept', 'application/json'));
 });
+
+it('sends a test alert to every route and says how each went', function () {
+    config()->set('mail.default', 'array');
+    config()->set('shieldon.notifications.routes', ['mail' => 'ops@example.com'] + webhookRoutes());
+    Http::fake(['*' => Http::response(['ok' => true])]);
+
+    $this->artisan('shieldon:alert-test')
+        ->expectsOutputToContain('mail')
+        ->expectsOutputToContain('telegram')
+        ->doesntExpectOutputToContain('FAIL')
+        ->assertSuccessful();
+
+    $messages = app('mail.manager')->mailer('array')->getSymfonyTransport()->messages();
+
+    expect($messages)->toHaveCount(1)
+        ->and($messages[0]->getOriginalMessage()->getSubject())->toBe('Shop: test alert');
+    Http::assertSentCount(3);
+    Http::assertSent(fn (HttpRequest $request) => str_contains($request->url(), 'telegram') && str_starts_with($request['text'], "Shop: test alert\nShieldon alerts reach this channel."));
+});
+
+it('reports each route that fails, with what the service said but never the secret', function () {
+    Exceptions::fake();
+    config()->set('shieldon.notifications.routes', [
+        'slack' => ALERTS_SLACK_URL,
+        'discord' => 'http://discord.test/api/webhooks/1/discordsecretpart0001',
+        'telegram' => ['token' => ALERTS_TELEGRAM_TOKEN, 'chat_id' => '-1001'],
+        'nowhere' => 'x',
+    ]);
+    Http::fake([
+        'hooks.slack.test/*' => Http::response('ok'),
+        'api.telegram.org/*' => Http::response(['ok' => false, 'description' => 'Bad Request: chat not found'], 400),
+    ]);
+
+    $this->artisan('shieldon:alert-test')
+        ->expectsOutputToContain('SENT')
+        ->expectsOutputToContain('The Discord webhook URL must be an https URL. (shieldon.notifications.routes.discord)')
+        ->expectsOutputToContain('Telegram answered with HTTP 400: Bad Request: chat not found')
+        ->expectsOutputToContain('InvalidArgumentException, see the application log')
+        ->doesntExpectOutputToContain('secretpart')
+        ->doesntExpectOutputToContain('SecretPart')
+        ->assertFailed();
+
+    // Only the exception Core does not vouch for goes to the log, in full.
+    Exceptions::assertReported(fn (InvalidArgumentException $e) => str_contains($e->getMessage(), 'nowhere'));
+    Exceptions::assertNotReported(AlertFailed::class);
+});
+
+it('says when there is no route to test', function () {
+    config()->set('shieldon.notifications.routes', ['mail' => null, 'telegram' => ['token' => null, 'chat_id' => null]]);
+
+    $this->artisan('shieldon:alert-test')->expectsOutputToContain('No route is set')->assertFailed();
+});
+
+it('refuses to test with a notification class that is not a FirewallAlert', function () {
+    config()->set('shieldon.notifications.notification', stdClass::class);
+
+    $this->artisan('shieldon:alert-test')->expectsOutputToContain('shieldon.notifications.notification must be')->assertFailed();
+});

@@ -59,6 +59,7 @@ use Shieldon\Core\Settings\Settings;
 use Shieldon\Core\Settings\SettingsSchema;
 use Shieldon\Laravel\Captcha\CaptchaManager;
 use Shieldon\Laravel\Captcha\HttpFormPoster;
+use Shieldon\Laravel\Console\AlertTestCommand;
 use Shieldon\Laravel\Console\BanCommand;
 use Shieldon\Laravel\Console\DoctorCommand;
 use Shieldon\Laravel\Console\InstallCommand;
@@ -190,6 +191,7 @@ final class ShieldonServiceProvider extends ServiceProvider
                 ListCommand::class,
                 PruneCommand::class,
                 MigrateConfigCommand::class,
+                AlertTestCommand::class,
             ]);
         }
     }
