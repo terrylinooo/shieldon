@@ -39,7 +39,7 @@ final readonly class Psr18EdgeHttp implements EdgeHttp
         private StreamFactoryInterface $streams,
     ) {}
 
-    public function send(string $provider, string $method, string $url, #[SensitiveParameter] array $headers = [], string $body = ''): EdgeResponse
+    public function send(string $provider, string $method, string $url, #[SensitiveParameter] array $headers = [], #[SensitiveParameter] string $body = ''): EdgeResponse
     {
         try {
             $request = $this->requests->createRequest($method, $url);

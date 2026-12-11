@@ -60,6 +60,28 @@ final class EdgeSyncFailed extends RuntimeException
     }
 
     /**
+     * The provider's sign-in (an OAuth token endpoint) refused the
+     * credentials, with HTTP $status and, in $detail, its explanation,
+     * every non-empty string in $secrets redacted.
+     *
+     * @param  list<string>  $secrets
+     */
+    public static function signInRefused(string $provider, int $status, string $detail = '', #[SensitiveParameter] array $secrets = []): self
+    {
+        $detail = self::clean($detail, $secrets);
+
+        return new self($provider, sprintf('%s could not sign in (HTTP %d)%s', $provider, $status, $detail === '' ? '.' : ': '.$detail));
+    }
+
+    /**
+     * More entries than the provider's list can hold: $count wanted, at most $capacity.
+     */
+    public static function tooMany(string $provider, int $count, int $capacity, string $hint): self
+    {
+        return new self($provider, sprintf('%s can hold %d entries here and %d are wanted; %s', $provider, $capacity, $count, $hint));
+    }
+
+    /**
      * The answer is not what the provider's API documents: $what says how.
      */
     public static function unexpected(string $provider, string $what): self

@@ -15,7 +15,7 @@ use Shieldon\Core\Edge\EdgeSyncFailed;
  * send through its own HTTP client and reuse the drivers as they are. An
  * implementation bounds the request with a timeout, never follows
  * redirects (they would carry the credentials to another host), and never
- * lets the headers, which hold the credentials, into what it throws:
+ * lets the headers or the body, which hold the credentials, into what it throws:
  * build failures with EdgeSyncFailed's factories.
  */
 interface EdgeHttp
@@ -23,9 +23,10 @@ interface EdgeHttp
     /**
      * @param  string  $provider  The service, for error messages, such as "Cloudflare".
      * @param  array<string, string>  $headers  Hold the credentials; a secret.
+     * @param  string  $body  May hold credentials too (a sign-in); a secret.
      * @return EdgeResponse whatever its status: the driver reads the provider's errors.
      *
      * @throws EdgeSyncFailed when the request cannot be built or sent.
      */
-    public function send(string $provider, string $method, string $url, #[SensitiveParameter] array $headers = [], string $body = ''): EdgeResponse;
+    public function send(string $provider, string $method, string $url, #[SensitiveParameter] array $headers = [], #[SensitiveParameter] string $body = ''): EdgeResponse;
 }

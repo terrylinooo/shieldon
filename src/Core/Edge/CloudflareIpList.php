@@ -151,7 +151,7 @@ final readonly class CloudflareIpList implements EdgeBlocklist
                 $refs[$entry->cidr] = $id;
             }
 
-            $after = self::dig($json, 'result_info', 'cursors', 'after');
+            $after = EdgeJson::dig($json, 'result_info', 'cursors', 'after');
 
             if (! is_string($after) || $after === '') {
                 return new EdgeSet($entries, $refs, duplicates: $duplicates);
@@ -228,7 +228,7 @@ final readonly class CloudflareIpList implements EdgeBlocklist
      */
     private function wait(array $json): void
     {
-        $id = self::dig($json, 'result', 'operation_id');
+        $id = EdgeJson::dig($json, 'result', 'operation_id');
 
         if (! is_string($id) || preg_match('/^[A-Za-z0-9-]{1,64}\z/', $id) !== 1) {
             throw EdgeSyncFailed::unexpected(self::PROVIDER, 'no operation id for the change');
@@ -236,14 +236,14 @@ final readonly class CloudflareIpList implements EdgeBlocklist
 
         for ($poll = 1; ; $poll++) {
             $json = $this->call('GET', '/accounts/'.$this->accountId.'/rules/lists/bulk_operations/'.$id);
-            $status = self::dig($json, 'result', 'status');
+            $status = EdgeJson::dig($json, 'result', 'status');
 
             if ($status === 'completed') {
                 return;
             }
 
             if ($status === 'failed') {
-                $error = self::dig($json, 'result', 'error');
+                $error = EdgeJson::dig($json, 'result', 'error');
 
                 throw EdgeSyncFailed::operationFailed(self::PROVIDER, is_string($error) ? $error : '', [$this->token->reveal()]);
             }
@@ -275,7 +275,7 @@ final readonly class CloudflareIpList implements EdgeBlocklist
         $payload = '';
 
         if ($body !== null) {
-            $payload = json_encode($body, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
+            $payload = EdgeJson::encode($body);
             $headers['Content-Type'] = 'application/json';
         }
 
@@ -328,25 +328,5 @@ final readonly class CloudflareIpList implements EdgeBlocklist
         } catch (InvalidArgumentException) {
             throw EdgeSyncFailed::unexpected(self::PROVIDER, 'an item whose IP address cannot be read');
         }
-    }
-
-    /**
-     * The value at $keys in a decoded answer, or null.
-     *
-     * @param  array<array-key, mixed>  $json
-     */
-    private static function dig(array $json, string ...$keys): mixed
-    {
-        $value = $json;
-
-        foreach ($keys as $key) {
-            if (! is_array($value) || ! array_key_exists($key, $value)) {
-                return null;
-            }
-
-            $value = $value[$key];
-        }
-
-        return $value;
     }
 }
