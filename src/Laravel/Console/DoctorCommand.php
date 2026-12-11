@@ -22,6 +22,8 @@ use Shieldon\Core\Contracts\RuleRepository;
 use Shieldon\Core\Contracts\SettingsRepository;
 use Shieldon\Core\Enums\TrustedEdge;
 use Shieldon\Core\Http\ProxyRanges;
+use Shieldon\Core\Inspection\Filters\MultiSessionFilter;
+use Shieldon\Core\Inspection\Filters\SessionLimitFilter;
 use Shieldon\Core\Inspection\InspectionPipeline;
 use Shieldon\Core\Inspection\Rules\RuleListRule;
 use Shieldon\Core\Inspection\Visitor;
@@ -74,6 +76,8 @@ final class DoctorCommand extends Command
      */
     public const RANGES_MAX_AGE_DAYS = 90;
 
+    private const SCALING = 'docs/3.x/SCALING.md';
+
     private bool $failed = false;
 
     public function handle(Container $app, Config $config): int
@@ -101,12 +105,14 @@ final class DoctorCommand extends Command
         $this->checkCaptcha($app, $skip);
         try {
             $edge = $app->make(EdgeSetup::class);
-            $edgeQueue = $edge->enabled() && $edge->syncOnChange();
+            $edgeEnabled = $edge->enabled();
+            $edgeQueue = $edgeEnabled && $edge->syncOnChange();
         } catch (Throwable) {
             // checkEdge() reports the malformed section.
-            $edgeQueue = false;
+            $edgeEnabled = $edgeQueue = false;
         }
 
+        $this->checkSharedState($config, $edgeEnabled);
         $this->checkQueue($config, $edgeQueue);
         $this->checkAlerts($app, $config);
         $this->checkEdge($app, $config, (bool) $this->option('edge'));
@@ -224,8 +230,7 @@ final class DoctorCommand extends Command
         });
 
         if ($counters instanceof CacheCounterStore) {
-            $store = Options::from($config, 'counters')->nullableString('cache_store') ?? $config->get('cache.default');
-            $driver = is_string($store) ? $config->get('cache.stores.'.$store.'.driver') : null;
+            [$store, $driver] = self::cacheDriver($config, Options::from($config, 'counters')->nullableString('cache_store'));
 
             if ($driver === 'array') {
                 $this->report('Counter cache store', 'WARN', sprintf(
@@ -233,7 +238,81 @@ final class DoctorCommand extends Command
                     $store,
                 ));
             }
+
+            if ($driver === 'file') {
+                $this->report('Counter cache store', 'WARN', sprintf(
+                    '"%s" uses the file driver, so each server counts on its own: requests spread over servers slip under the limits. Fine on a single server (%s)',
+                    $store,
+                    self::SCALING,
+                ));
+            }
         }
+    }
+
+    /**
+     * What must be shared when the site runs on several servers: the
+     * settings cache, the edge sync's lock and, for the session filters,
+     * the session. A single server is fine without, so these are warnings.
+     */
+    private function checkSharedState(Config $config, bool $edge): void
+    {
+        $settings = Options::from($config, 'settings');
+        [$store, $driver] = self::cacheDriver($config, $settings->nullableString('cache_store'));
+
+        // The array store caches nothing, so every request reads the table.
+        if ($driver === 'file' && $settings->int('cache_ttl', 3600) > 0) {
+            $this->report('Settings cache store', 'WARN', sprintf(
+                '"%s" uses the file driver: a change in the panel reaches the other servers only when their cache expires. Fine on a single server (%s)',
+                $store,
+                self::SCALING,
+            ));
+        }
+
+        if ($edge) {
+            [$store, $driver] = self::cacheDriver($config, Options::from($config, 'edge')->nullableString('lock_store'));
+
+            match ($driver) {
+                'array' => $this->report('Edge sync lock store', 'WARN', sprintf(
+                    '"%s" uses the array driver, which locks within one process only: the command and the queued job may sync at once (%s)',
+                    $store,
+                    self::SCALING,
+                )),
+                'file' => $this->report('Edge sync lock store', 'WARN', sprintf(
+                    '"%s" uses the file driver, which locks on one server only: two servers may sync at once. Fine on a single server (%s)',
+                    $store,
+                    self::SCALING,
+                )),
+                default => null,
+            };
+        }
+
+        $stages = (array) $config->get('shieldon.stages', []);
+        $sessions = in_array(MultiSessionFilter::class, $stages, true) || in_array(SessionLimitFilter::class, $stages, true);
+        $session = $config->get('session.driver');
+
+        if ($sessions && $session === 'array') {
+            $this->report('Session driver', 'WARN', '"array" forgets the session after each request: the session filters take every request for a new session');
+        }
+
+        if ($sessions && $session === 'file') {
+            $this->report('Session driver', 'WARN', sprintf(
+                '"file" keeps sessions on each server: a visitor sent to another server starts a new one, which the session filters count again. Fine on a single server or with sticky sessions (%s)',
+                self::SCALING,
+            ));
+        }
+    }
+
+    /**
+     * The name of a cache store (the default one when $store is empty)
+     * and its driver.
+     *
+     * @return array{string, mixed}
+     */
+    private static function cacheDriver(Config $config, ?string $store): array
+    {
+        $name = $store === null || $store === '' ? $config->get('cache.default') : $store;
+
+        return is_string($name) ? [$name, $config->get('cache.stores.'.$name.'.driver')] : ['default', null];
     }
 
     private function checkCaptcha(Container $app, ?string $skip): void

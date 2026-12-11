@@ -181,6 +181,8 @@ return [
 
         // Distinct sessions per client. Needs the session middleware to
         // run before Shieldon's. A solved CAPTCHA starts the count over.
+        // On several servers, both session filters need a session driver
+        // they share (or sticky sessions): docs/3.x/SCALING.md.
         'multi_session' => [
             'limit' => 5,
             'window' => 3600,
@@ -555,7 +557,8 @@ return [
     | of bans) on "queue". Run a queue worker: on the sync connection the
     | request that bans waits for the provider. Runs take a lock in
     | "lock_store" (null for the default cache store), so the job and the
-    | command never run at once.
+    | command never run at once; behind a load balancer it must be a store
+    | every server shares (redis, memcached or database), not file.
     |
     | Never pushed: private and other special-purpose ranges, the IP allow
     | list, crawlers TrustedBotRule verified ("skip_trusted_bots") and the
@@ -703,8 +706,11 @@ return [
     | The filters and the trusted bot lookup budgets count in this Laravel
     | cache store (null for the default store). It must be shared by every
     | worker that serves the site: redis, memcached or database, or file on
-    | a single server. The array store forgets everything after each request,
-    | so under PHP-FPM nothing would ever trip.
+    | a single server. Behind a load balancer a file store counts on each
+    | server apart, so a client spreading its requests over the servers
+    | slips under the limits (docs/3.x/SCALING.md). The array store forgets
+    | everything after each request, so under PHP-FPM nothing would ever
+    | trip.
     |
     | To keep counters somewhere else, bind your own
     | Shieldon\Core\Contracts\CounterStore in a service provider.

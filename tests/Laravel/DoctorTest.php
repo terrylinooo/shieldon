@@ -2,17 +2,23 @@
 
 declare(strict_types=1);
 
+use Illuminate\Cache\ArrayStore;
 use Illuminate\Filesystem\Filesystem;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schema;
 use Shieldon\Core\Branding\Logo;
 use Shieldon\Core\Contracts\CounterStore;
 use Shieldon\Core\Contracts\RuleRepository;
+use Shieldon\Core\Inspection\Filters\FrequencyFilter;
+use Shieldon\Core\Inspection\Filters\MultiSessionFilter;
+use Shieldon\Core\Inspection\Filters\SessionLimitFilter;
 use Shieldon\Core\Inspection\Rules\RuleListRule;
 use Shieldon\Core\Storage\InMemoryCounterStore;
 use Shieldon\Core\Storage\InMemoryRuleRepository;
 use Shieldon\Laravel\Captcha\CaptchaManager;
 use Shieldon\Laravel\Storage\LogoStore;
 use Shieldon\Tests\Core\Fakes\FakeCaptcha;
+use Shieldon\Tests\Core\Fakes\FakeCloudflare;
 use Shieldon\Tests\Core\Fakes\LogoFiles;
 
 beforeEach(function () {
@@ -155,6 +161,89 @@ it('reports invalid configuration', function () {
     $this->artisan('shieldon:doctor')
         ->expectsOutputToContain('shieldon.filters.frequency.per_minute must be at least 1, 0 given.')
         ->assertFailed();
+});
+
+describe('several servers', function () {
+    beforeEach(function () {
+        // A store every server would share, such as redis, held in memory here.
+        Cache::extend('shared', fn () => Cache::repository(new ArrayStore));
+        config()->set('cache.stores.shared', ['driver' => 'shared']);
+        config()->set('cache.default', 'shared');
+        config()->set('shieldon.counters.cache_store', 'array');
+        config()->set('shieldon.settings.cache_store', 'shared');
+        config()->set('session.driver', 'database');
+        config()->set('shieldon.stages', [MultiSessionFilter::class]);
+        config()->set('shieldon.edge.drivers', 'cloudflare');
+        config()->set('shieldon.edge.providers.cloudflare', ['api_token' => FakeCloudflare::TOKEN, 'account_id' => FakeCloudflare::ACCOUNT, 'list_id' => FakeCloudflare::LIST]);
+        config()->set('shieldon.edge.lock_store', 'shared');
+    });
+
+    it('says nothing when the stores and the session are shared', function () {
+        $this->artisan('shieldon:doctor')
+            ->doesntExpectOutputToContain('SCALING.md')
+            ->doesntExpectOutputToContain('Session driver')
+            ->assertSuccessful();
+    });
+
+    it('warns, without failing, about counters kept on each server', function () {
+        config()->set('cache.stores.local', ['driver' => 'file', 'path' => storage_path('framework/cache/data')]);
+        config()->set('shieldon.counters.cache_store', 'local');
+
+        $this->artisan('shieldon:doctor')
+            ->expectsOutputToContain('Counter cache store "local" uses the file driver, so each server counts on its own')
+            ->assertSuccessful();
+    });
+
+    it('warns, without failing, about settings cached on each server, unless they are not cached', function () {
+        config()->set('cache.default', 'file');
+        config()->set('shieldon.settings.cache_store', null);
+
+        $this->artisan('shieldon:doctor')
+            ->expectsOutputToContain('Settings cache store "file" uses the file driver: a change in the panel')
+            ->assertSuccessful();
+
+        config()->set('shieldon.settings.cache_ttl', 0);
+
+        $this->artisan('shieldon:doctor')
+            ->doesntExpectOutputToContain('Settings cache store')
+            ->assertSuccessful();
+    });
+
+    it('warns, without failing, about an edge lock that is not shared, only when the edge sync is on', function (string $driver, string $message) {
+        config()->set('cache.stores.local', ['driver' => $driver, 'path' => storage_path('framework/cache/data')]);
+        config()->set('shieldon.edge.lock_store', 'local');
+
+        $this->artisan('shieldon:doctor')
+            ->expectsOutputToContain('Edge sync lock store "local" uses the '.$message)
+            ->assertSuccessful();
+
+        config()->set('shieldon.edge.drivers', '');
+
+        $this->artisan('shieldon:doctor')
+            ->doesntExpectOutputToContain('Edge sync lock store')
+            ->assertSuccessful();
+    })->with([
+        'file' => ['file', 'file driver, which locks on one server only'],
+        'array' => ['array', 'array driver, which locks within one process only'],
+    ]);
+
+    it('warns, without failing, about sessions kept on each server while a session filter is on', function (string $stage, string $driver, string $message) {
+        config()->set('shieldon.stages', [$stage]);
+        config()->set('session.driver', $driver);
+
+        $this->artisan('shieldon:doctor')
+            ->expectsOutputToContain('Session driver "'.$driver.'" '.$message)
+            ->assertSuccessful();
+
+        config()->set('shieldon.stages', [FrequencyFilter::class]);
+
+        $this->artisan('shieldon:doctor')
+            ->doesntExpectOutputToContain('Session driver')
+            ->assertSuccessful();
+    })->with([
+        'file, multi-session' => [MultiSessionFilter::class, 'file', 'keeps sessions on each server'],
+        'array, session limit' => [SessionLimitFilter::class, 'array', 'forgets the session after each request'],
+    ]);
 });
 
 it('warns about counters in the array store and a sync queue, without failing', function () {
