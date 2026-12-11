@@ -38,6 +38,18 @@ final class EdgeStateValues
     }
 
     /**
+     * $search as entries() compares it: lower case and trimmed, or null
+     * when it holds a character no canonical CIDR has (so it matches
+     * nothing; LIKE wildcards never get through).
+     */
+    public static function search(string $search): ?string
+    {
+        $search = strtolower(trim($search));
+
+        return preg_match('~^[0-9a-f:./]*\z~', $search) === 1 ? $search : null;
+    }
+
+    /**
      * @param  array<string, int>  $excluded
      */
     public static function encodeExcluded(array $excluded): string

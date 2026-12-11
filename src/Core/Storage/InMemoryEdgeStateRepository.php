@@ -65,6 +65,36 @@ final class InMemoryEdgeStateRepository implements EdgeStateRepository
         return EdgeStateValues::sorted($holders);
     }
 
+    public function entries(string $name, string $search = '', int $limit = 100, int $offset = 0): array
+    {
+        return array_slice($this->matching($name, $search), max(0, $offset), max(0, $limit));
+    }
+
+    public function countEntries(string $name, string $search = ''): int
+    {
+        return count($this->matching($name, $search));
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function matching(string $name, string $search): array
+    {
+        $search = EdgeStateValues::search($search);
+
+        if ($search === null) {
+            return [];
+        }
+
+        $cidrs = array_values(array_filter(
+            array_map('strval', array_keys($this->held[$name] ?? [])),
+            static fn (string $cidr): bool => $search === '' || str_contains($cidr, $search),
+        ));
+        sort($cidrs, SORT_STRING);
+
+        return $cidrs;
+    }
+
     public function keepOnly(array $names): void
     {
         $keep = array_fill_keys($names, true);

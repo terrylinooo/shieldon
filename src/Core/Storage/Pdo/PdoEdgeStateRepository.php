@@ -81,6 +81,44 @@ final readonly class PdoEdgeStateRepository implements EdgeStateRepository
         return EdgeStateValues::sorted($holders);
     }
 
+    public function entries(string $name, string $search = '', int $limit = 100, int $offset = 0): array
+    {
+        [$where, $params] = $this->matching($name, $search);
+
+        if ($where === null) {
+            return [];
+        }
+
+        return array_values(array_map('strval', $this->db->run(
+            sprintf('SELECT cidr FROM %s WHERE %s ORDER BY cidr LIMIT %d OFFSET %d', $this->db->table('edge_entries'), $where, max(0, $limit), max(0, $offset)),
+            $params,
+        )->fetchAll(PDO::FETCH_COLUMN)));
+    }
+
+    public function countEntries(string $name, string $search = ''): int
+    {
+        [$where, $params] = $this->matching($name, $search);
+
+        return $where === null ? 0 : (int) $this->db->run(
+            sprintf('SELECT COUNT(*) FROM %s WHERE %s', $this->db->table('edge_entries'), $where),
+            $params,
+        )->fetchColumn();
+    }
+
+    /**
+     * @return array{?string, list<string>} The condition (null: nothing matches) and its parameters.
+     */
+    private function matching(string $name, string $search): array
+    {
+        $search = EdgeStateValues::search($search);
+
+        return match ($search) {
+            null => [null, []],
+            '' => ['name = ?', [$name]],
+            default => ['name = ? AND cidr LIKE ?', [$name, '%'.$search.'%']],
+        };
+    }
+
     public function keepOnly(array $names): void
     {
         $names = array_values(array_unique($names));

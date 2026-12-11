@@ -49,6 +49,21 @@ interface EdgeStateRepository
     public function holders(array $cidrs): array;
 
     /**
+     * The entries the provider $name held after its last run, sorted by
+     * CIDR, $limit of them from $offset, for an admin screen that pages
+     * through them. $search keeps those whose CIDR contains it (case is
+     * ignored); one with a character no CIDR has matches none.
+     *
+     * @return list<string> Canonical CIDRs.
+     */
+    public function entries(string $name, string $search = '', int $limit = 100, int $offset = 0): array;
+
+    /**
+     * How many entries entries() has for $name and $search in all.
+     */
+    public function countEntries(string $name, string $search = ''): int;
+
+    /**
      * Forget every provider but $names, such as one taken out of the
      * configuration.
      *

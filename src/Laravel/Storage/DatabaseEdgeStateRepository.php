@@ -96,6 +96,34 @@ final readonly class DatabaseEdgeStateRepository implements EdgeStateRepository
         return EdgeStateValues::sorted($holders);
     }
 
+    public function entries(string $name, string $search = '', int $limit = 100, int $offset = 0): array
+    {
+        $query = $this->matching($name, $search);
+
+        return $query === null ? [] : array_values(array_map('strval', $query->orderBy('cidr')->limit(max(0, $limit))->offset(max(0, $offset))->pluck('cidr')->all()));
+    }
+
+    public function countEntries(string $name, string $search = ''): int
+    {
+        return $this->matching($name, $search)?->count() ?? 0;
+    }
+
+    /**
+     * The entries of $name that match $search; null when none can.
+     */
+    private function matching(string $name, string $search): ?Builder
+    {
+        $search = EdgeStateValues::search($search);
+
+        if ($search === null) {
+            return null;
+        }
+
+        $query = $this->table($this->entries)->where('name', $name);
+
+        return $search === '' ? $query : $query->where('cidr', 'like', '%'.$search.'%');
+    }
+
     public function keepOnly(array $names): void
     {
         $this->connection()->transaction(function () use ($names): void {

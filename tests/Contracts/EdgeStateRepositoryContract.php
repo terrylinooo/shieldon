@@ -84,6 +84,24 @@ function edgeStateRepositoryContract(): void
         expect($this->edgeState->holders($held))->toHaveCount(600);
     });
 
+    it('pages through the entries a provider holds, with a search', function () {
+        $at = Timestamp::at(1_700_000_000);
+        $this->edgeState->record(new EdgeSyncResult('cloudflare', 'Cloudflare', false, held: ['198.51.100.9/32', '198.51.100.7/32', '198.51.100.8/32', '2001:db8::/48']), $at);
+        $this->edgeState->record(new EdgeSyncResult('aws', 'AWS WAF', false, held: ['198.51.100.7/32']), $at);
+
+        expect($this->edgeState->entries('cloudflare'))->toBe(['198.51.100.7/32', '198.51.100.8/32', '198.51.100.9/32', '2001:db8::/48'])
+            ->and($this->edgeState->countEntries('cloudflare'))->toBe(4)
+            ->and($this->edgeState->entries('cloudflare', '', 2, 1))->toBe(['198.51.100.8/32', '198.51.100.9/32'])
+            ->and($this->edgeState->entries('cloudflare', ' 198.51 ', 2))->toBe(['198.51.100.7/32', '198.51.100.8/32'])
+            ->and($this->edgeState->countEntries('cloudflare', '198.51'))->toBe(3)
+            ->and($this->edgeState->entries('cloudflare', '2001:DB8'))->toBe(['2001:db8::/48'])
+            ->and($this->edgeState->entries('cloudflare', '%'))->toBe([])
+            ->and($this->edgeState->countEntries('cloudflare', '_'))->toBe(0)
+            ->and($this->edgeState->entries('aws'))->toBe(['198.51.100.7/32'])
+            ->and($this->edgeState->entries('google'))->toBe([])
+            ->and($this->edgeState->countEntries('google'))->toBe(0);
+    });
+
     it('forgets the providers no longer configured', function () {
         $at = Timestamp::at(1_700_000_000);
         $this->edgeState->record(new EdgeSyncResult('cloudflare', 'Cloudflare', false, held: ['198.51.100.7/32']), $at);
