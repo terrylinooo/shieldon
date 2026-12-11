@@ -376,13 +376,13 @@ describe('SyncEdgeFirewall', function () {
 
     it('queues a new job while another sync runs', function () {
         configureCloudflare();
+        config()->set('shieldon.edge.queue', ['connection' => 'database', 'name' => 'edge']);
+        Bus::fake([SyncEdgeFirewall::class]);
         $lock = Cache::lock(EdgeRunner::LOCK, 60);
         $lock->get();
 
         try {
             app()->call([new SyncEdgeFirewall, 'handle']);
-        config()->set('shieldon.edge.queue', ['connection' => 'database', 'name' => 'edge']);
-        Bus::fake([SyncEdgeFirewall::class]);
         } finally {
             $lock->release();
         }
