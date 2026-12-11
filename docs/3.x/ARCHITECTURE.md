@@ -205,7 +205,7 @@ src/Core/
 src/Laravel/
   ShieldonServiceProvider.php, Facades/
   Http/         Middleware (AuthorizePanel, RequirePermission, RequireConfirmation, RequireAccounts), VisitorFactory, VerdictResponder, Panel API controllers
-  Auth/         PanelAuth (session or gate), Accounts, TwoFactor, TwoFactorPolicy, LoginThrottle, PanelActor, ClosedGate
+  Auth/         PanelAuth (session or gate), Accounts, TwoFactor, TwoFactorPolicy, LoginThrottle, PanelActor, PermissionDenied, ClosedGate
   Enums/        Laravel-only enums: PanelAuthMode
   Storage/      Eloquent models + repositories, DatabaseEdgeStateRepository, cache counter store, LogoStore, EdgeRangesStore, AccountStore
   Edge/         EdgeSetup (shieldon.edge to drivers), EdgeRunner (one locked run), HttpEdgeHttp, EdgeRangesEditor
@@ -241,11 +241,27 @@ tests/Core  tests/Laravel  tests/ArchTest.php
   In gate mode the app's users get in through `viewShieldon`, which
   refuses everyone until the app defines it.
 - Permissions are a matrix of area x action (`Core\Access\Permissions`),
-  enforced per route by `RequirePermission`, so every endpoint checks
-  them on the server; the SPA only hides what the account cannot use.
-  Core's Actions stay unaware of who calls them (artisan and the facade
-  call them too). Only Owners hold `users:*`; the last Owner cannot be
-  deleted or demoted.
+  checked on the server for every endpoint; the SPA only hides what the
+  account cannot use. Only Owners hold `users:*`; the last Owner cannot
+  be deleted or demoted (checked and written in one transaction that
+  locks the Owners' rows).
+- Where the permission is checked: in the Laravel layer, by one method,
+  `PanelAuth::authorize()` (`PanelActor::authorize()` once the actor is
+  known), which throws `PermissionDenied` (403, reason `forbidden`).
+  `RequirePermission` calls it for the permission a route declares;
+  a controller calls it for a permission that depends on the input
+  (`SettingsController` for `edge_credentials:update`). This refines
+  the design's "enforced in the Action layer": Core's Actions stay
+  unaware of who calls them, because artisan, the facade and the
+  firewall itself (a filter banning an address) call them with no one
+  signed in, and because the same Action serves different permissions
+  (`BanIp` is `rules:create` on the Rules page and `edge:create` on an
+  edge blocklist). So the permission belongs to the entry point, not to
+  the Action, and each entry point declares it once, next to itself.
+  The API (P3) and the MCP tools (P4) are further entry points: each
+  endpoint or tool names its permission and calls the same
+  `authorize()` for its actor (a key's scopes) before the Action, so
+  there is no second table of Actions and permissions to keep in step.
 - Sudo mode: changes to accounts, permissions, edge credentials and the
   second factor answer 423 unless the password or a code was given in the
   last 15 minutes (`RequireConfirmation`).

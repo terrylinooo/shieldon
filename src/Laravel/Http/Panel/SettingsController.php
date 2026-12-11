@@ -18,7 +18,6 @@ use Shieldon\Core\Settings\SettingsSchema;
 use Shieldon\Laravel\Auth\PanelAuth;
 use Shieldon\Laravel\Edge\EdgeSetup;
 use Shieldon\Laravel\Http\Middleware\RequireConfirmation;
-use Shieldon\Laravel\Http\Middleware\RequirePermission;
 use Shieldon\Laravel\Settings\SettingsLoader;
 
 /**
@@ -77,9 +76,7 @@ final readonly class SettingsController
         );
 
         if ($secrets !== []) {
-            if ($this->auth->actor($request)?->can('edge_credentials:update') !== true) {
-                return RequirePermission::refuse('edge_credentials:update');
-            }
+            $this->auth->authorize($request, 'edge_credentials:update');
 
             if (! $this->auth->confirmed($request)) {
                 return RequireConfirmation::refuse();

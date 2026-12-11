@@ -320,6 +320,10 @@ Future work:
   already), and API keys for scripts (`api_keys`).
 - A logs export endpoint for `logs:export`, which is in the matrix ahead
   of it.
+- The API and MCP tools check permissions the way the panel does: each
+  endpoint or tool names its permission and calls
+  `PanelAuth::authorize()` before its Core Action (see ARCHITECTURE,
+  "Where the permission is checked").
 
 ## Several servers (done)
 

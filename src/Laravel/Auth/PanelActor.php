@@ -23,4 +23,14 @@ final readonly class PanelActor
     {
         return ! $this->mustSetUpTwoFactor && $this->permissions->has($permission);
     }
+
+    /**
+     * @throws PermissionDenied
+     */
+    public function authorize(string $permission): void
+    {
+        if (! $this->can($permission)) {
+            throw new PermissionDenied($permission);
+        }
+    }
 }

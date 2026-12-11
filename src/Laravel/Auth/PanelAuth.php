@@ -106,6 +106,22 @@ final readonly class PanelAuth
     }
 
     /**
+     * The one place a permission is checked: every panel endpoint (through
+     * RequirePermission, or inside a controller for a permission that
+     * depends on the input) and, later, every API endpoint and MCP tool
+     * calls this before the Core Action it runs.
+     *
+     * @throws PermissionDenied when no one is signed in or the actor lacks $permission.
+     */
+    public function authorize(Request $request, string $permission): PanelActor
+    {
+        $actor = $this->actor($request) ?? throw new PermissionDenied($permission);
+        $actor->authorize($permission);
+
+        return $actor;
+    }
+
+    /**
      * Sign $account in: a new session id, the sign-in counted as a
      * confirmation of the password.
      */

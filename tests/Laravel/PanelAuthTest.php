@@ -16,6 +16,7 @@ use Shieldon\Laravel\Auth\Accounts;
 use Shieldon\Laravel\Auth\ClosedGate;
 use Shieldon\Laravel\Auth\LoginThrottle;
 use Shieldon\Laravel\Auth\PanelAuth;
+use Shieldon\Laravel\Auth\PermissionDenied;
 use Shieldon\Laravel\Auth\TwoFactor;
 use Shieldon\Laravel\Auth\TwoFactorPolicy;
 use Shieldon\Laravel\Http\Panel\PanelAssets;
@@ -187,8 +188,11 @@ describe('signing in', function () {
         $this->getJson('/shieldon/api/auth/session')->assertJson(['state' => 'guest', 'setup_required' => true]);
     });
 
-    it('finds no one on a request without a session', function () {
-        expect(app(PanelAuth::class)->actor(Request::create('/shieldon')))->toBeNull();
+    it('finds no one on a request without a session, and lets that no one do nothing', function () {
+        $request = Request::create('/shieldon');
+
+        expect(app(PanelAuth::class)->actor($request))->toBeNull()
+            ->and(fn () => app(PanelAuth::class)->authorize($request, 'dashboard:view'))->toThrow(PermissionDenied::class, 'You do not have permission to do this.');
     });
 
     it('refuses a mode it does not know', function () {
