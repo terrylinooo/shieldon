@@ -69,8 +69,8 @@ The core never reads superglobals, never sends headers, never exits.
 ### Alerts
 
 `Shieldon\Core\Alerts` turns the firewall's bans into messages for plain
-PHP and WordPress. Laravel still sends through Laravel Notifications; P2 in
-the roadmap moves it onto the same pieces.
+PHP and WordPress. Laravel sends through Laravel Notifications, built on
+the same pieces (see [Alerts in Laravel](#alerts-in-laravel)).
 
 - **Contracts.** `AlertWriter` words an `Alert` (`AlertComposer`: English,
   or the messages it is given, keyed as `AlertComposer::MESSAGES`, the keys
@@ -141,6 +141,34 @@ the roadmap moves it onto the same pieces.
   same safe text. `AlertFailed::$channel` is the service ("Slack"); the
   report and the log add the channel's own name ("ops").
 
+### Alerts in Laravel
+
+- **One mapping, one wording.** `Notifications\AlertRoutes` maps the
+  `shieldon.notifications.routes` of Slack, Discord and Telegram to the
+  flat settings of `AlertChannels::fromSettings()`, so which setting makes
+  which channel is decided in Core only. `AlertNotifier` words every
+  alert with Core's `AlertComposer`, its messages taken from the
+  package's translations (whose keys are `AlertComposer::MESSAGES`).
+- **Channels.** `SlackWebhookChannel`, `DiscordWebhookChannel` and
+  `TelegramBotChannel` are notification channels that post through Core's
+  senders (payloads, escaping, limits) on `HttpWebhookPoster`, a
+  `WebhookPoster` on Laravel's HTTP client (`Http::fake()` works; no
+  redirects; every failure an `AlertFailed`). `FirewallAlert::toAlert()`
+  is what they send.
+- **Throttle.** `SendFirewallAlert` (synchronous, never throws) hands the
+  ban to `AlertNotifier`, which counts it in Core's `AlertThrottle` on the
+  bound `CounterStore` (the shared cache store) with the scope `laravel`,
+  then queues the notifications. When a window holds an alert back, one
+  delayed `SendAlertSummaries` job per window (claimed in the same store)
+  sends the summary when the window ends; a later ban sends it first if
+  it comes sooner. A store that fails sends nothing and is reported.
+- **Secrets.** The listener routes the webhook channels to
+  `AlertRoutes::CONFIGURED`, and the channel reads the URL or token from
+  the configuration when it sends, so the queue and `failed_jobs` never
+  hold them. The channels throw only Core's exceptions, whose messages are
+  safe; `shieldon:alert-test` and `shieldon:doctor` show only those
+  (`AlertRoutes::describe()`), and log anything else.
+
 Anti-patterns that must not appear in new code: service locators or static
 containers, global helper functions holding state, traits used to compose
 behaviour, test flags (`PHP_UNIT_TEST`) in production code, `exit`/`die`,
@@ -172,7 +200,9 @@ src/Laravel/
   Http/         Middleware, VisitorFactory, VerdictResponder, Panel API controllers
   Storage/      Eloquent models + repositories, cache counter store
   Console/      Artisan commands
-  Listeners/  Notifications/
+  Listeners/    SendFirewallAlert, QueueLogEntry, RefreshCachedSettings
+  Notifications/  FirewallAlert, AlertNotifier, AlertRoutes, HttpWebhookPoster, Slack/Discord/Telegram channels
+  Jobs/         StoreLogEntry, SendAlertSummaries
 config/shieldon.php
 database/migrations/
 resources/views/        Blade views for challenge, rejection, queue pages

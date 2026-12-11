@@ -19,6 +19,7 @@ notifications, queued logging and the admin panel (`Shieldon\Laravel`).
 - [Installation (Laravel)](#installation-laravel)
 - [How it works](#how-it-works)
 - [Configuration](#configuration)
+- [Alerts](#alerts)
 - [Admin panel](#admin-panel)
 - [Artisan commands and the facade](#artisan-commands-and-the-facade)
 - [Extending](#extending)
@@ -136,7 +137,7 @@ Everything is in `config/shieldon.php`, documented section by section:
 | `pages` | A contact link for people blocked by mistake; whether pages show the reason. |
 | `panel` | The admin panel's path, domain and middleware. |
 | `settings` | How the run-time settings are cached. |
-| `logs`, `notifications` | Log retention, queues, and where alerts go (mail, Slack, any notification channel). |
+| `logs`, `notifications` | Log retention, queues, and where alerts go (mail, Slack, Discord, Telegram, any notification channel) and how often (see [Alerts](#alerts)). |
 | `database`, `counters`, `dns` | The connection and table names, and the cache stores for counters and DNS answers. |
 
 Many options can also be changed at run time, from the admin panel or with
@@ -153,6 +154,67 @@ Chinese, Simplified Chinese and Japanese. Publish them to change them:
 php artisan vendor:publish --tag=shieldon-views
 php artisan vendor:publish --tag=shieldon-lang
 ```
+
+## Alerts
+
+Shieldon tells you when it bans an address: by mail, on Slack, on Discord
+or on Telegram, with no extra package. Set the routes you want in `.env`
+and leave the others out:
+
+```dotenv
+SHIELDON_NOTIFY_MAIL=ops@example.com
+SHIELDON_NOTIFY_SLACK_WEBHOOK=https://hooks.slack.com/services/...
+SHIELDON_NOTIFY_DISCORD_WEBHOOK=https://discord.com/api/webhooks/...
+SHIELDON_NOTIFY_TELEGRAM_TOKEN=123456789:AAE...
+SHIELDON_NOTIFY_TELEGRAM_CHAT_ID=-1001234567890
+```
+
+Then send a test alert to every route:
+
+```bash
+php artisan shieldon:alert-test
+```
+
+It sends right away, without the queue, and says for each route whether
+the alert went out or why not: what the service answered ("Telegram
+answered with HTTP 400: Bad Request: chat not found") or which setting is
+malformed. `shieldon:doctor` checks the routes too, without sending.
+
+- **Which bans.** `notifications.events` lists them: `ban_escalated` (a
+  temporary ban became permanent; the default), `temporary_ban` (frequent
+  on a busy site) and `manual_ban`. The admin panel can change the list.
+- **Queued.** The alerts are queued notifications, so the banned request
+  never waits for a mail server or a webhook. A queue worker sends them,
+  and a failed delivery fails its job, which the worker's `--tries`
+  retries.
+- **Flood protection.** One alert of each kind per window, 10 minutes by
+  default (`SHIELDON_NOTIFY_THROTTLE_WINDOW`, in seconds; `null` in
+  `config/shieldon.php` sends every alert). The bans after it are counted,
+  and once the window is over, one summary says how many there were
+  ("Shop: 37 more temporary bans during this period"). A delayed job
+  sends it, or the next ban of that kind, whichever comes first. The
+  count lives in the counters' cache store (`shieldon.counters`), so
+  every worker and server sharing it shares the limit. Windows follow the
+  clock (10:00, 10:10, ...). On SQS, which delays a job by 15 minutes at
+  most, keep the window that short.
+- **Telegram.** Create a bot with @BotFather, add it to the group or
+  channel (or start a chat with it), and use the chat's numeric id
+  (`-100...` for groups and channels) or a public channel's `@name`.
+  `SHIELDON_NOTIFY_TELEGRAM_API_BASE` points at your own Bot API server.
+  Telegram cannot keep a message from pinging, so an `@username` in your
+  app's name notifies that member; Discord pings no one.
+- **Secrets.** Webhook URLs and the bot token stay in `.env`. The queued
+  notification carries only a pointer to the configuration, so they never
+  reach the jobs or `failed_jobs` table, and they never appear in the
+  errors, the logs or the commands' output.
+- **Wording.** The messages are in `shieldon.notifications.locale`, or
+  the app's current locale (English, Traditional Chinese, Simplified
+  Chinese and Japanese ship; publish them with
+  `--tag=shieldon-lang` to change them). They are plain text everywhere.
+- **Other channels.** Set `notifications.notification` to a subclass of
+  `Shieldon\Laravel\Notifications\FirewallAlert` with your channel's
+  `to<Channel>()` method and add its route. To change what Slack, Discord
+  and Telegram get, override its `toAlert()`.
 
 ## Admin panel
 
@@ -188,6 +250,7 @@ php artisan vendor:publish --tag=shieldon-assets --force
 | `shieldon:list [--type=] [--limit=] [--page=]` | List the stored allows and bans. |
 | `shieldon:prune [--log-days=]` | Delete expired rules and old logs; schedule it daily. |
 | `shieldon:migrate-config {path} [--dry-run]` | Convert a 2.x `config.json` into settings. |
+| `shieldon:alert-test` | Send a test alert to every route and report each one. |
 
 The same actions from code:
 
@@ -488,6 +551,8 @@ $ban = new BanIp($rules, $clock, $events); // manual bans alert too
 - To check the channels, send a test message:
   `$channels->send((new AlertComposer)->test(new DateTimeImmutable))`
   returns each channel's failure, or null when it was delivered.
+- `AlertComposer`'s `url` argument adds your site's address to the
+  "Site" line ("Shop (https://shop.example)"), but not to the subject.
 - To word the alerts your way, pass `messages` to `AlertComposer`, keyed
   as `AlertComposer::MESSAGES` is (`subject.ban_escalated`,
   `intro.temporary_ban`, `reason`, ...), or a closure that returns them,

@@ -43,7 +43,7 @@ permanent; an admin panel; notifications) on a new code base. See
   repositories, a cache counter store, migrations, publishable Blade pages
   for challenges, rejections and the online queue (en, zh_TW, zh_CN, ja,
   dark mode, accessible), JSON answers with `Retry-After`, queued logging,
-  Laravel Notifications (mail, Slack), the `Shieldon` facade, a
+  Laravel Notifications (mail, Slack, Discord, Telegram), the `Shieldon` facade, a
   `CaptchaManager` apps can extend, and `php artisan about` support.
 - Alerts without Laravel: `Shieldon\Core\Alerts` sends ban alerts to
   Slack and Discord webhooks and Telegram bots through any PSR-18 client
@@ -76,6 +76,22 @@ permanent; an admin panel; notifications) on a new code base. See
   The messages show no link previews and cannot ping anyone or format
   themselves (Slack gets plain text blocks). The Laravel Slack
   notification now uses the same payload.
+- Laravel alerts on Discord and Telegram, with no extra package, next to
+  mail and Slack: `SHIELDON_NOTIFY_DISCORD_WEBHOOK`,
+  `SHIELDON_NOTIFY_TELEGRAM_TOKEN` and `SHIELDON_NOTIFY_TELEGRAM_CHAT_ID`.
+  The Slack, Discord and Telegram channels post Core's payloads through
+  Laravel's HTTP client. Their URLs and tokens are read from the
+  configuration when an alert is sent, so they never reach the queue or
+  `failed_jobs`, nor the errors and the logs.
+- Laravel alerts are throttled: one per kind every 10 minutes
+  (`shieldon.notifications.throttle`, `SHIELDON_NOTIFY_THROTTLE_WINDOW`),
+  counted in the counters' cache store so every worker shares it, then
+  one "N more bans during this period" summary, sent by a delayed queued
+  job when the window ends.
+- `php artisan shieldon:alert-test` sends a test alert to every route and
+  reports each one, with what the service answered; `shieldon:doctor`
+  checks the routes and the throttle without sending.
+- `AlertComposer` takes the site's `url`, shown in the "Site" line.
 - Artisan: `shieldon:install`, `shieldon:doctor`, `shieldon:ban`,
   `shieldon:unban`, `shieldon:list`, `shieldon:prune`, and
   `shieldon:migrate-config` to convert a 2.x `config.json`.
@@ -99,6 +115,13 @@ permanent; an admin panel; notifications) on a new code base. See
   numbers; a stage of your own reports `Reason::CustomRule` with its own
   detail.
 
+- Laravel alerts are worded by Core's `AlertComposer` with the package's
+  translations, so mail, Slack, Discord, Telegram and plain PHP share one
+  set of messages. `FirewallAlert`'s `BAN_ESCALATED`, `TEMPORARY_BAN` and
+  `MANUAL_BAN` constants are gone: its `kind` is an `AlertKind` value,
+  `summary.<kind>` or `test`. `FirewallAlert::toSlackWebhook()` is final;
+  override `toAlert()` to change what the webhooks get.
+
 ### Removed
 
 - The 2.x code (`Shieldon\Firewall`), its templates, assets, translations,
@@ -112,9 +135,9 @@ permanent; an admin panel; notifications) on a new code base. See
 - The iptables bridge, and the 2.x storage drivers (file, Redis, MySQL,
   SQLite) with their data formats: 3.x stores through PDO, Eloquent and
   caches, and 2.x data is not imported.
-- The messenger modules (Telegram, LINE Notify, Rocket.Chat, SendGrid,
-  Mailgun and others): use Laravel notification channels, or the Slack,
-  Discord and Telegram senders of `Shieldon\Core\Alerts` outside Laravel.
+- The messenger modules (LINE Notify, Rocket.Chat, SendGrid, Mailgun and
+  others): use Laravel's mail or a notification channel. Slack, Discord
+  and Telegram are built in, in Laravel and in `Shieldon\Core\Alerts`.
 
 ### Known limitations
 

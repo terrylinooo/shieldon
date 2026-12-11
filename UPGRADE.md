@@ -85,7 +85,7 @@ code, configuration and the database together.
 | `captcha_modules` | `captcha.driver`: `image`, `recaptcha`, `recaptcha_v3` or `turnstile` |
 | `dialog_ui` | Publish the Blade views (`--tag=shieldon-views`) |
 | `dialog_info_disclosure.reason_code` | `pages.show_reason` |
-| `messengers` | Laravel Notifications: `notifications.routes` (mail, Slack webhook, or any channel with a `FirewallAlert` subclass) |
+| `messengers` | Laravel Notifications: `notifications.routes` (mail, Slack and Discord webhooks, a Telegram bot, or any channel with a `FirewallAlert` subclass); `php artisan shieldon:alert-test` checks them |
 | `ip_variable_source` | Laravel's `TrustProxies` middleware; in Core, `VisitorFactory`'s trusted proxies |
 | `excluded_urls` | Leave the `shieldon` middleware off those routes |
 | `loggers.action` | The `shieldon_logs` table, written by a queued job |
@@ -99,11 +99,11 @@ code, configuration and the database together.
   (`www_authenticate`): use Blade escaping and validation, Laravel's `web`
   middleware, and `auth.basic`.
 - The iptables / ip6tables bridge.
-- Messenger modules without a Laravel channel (Telegram, LINE Notify,
-  Rocket.Chat): send them through a community notification channel and a
-  `FirewallAlert` subclass. Outside Laravel, `Shieldon\Core\Alerts` sends
-  to Slack, Discord and Telegram itself (see "Without Laravel" in the
-  README).
+- Messenger modules without a built-in route (LINE Notify, Rocket.Chat):
+  send them through a community notification channel and a
+  `FirewallAlert` subclass. Slack, Discord and Telegram are built in, in
+  Laravel and outside it (`Shieldon\Core\Alerts`, see "Without Laravel"
+  in the README).
 - Integrations for other frameworks. Outside Laravel, use `Shieldon\Core`
   directly (see "Without Laravel" in the README).
 - 2.x data: the rule table, logs and counters are not imported. Bans start
@@ -116,6 +116,10 @@ code, configuration and the database together.
   Core's `SlackWebhookSender`: the subject is a header block and the
   details a section, with no bold `mrkdwn` text as in 2.x. Adjust
   anything that parses the old messages.
+- Alerts are throttled: one of each kind per 10 minutes, then one
+  summary of the rest at the end of the window. 2.x sent one message per
+  ban. Set `shieldon.notifications.throttle.window` to `null` to send
+  every one.
 - IPv6 clients are counted per `/64` network (`shieldon.ipv6_prefix`), not
   per address. Bans are still per address.
 - A challenged visitor is banned for `bans.temporary_seconds` (an hour by

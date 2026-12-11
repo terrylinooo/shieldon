@@ -156,7 +156,7 @@ on purpose: Laravel's `FirewallAlert::toSlackWebhook()` already returns
 `SlackWebhookSender::payload()`, so the two Slack payloads cannot drift
 apart (a custom kind passes no `AlertKind`).
 
-P2 (Laravel):
+P2 (Laravel, done):
 
 - Telegram and Discord routes in `shieldon.notifications`, through a
   `WebhookPoster` on Laravel's HTTP client so `Http::fake()` works and the
@@ -181,3 +181,25 @@ P2 (Laravel):
   `AlertComposer::MESSAGES` share their keys and English text (a test in
   `NotificationsTest` checks it); build the Core composer's messages from
   the translator so other languages follow too.
+
+P2 decisions:
+
+- The Laravel notification channels keep the routes' secrets out of the
+  queue: the listener routes Slack, Discord and Telegram to
+  `AlertRoutes::CONFIGURED` and the channel reads the configuration when
+  it sends. A route given directly (`Notification::route('discord',
+  $url)`) still works.
+- Summaries go out by a delayed `SendAlertSummaries` job, queued once per
+  window (claimed in the counter store) when a window first holds an
+  alert back, so Laravel needs no scheduled command for them. On SQS the
+  window must stay within its 15-minute delay limit (documented).
+- `FirewallAlert`'s ban kind constants are gone (3.0 is unreleased): its
+  `kind` is an `AlertKind` value, `summary.<kind>` or `test`.
+  `toSlackWebhook()` is final, because the channel posts what Core writes
+  from `toAlert()`, which subclasses override instead.
+- `AlertComposer` gained an optional `url`, so Laravel's "Site" line keeps
+  the app's URL ("Shop (https://shop.test)") without it in the subject.
+- `shieldon.notifications.locale` null keeps meaning the app's current
+  locale: `App::setLocale()` also rewrites `app.locale`, so the
+  configured locale cannot be told apart from a visitor's. The config and
+  README say to set it when a middleware switches the locale per visitor.
