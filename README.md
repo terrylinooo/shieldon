@@ -1,4 +1,4 @@
-# Shieldon
+<h1><img src="docs/images/logo.png" alt="Shieldon" width="314" height="81"></h1>
 
 A web application firewall for PHP, with first-class Laravel integration.
 
