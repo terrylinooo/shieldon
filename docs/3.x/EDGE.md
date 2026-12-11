@@ -6,9 +6,10 @@ the server. This document is the design contract for that sync and the
 setup guide for each provider. Code and reviews are judged against it, as
 against [ARCHITECTURE.md](ARCHITECTURE.md).
 
-Status: phase P1 (Core: contract, value objects, desired set, reconciler,
-Cloudflare driver) is done. The other drivers, the Laravel layer and the
-trusted-proxy presets are listed under [Phases](#phases).
+Status: phases P1 (Core: contract, value objects, desired set,
+reconciler, Cloudflare driver) and P2 (AWS WAF, Google Cloud Armor and
+Azure WAF drivers) are done. The Laravel layer and the trusted-proxy
+presets are listed under [Phases](#phases).
 
 ## Outward: pushing bans to the edge
 
@@ -74,7 +75,7 @@ counted by `EdgeExclusion` in the result.
 Because each run converges on the desired set, a failed run, a provider
 outage, a ban lifted or expired meanwhile and a hand edit at the provider
 are all put right by the next run. Run it from a scheduler (every few
-minutes), and, in Laravel (P2), also from a queued job after a ban or an
+minutes), and, in Laravel (P3), also from a queued job after a ban or an
 unban for near-real-time pushes. Run one sync at a time per list: two at
 once would only repeat each other's changes, but some providers refuse
 concurrent updates (Cloudflare allows one pending bulk operation per
@@ -113,13 +114,24 @@ Edge/DesiredBlocklist     the desired set for one provider (DesiredSet)
 Edge/EdgeSync             the reconciler; EdgeSyncResult per provider
 Edge/EdgeProviders        the built-in drivers from flat settings
 Edge/CloudflareIpList     the Cloudflare driver
-Enums/IpFamily, Enums/EdgeExclusion
+Edge/AwsWafIpSets         the AWS WAF driver; AwsSigV4 signs its requests
+Edge/GoogleAddressGroups  the Google Cloud Armor driver; GoogleServiceAccount signs in
+Edge/AzureWafPolicy       the Azure WAF driver; AzureClientCredentials signs in
+Edge/AccessToken          an OAuth access token, kept until a minute before it expires
+Enums/IpFamily, Enums/EdgeExclusion, Enums/AwsWafScope, Enums/AzureWafPolicyType, Enums/AzureMatchVariable
 ```
 
 Settings follow the alert module: `EdgeProviders::fromSettings()` takes
 flat keys, leaves a provider out quietly when all its keys are empty, and
 leaves it out and reports it (`InvalidEdgeSetting::$key` names the key)
 when they are incomplete or malformed. The driver constructors stay strict.
+Each provider's keys are under its setup below; the provider names are
+`cloudflare`, `aws`, `google` and `azure`.
+
+The cloud drivers sign in with OAuth (Google, Azure) or sign every request
+(AWS) with code of Shieldon's own, so `composer.json` gains no SDK. An
+access token lives in memory only, in the driver, and is fetched again a
+minute before it expires; a sync run from cron signs in once per run.
 
 ## Providers
 
@@ -190,60 +202,230 @@ Limits ([custom lists](https://developers.cloudflare.com/waf/tools/lists/custom-
   sending the next, which is right either way; a 429 from another
   client's change is reported, and the next run retries.
 
-### AWS WAF (planned, P3)
+### AWS WAF (P2, done)
 
-Two **IP sets** (one `IPV4`, one `IPV6`; an IP set holds one address
-version), each referenced by an IP set reference statement in a block rule
-of the web ACL. Updates go through `UpdateIPSet`, which replaces the
-whole address list and needs the `LockToken` from `GetIPSet`; a stale
-token is refused, so the driver reads again and retries once.
+Two **IP sets**, one `IPV4` and one `IPV6` (an IP set holds one address
+version), each referenced by an IP set reference statement in a Block
+rule of the web ACL. One driver, `AwsWafIpSets`, keeps both, so no ban is
+reported as unsupported; give it only one set and the other version's
+bans are left out as `unsupported`.
 
-Layout (decided before the contract is released): **one driver for
-both IP sets**, so `normalize()` accepts both families and no ban is
-reported as unsupported. `read()` reads both sets and keeps each lock
-token in `EdgeSet::$versions` under its `IpFamily` value (`ipv4`,
-`ipv6`); `apply()` splits the batch by family and calls `UpdateIPSet`
-for each set the batch changes, returning the new tokens through
-`EdgeSet::with(..., versions: [...])`, which keeps the other set's
-token.
+Setup:
 
-Requests are signed with Signature Version 4, implemented in Core and
-checked against the test vectors AWS publishes. Fixed quotas
-([AWS WAF quotas](https://docs.aws.amazon.com/waf/latest/developerguide/limits.html)):
-10,000 addresses in CIDR notation per IP set, 100 IP sets per account
-and Region by default, one `Update` call per second and five `Get`
-calls per second per account and Region. CloudFront web ACLs live in
-`us-east-1`.
+1. Create the IP sets in the web ACL's Region (for CloudFront, scope
+   `CLOUDFRONT` in `us-east-1`), for example `shieldon-v4` (IPv4) and
+   `shieldon-v6` (IPv6), empty. Use them for nothing else.
+2. Add a rule to the web ACL: "IP set" match on each set, action Block
+   (or one rule with an OR statement over both).
+3. Create an IAM identity for the sync with only this policy (the two
+   ARNs are on each IP set's page):
 
-### Google Cloud Armor (planned, P4)
+   ```json
+   {
+     "Version": "2012-10-17",
+     "Statement": [{
+       "Effect": "Allow",
+       "Action": ["wafv2:GetIPSet", "wafv2:UpdateIPSet"],
+       "Resource": [
+         "arn:aws:wafv2:us-east-1:123456789012:regional/ipset/shieldon-v4/a1b2c3d4-...",
+         "arn:aws:wafv2:us-east-1:123456789012:regional/ipset/shieldon-v6/a1b2c3d4-..."
+       ]
+     }]
+   }
+   ```
 
-A Cloud Armor security policy rule holds only a few ranges, so bans go to
-a Network Security **address group** (`purpose: CLOUD_ARMOR`), referenced
-by one deny rule, `evaluateAddressGroup('shieldon-bans', origin.ip)`
-([configure address groups](https://docs.cloud.google.com/armor/docs/address-groups-using)).
-A group is IPv4 or IPv6, fixed at creation, as is its capacity
-([overview](https://docs.cloud.google.com/armor/docs/address-groups-overview));
-address groups need Cloud Armor Enterprise and work with global backend
-security policies only. Items are changed with `addItems` and
-`removeItems`. Authentication: a service-account key, signed into a JWT
-with openssl and exchanged for an OAuth access token, in Core. The
-capacity and API limits will be checked against the documentation when
-the driver is written.
+   ([actions, resources and condition keys for AWS WAF V2](https://docs.aws.amazon.com/service-authorization/latest/reference/list_awswafv2.html)).
+4. Configure `aws_access_key_id`, `aws_secret_access_key`, `aws_region`,
+   `aws_ipv4_set_name` with `aws_ipv4_set_id`, `aws_ipv6_set_name` with
+   `aws_ipv6_set_id`, and `aws_scope` (`REGIONAL`, the default, or
+   `CLOUDFRONT`). With temporary credentials, also `aws_session_token`;
+   they expire, so whatever runs the sync must refresh them.
 
-### Azure WAF (planned, P5)
+How the driver talks to the
+[WAFV2 API](https://docs.aws.amazon.com/waf/latest/APIReference/Welcome.html):
+JSON 1.1 `POST https://wafv2.{region}.amazonaws.com/` with
+`X-Amz-Target: AWSWAF_20190729.{Action}`, signed with
+[Signature Version 4](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_sigv-create-signed-request.html)
+for the service `wafv2`. `AwsSigV4` is Shieldon's own and is checked
+against the [AWS SigV4 test suite](https://github.com/awslabs/aws-c-auth/tree/main/tests/aws-signing-test-suite/v4)
+(`tests/Core/Edge/AwsSigV4Test.php`).
 
-A custom rule with an `IPMatch` condition on the client address in the
-Front Door or Application Gateway WAF policy (which match variable fits
-each will be checked against the documentation with the driver), read
-and written whole with its `etag` (`If-Match`), so a concurrent edit is
-refused instead of lost
-([Front Door custom rules](https://learn.microsoft.com/en-us/azure/web-application-firewall/afds/waf-front-door-custom-rules));
-the driver keeps the `etag` in `EdgeSet::$versions` under one key.
-Authentication: an Entra ID app (client credentials) for an access token,
-in Core. The per-rule and per-policy limits will be checked against the
-documentation when the driver is written.
+- Read: [`GetIPSet`](https://docs.aws.amazon.com/waf/latest/APIReference/API_GetIPSet.html)
+  for each set; the lock tokens go to `EdgeSet::$versions` under `ipv4`
+  and `ipv6`.
+- Change: [`UpdateIPSet`](https://docs.aws.amazon.com/waf/latest/APIReference/API_UpdateIPSet.html)
+  replaces the whole address list **and the description** and needs the
+  `LockToken` of the last `GetIPSet`. So `apply()` reads the set again,
+  applies the batch to what it holds then (a hand edit made meanwhile is
+  kept for the next run to judge), sends the description back, and
+  updates with the fresh token; only the sets a batch touches are
+  updated. On `WAFOptimisticLockException` it reads and tries again, on
+  `ThrottlingException` it waits (one second, then two) and tries again,
+  three tries in all.
+- Addresses go out in CIDR notation (`192.0.2.44/32`); every range but
+  `/0` is accepted.
 
-## Inward: the real client IP behind an edge (planned, P6)
+Limits ([AWS WAF quotas](https://docs.aws.amazon.com/waf/latest/developerguide/limits.html)):
+10,000 addresses in CIDR notation per IP set (fixed; the driver refuses
+to write more, so keep `maxEntries` within 10,000 per version); 100 IP
+sets per account and Region by default; one call per second to an
+Update action and five per second to a Get action, per account and
+Region, which the batch size of 10,000 (the default and the maximum)
+keeps a run well within.
+
+### Google Cloud Armor (P2, done)
+
+A Cloud Armor security policy rule holds only ten ranges
+([quotas](https://docs.cloud.google.com/armor/quotas)), so bans go to
+Network Security **address groups** referenced by one deny rule. A group
+is IPv4 or IPv6, fixed at creation, as is its capacity
+([overview](https://docs.cloud.google.com/armor/docs/address-groups-overview)),
+so `GoogleAddressGroups` keeps two, one per version (either may be left
+out). Address groups need **Cloud Armor Enterprise** and work with
+global backend security policies only.
+
+Setup ([configure address groups](https://docs.cloud.google.com/armor/docs/address-groups-using)):
+
+1. Enable the Network Security API (`networksecurity.googleapis.com`).
+2. Create the groups, for example:
+
+   ```sh
+   gcloud network-security address-groups create shieldon-v4 \
+       --location global --type IPv4 --capacity 10000 --purpose CLOUD_ARMOR
+   gcloud network-security address-groups create shieldon-v6 \
+       --location global --type IPv6 --capacity 10000 --purpose CLOUD_ARMOR
+   ```
+
+3. Add a deny rule to the backend security policy, expression
+   `evaluateAddressGroup('shieldon-v4', origin.ip) || evaluateAddressGroup('shieldon-v6', origin.ip)`.
+4. Create a service account and a JSON key for it, and grant it, on the
+   project, a custom role with only `networksecurity.addressGroups.get`,
+   `networksecurity.addressGroups.update` and
+   `networksecurity.operations.get` (the permissions the
+   [get](https://docs.cloud.google.com/firewall/docs/reference/network-security/rest/v1/projects.locations.addressGroups/get),
+   [addItems](https://docs.cloud.google.com/firewall/docs/reference/network-security/rest/v1/projects.locations.addressGroups/addItems)
+   and [removeItems](https://docs.cloud.google.com/firewall/docs/reference/network-security/rest/v1/projects.locations.addressGroups/removeItems)
+   references name, and reading the operations they start). The
+   predefined Compute Network Admin role also works, but grants much
+   more.
+5. Configure `google_credentials` (the JSON key itself, or the path of
+   the file holding it, readable by the sync only), `google_ipv4_group`
+   and/or `google_ipv6_group`, and optionally `google_project_id` (the
+   key's `project_id` by default) and `google_location` (`global`).
+
+How the driver talks to the
+[Network Security API](https://docs.cloud.google.com/firewall/docs/reference/network-security/rest/v1/projects.locations.addressGroups):
+
+- Sign-in: `GoogleServiceAccount` signs a JWT (RS256, with PHP's openssl
+  extension; claims `iss`, `scope` `https://www.googleapis.com/auth/cloud-platform`,
+  `aud`, `iat`, `exp` one hour later) and exchanges it at
+  `https://oauth2.googleapis.com/token`
+  ([service accounts](https://developers.google.com/identity/protocols/oauth2/service-account#httprest)).
+  The key file's own `token_uri` is not followed. The access token is
+  kept in memory and reused until a minute before it expires.
+- Read: `GET /v1/projects/{project}/locations/{location}/addressGroups/{group}`;
+  the items are kept as Google holds them, so a removal names them
+  exactly.
+- Change: `POST .../{group}:removeItems`, then `.../{group}:addItems`,
+  with `{"items": [...]}`. Each starts a long-running operation, polled
+  at `GET /v1/{operation name}` once a second, up to 120 polls, until it
+  is `done`.
+
+Limits ([quotas](https://docs.cloud.google.com/armor/quotas)): a group
+holds up to the capacity set at its creation, at most 150,000 IPv4 or
+50,000 IPv6 ranges; one call changes at most 50,000 IPv4 or 20,000 IPv6
+ranges, so the batch size (1000 by default) is at most 20,000. The
+capacity of all project-scoped groups also counts against a per-project
+and per-organization quota, an IPv6 range three times. Keep `maxEntries`
+within the groups' capacity; past it Google refuses the change and the
+result says so.
+
+### Azure WAF (P2, done)
+
+Custom rules with an `IPMatch` condition in a **Front Door** or an
+**Application Gateway** WAF policy. `AzureWafPolicy` owns the rules named
+`{prefix}1`, `{prefix}2`, ... (`ShieldonBans1`, ... by default) with the
+priorities from `azure_first_priority` up (90 to 99 by default), and
+leaves every other rule and setting of the policy as it reads it. One
+rule holds at most 600 ranges, so the bans are split across as many rules
+as they need, up to `azure_max_rules` (10 by default).
+
+Setup:
+
+1. Create (or pick) the WAF policy associated with the Front Door
+   endpoint or the Application Gateway. Keep the priorities
+   `azure_first_priority` to `azure_first_priority + azure_max_rules - 1`
+   free: the sync refuses to run while another rule holds one.
+2. Register an app in Entra ID, create a client secret for it, and give
+   its service principal, on the policy only, a custom role with:
+   - Front Door: `Microsoft.Network/frontDoorWebApplicationFirewallPolicies/read`
+     and `/write`;
+   - Application Gateway: `Microsoft.Network/ApplicationGatewayWebApplicationFirewallPolicies/read`
+     and `/write`
+   ([networking permissions](https://learn.microsoft.com/en-us/azure/role-based-access-control/permissions/networking)).
+3. Configure `azure_tenant_id`, `azure_client_id`, `azure_client_secret`,
+   `azure_subscription_id`, `azure_resource_group`, `azure_policy_name`,
+   `azure_policy_type` (`front_door`, the default, or
+   `application_gateway`), and optionally `azure_rule_prefix`,
+   `azure_first_priority`, `azure_max_rules`, `azure_values_per_rule`,
+   `azure_match_variable` and `azure_ipv6` (below).
+
+How the driver talks to Azure Resource Manager:
+
+- Sign-in: the [client credentials flow](https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-client-creds-grant-flow),
+  `POST https://login.microsoftonline.com/{tenant}/oauth2/v2.0/token`
+  with scope `https://management.azure.com/.default`. The access token is
+  kept in memory and reused until a minute before it expires.
+- Read and write the whole policy:
+  [Front Door](https://learn.microsoft.com/en-us/rest/api/frontdoorservice/webapplicationfirewall/policies/create-or-update)
+  (`Microsoft.Network/FrontDoorWebApplicationFirewallPolicies`,
+  api-version 2024-02-01) or
+  [Application Gateway](https://learn.microsoft.com/en-us/rest/api/application-gateway/web-application-firewall-policies/create-or-update)
+  (`Microsoft.Network/ApplicationGatewayWebApplicationFirewallPolicies`,
+  api-version 2024-05-01). `apply()` reads the policy again, applies
+  the batch to Shieldon's rules as they are then, and writes it back,
+  JSON objects kept as objects, so nothing else changes.
+- Concurrency: the policy's `etag` is kept in `EdgeSet::$versions` under
+  `policy` and sent back in the body and in `If-Match`. Neither REST
+  reference documents an `If-Match` parameter, so Shieldon cannot promise
+  Azure checks it: when Azure refuses a write as a conflict (HTTP 409 or
+  412) the driver reads and tries again, three tries in all; when it
+  does not check, the last write wins and the next run converges.
+- A Front Door write may answer 202 (accepted, still running); the driver
+  then reads the policy once a second, up to 120 times, until its
+  `provisioningState` is `Succeeded`, and reports `Failed` or `Canceled`.
+
+The address a rule compares:
+
+- Front Door has `SocketAddr`, the address that connected to Front Door,
+  and `RemoteAddr`, the original client address, usually from
+  `X-Forwarded-For`, which the client can write
+  ([IP restriction rules](https://learn.microsoft.com/en-us/azure/web-application-firewall/afds/waf-front-door-configure-ip-restriction)).
+  The driver uses `SocketAddr` by default, the address Shieldon sees
+  behind Front Door (`X-Azure-ClientIP`) and one a banned client cannot
+  change; set `azure_match_variable` to `RemoteAddr` only when a trusted
+  proxy sits in front of Front Door.
+- Application Gateway rules compare `RemoteAddr`, the address of the
+  connection, and its `IPMatch` takes IPv4 only
+  ([custom rules](https://learn.microsoft.com/en-us/azure/web-application-firewall/ag/custom-waf-rules-overview));
+  IPv6 bans are left out as `unsupported`.
+- The Front Door references do not say whether `IPMatch` takes IPv6, so
+  IPv6 bans are left out there too unless `azure_ipv6` is set; try it on
+  your policy before you set it, since a refused write stops the IPv4
+  bans as well.
+
+Limits ([Front Door](https://learn.microsoft.com/en-us/azure/azure-resource-manager/management/azure-subscription-service-limits#azure-front-door-standard-and-premium-service-limits),
+[Application Gateway](https://learn.microsoft.com/en-us/azure/azure-resource-manager/management/azure-subscription-service-limits#azure-application-gateway-limits)):
+100 custom rules per policy on both, shared with your own rules; 600 IP
+ranges per custom rule (Front Door classic) or per match condition (Front
+Door Standard and Premium); 540 IP ranges per match condition on
+Application Gateway, 600 with CRS 3.2 or DRS. `azure_values_per_rule` is
+600 on Front Door and 540 on Application Gateway by default (at most
+600), and Application Gateway priorities run from 1 to 100. The driver
+refuses to write more than `azure_max_rules × azure_values_per_rule`
+entries (6,000 or 5,400 by default); keep `maxEntries` within it.
+
+## Inward: the real client IP behind an edge (planned, P4)
 
 Behind an edge, `REMOTE_ADDR` is the edge's address. Presets for
 `VisitorFactory` (and Laravel's trusted proxies) will name the edge's
@@ -258,11 +440,14 @@ documented update path; nothing is fetched on a request.
 - P1 (done): Core contract, value objects, desired set with the safety
   exclusions and the cap, reconciler with dry run, Cloudflare driver,
   `Psr18EdgeHttp`, README example.
-- P2: Laravel: configuration and `.env` keys, an `EdgeHttp` on Laravel's
+- P2 (done): the AWS WAF, Google Cloud Armor and Azure WAF drivers in
+  Core, with `AwsSigV4`, `GoogleServiceAccount` and
+  `AzureClientCredentials`, and their settings in
+  `EdgeProviders::fromSettings()`.
+- P3: Laravel: configuration and `.env` keys, an `EdgeHttp` on Laravel's
   HTTP client, `shieldon:edge-sync [--dry-run]` (schedulable), a queued
   sync after bans and unbans, `shieldon:doctor` checks.
-- P3: AWS WAF. P4: Google Cloud Armor. P5: Azure WAF.
-- P6: trusted-proxy presets (inward).
+- P4: trusted-proxy presets (inward).
 
 ## Out of scope
 

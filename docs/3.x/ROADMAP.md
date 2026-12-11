@@ -234,5 +234,39 @@ P1 decisions:
 - `Alerts\Secret` is reused for the edge credentials; its refusal to
   serialize now speaks of secrets in general.
 
-P2 (Laravel), P3 (AWS WAF), P4 (Cloud Armor), P5 (Azure WAF), P6
-(trusted-proxy presets): see [EDGE.md](EDGE.md#phases).
+P2 (Core, done): the AWS WAF driver (`AwsWafIpSets`: one IPv4 and one
+IPv6 IP set, `GetIPSet`/`UpdateIPSet` with the lock token, signed by
+`AwsSigV4`, checked against the AWS SigV4 test suite), the Google Cloud
+Armor driver (`GoogleAddressGroups`: one address group per address
+version, `addItems`/`removeItems` with their operations polled, signed in
+by `GoogleServiceAccount`'s JWT), the Azure WAF driver (`AzureWafPolicy`:
+Front Door or Application Gateway policy, Shieldon's IPMatch rules split
+600 or 540 ranges a rule, signed in by `AzureClientCredentials`), and
+their keys in `EdgeProviders::fromSettings()`.
+
+P2 decisions:
+
+- AWS `UpdateIPSet` and the Azure policy PUT replace the whole list or
+  policy, so `apply()` reads it again and applies the batch to what it
+  holds then, rather than writing the set it read at the start of the
+  run: a hand edit made meanwhile is kept for the next run to judge, and
+  the AWS description, which `UpdateIPSet` would otherwise clear, is sent
+  back. A stale lock token (AWS) or a conflict (Azure, 409 or 412) is
+  read and tried again, three tries in all.
+- Azure documents the policy's `etag` but no `If-Match` parameter; the
+  driver sends it anyway and handles a refusal, and says in EDGE.md that
+  without a check the last write wins until the next run.
+- Front Door rules compare `SocketAddr` by default (the connecting
+  address, which a client cannot forge); IPv6 is off on Front Door until
+  asked for, since its reference does not say `IPMatch` takes it, and
+  Application Gateway's `IPMatch` is IPv4 only.
+- Access tokens (Google, Azure) are kept in memory in the driver and
+  fetched again a minute before they expire; nothing is written to a
+  cache, so a token never outlives the process.
+- A Google key file's `token_uri` is not followed: the JWT goes to
+  Google's documented endpoint only.
+- `EdgeHttp::send()`'s body is a `#[SensitiveParameter]` now, since a
+  sign-in carries the client secret in it.
+
+P3 (Laravel), P4 (trusted-proxy presets): see
+[EDGE.md](EDGE.md#phases).

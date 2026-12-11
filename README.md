@@ -627,14 +627,18 @@ The shutdown function runs after `exit` too, so the firewall's block
 page goes out first.
 
 **Edge firewall.** Permanent bans can be pushed to a Cloudflare IP list,
-so those clients are dropped at Cloudflare before they reach your server.
-`EdgeSync` reconciles: each run reads the list, compares it with the
-active permanent bans and applies the difference, so lifted and expired
-bans leave the list, and a failed run or a hand edit is put right by the
-next one. Give Shieldon a list of its own, blocked by one WAF custom rule;
-[docs/3.x/EDGE.md](docs/3.x/EDGE.md) explains the setup, the API token's
-permission and the limits. Run it from cron, for example every five
-minutes, with the same `$config` and `$rules` as your front controller:
+AWS WAF IP sets, Google Cloud Armor address groups or Azure WAF custom
+rules (Front Door or Application Gateway), so those clients are dropped
+at the edge before they reach your server. `EdgeSync` reconciles: each
+run reads the list, compares it with the active permanent bans and
+applies the difference, so lifted and expired bans leave the list, and a
+failed run or a hand edit is put right by the next one. Give Shieldon a
+list of its own, blocked by one WAF rule;
+[docs/3.x/EDGE.md](docs/3.x/EDGE.md) explains each provider's setup, its
+settings keys (`aws_*`, `google_*`, `azure_*` next to the `cloudflare_*`
+ones below), the least permissions to grant and the limits. No cloud SDK
+is needed. Run it from cron, for example every five minutes, with the
+same `$config` and `$rules` as your front controller:
 
 <!-- tests/Core/PlainPhpEdgeTest.php runs this example. -->
 ```php
@@ -676,7 +680,7 @@ foreach ($sync->run(dryRun: in_array('--dry-run', $argv, true)) as $result) {
   `isTrustedBot: $trustedBotRule->isVerified(...)` to keep verified
   crawlers off the list too.
 - `run()` never throws: each provider's result says what changed and,
-  on failure, why, with the token redacted. Nothing here runs on the
+  on failure, why, with the credentials redacted. Nothing here runs on the
   request path, so an outage at the edge never slows your site.
 - Run one sync at a time per list.
 

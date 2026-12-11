@@ -64,7 +64,7 @@ The core never reads superglobals, never sends headers, never exits.
 | Settings | Layered resolution | Laravel: `config/shieldon.php` for static settings, a `SettingsRepository` for values edited in the panel, merged into a typed, validated `Settings` object. |
 | Responses | Responder per platform | Laravel: publishable Blade views for HTML, JSON for `expectsJson()` requests. |
 | Alerts outside Laravel | Listener + senders in `Shieldon\Core\Alerts` | Throttled through `CounterStore`; see [Alerts](#alerts) below. |
-| Edge firewalls | Reconciler + drivers in `Shieldon\Core\Edge` | Permanent bans synced to Cloudflare (and later AWS WAF, Cloud Armor, Azure WAF) by diffing the desired set against the provider's; see [EDGE.md](EDGE.md). |
+| Edge firewalls | Reconciler + drivers in `Shieldon\Core\Edge` | Permanent bans synced to Cloudflare, AWS WAF, Google Cloud Armor or Azure WAF by diffing the desired set against the provider's; see [EDGE.md](EDGE.md). |
 | Facade | Thin, Laravel only | `Shieldon::ban($ip)` resolves from the container; no static state. |
 
 ### Alerts
@@ -192,10 +192,10 @@ src/Core/
   Logs/         LogEntry, LogQuery
   Storage/      in-memory fakes; Pdo/ (MySQL, PostgreSQL, SQLite), SimpleCache/ (PSR-16)
   Actions/      BanIp, UnbanIp, UpdateSettings, ...
-  Enums/        every enum: Action, Reason, RuleType, SettingType, ChallengeOutcome, Dialect, AlertKind, LogoFormat, LogoProblem, IpFamily, EdgeExclusion
+  Enums/        every enum: Action, Reason, RuleType, SettingType, ChallengeOutcome, Dialect, AlertKind, LogoFormat, LogoProblem, IpFamily, EdgeExclusion, AwsWafScope, AzureWafPolicyType, AzureMatchVariable
   Branding/     Logo, InvalidLogo: a panel logo checked by its content
   Alerts/       Alert, AlertChannels, AlertComposer, AlertThrottle, SendBanAlerts, DeferredAlerts, Secret, Slack/Discord/Telegram senders, Psr18WebhookPoster
-  Edge/         EdgeSync, DesiredBlocklist, EdgeSafety, EdgeEntry, EdgeSet, CloudflareIpList, Psr18EdgeHttp (see EDGE.md)
+  Edge/         EdgeSync, DesiredBlocklist, EdgeSafety, EdgeEntry, EdgeSet, CloudflareIpList, AwsWafIpSets, GoogleAddressGroups, AzureWafPolicy, Psr18EdgeHttp (see EDGE.md)
   Dispatch/     EventDispatcher, a minimal PSR-14 dispatcher for setups without one
   Queries/      read models for the panel: Dashboard (DashboardStats, DailyCount)
   Events/       VisitorBlocked, IpBanned, CaptchaPassed, ...
