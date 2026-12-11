@@ -57,14 +57,14 @@ The core never reads superglobals, never sends headers, never exits.
 | Behaviour filters (frequency, JS cookie, referer, session) | Strategy implementing `Stage` | State through `CounterStore`, never through globals. |
 | CAPTCHA | Driver manager | Core: `CaptchaInterface` + drivers (reCAPTCHA, Turnstile, image). Laravel: `CaptchaManager extends Illuminate\Support\Manager` so apps can `extend()`. |
 | Results | Value objects + enums | `Visitor`, `Verdict`, `Rule` etc. are `readonly`. `Action`, `Reason` are backed enums. |
-| Persistence | Repository interfaces in `Shieldon\Core\Contracts` | Core ships PDO implementations of every contract and a PSR-16 `CounterStore`; rules, logs and settings have no PSR-16 store because a cache may evict them. Laravel ships Eloquent repositories and a cache `CounterStore`. Repositories return Core DTOs, never Eloquent models. |
+| Persistence | Repository interfaces in `Shieldon\Core\Contracts` | Core ships PDO implementations of every contract and a PSR-16 `CounterStore`; rules, logs and settings have no PSR-16 store because a cache may evict them. Laravel ships Eloquent repositories (the edge sync state uses the query builder) and a cache `CounterStore`. Repositories return Core DTOs, never Eloquent models. |
 | State-changing use cases | Action classes in `Shieldon\Core\Actions` | One class per use case (`BanIp`, `UnbanIp`, `UpdateSettings`, ...), invokable. Laravel controllers, Artisan commands and a WordPress admin all call the same Action. Actions depend only on Core contracts and PSR interfaces. |
 | Reads for the panel | Query objects or repository read methods | No Action needed for reads. |
 | Side effects | Domain events (PSR-14) | Actions and the Firewall dispatch events; logging, notifications and cache busting are listeners. In Laravel the logging and notification listeners run synchronously but only queue the work (a job, a queued notification) on the connection and queue named in config, and they never throw into the request; the settings cache refresh runs synchronously on purpose. Core's alert listener (`SendBanAlerts`) posts synchronously, inside the request, unless it is wrapped in `DeferredAlerts` and sent after the response. |
 | Settings | Layered resolution | Laravel: `config/shieldon.php` for static settings, a `SettingsRepository` for values edited in the panel, merged into a typed, validated `Settings` object. |
 | Responses | Responder per platform | Laravel: publishable Blade views for HTML, JSON for `expectsJson()` requests. |
 | Alerts outside Laravel | Listener + senders in `Shieldon\Core\Alerts` | Throttled through `CounterStore`; see [Alerts](#alerts) below. |
-| Edge firewalls | Reconciler + drivers in `Shieldon\Core\Edge` | Permanent bans synced to Cloudflare, AWS WAF, Google Cloud Armor or Azure WAF by diffing the desired set against the provider's; see [EDGE.md](EDGE.md). |
+| Edge firewalls | Reconciler + drivers in `Shieldon\Core\Edge` | Permanent bans synced to Cloudflare, AWS WAF, Google Cloud Armor or Azure WAF by diffing the desired set against the provider's; the `SyncEdge` action records each run through `EdgeStateRepository`; see [EDGE.md](EDGE.md). |
 | Facade | Thin, Laravel only | `Shieldon::ban($ip)` resolves from the container; no static state. |
 
 ### Alerts
@@ -185,28 +185,29 @@ src/Core/
   Inspection/   Visitor, Verdict, Stage, InspectionPipeline
   Inspection/Rules/     IpRule, RuleListRule, UserAgentRule, HeaderRule, RdnsRule, TrustedBotRule
   Inspection/Filters/   FrequencyFilter, CookieFilter, RefererFilter, SessionLimitFilter
-  Http/         Visitor factories: fromGlobals() with trusted proxies, from PSR-7
+  Http/         Visitor factories: fromGlobals() with trusted proxies, from PSR-7, forEdge() presets; EdgeRanges/ (shipped edge ranges)
   Captcha/      CaptchaInterface, drivers
-  Contracts/    RuleRepository, CounterStore, LogRepository, SettingsRepository, Clock, FormPoster, AlertSender, AlertWriter, WebhookPoster, EdgeBlocklist, EdgeHttp, ...
+  Contracts/    RuleRepository, CounterStore, LogRepository, SettingsRepository, Clock, FormPoster, AlertSender, AlertWriter, WebhookPoster, EdgeBlocklist, EdgeHttp, EdgeStateRepository, ...
   Rules/        Rule (stored decisions), Escalation, TemporaryBans
   Logs/         LogEntry, LogQuery
   Storage/      in-memory fakes; Pdo/ (MySQL, PostgreSQL, SQLite), SimpleCache/ (PSR-16)
-  Actions/      BanIp, UnbanIp, UpdateSettings, ...
-  Enums/        every enum: Action, Reason, RuleType, SettingType, ChallengeOutcome, Dialect, AlertKind, LogoFormat, LogoProblem, IpFamily, EdgeExclusion, AwsWafScope, AzureWafPolicyType, AzureMatchVariable
+  Actions/      BanIp, UnbanIp, UpdateSettings, SyncEdge, ...
+  Enums/        every enum: Action, Reason, RuleType, SettingType, ChallengeOutcome, Dialect, AlertKind, LogoFormat, LogoProblem, IpFamily, EdgeExclusion, AwsWafScope, AzureWafPolicyType, AzureMatchVariable, TrustedEdge
   Branding/     Logo, InvalidLogo: a panel logo checked by its content
   Alerts/       Alert, AlertChannels, AlertComposer, AlertThrottle, SendBanAlerts, DeferredAlerts, Secret, Slack/Discord/Telegram senders, Psr18WebhookPoster
-  Edge/         EdgeSync, DesiredBlocklist, EdgeSafety, EdgeEntry, EdgeSet, CloudflareIpList, AwsWafIpSets, GoogleAddressGroups, AzureWafPolicy, Psr18EdgeHttp (see EDGE.md)
+  Edge/         EdgeSync, DesiredBlocklist, EdgeSafety, EdgeEntry, EdgeSet, CloudflareIpList, AwsWafIpSets, GoogleAddressGroups, AzureWafPolicy, Psr18EdgeHttp, EdgeSyncRecord (see EDGE.md)
   Dispatch/     EventDispatcher, a minimal PSR-14 dispatcher for setups without one
   Queries/      read models for the panel: Dashboard (DashboardStats, DailyCount)
-  Events/       VisitorBlocked, IpBanned, CaptchaPassed, ...
+  Events/       VisitorBlocked, IpBanned, CaptchaPassed, EdgeSynced, ...
 src/Laravel/
   ShieldonServiceProvider.php, Facades/
   Http/         Middleware, VisitorFactory, VerdictResponder, Panel API controllers
-  Storage/      Eloquent models + repositories, cache counter store, LogoStore
+  Storage/      Eloquent models + repositories, DatabaseEdgeStateRepository, cache counter store, LogoStore
+  Edge/         EdgeSetup (shieldon.edge to drivers), EdgeRunner (one locked run), HttpEdgeHttp
   Console/      Artisan commands
-  Listeners/    SendFirewallAlert, QueueLogEntry, RefreshCachedSettings
+  Listeners/    SendFirewallAlert, QueueLogEntry, RefreshCachedSettings, QueueEdgeSync
   Notifications/  FirewallAlert, AlertNotifier, AlertRoutes, HttpWebhookPoster, Slack/Discord/Telegram channels
-  Jobs/         StoreLogEntry, SendAlertSummaries
+  Jobs/         StoreLogEntry, SendAlertSummaries, SyncEdgeFirewall
 config/shieldon.php
 database/migrations/
 resources/views/        Blade views for challenge, rejection, queue pages

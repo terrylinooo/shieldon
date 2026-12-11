@@ -103,6 +103,30 @@ permanent; an admin panel; notifications) on a new code base. See
   (`TrustedBotRule::isVerified()`) are never pushed; the API token is
   kept in a `Secret` and redacted from every error. See
   `docs/3.x/EDGE.md`.
+- Edge firewalls in Laravel: a `shieldon.edge` config section (drivers,
+  credentials from `SHIELDON_EDGE_*` keys in `.env`, cap, `never_block`,
+  dry run, queue), `php artisan shieldon:edge-sync [--dry-run]` (one line
+  per provider, exit code 1 when one failed), a queued
+  `SyncEdgeFirewall` job a few seconds after a permanent ban, an unban,
+  an allow, an escalation or a prune, and one lock so the two never run
+  at once. `HttpEdgeHttp` sends through Laravel's HTTP client.
+- Each edge sync is recorded (`EdgeStateRepository`, with in-memory, PDO
+  and database implementations; the `SyncEdge` action dispatches
+  `EdgeSynced`). The panel's dashboard shows the last sync of each
+  provider, and the Rules page says where each permanent ban stands at
+  the edge (synced, partly, waiting, or kept off and why), in all four
+  locales. `GET {panel}/api/edge` returns the same.
+- `shieldon:doctor` checks the edge drivers, the exclusions, the cap and
+  the last sync; `--edge` asks each provider for its list to prove the
+  credentials and permissions.
+- Trusted-proxy presets for the client IP behind an edge network:
+  `TrustedEdge` (`cloudflare`, `aws`, `google` or `gcp`, `azure`) with
+  each edge's header and its published ranges, shipped as data;
+  `VisitorFactory::forEdge()` in Core and
+  `shieldon.trusted_proxies.preset` (`SHIELDON_TRUSTED_PROXY_PRESET`) in
+  Laravel. `php artisan shieldon:edge-ranges` refreshes the ranges into
+  storage. `VisitorFactory` can skip the entries a proxy appends after
+  the client's address (Google's load balancer).
 - Artisan: `shieldon:install`, `shieldon:doctor`, `shieldon:ban`,
   `shieldon:unban`, `shieldon:list`, `shieldon:prune`, and
   `shieldon:migrate-config` to convert a 2.x `config.json`.

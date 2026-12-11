@@ -270,5 +270,32 @@ P2 decisions:
 - `EdgeHttp::send()`'s body is a `#[SensitiveParameter]` now, since a
   sign-in carries the client secret in it.
 
-P3 (Laravel), P4 (trusted-proxy presets): see
-[EDGE.md](EDGE.md#phases).
+P3 (Laravel, done): the `shieldon.edge` config and `.env` keys
+(`EdgeSetup`), `HttpEdgeHttp`, `shieldon:edge-sync [--dry-run]`, the
+queued `SyncEdgeFirewall` job behind `QueueEdgeSync`, one cache lock for
+both (`EdgeRunner`), `shieldon:doctor [--edge]`, the `EdgeStateRepository`
+contract (in memory, PDO, Laravel DB; the `SyncEdge` action and the
+`EdgeSynced` event) behind the panel's edge card and per-rule badge, and
+the trusted-proxy presets (`TrustedEdge`, `EdgeRanges`,
+`VisitorFactory::forEdge()`, `shieldon.trusted_proxies`,
+`shieldon:edge-ranges`).
+
+P3 decisions:
+
+- Only the last run of each provider and the entries it held are kept,
+  not a history; a dry run is not recorded. A rule's state at the edge is
+  those entries plus a live safety check, so a ban added to
+  `never_block` shows as kept off at once.
+- The busy lock is not a failure (exit 0, or the job goes back on the
+  queue), and the job is never retried: the next scheduled run
+  converges anyway.
+- One preset at a time, since the edges send different headers; `gcp`
+  is accepted for `google`, the driver's name. Laravel's `TrustProxies`
+  is left alone: the preset changes only the address Shieldon sees.
+- The Google preset skips the load balancer's appended address only after
+  a hop from Google's ranges, so a reverse proxy in front of PHP does not
+  shift the client.
+- Azure publishes its service tags behind a download page, so
+  `shieldon:edge-ranges azure` takes `--file`; Google documents its
+  ranges in prose, so they change with a release.
+- The system layer (nftables) stays future work.

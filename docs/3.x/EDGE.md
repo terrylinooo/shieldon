@@ -7,9 +7,10 @@ setup guide for each provider. Code and reviews are judged against it, as
 against [ARCHITECTURE.md](ARCHITECTURE.md).
 
 Status: phases P1 (Core: contract, value objects, desired set,
-reconciler, Cloudflare driver) and P2 (AWS WAF, Google Cloud Armor and
-Azure WAF drivers) are done. The Laravel layer and the trusted-proxy
-presets are listed under [Phases](#phases).
+reconciler, Cloudflare driver), P2 (AWS WAF, Google Cloud Armor and
+Azure WAF drivers) and P3 (the Laravel layer, the recorded sync state in
+the panel and the trusted-proxy presets) are done. The system layer
+(nftables) is future work; see [Phases](#phases).
 
 ## Outward: pushing bans to the edge
 
@@ -118,6 +119,9 @@ Edge/AwsWafIpSets         the AWS WAF driver; AwsSigV4 signs its requests
 Edge/GoogleAddressGroups  the Google Cloud Armor driver; GoogleServiceAccount signs in
 Edge/AzureWafPolicy       the Azure WAF driver; AzureClientCredentials signs in
 Edge/AccessToken          an OAuth access token, kept until a minute before it expires
+Edge/EdgeSyncRecord       one provider's last recorded run, as the panel shows it
+Contracts/EdgeStateRepository  the last run of each provider and the entries it held (in memory, PDO, Laravel DB)
+Actions/SyncEdge          runs EdgeSync, records each result, dispatches Events/EdgeSynced
 Enums/IpFamily, Enums/EdgeExclusion, Enums/AwsWafScope, Enums/AzureWafPolicyType, Enums/AzureMatchVariable
 ```
 
@@ -132,6 +136,59 @@ The cloud drivers sign in with OAuth (Google, Azure) or sign every request
 (AWS) with code of Shieldon's own, so `composer.json` gains no SDK. An
 access token lives in memory only, in the driver, and is fetched again a
 minute before it expires; a sync run from cron signs in once per run.
+
+## Laravel
+
+The Laravel layer (P3) reads `shieldon.edge` in `config/shieldon.php`;
+`config/shieldon.php` documents every key next to it. The credentials
+come from `.env` only:
+
+```dotenv
+SHIELDON_EDGE_DRIVERS=cloudflare           # or "cloudflare,aws"; empty turns the sync off
+SHIELDON_EDGE_MAX_ENTRIES=1000
+SHIELDON_EDGE_DRY_RUN=false
+
+SHIELDON_EDGE_CLOUDFLARE_API_TOKEN=...
+SHIELDON_EDGE_CLOUDFLARE_ACCOUNT_ID=...
+SHIELDON_EDGE_CLOUDFLARE_LIST_ID=...
+```
+
+The keys of the other providers follow the same pattern
+(`SHIELDON_EDGE_AWS_*`, `SHIELDON_EDGE_GOOGLE_*`, `SHIELDON_EDGE_AZURE_*`)
+and map one to one to the settings under [Providers](#providers):
+`shieldon.edge.providers.aws.region` is `aws_region`. `EdgeSetup` builds
+the listed drivers with `EdgeProviders::fromSettings()`; a driver that
+cannot be built is named with the config key at fault
+(`shieldon.edge.providers.cloudflare.list_id`), and the others still
+sync. `never_block` takes addresses and CIDR ranges, and the IP allow
+list in force (settings and config) is never pushed either.
+
+- `php artisan shieldon:edge-sync [--dry-run]` reconciles every listed
+  provider, prints one line per provider (`+added -removed`, held,
+  left out, over the cap; `-v` lists the changes) and exits with 1 when
+  one failed. Schedule it, for instance
+  `Schedule::command('shieldon:edge-sync')->everyFiveMinutes()`.
+- With `sync_on_change` (on by default), a permanent ban, an unban of a
+  permanent ban, an allow, an escalation or a prune that removed rules
+  queues `SyncEdgeFirewall` after `delay` seconds; a burst of bans
+  queues one job. The job is never retried: the schedule converges.
+  A queue that is down is reported to the exception handler and never
+  fails the request that banned.
+- The command and the job take one cache lock (`lock_store`, 30
+  minutes), so they never run at once; a busy lock skips the run
+  (exit 0) or puts the job back on the queue for 30 seconds.
+- `HttpEdgeHttp` sends through Laravel's HTTP client (so `Http::fake()`
+  works in tests), without following redirects, within `timeout`
+  seconds, and names only the provider and the class of a failure.
+- Each run is recorded (`shieldon_edge_syncs`, `shieldon_edge_entries`;
+  a dry run is not). The panel's dashboard shows the last run of each
+  provider, and each permanent ban on the Rules page says whether it is
+  at the edge, partly, waiting for the next sync, or kept off it and
+  why. `GET {panel}/api/edge` returns the same.
+- `php artisan shieldon:doctor` checks that each listed driver can be
+  built, the exclusions, the cap, the dry run, the queue and the last
+  run; `--edge` also asks each provider for its list, which proves the
+  credentials and the permissions without changing anything.
 
 ## Providers
 
@@ -441,17 +498,50 @@ Application Gateway, 600 with CRS 3.2 or DRS. `azure_values_per_rule` is
 refuses to write more than `azure_max_rules × azure_values_per_rule`
 entries (6,000 or 5,400 by default); keep `maxEntries` within it.
 
-## Inward: the real client IP behind an edge (planned, P4)
+## Inward: the real client IP behind an edge
 
-Behind an edge, `REMOTE_ADDR` is the edge's address. Presets for
-`VisitorFactory` (and Laravel's trusted proxies) will name the edge's
-published ranges and its header: Cloudflare's IP ranges and
-`CF-Connecting-IP`; CloudFront and ALB `X-Forwarded-For`; the Google load
-balancer's `X-Forwarded-For`; Azure Front Door `X-Azure-SocketIP` (or
-the rightmost `X-Forwarded-For` entry, which Front Door appends), the
-address its `SocketAddr` rules compare, never the client-writable
-`X-Azure-ClientIP`. The ranges ship as data with a refresh command or a
-documented update path; nothing is fetched on a request.
+Behind an edge, `REMOTE_ADDR` is the edge's address: every ban would fall
+on the edge. A preset (`TrustedEdge`) names the edge's header and its
+published ranges, and `VisitorFactory::forEdge()` reads the header only
+when the connection comes from those ranges (or the proxies listed next
+to them), walking `X-Forwarded-For` from the right as before.
+
+| Preset | Header | Ranges trusted | Sources |
+|---|---|---|---|
+| `cloudflare` | `CF-Connecting-IP` | Cloudflare's IP ranges | [HTTP headers](https://developers.cloudflare.com/fundamentals/reference/http-headers/), [IP list API](https://developers.cloudflare.com/api/resources/ips/methods/list/) |
+| `aws` | `X-Forwarded-For` | CloudFront's origin-facing servers (`CLOUDFRONT_ORIGIN_FACING`) | [Custom origin behaviour](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/RequestAndResponseBehaviorCustomOrigin.html), [ip-ranges.json syntax](https://docs.aws.amazon.com/vpc/latest/userguide/aws-ip-syntax.html) |
+| `google` (or `gcp`) | `X-Forwarded-For`, less the load balancer's own address | `130.211.0.0/22`, `35.191.0.0/16`, `2600:2d00:1:1::/64` | [External Application Load Balancer](https://docs.cloud.google.com/load-balancing/docs/https) |
+| `azure` | `X-Azure-SocketIP` | the `AzureFrontDoor.Backend` service tag | [Front Door headers](https://learn.microsoft.com/en-us/azure/frontdoor/front-door-http-headers-protocol), [origin security](https://learn.microsoft.com/en-us/azure/frontdoor/origin-security), [service tags download](https://www.microsoft.com/download/details.aspx?id=56519) |
+
+- Google's load balancer appends `client, load-balancer` to
+  `X-Forwarded-For`, so the preset skips one entry after each hop from
+  Google's ranges, and only then; a reverse proxy of your own in front
+  of PHP does not shift the client.
+- `X-Azure-SocketIP` is the address Front Door's `SocketAddr` rules
+  compare; the client-writable `X-Azure-ClientIP` is never read.
+- An AWS Application Load Balancer has no published ranges: add its
+  subnets to `proxies`. Behind CloudFront and an ALB, the preset trusts
+  both.
+- The ranges ship as data in `src/Core/Http/EdgeRanges/` with their
+  publication date. `php artisan shieldon:edge-ranges [preset]` fetches
+  Cloudflare's and AWS's lists (or reads Azure's service tags file with
+  `--file`, since Microsoft publishes it behind a download page) and
+  writes them atomically into `storage/app/shieldon/edge-ranges`
+  (`ranges_path`), which then wins over the shipped data. Nothing is
+  fetched on a request. Google documents its ranges in prose only, so
+  they change with a Shieldon release. `shieldon:doctor` warns when the
+  ranges in use are more than 90 days old or a refreshed file cannot be
+  read.
+- Maintainers refresh the shipped files the same way
+  (`shieldon:edge-ranges --path=src/Core/Http/EdgeRanges`) before a
+  release.
+
+In Laravel, `shieldon.trusted_proxies.preset`
+(`SHIELDON_TRUSTED_PROXY_PRESET`) turns this on for Shieldon's own
+`Visitor`. One preset at a time: the edges send different headers.
+Laravel's `TrustProxies` and `Request::ip()` are left alone, so configure
+them too for the rest of the app (for Cloudflare, trust its ranges and
+read `CF-Connecting-IP`, or use a package that does).
 
 ## Phases
 
@@ -462,10 +552,12 @@ documented update path; nothing is fetched on a request.
   Core, with `AwsSigV4`, `GoogleServiceAccount` and
   `AzureClientCredentials`, and their settings in
   `EdgeProviders::fromSettings()`.
-- P3: Laravel: configuration and `.env` keys, an `EdgeHttp` on Laravel's
-  HTTP client, `shieldon:edge-sync [--dry-run]` (schedulable), a queued
-  sync after bans and unbans, `shieldon:doctor` checks.
-- P4: trusted-proxy presets (inward).
+- P3 (done): Laravel: configuration and `.env` keys, `HttpEdgeHttp`,
+  `shieldon:edge-sync [--dry-run]` (schedulable), a queued sync after
+  bans and unbans, `shieldon:doctor [--edge]` checks, the recorded sync
+  state in the panel, and the trusted-proxy presets with
+  `shieldon:edge-ranges` (inward).
+- Later: the system layer (nftables) on the server itself.
 
 ## Out of scope
 

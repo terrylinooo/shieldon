@@ -60,7 +60,17 @@ code, configuration and the database together.
 5. Schedule `php artisan shieldon:prune` daily and run a queue worker: logs
    and notifications are queued.
 
-6. Define the `viewShieldon` gate for the admin panel. 2.x protected its
+6. Optional: push the permanent bans to an edge firewall (Cloudflare, AWS
+   WAF, Google Cloud Armor, Azure WAF) and read the client IP behind it.
+   Set `SHIELDON_EDGE_DRIVERS` and the provider's keys in `.env` (the
+   `edge` section of `config/shieldon.php` lists them; the migration of
+   step 2 created its `shieldon_edge_syncs` and `shieldon_edge_entries`
+   tables), run `php artisan shieldon:doctor --edge`, then schedule
+   `php artisan shieldon:edge-sync`. Behind an edge, set
+   `SHIELDON_TRUSTED_PROXY_PRESET` so Shieldon bans the client, not the
+   edge. See `docs/3.x/EDGE.md`.
+
+7. Define the `viewShieldon` gate for the admin panel. 2.x protected its
    panel with a user name and password in `config.json`; 3.x has no
    credentials of its own.
 
@@ -86,7 +96,7 @@ code, configuration and the database together.
 | `dialog_ui` | Publish the Blade views (`--tag=shieldon-views`) |
 | `dialog_info_disclosure.reason_code` | `pages.show_reason` |
 | `messengers` | Laravel Notifications: `notifications.routes` (mail, Slack and Discord webhooks, a Telegram bot, or any channel with a `FirewallAlert` subclass); `php artisan shieldon:alert-test` checks them |
-| `ip_variable_source` | Laravel's `TrustProxies` middleware; in Core, `VisitorFactory`'s trusted proxies |
+| `ip_variable_source` | Laravel's `TrustProxies` middleware, or `shieldon.trusted_proxies.preset` behind Cloudflare, CloudFront, Google's load balancer or Azure Front Door; in Core, `VisitorFactory`'s trusted proxies or `VisitorFactory::forEdge()` |
 | `excluded_urls` | Leave the `shieldon` middleware off those routes |
 | `loggers.action` | The `shieldon_logs` table, written by a queued job |
 | `cronjob.reset_circle` | Counters expire on their own; `shieldon:prune` deletes expired rules and old logs |
@@ -98,7 +108,9 @@ code, configuration and the database together.
 - The XSS input filter, the CSRF check and HTTP basic authentication
   (`www_authenticate`): use Blade escaping and validation, Laravel's `web`
   middleware, and `auth.basic`.
-- The iptables / ip6tables bridge.
+- The iptables / ip6tables bridge. Permanent bans can be pushed to an
+  edge firewall instead (`shieldon:edge-sync`); a system layer
+  (nftables) is planned.
 - Messenger modules without a built-in route (LINE Notify, Rocket.Chat):
   send them through a community notification channel and a
   `FirewallAlert` subclass. Slack, Discord and Telegram are built in, in
