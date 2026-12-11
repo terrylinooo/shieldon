@@ -1,0 +1,95 @@
+<?php
+
+declare(strict_types=1);
+
+use Shieldon\Core\Alerts\AlertThrottle;
+use Shieldon\Core\Clock\FrozenClock;
+use Shieldon\Core\Enums\AlertKind;
+use Shieldon\Core\Storage\InMemoryCounterStore;
+
+beforeEach(function () {
+    // The start of a 10-minute window.
+    $this->clock = new FrozenClock(1_700_000_400);
+    $this->counters = new InMemoryCounterStore($this->clock);
+    $this->throttle = new AlertThrottle($this->counters, $this->clock);
+});
+
+it('lets the first alert of a kind through per window and holds back the rest', function () {
+    expect($this->throttle->hit(AlertKind::BanEscalated)->send)->toBeTrue()
+        ->and($this->throttle->hit(AlertKind::BanEscalated)->send)->toBeFalse()
+        ->and($this->throttle->hit(AlertKind::TemporaryBan)->send)->toBeTrue();
+
+    $this->clock->advance(599);
+
+    expect($this->throttle->hit(AlertKind::BanEscalated)->send)->toBeFalse();
+});
+
+it('reports the held back count once, with the first alert of the next window', function () {
+    foreach (range(1, 4) as $i) {
+        $this->throttle->hit(AlertKind::BanEscalated);
+    }
+
+    $this->clock->advance(600);
+    $decision = $this->throttle->hit(AlertKind::BanEscalated);
+
+    expect($decision->send)->toBeTrue()
+        ->and($decision->summary?->kind)->toBe(AlertKind::BanEscalated)
+        ->and($decision->summary?->count)->toBe(3)
+        ->and($decision->summary?->from->getTimestamp())->toBe(1_700_000_400)
+        ->and($decision->summary?->until->getTimestamp())->toBe(1_700_001_000)
+        ->and($this->throttle->due([AlertKind::BanEscalated]))->toBe([]);
+});
+
+it('has no summary when nothing was held back', function () {
+    $this->throttle->hit(AlertKind::BanEscalated);
+    $this->clock->advance(600);
+
+    expect($this->throttle->hit(AlertKind::BanEscalated)->summary)->toBeNull()
+        ->and($this->throttle->due([AlertKind::BanEscalated]))->toBe([]);
+});
+
+it('hands out a due summary once, across workers sharing the store', function () {
+    $this->throttle->hit(AlertKind::BanEscalated);
+    $this->throttle->hit(AlertKind::BanEscalated);
+    $this->throttle->hit(AlertKind::TemporaryBan);
+    $this->throttle->hit(AlertKind::TemporaryBan);
+    $this->throttle->hit(AlertKind::TemporaryBan);
+
+    $this->clock->advance(700);
+    $otherWorker = new AlertThrottle($this->counters, $this->clock);
+    $due = $otherWorker->due([AlertKind::BanEscalated, AlertKind::TemporaryBan, AlertKind::ManualBan]);
+
+    expect(array_map(fn ($s) => [$s->kind, $s->count], $due))->toBe([[AlertKind::BanEscalated, 1], [AlertKind::TemporaryBan, 2]])
+        ->and($this->throttle->due([AlertKind::BanEscalated, AlertKind::TemporaryBan]))->toBe([])
+        ->and($this->throttle->hit(AlertKind::BanEscalated)->summary)->toBeNull();
+});
+
+it('lets only one worker send the first alert of a window', function () {
+    $otherWorker = new AlertThrottle($this->counters, $this->clock);
+
+    expect($this->throttle->hit(AlertKind::ManualBan)->send)->toBeTrue()
+        ->and($otherWorker->hit(AlertKind::ManualBan)->send)->toBeFalse();
+});
+
+it('forgets a summary after the next window', function () {
+    $this->throttle->hit(AlertKind::BanEscalated);
+    $this->throttle->hit(AlertKind::BanEscalated);
+    $this->clock->advance(1200);
+
+    expect($this->throttle->due([AlertKind::BanEscalated]))->toBe([]);
+});
+
+it('takes the window length from its argument', function () {
+    $throttle = new AlertThrottle($this->counters, $this->clock, window: 60);
+
+    $throttle->hit(AlertKind::BanEscalated);
+    $throttle->hit(AlertKind::BanEscalated);
+    $this->clock->advance(60);
+
+    expect($throttle->window)->toBe(60)
+        ->and($throttle->due([AlertKind::BanEscalated])[0]->count ?? null)->toBe(1);
+});
+
+it('refuses a window shorter than a second', function () {
+    new AlertThrottle($this->counters, $this->clock, window: 0);
+})->throws(InvalidArgumentException::class, 'The alert window must last at least one second, 0 given.');
