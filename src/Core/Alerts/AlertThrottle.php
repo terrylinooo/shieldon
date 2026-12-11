@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Shieldon\Core\Alerts;
 
-use InvalidArgumentException;
 use Shieldon\Core\Contracts\Clock;
 use Shieldon\Core\Contracts\CounterStore;
 use Shieldon\Core\Enums\AlertKind;
@@ -13,8 +12,10 @@ use Shieldon\Core\Enums\AlertKind;
  * Lets one alert of each kind through per window and counts the rest, so
  * a flood of bans costs one message plus one summary, not one per ban.
  *
- * Windows are fixed and aligned to the Unix epoch (10 minutes by default).
- * The first alert of a kind in a window is sent; the others are counted.
+ * Windows are fixed and aligned to the Unix epoch (10 minutes by default),
+ * not to the first alert: two alerts on either side of a boundary, such as
+ * 10:09:59 and 10:10:00, are both sent. The first alert of a kind in a
+ * window is sent; the others are counted.
  * Once the window is over, its count is reported once, in a Suppressed
  * summary: by the first alert of a later window, or by due(), which you
  * schedule so a summary also goes out when no new alert follows. The
@@ -39,24 +40,32 @@ final readonly class AlertThrottle
 
     public const DEFAULT_LOOKBACK = 6;
 
+    public const DEFAULT_SCOPE = 'default';
+
     /**
      * @param  int  $window  The length of a window in seconds.
      * @param  int  $lookback  How many past windows a summary waits in, unclaimed.
+     * @param  string  $scope  Which counts this throttle shares: letters, digits, "_", "-" and ".".
      *
-     * @throws InvalidArgumentException when $window is less than one second or $lookback less than one window.
+     * @throws InvalidAlertSetting when $window is less than one second, $lookback less than one window or $scope malformed. Strict on purpose: pass constants, or validate values that come from a user's settings first.
      */
     public function __construct(
         private CounterStore $counters,
         private Clock $clock,
         public int $window = self::DEFAULT_WINDOW,
         public int $lookback = self::DEFAULT_LOOKBACK,
+        public string $scope = self::DEFAULT_SCOPE,
     ) {
         if ($window < 1) {
-            throw new InvalidArgumentException(sprintf('The alert window must last at least one second, %d given.', $window));
+            throw new InvalidAlertSetting(sprintf('The alert window must last at least one second, %d given.', $window));
         }
 
         if ($lookback < 1) {
-            throw new InvalidArgumentException(sprintf('The alert lookback must be at least one window, %d given.', $lookback));
+            throw new InvalidAlertSetting(sprintf('The alert lookback must be at least one window, %d given.', $lookback));
+        }
+
+        if (preg_match('/^[A-Za-z0-9_.-]+$/D', $scope) !== 1) {
+            throw new InvalidAlertSetting('The alert scope must be made of letters, digits, "_", "-" and ".".');
         }
     }
 
@@ -149,7 +158,7 @@ final readonly class AlertThrottle
 
     private function key(AlertKind $kind, int $index): string
     {
-        return sprintf('shieldon:alert:%s:%d:%d', $kind->value, $this->window, $index);
+        return sprintf('shieldon:alert:%s:%s:%d:%d', $this->scope, $kind->value, $this->window, $index);
     }
 
     /**

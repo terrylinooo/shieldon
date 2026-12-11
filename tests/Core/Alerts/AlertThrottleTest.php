@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Shieldon\Core\Alerts\AlertThrottle;
+use Shieldon\Core\Alerts\InvalidAlertSetting;
 use Shieldon\Core\Clock\FrozenClock;
 use Shieldon\Core\Enums\AlertKind;
 use Shieldon\Core\Storage\InMemoryCounterStore;
@@ -89,7 +90,7 @@ it('sums several late windows into one summary', function () {
     $this->throttle->hit(AlertKind::BanEscalated);
     $this->clock->advance(600);
     // Two bans in the next window, counted directly so that no hit claims the first window's summary.
-    $key = 'shieldon:alert:ban_escalated:600:'.(intdiv(1_700_000_400, 600) + 1);
+    $key = 'shieldon:alert:default:ban_escalated:600:'.(intdiv(1_700_000_400, 600) + 1);
     $this->counters->increment($key, 4200);
     $this->counters->increment($key, 4200);
     $this->clock->advance(600);
@@ -103,7 +104,7 @@ it('reports late summaries with the first alert of a later window, summed into o
     $this->throttle->hit(AlertKind::TemporaryBan);
     $this->clock->advance(600);
     // The next window's bans, counted directly so that no hit claims the first window's summary.
-    $key = 'shieldon:alert:temporary_ban:600:'.(intdiv(1_700_000_400, 600) + 1);
+    $key = 'shieldon:alert:default:temporary_ban:600:'.(intdiv(1_700_000_400, 600) + 1);
     $this->counters->increment($key, 4200);
     $this->counters->increment($key, 4200);
     $this->counters->increment($key, 4200);
@@ -128,6 +129,27 @@ it('drops a summary older than the lookback', function () {
         ->and($throttle->due([AlertKind::BanEscalated]))->toBe([]);
 });
 
+it('keeps the counts of each scope apart', function () {
+    $ops = new AlertThrottle($this->counters, $this->clock, scope: 'ops');
+    $security = new AlertThrottle($this->counters, $this->clock, scope: 'security');
+
+    expect($ops->hit(AlertKind::BanEscalated)->send)->toBeTrue()
+        ->and($ops->hit(AlertKind::BanEscalated)->send)->toBeFalse()
+        ->and($security->hit(AlertKind::BanEscalated)->send)->toBeTrue()
+        ->and($this->throttle->hit(AlertKind::BanEscalated)->send)->toBeTrue()
+        ->and($security->scope)->toBe('security');
+
+    $this->clock->advance(600);
+
+    expect($ops->due([AlertKind::BanEscalated])[0]->count ?? null)->toBe(1)
+        ->and($security->due([AlertKind::BanEscalated]))->toBe([])
+        ->and($this->throttle->due([AlertKind::BanEscalated]))->toBe([]);
+});
+
+it('refuses a malformed scope', function (string $scope) {
+    new AlertThrottle($this->counters, $this->clock, scope: $scope);
+})->with(['empty' => '', 'a colon' => 'a:b'])->throws(InvalidAlertSetting::class, 'The alert scope must be made of letters, digits, "_", "-" and ".".');
+
 it('takes the window length from its argument', function () {
     $throttle = new AlertThrottle($this->counters, $this->clock, window: 60);
 
@@ -141,8 +163,8 @@ it('takes the window length from its argument', function () {
 
 it('refuses a window shorter than a second', function () {
     new AlertThrottle($this->counters, $this->clock, window: 0);
-})->throws(InvalidArgumentException::class, 'The alert window must last at least one second, 0 given.');
+})->throws(InvalidAlertSetting::class, 'The alert window must last at least one second, 0 given.');
 
 it('refuses a lookback of no window', function () {
     new AlertThrottle($this->counters, $this->clock, lookback: 0);
-})->throws(InvalidArgumentException::class, 'The alert lookback must be at least one window, 0 given.');
+})->throws(InvalidAlertSetting::class, 'The alert lookback must be at least one window, 0 given.');

@@ -7,9 +7,11 @@ namespace Shieldon\Core\Alerts;
 use InvalidArgumentException;
 
 /**
- * A sender was given a malformed webhook URL, bot token or chat id.
+ * An alert setting is malformed: a sender's webhook URL, bot token or chat
+ * id, a channel's name, AlertComposer's time zone, or AlertThrottle's
+ * window, lookback or scope.
  *
- * The message says which setting is wrong and never quotes it, so it is
- * safe to log and to show.
+ * The message says which setting is wrong and never quotes a secret, so it
+ * is safe to log and to show.
  */
 final class InvalidAlertSetting extends InvalidArgumentException {}

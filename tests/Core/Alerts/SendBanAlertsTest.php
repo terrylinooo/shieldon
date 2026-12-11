@@ -249,7 +249,7 @@ it('does nothing, and touches no store, without channels', function () {
     $alerts(escalated());
     $alerts->flush();
 
-    expect($counters->get('shieldon:alert:ban_escalated:600:'.intdiv(1_700_000_400, 600)))->toBe(0);
+    expect($counters->get('shieldon:alert:default:ban_escalated:600:'.intdiv(1_700_000_400, 600)))->toBe(0);
 });
 
 it('sends one summary of every late window, then the alert, per ban', function () {
@@ -259,8 +259,8 @@ it('sends one summary of every late window, then the alert, per ban', function (
     $alerts(escalated('192.0.2.1'));
     $alerts(escalated('192.0.2.2'));
     $this->clock->advance(600);
-    $counters->increment('shieldon:alert:ban_escalated:600:'.(intdiv(1_700_000_400, 600) + 1), 4200);
-    $counters->increment('shieldon:alert:ban_escalated:600:'.(intdiv(1_700_000_400, 600) + 1), 4200);
+    $counters->increment('shieldon:alert:default:ban_escalated:600:'.(intdiv(1_700_000_400, 600) + 1), 4200);
+    $counters->increment('shieldon:alert:default:ban_escalated:600:'.(intdiv(1_700_000_400, 600) + 1), 4200);
     $this->clock->advance(600);
     $alerts(escalated('192.0.2.3'));
 
