@@ -21,6 +21,22 @@ describe('ApiClient', () => {
     expect(calls[1]?.url.search).toBe('?action=deny&page=2&per_page=25');
   });
 
+  it('uploads a logo as a form, leaving its Content-Type to the browser', async () => {
+    const state = { url: '/shieldon/logo?v=1', custom: true, max_bytes: 262144 };
+    const { fetcher, calls } = fakeFetch({ 'POST /shieldon/api/logo': { body: state }, 'DELETE /shieldon/api/logo': { body: { ...state, url: null, custom: false } } });
+    const client = new ApiClient('/shieldon/api', 'token', fetcher);
+    const file = new File(['<svg/>'], 'logo.svg', { type: 'image/svg+xml' });
+
+    await expect(client.uploadLogo(file)).resolves.toEqual(state);
+    await expect(client.removeLogo()).resolves.toMatchObject({ url: null, custom: false });
+
+    expect(calls[0]?.headers).not.toHaveProperty('Content-Type');
+    expect(calls[0]?.headers).toMatchObject({ 'X-CSRF-TOKEN': 'token', Accept: 'application/json' });
+    expect(calls[0]?.body).toBeInstanceOf(FormData);
+    expect((calls[0]?.body as FormData).get('logo')).toBe(file);
+    expect(calls[1]?.method).toBe('DELETE');
+  });
+
   it('encodes an IPv6 address in the path', async () => {
     const { fetcher, calls } = fakeFetch({ 'DELETE /shieldon/api/rules/2001%3Adb8%3A%3A1': { status: 204 } });
 
@@ -74,21 +90,45 @@ describe('ApiClient', () => {
 });
 
 describe('readConfig', () => {
+  const defaults = {
+    basePath: '/shieldon',
+    apiPath: '/shieldon/api',
+    csrfToken: null,
+    locale: 'en',
+    appName: 'Shieldon',
+    logo: { url: null, custom: false, max_bytes: 262144 },
+  };
+
   it('reads the JSON the shell writes, with defaults for what is missing', () => {
     document.body.innerHTML =
-      '<script type="application/json" id="shieldon-panel-config">{"basePath":"/admin/fw","apiPath":"/admin/fw/api","csrfToken":"t","locale":"ja"}</script>';
+      '<script type="application/json" id="shieldon-panel-config">{"basePath":"/admin/fw","apiPath":"/admin/fw/api","csrfToken":"t","locale":"ja","appName":"Acme","logo":{"url":"/admin/fw/logo?v=1","custom":true,"max_bytes":1024}}</script>';
 
-    expect(readConfig()).toEqual({ basePath: '/admin/fw', apiPath: '/admin/fw/api', csrfToken: 't', locale: 'ja' });
+    expect(readConfig()).toEqual({
+      basePath: '/admin/fw',
+      apiPath: '/admin/fw/api',
+      csrfToken: 't',
+      locale: 'ja',
+      appName: 'Acme',
+      logo: { url: '/admin/fw/logo?v=1', custom: true, max_bytes: 1024 },
+    });
 
     document.body.innerHTML = '<script type="application/json" id="shieldon-panel-config">nonsense</script>';
 
-    expect(readConfig()).toEqual({ basePath: '/shieldon', apiPath: '/shieldon/api', csrfToken: null, locale: 'en' });
+    expect(readConfig()).toEqual(defaults);
   });
 
   it('uses the defaults when the shell wrote no config', () => {
     document.body.innerHTML = '';
 
-    expect(readConfig()).toEqual({ basePath: '/shieldon', apiPath: '/shieldon/api', csrfToken: null, locale: 'en' });
+    expect(readConfig()).toEqual(defaults);
+  });
+
+  it('keeps the default logo when the shell wrote a malformed one', () => {
+    for (const logo of ['"x"', '{"url":"","custom":"yes","max_bytes":0}', '{"url":5,"max_bytes":"big"}']) {
+      document.body.innerHTML = `<script type="application/json" id="shieldon-panel-config">{"logo":${logo}}</script>`;
+
+      expect(readConfig().logo).toEqual(defaults.logo);
+    }
   });
 });
 

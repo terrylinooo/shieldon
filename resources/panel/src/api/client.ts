@@ -1,4 +1,4 @@
-import type { Dashboard, LogEntry, LogFilters, Page, Rule, RuleInput, RuleType, Setting, SettingValue } from './types';
+import type { Dashboard, LogEntry, LogFilters, LogoState, Page, Rule, RuleInput, RuleType, Setting, SettingValue } from './types';
 
 /**
  * A failed API call: the HTTP status, Laravel's message and, for a
@@ -67,6 +67,19 @@ export class ApiClient {
     return this.request('PUT', '/settings', { body: { values, forget } });
   }
 
+  /** Upload a logo; the server judges it by its content. */
+  uploadLogo(file: File): Promise<LogoState> {
+    const body = new FormData();
+    body.append('logo', file);
+
+    return this.request('POST', '/logo', { body });
+  }
+
+  /** Go back to the configured or the Shieldon logo. */
+  removeLogo(): Promise<LogoState> {
+    return this.request('DELETE', '/logo');
+  }
+
   private async request<T>(method: string, path: string, options: { query?: Query; body?: unknown } = {}): Promise<T> {
     const params = new URLSearchParams();
 
@@ -86,7 +99,10 @@ export class ApiClient {
       headers['X-CSRF-TOKEN'] = this.csrfToken;
     }
 
-    if (options.body !== undefined) {
+    // A form sets its own multipart Content-Type, with the boundary.
+    const form = options.body instanceof FormData;
+
+    if (options.body !== undefined && !form) {
       headers['Content-Type'] = 'application/json';
     }
 
@@ -94,7 +110,7 @@ export class ApiClient {
       method,
       headers,
       credentials: 'same-origin',
-      body: options.body === undefined ? null : JSON.stringify(options.body),
+      body: options.body === undefined ? null : form ? (options.body as FormData) : JSON.stringify(options.body),
     });
 
     if (response.status === 204) {

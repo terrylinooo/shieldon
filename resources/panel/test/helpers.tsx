@@ -3,6 +3,7 @@ import { vi } from 'vitest';
 import { App } from '../src/App';
 import { ApiClient } from '../src/api/client';
 import type { Dashboard, Setting } from '../src/api/types';
+import { DEFAULT_LOGO, type PanelConfig } from '../src/config';
 
 export interface Call {
   method: string;
@@ -27,7 +28,7 @@ export function fakeFetch(handlers: Record<string, Handler | { status?: number; 
       method,
       url,
       headers: (init?.headers ?? {}) as Record<string, string>,
-      body: typeof init?.body === 'string' ? JSON.parse(init.body) : null,
+      body: typeof init?.body === 'string' ? JSON.parse(init.body) : (init?.body ?? null),
     };
     calls.push(call);
 
@@ -45,12 +46,20 @@ export function fakeFetch(handlers: Record<string, Handler | { status?: number; 
   return { fetcher: fetcher as unknown as typeof fetch, calls };
 }
 
-export function renderPanel(path: string, fetcher: typeof fetch, locale = 'en') {
+export function renderPanel(path: string, fetcher: typeof fetch, locale = 'en', config: Partial<PanelConfig> = {}) {
   window.history.pushState({}, '', `/shieldon${path}`);
 
   return render(
     <App
-      config={{ basePath: '/shieldon', apiPath: '/shieldon/api', csrfToken: 'csrf-token', locale }}
+      config={{
+        basePath: '/shieldon',
+        apiPath: '/shieldon/api',
+        csrfToken: 'csrf-token',
+        locale,
+        appName: 'Acme',
+        logo: DEFAULT_LOGO,
+        ...config,
+      }}
       client={new ApiClient('/shieldon/api', 'csrf-token', fetcher)}
     />,
   );

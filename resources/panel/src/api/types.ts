@@ -108,3 +108,13 @@ export interface LogFilters {
   until?: string;
   page?: number;
 }
+
+/** The logo at the top left, as the shell and the logo endpoints give it. */
+export interface LogoState {
+  /** The logo to show; null for Shieldon's own. */
+  url: string | null;
+  /** Whether a logo was uploaded on the Settings screen. */
+  custom: boolean;
+  /** The largest file the server takes. */
+  max_bytes: number;
+}

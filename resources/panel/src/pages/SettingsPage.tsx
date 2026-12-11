@@ -5,6 +5,7 @@ import { useApi } from '../api/context';
 import { keys, useSettings } from '../api/queries';
 import type { Setting, SettingValue } from '../api/types';
 import { PageHeading } from '../components/Layout';
+import { LogoSettings } from '../components/LogoSettings';
 import { Badge, Button, Card, errorClass, ErrorNotice, hintClass, inputClass, labelClass, Loading, Notice, useErrorMessage } from '../components/ui';
 import { useI18n, type I18n } from '../i18n';
 
@@ -323,6 +324,7 @@ export function SettingsPage() {
   return (
     <>
       <PageHeading title={t('settings.title')} intro={t('settings.intro')} />
+      <LogoSettings />
       {settings.isPending && <Loading />}
       {settings.isError && (
         <ErrorNotice

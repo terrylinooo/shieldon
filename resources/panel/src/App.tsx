@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
 import { ApiClient, ApiError } from './api/client';
 import { ApiContext } from './api/context';
+import { BrandProvider } from './brand';
 import { Layout } from './components/Layout';
 import type { PanelConfig } from './config';
 import { I18nProvider } from './i18n';
@@ -46,9 +47,11 @@ export function App({ config, client }: { config: PanelConfig; client?: ApiClien
     <I18nProvider locale={config.locale}>
       <ApiContext.Provider value={api}>
         <QueryClientProvider client={queries}>
-          <BrowserRouter basename={config.basePath}>
-            <Pages />
-          </BrowserRouter>
+          <BrandProvider appName={config.appName} logo={config.logo}>
+            <BrowserRouter basename={config.basePath}>
+              <Pages />
+            </BrowserRouter>
+          </BrandProvider>
         </QueryClientProvider>
       </ApiContext.Provider>
     </I18nProvider>

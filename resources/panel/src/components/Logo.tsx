@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import { Link } from 'react-router';
+import { useBrand } from '../brand';
 import { useI18n } from '../i18n';
 
 /**
@@ -32,17 +33,39 @@ export function ShieldonMark() {
 }
 
 /**
- * The logo at the top left of every page: the mark and the name, linking
- * to the dashboard. Everything that decides how the logo looks is here,
- * so it is the one place to change it.
+ * A logo image in a box of fixed height, so a logo of any shape fits: it
+ * is scaled down to the box, never stretched. Only ever an <img>, never
+ * the file's markup, so an SVG logo cannot run script in the panel.
+ */
+export function LogoImage({ src, alt, className = '' }: { src: string; alt: string; className?: string }) {
+  return (
+    <span className={`flex h-10 min-w-0 items-center ${className}`}>
+      <img src={src} alt={alt} className="block max-h-10 w-auto max-w-full object-contain object-left" />
+    </span>
+  );
+}
+
+/**
+ * The logo at the top left of every page, linking to the dashboard: the
+ * one uploaded on the Settings screen or set in config/shieldon.php,
+ * named after the app, or else the Shieldon mark and name. Everything
+ * that decides how the logo looks is here, so it is the one place to
+ * change it.
  */
 export function Logo() {
   const { t } = useI18n();
+  const { appName, logo } = useBrand();
 
   return (
     <Link to="/" className="flex min-w-0 items-center gap-3 rounded-xl px-1 py-1">
-      <ShieldonMark />
-      <span className="truncate text-xl font-bold tracking-tight text-ink">{t('app.title')}</span>
+      {logo.url === null ? (
+        <>
+          <ShieldonMark />
+          <span className="truncate text-xl font-bold tracking-tight text-ink">{t('app.title')}</span>
+        </>
+      ) : (
+        <LogoImage src={logo.url} alt={appName} className="max-w-full" />
+      )}
     </Link>
   );
 }
