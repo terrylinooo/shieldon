@@ -53,7 +53,7 @@ it('does nothing without listeners', function () {
     expect((new EventDispatcher)->dispatch($event))->toBe($event);
 });
 
-it('hears the listeners of several maps, map by map', function () {
+it('runs a class\'s listeners in map order, and the classes in the order they first appear', function () {
     $calls = [];
     $listener = function (string $name) use (&$calls): Closure {
         return function (object $e) use (&$calls, $name) {
@@ -63,7 +63,8 @@ it('hears the listeners of several maps, map by map', function () {
 
     (new EventDispatcher(
         [ArrayObject::class => [$listener('alerts')]],
-        [ArrayObject::class => [$listener('log')], Countable::class => [$listener('count')]],
+        [Countable::class => [$listener('count')]],
+        [ArrayObject::class => [$listener('log')]],
     ))->dispatch(new ArrayObject);
 
     expect($calls)->toBe(['alerts', 'log', 'count']);
