@@ -3,7 +3,9 @@ import { Link } from 'react-router';
 import { useI18n } from '../i18n';
 
 /**
- * The Shieldon mark: a shield, half filled, on a teal-to-blue tile.
+ * The Shieldon mark: a shield, half filled, on a teal-to-blue tile. Its
+ * colours are fixed on purpose rather than read from the theme, so the
+ * brand mark looks the same in the light and dark themes.
  */
 export function ShieldonMark() {
   const gradient = `${useId().replace(/\W/g, '')}-mark`;

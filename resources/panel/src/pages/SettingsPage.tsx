@@ -91,7 +91,7 @@ function wide(list: Setting[]): boolean {
 
 /** A checkbox drawn as an on/off switch; it stays a checkbox for assistive technology. */
 const switchClass =
-  "relative h-5 w-9 shrink-0 cursor-pointer appearance-none rounded-full bg-field transition-colors after:absolute after:top-0.5 after:left-0.5 after:size-4 after:rounded-full after:bg-white after:shadow-sm after:transition-[left] after:content-[''] checked:bg-(--sh-from) checked:after:left-[1.125rem] disabled:cursor-not-allowed disabled:opacity-50";
+  "relative h-5 w-9 shrink-0 cursor-pointer appearance-none rounded-full bg-field transition-colors after:absolute after:top-0.5 after:left-0.5 after:size-4 after:rounded-full after:bg-white after:shadow-sm after:transition-[left] after:content-[''] checked:bg-brand-from checked:after:left-[1.125rem] disabled:cursor-not-allowed disabled:opacity-50";
 
 function groupOf(key: string): string {
   return key.split('.').slice(0, -1).join('.');
@@ -162,7 +162,7 @@ function SettingField({
           <label key={choice} className="mt-2 flex items-center gap-2.5 text-sm text-ink first-of-type:mt-0">
             <input
               type="checkbox"
-              className="size-4 shrink-0 rounded accent-(--sh-from)"
+              className="size-4 shrink-0 rounded accent-brand-from"
               checked={ticked.includes(choice)}
               disabled={forgotten}
               onChange={(event) => {
@@ -225,7 +225,7 @@ function SettingField({
     <div className="min-w-0">
       {input}
       <p id={`${id}-hint`} className={hintClass}>
-        {hints.join(' ')}
+        {hints.join(' · ')}
       </p>
       {error !== undefined && (
         <p id={`${id}-error`} className={errorClass}>

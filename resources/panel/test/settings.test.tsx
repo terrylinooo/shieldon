@@ -53,7 +53,7 @@ describe('SettingsPage', () => {
     expect(within(group).getByText('Changed here')).toBeInTheDocument();
     expect(screen.getByRole('spinbutton', { name: 'Requests per minute' })).toHaveValue(60);
     expect(screen.getByRole('spinbutton', { name: 'Requests per minute' })).toHaveAccessibleDescription(
-      'Config value: 60 Leave empty to turn it off. At least 1.',
+      'Config value: 60 · Leave empty to turn it off. · At least 1.',
     );
     expect(screen.getByRole('combobox', { name: 'Driver' })).toHaveValue('image');
     expect(screen.getByRole('group', { name: 'Notify me when' })).toBeInTheDocument();
@@ -222,12 +222,12 @@ describe('SettingsPage with settings an app added', () => {
 
     const timeout = screen.getByRole('spinbutton', { name: 'app.timeout' });
     expect(timeout).toHaveValue(null);
-    expect(timeout).toHaveAccessibleDescription('Config value: Off Leave empty to turn it off.');
-    expect(screen.getByRole('spinbutton', { name: 'app.retries' })).toHaveAccessibleDescription('Config value: 3 From 1 to 10.');
+    expect(timeout).toHaveAccessibleDescription('Config value: Off · Leave empty to turn it off.');
+    expect(screen.getByRole('spinbutton', { name: 'app.retries' })).toHaveAccessibleDescription('Config value: 3 · From 1 to 10.');
 
     const tags = screen.getByRole('textbox', { name: 'app.tags' });
     expect(tags).toHaveValue('');
-    expect(tags).toHaveAccessibleDescription('Config value: a, b One per line.');
+    expect(tags).toHaveAccessibleDescription('Config value: a, b · One per line.');
 
     const events = screen.getByRole('group', { name: 'app.events' });
     expect(events).toHaveAccessibleDescription('Config value: custom_event');
