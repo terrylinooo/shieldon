@@ -109,6 +109,10 @@ describe('EdgePage', () => {
     expect(within(cloudflare).getByRole('checkbox', { name: 'Push bans to Cloudflare' })).toBeChecked();
     expect(within(cloudflare).getByText('from config')).toBeInTheDocument();
     expect(within(cloudflare).getByRole('textbox', { name: 'Account ID' })).toHaveValue('0123456789abcdef0123456789abcdef');
+    // The token comes from .env: the panel did not encrypt it, a new one it would.
+    expect(within(cloudflare).getByText(/Comes from \.env or config\/shieldon\.php, not stored here\./)).toBeInTheDocument();
+    expect(within(cloudflare).queryByText(/^Write-only/)).not.toBeInTheDocument();
+    expect(within(aws).getAllByText(/Write-only: stored encrypted and never shown again\./).length).toBeGreaterThan(0);
   });
 
   it('switches providers on and off and saves the fields and credentials typed', async () => {

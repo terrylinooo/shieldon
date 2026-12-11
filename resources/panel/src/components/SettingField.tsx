@@ -181,7 +181,11 @@ function SecretField({ setting, raw, forgotten, error, onChange, onForget }: Fie
   const multiline = MULTILINE.has(setting.key);
   const set = forgotten ? setting.default_set === true : setting.set === true;
   const fromConfig = forgotten || !setting.stored;
-  const hints = [i18n.maybe(`help.${setting.key}`), t('secret.hint')].filter((hint) => hint !== undefined);
+  // A value read from .env is not stored here, so not encrypted by the panel.
+  const shownFromConfig = set && fromConfig && raw === undefined;
+  const hints = [i18n.maybe(`help.${setting.key}`), t(shownFromConfig ? 'secret.hintConfig' : 'secret.hint')].filter(
+    (hint) => hint !== undefined,
+  );
   const describedBy = `${id}-hint${error === undefined ? '' : ` ${id}-error`}`;
 
   return (
@@ -195,7 +199,7 @@ function SecretField({ setting, raw, forgotten, error, onChange, onForget }: Fie
         ) : (
           <Badge tone={set ? 'good' : 'neutral'}>{set ? t('secret.set') : t('secret.unset')}</Badge>
         )}
-        {set && fromConfig && raw === undefined && <span className="text-xs text-muted">{t('secret.fromConfig')}</span>}
+        {shownFromConfig && <span className="text-xs text-muted">{t('secret.fromConfig')}</span>}
         {raw === undefined && !forgotten && (
           <>
             <Button

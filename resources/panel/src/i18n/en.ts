@@ -119,6 +119,7 @@ const en = {
   'secret.new': 'New value for {name}',
   'secret.file': 'Load from a file',
   'secret.hint': 'Write-only: stored encrypted and never shown again.',
+  'secret.hintConfig': 'Comes from .env or config/shieldon.php, not stored here. A value entered here is stored encrypted and never shown again.',
 
   'proxy.cloudflare': 'Cloudflare',
   'proxy.aws': 'Amazon CloudFront',

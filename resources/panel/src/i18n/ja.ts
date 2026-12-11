@@ -119,6 +119,7 @@ const ja: Messages = {
   'secret.new': '{name} の新しい値',
   'secret.file': 'ファイルから読み込む',
   'secret.hint': '書き込み専用：暗号化して保存され、二度と表示されません。',
+  'secret.hintConfig': '.env または config/shieldon.php の値で、ここには保存されていません。ここで入力した値は暗号化して保存され、二度と表示されません。',
 
   'proxy.cloudflare': 'Cloudflare',
   'proxy.aws': 'Amazon CloudFront',

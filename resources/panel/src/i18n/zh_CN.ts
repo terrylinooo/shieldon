@@ -119,6 +119,7 @@ const zhCN: Messages = {
   'secret.new': '{name} 的新值',
   'secret.file': '从文件载入',
   'secret.hint': '只能写入：加密保存，之后不再显示。',
+  'secret.hintConfig': '来自 .env 或 config/shieldon.php，没有存在这里。在这里输入的新值会加密保存，之后不再显示。',
 
   'proxy.cloudflare': 'Cloudflare',
   'proxy.aws': 'Amazon CloudFront',

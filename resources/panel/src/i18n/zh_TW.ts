@@ -119,6 +119,7 @@ const zhTW: Messages = {
   'secret.new': '{name} 的新值',
   'secret.file': '從檔案載入',
   'secret.hint': '只能寫入：加密儲存，之後不會再顯示。',
+  'secret.hintConfig': '來自 .env 或 config/shieldon.php，沒有存在這裡。在這裡輸入的新值會加密儲存，之後不會再顯示。',
 
   'proxy.cloudflare': 'Cloudflare',
   'proxy.aws': 'Amazon CloudFront',
