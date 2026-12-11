@@ -22,8 +22,11 @@ trusted-proxy presets are listed under [Phases](#phases).
 - **Most recent first, up to a cap.** `DesiredBlocklist` reads the bans
   newest first (`RuleRepository::list()`, 500 a page) and stops at
   `maxEntries` (1000 by default). Older bans past the cap stay with the
-  firewall, which still refuses them, and are counted in the result as
-  `overCap`. Keep the cap within the provider's limit (see each provider).
+  firewall, which still refuses them. They are not examined, so the
+  result's `overCap` counts all of them, an upper bound of the bans the
+  cap kept out (some would have been excluded anyway), and its
+  `excluded` counts only the bans examined. Keep the cap within the
+  provider's limit (see each provider).
 
 ### What is never pushed
 

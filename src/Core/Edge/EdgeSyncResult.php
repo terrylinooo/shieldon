@@ -14,6 +14,10 @@ namespace Shieldon\Core\Edge;
  * failure. $error is safe to log and to show (EdgeLog::describe()); a
  * provider that failed is left as the applied batches made it, and the
  * next run carries on from there.
+ *
+ * Once the cap is reached the older bans are not examined, so $excluded
+ * counts only the bans examined, and $overCap is an upper bound: some of
+ * those bans would have been left out anyway (reserved, allowed, ...).
  */
 final readonly class EdgeSyncResult
 {
@@ -24,7 +28,7 @@ final readonly class EdgeSyncResult
      * @param  list<EdgeEntry>  $toRemove
      * @param  int  $unchanged  Entries the provider held already and keeps.
      * @param  array<string, int>  $excluded  Bans left out, by EdgeExclusion value.
-     * @param  int  $overCap  Bans left out because the cap was reached.
+     * @param  int  $overCap  Bans past the cap, not examined: at most this many were left out for the cap.
      * @param  int  $duplicates  Items the provider held twice for one entry.
      */
     public function __construct(
@@ -50,7 +54,7 @@ final readonly class EdgeSyncResult
     /**
      * One line for a log or a console: "cloudflare (Cloudflare): 2 added,
      * 1 removed, 40 unchanged; 2 duplicate items; left out: 1 reserved;
-     * 3 over the cap".
+     * at most 3 over the cap".
      */
     public function summary(): string
     {
@@ -73,7 +77,7 @@ final readonly class EdgeSyncResult
         }
 
         if ($this->overCap > 0) {
-            $counts .= sprintf('; %d over the cap', $this->overCap);
+            $counts .= sprintf('; at most %d over the cap', $this->overCap);
         }
 
         if ($this->error !== null) {

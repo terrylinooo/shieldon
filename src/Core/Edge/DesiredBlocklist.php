@@ -60,6 +60,8 @@ final readonly class DesiredBlocklist
 
             foreach ($page as $rule) {
                 if (count($entries) >= $this->maxEntries) {
+                    // The rest are not examined: an upper bound of the bans
+                    // the cap keeps out, without the cost of checking them.
                     $overCap = max(0, $this->rules->count(RuleType::Deny) - $examined);
 
                     return new DesiredSet(array_values($entries), $excluded, $overCap);

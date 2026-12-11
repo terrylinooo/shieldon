@@ -61,7 +61,7 @@ it('reports the difference in a dry run and changes nothing', function () {
         ->and(array_map(fn (EdgeEntry $e) => $e->cidr, $result->toRemove))->toBe(['2.2.2.2/32', '7.7.7.7/32'])
         ->and($result->added)->toBe(0)
         ->and($result->overCap)->toBe(2)
-        ->and($result->summary())->toBe('main (Fake): dry run, would add 1 and remove 2, 0 unchanged; 2 over the cap');
+        ->and($result->summary())->toBe('main (Fake): dry run, would add 1 and remove 2, 0 unchanged; at most 2 over the cap');
 });
 
 it('applies the difference in batches of the provider\'s size', function () {

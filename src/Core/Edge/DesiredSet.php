@@ -11,8 +11,8 @@ final readonly class DesiredSet
 {
     /**
      * @param  list<EdgeEntry>  $entries  Most recent bans first, as the provider stores them, at most the cap.
-     * @param  array<string, int>  $excluded  Bans left out, counted by EdgeExclusion value.
-     * @param  int  $overCap  Bans left out because the cap was reached: the oldest.
+     * @param  array<string, int>  $excluded  Bans left out, counted by EdgeExclusion value; once the cap is reached, of the bans examined only.
+     * @param  int  $overCap  The oldest bans, past the cap and not examined: an upper bound of those left out for the cap, as some would have been excluded anyway.
      */
     public function __construct(
         public array $entries,
