@@ -15,6 +15,8 @@ dependency, so it also runs in WordPress or any PHP application. Laravel
 gets middleware, configuration, migrations, Artisan commands, events,
 notifications, queued logging and the admin panel (`Shieldon\Laravel`).
 
+![The Shieldon admin panel's dashboard: requests denied, challenged and queued in the last 7 days, blocked requests per day, the active rules, the setup and the edge firewalls' last sync.](docs/images/panel-dashboard.png)
+
 - [Concepts](#concepts)
 - [Requirements](#requirements)
 - [Installation (Laravel)](#installation-laravel)
@@ -301,6 +303,12 @@ blocked requests, the stored rules, the logs with filters, and the run-time
 settings. Its JSON API runs under the `web` middleware, so it uses your
 session and checks the CSRF token. The panel has one light design; it stays
 light on a system set to dark.
+
+| Rules | Logs |
+| --- | --- |
+| ![The Rules page: add an allow or a ban for an IP address, and the stored rules with where each ban stands at the edge.](docs/images/panel-rules.png) | ![The Logs page: filters by IP address, action, reason and time, and the requests the firewall stopped.](docs/images/panel-logs.png) |
+
+![The Settings page: your own logo, and the run-time settings such as escalation, bans, the CAPTCHA and the JavaScript cookie, each showing its config value.](docs/images/panel-settings.png)
 
 Only users the `viewShieldon` gate allows get in; until you define it, the
 panel opens in the local environment only. Define it in a service provider:
