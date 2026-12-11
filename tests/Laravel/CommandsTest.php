@@ -190,10 +190,13 @@ it('publishes the config, the migrations and the panel on install', function () 
     $removeMigrations();
 
     try {
-        $this->artisan('shieldon:install', ['--no-interaction' => true])
-            ->expectsOutputToContain('php artisan migrate')
-            ->expectsOutputToContain('php artisan shieldon:admin create')
-            ->assertSuccessful();
+        // Laravel 12 lets one write of the output satisfy only one
+        // expectsOutputToContain(), and the next steps come in one write:
+        // read the whole output instead.
+        expect(Artisan::call('shieldon:install', ['--no-interaction' => true]))->toBe(0)
+            ->and(Artisan::output())
+            ->toContain('php artisan migrate')
+            ->toContain('php artisan shieldon:admin create');
 
         expect(file_exists($config))->toBeTrue()
             ->and(glob(database_path('migrations/*_shieldon_*.php')))->toHaveCount(8)
