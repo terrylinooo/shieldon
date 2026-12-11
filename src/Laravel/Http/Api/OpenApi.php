@@ -12,6 +12,7 @@ use Shieldon\Laravel\Auth\ApiKeys;
 use Shieldon\Laravel\Edge\EdgeSetup;
 use Shieldon\Laravel\Enums\AuditEvent;
 use Shieldon\Laravel\Enums\BanRefusal;
+use Shieldon\Laravel\Enums\HealthStatus;
 use Shieldon\Laravel\Http\Middleware\ApiResponses;
 use Shieldon\Laravel\Http\Panel\EdgeBlocklistController;
 use Shieldon\Laravel\Http\Panel\EdgeBlocklistView;
@@ -63,6 +64,7 @@ final class OpenApi
                 ['name' => 'edge', 'description' => 'The edge firewalls: status, sync and blocklists.'],
                 ['name' => 'settings', 'description' => 'The settings in force (read only; credentials never shown).'],
                 ['name' => 'audit', 'description' => 'Who changed what.'],
+                ['name' => 'system', 'description' => 'How the install is set up and whether it is healthy (read only; secrets only "set" or "not set").'],
             ],
             'paths' => self::paths(),
             'components' => [
@@ -230,6 +232,11 @@ final class OpenApi
                     ...$paging,
                 ]),
             ],
+            '/system' => [
+                'get' => self::operation('system', 'getSystem', 'How the install is set up (versions, environment, the switches of config/shieldon.php with the environment variable that sets each, cached configuration and routes) and the checks of shieldon:doctor without network calls. Credentials, APP_KEY, tokens and webhook URLs are only true (set) or false (not set).', 'system:view', [
+                    '200' => self::json(['$ref' => '#/components/schemas/System']),
+                ]),
+            ],
         ];
     }
 
@@ -259,6 +266,41 @@ final class OpenApi
                             'retry_after' => ['type' => 'integer'],
                         ],
                     ],
+                ],
+            ],
+            'SystemRow' => [
+                'type' => 'object',
+                'required' => ['id', 'value', 'kind'],
+                'properties' => [
+                    'id' => ['type' => 'string', 'description' => 'What the row is (mcp, rest_api, debug...), or the environment variable\'s name in "variables".'],
+                    'value' => ['type' => ['string', 'integer', 'number', 'boolean', 'null'], 'description' => 'For kind "secret", only whether it is set.'],
+                    'kind' => ['type' => 'string', 'enum' => ['text', 'number', 'bool', 'status', 'secret']],
+                    'config' => ['type' => ['string', 'null'], 'description' => 'The config key, such as shieldon.mcp.enabled.'],
+                    'env' => ['type' => ['string', 'null'], 'description' => 'The environment variable config/shieldon.php reads it from.'],
+                    'page' => ['type' => ['string', 'null'], 'enum' => ['settings', 'edge', 'users', 'api_keys', null], 'description' => 'The panel page it can be changed on.'],
+                    'stored' => ['type' => 'boolean', 'description' => 'A value stored from the panel is in force over the configuration.'],
+                    'command' => ['type' => ['string', 'null'], 'description' => 'The command that changes it.'],
+                ],
+            ],
+            'System' => [
+                'type' => 'object',
+                'properties' => [
+                    'install' => ['type' => 'array', 'items' => ['$ref' => '#/components/schemas/SystemRow']],
+                    'features' => ['type' => 'array', 'items' => ['$ref' => '#/components/schemas/SystemRow']],
+                    'variables' => ['type' => 'array', 'items' => ['$ref' => '#/components/schemas/SystemRow']],
+                    'health' => [
+                        'type' => 'object',
+                        'properties' => [
+                            'network' => ['type' => 'boolean'],
+                            'counts' => ['type' => 'object', 'additionalProperties' => ['type' => 'integer']],
+                            'checks' => ['type' => 'array', 'items' => ['type' => 'object', 'properties' => [
+                                'label' => ['type' => 'string', 'description' => 'Empty: it continues the check before it.'],
+                                'status' => ['type' => 'string', 'enum' => array_map(static fn (HealthStatus $status): string => $status->value, HealthStatus::cases())],
+                                'detail' => ['type' => 'string'],
+                            ]]],
+                        ],
+                    ],
+                    'config_file' => ['type' => ['string', 'null'], 'description' => 'The configuration file the variables were read from.'],
                 ],
             ],
             'Meta' => [

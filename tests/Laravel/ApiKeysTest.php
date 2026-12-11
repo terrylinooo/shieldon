@@ -68,7 +68,7 @@ describe('the API keys screen', function () {
             ->and($response->json('data.0.account'))->toBeNull()
             ->and($response->json('data.0.permissions'))->toBe([])
             ->and($response->json('matrix.0'))->toBe(['resource' => 'dashboard', 'actions' => ['view'], 'owner_only' => false])
-            ->and($response->json('matrix.*.resource'))->toBe(['dashboard', 'rules', 'logs', 'edge', 'settings', 'audit'])
+            ->and($response->json('matrix.*.resource'))->toBe(['dashboard', 'rules', 'logs', 'edge', 'settings', 'audit', 'system'])
             ->and($response->json('matrix.3.actions'))->toBe(['view', 'create', 'delete', 'sync', 'test'])
             ->and($response->json('limits'))->toBe([
                 'default_days' => 90,

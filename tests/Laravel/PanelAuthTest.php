@@ -45,6 +45,8 @@ describe('signing in', function () {
         ['GET', '/shieldon/api/dashboard'],
         ['POST', '/shieldon/api/rules'],
         ['GET', '/shieldon/api/settings'],
+        ['GET', '/shieldon/api/system'],
+        ['POST', '/shieldon/api/system/network-checks'],
         ['GET', '/shieldon/api/users'],
         ['GET', '/shieldon/api/account'],
         ['POST', '/shieldon/api/auth/confirm'],

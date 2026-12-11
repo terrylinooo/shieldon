@@ -127,6 +127,7 @@ use Shieldon\Laravel\Storage\EloquentSettingsRepository;
 use Shieldon\Laravel\Storage\LogoStore;
 use Shieldon\Laravel\Support\CarbonClock;
 use Shieldon\Laravel\Support\Options;
+use Shieldon\Laravel\System\ConfigVariables;
 use UnexpectedValueException;
 
 final class ShieldonServiceProvider extends ServiceProvider
@@ -377,6 +378,12 @@ final class ShieldonServiceProvider extends ServiceProvider
                 : null,
         ));
 
+        // The System page reads the app's published config/shieldon.php, the package's without one.
+        $this->app->singleton(ConfigVariables::class, fn (Application $app): ConfigVariables => new ConfigVariables([
+            $app->configPath('shieldon.php'),
+            ConfigVariables::PACKAGE_FILE,
+        ]));
+
         $this->app->singleton(Dashboard::class, fn (Application $app): Dashboard => new Dashboard(
             $app->make(RuleRepository::class),
             $app->make(LogRepository::class),
@@ -549,6 +556,12 @@ final class ShieldonServiceProvider extends ServiceProvider
                         ->name('edge.ranges.refresh');
                     // The edge credentials are checked inside: edge_credentials:update and sudo.
                     $router->get('settings', [Panel\SettingsController::class, 'show'])->middleware($can('settings:view'))->name('settings.show');
+                    // How the install is set up and the doctor's checks; the network
+                    // checks ask each edge firewall for its list, so a few a minute.
+                    $router->get('system', [Panel\SystemController::class, 'show'])->middleware($can('system:view'))->name('system');
+                    $router->post('system/network-checks', [Panel\SystemController::class, 'network'])
+                        ->middleware([$can('system:view'), $can('edge:test'), ThrottleRequests::class.':3,1,shieldon-system-network'])
+                        ->name('system.network');
                     $router->put('settings', [Panel\SettingsController::class, 'update'])->middleware($can('settings:update'))->name('settings.update');
                     $router->post('logo', [Panel\LogoController::class, 'store'])->middleware($can('settings:update'))->name('logo.store');
                     $router->delete('logo', [Panel\LogoController::class, 'destroy'])->middleware($can('settings:update'))->name('logo.destroy');
@@ -603,7 +616,7 @@ final class ShieldonServiceProvider extends ServiceProvider
 
                 // The SPA's own pages; React Router takes over in the browser.
                 $router->get('{page?}', Panel\ShellController::class)
-                    ->where('page', 'rules|logs|edge|edge/blocklist/[a-z]+|edge/ranges/[a-z]+|settings|users|api-keys|approvals|audit|account')
+                    ->where('page', 'rules|logs|edge|edge/blocklist/[a-z]+|edge/ranges/[a-z]+|settings|system|users|api-keys|approvals|audit|account')
                     ->name('shell');
             });
         });
@@ -688,6 +701,7 @@ final class ShieldonServiceProvider extends ServiceProvider
             $router->post('edge/blocklist', [Panel\EdgeBlocklistController::class, 'store'])->middleware($can('edge:create'))->name('edge.blocklist.store');
             $router->post('edge/blocklist/remove', [Panel\EdgeBlocklistController::class, 'remove'])->middleware($can('edge:delete'))->name('edge.blocklist.remove');
             $router->get('settings', [Panel\SettingsController::class, 'show'])->middleware($can('settings:view'))->name('settings');
+            $router->get('system', [Panel\SystemController::class, 'show'])->middleware($can('system:view'))->name('system');
             // Anything else: a 404 in the API's shape, not the app's page.
             $router->any('{path}', [Api\KeyController::class, 'missing'])->where('path', '.*')->name('missing');
         });

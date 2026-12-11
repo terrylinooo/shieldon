@@ -19,6 +19,7 @@ it('lists every resource and action of the matrix in order', function () {
         'api_keys:view', 'api_keys:create', 'api_keys:update', 'api_keys:delete',
         'audit:view',
         'approvals:view', 'approvals:update',
+        'system:view',
     ])
         ->and(Permissions::all()->toArray())->toBe(Permissions::matrix())
         ->and(Permissions::none()->toArray())->toBe([]);

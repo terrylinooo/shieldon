@@ -46,6 +46,7 @@ final readonly class ApiKeys
         'edge:view', 'edge:create', 'edge:delete', 'edge:sync', 'edge:test',
         'settings:view',
         'audit:view',
+        'system:view',
     ];
 
     public const MAX_NAME = 100;

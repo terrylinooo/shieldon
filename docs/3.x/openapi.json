@@ -48,6 +48,10 @@
         {
             "name": "audit",
             "description": "Who changed what."
+        },
+        {
+            "name": "system",
+            "description": "How the install is set up and whether it is healthy (read only; secrets only \"set\" or \"not set\")."
         }
     ],
     "paths": {
@@ -1060,6 +1064,37 @@
                     }
                 }
             }
+        },
+        "/system": {
+            "get": {
+                "tags": [
+                    "system"
+                ],
+                "operationId": "getSystem",
+                "summary": "How the install is set up (versions, environment, the switches of config/shieldon.php with the environment variable that sets each, cached configuration and routes) and the checks of shieldon:doctor without network calls. Credentials, APP_KEY, tokens and webhook URLs are only true (set) or false (not set).",
+                "x-shieldon-permission": "system:view",
+                "responses": {
+                    "200": {
+                        "description": "OK.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/System"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthenticated"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Throttled"
+                    }
+                }
+            }
         }
     },
     "components": {
@@ -1264,6 +1299,147 @@
                     }
                 }
             },
+            "SystemRow": {
+                "type": "object",
+                "required": [
+                    "id",
+                    "value",
+                    "kind"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "description": "What the row is (mcp, rest_api, debug...), or the environment variable's name in \"variables\"."
+                    },
+                    "value": {
+                        "type": [
+                            "string",
+                            "integer",
+                            "number",
+                            "boolean",
+                            "null"
+                        ],
+                        "description": "For kind \"secret\", only whether it is set."
+                    },
+                    "kind": {
+                        "type": "string",
+                        "enum": [
+                            "text",
+                            "number",
+                            "bool",
+                            "status",
+                            "secret"
+                        ]
+                    },
+                    "config": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "The config key, such as shieldon.mcp.enabled."
+                    },
+                    "env": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "The environment variable config/shieldon.php reads it from."
+                    },
+                    "page": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "enum": [
+                            "settings",
+                            "edge",
+                            "users",
+                            "api_keys",
+                            null
+                        ],
+                        "description": "The panel page it can be changed on."
+                    },
+                    "stored": {
+                        "type": "boolean",
+                        "description": "A value stored from the panel is in force over the configuration."
+                    },
+                    "command": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "The command that changes it."
+                    }
+                }
+            },
+            "System": {
+                "type": "object",
+                "properties": {
+                    "install": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/SystemRow"
+                        }
+                    },
+                    "features": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/SystemRow"
+                        }
+                    },
+                    "variables": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/SystemRow"
+                        }
+                    },
+                    "health": {
+                        "type": "object",
+                        "properties": {
+                            "network": {
+                                "type": "boolean"
+                            },
+                            "counts": {
+                                "type": "object",
+                                "additionalProperties": {
+                                    "type": "integer"
+                                }
+                            },
+                            "checks": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "label": {
+                                            "type": "string",
+                                            "description": "Empty: it continues the check before it."
+                                        },
+                                        "status": {
+                                            "type": "string",
+                                            "enum": [
+                                                "ok",
+                                                "warn",
+                                                "fail",
+                                                "skip"
+                                            ]
+                                        },
+                                        "detail": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "config_file": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "The configuration file the variables were read from."
+                    }
+                }
+            },
             "Meta": {
                 "type": "object",
                 "properties": {
@@ -1319,7 +1495,8 @@
                                 "edge:sync",
                                 "edge:test",
                                 "settings:view",
-                                "audit:view"
+                                "audit:view",
+                                "system:view"
                             ]
                         },
                         "description": "What the key was given."

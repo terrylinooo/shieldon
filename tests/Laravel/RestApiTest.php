@@ -133,7 +133,7 @@ describe('signing in with a key', function () {
         $routes = collect(Route::getRoutes()->getRoutes())->filter(fn ($route) => str_starts_with((string) $route->getName(), 'shieldon.api.v1.'));
 
         expect($response->headers->getCookies())->toBe([])
-            ->and($routes)->toHaveCount(18)
+            ->and($routes)->toHaveCount(19)
             ->and($routes->contains(fn ($route) => in_array('web', $route->gatherMiddleware(), true)))->toBeFalse();
     });
 

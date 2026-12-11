@@ -35,13 +35,16 @@ enum AccessResource: string
     /** What an AI agent's key asked to change and a person must approve first (approve and reject are updates). */
     case Approvals = 'approvals';
 
+    /** How the install is set up and whether it is healthy: versions, switches, the doctor's checks (read only; secrets only "set"). */
+    case System = 'system';
+
     /**
      * @return list<AccessAction>
      */
     public function actions(): array
     {
         return match ($this) {
-            self::Dashboard, self::Audit => [AccessAction::View],
+            self::Dashboard, self::Audit, self::System => [AccessAction::View],
             self::Rules, self::Users, self::ApiKeys => [AccessAction::View, AccessAction::Create, AccessAction::Update, AccessAction::Delete],
             self::Logs => [AccessAction::View, AccessAction::Export],
             self::Edge => [AccessAction::View, AccessAction::Create, AccessAction::Update, AccessAction::Delete, AccessAction::Sync, AccessAction::Test],
