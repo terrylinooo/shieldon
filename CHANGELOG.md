@@ -181,11 +181,31 @@ permanent; an admin panel; notifications) on a new code base. See
 - Artisan: `shieldon:install`, `shieldon:doctor`, `shieldon:ban`,
   `shieldon:unban`, `shieldon:list`, `shieldon:prune`, and
   `shieldon:migrate-config` to convert a 2.x `config.json`.
-- An admin panel (React, TypeScript, Tailwind CSS) behind the
-  `viewShieldon` gate: dashboard, rules, logs and settings, with a JSON API
-  protected by Laravel's session and CSRF checks. It has one light design,
+- An admin panel (React, TypeScript, Tailwind CSS) behind a login of its
+  own: dashboard, rules, logs and settings, with a JSON API protected by
+  Laravel's session and CSRF checks. It has one light design,
   with no dark mode or theme switcher. The built files ship in `public/`;
   the host app needs no Node.
+- Panel accounts of Shieldon's own (`shieldon_users` table), separate
+  from the app's users: a login page at `{panel.path}/login` with
+  throttled attempts that never say whether a username exists, a session
+  key of its own, a new session ID on sign-in, an idle timeout
+  (`shieldon.panel.session_minutes`) and sign-out by POST. Nothing in the
+  panel opens without signing in, in any environment.
+- A permission matrix (area by action) enforced by the server on every
+  panel endpoint, with Owner, Admin, Operator and Viewer presets editable
+  per account. Only Owners manage accounts; the last Owner can be neither
+  deleted nor demoted. The panel hides what an account may not use.
+- Two-factor authentication with TOTP (RFC 6238, in `Shieldon\Core\Auth`),
+  a QR code drawn in the panel, 10 hashed single-use recovery codes and
+  replay protection; Owners can require it per role and reset it.
+  Sensitive changes ask for the password again after 15 minutes.
+- `shieldon:admin create|password|delete|list|reset-2fa`;
+  `shieldon:install` offers to create the first Owner; `shieldon:doctor`
+  checks the panel's sign-in.
+- `shieldon.panel.auth = "gate"` lets the app's users in through the
+  `viewShieldon` gate instead, with optional `shieldon:<area>:<action>`
+  gates per permission.
 - A custom logo for the panel, uploaded on its Settings screen (PNG, JPEG,
   WebP or SVG, up to 256 KB, kept in the new `shieldon_files` table) or set
   with `shieldon.panel.logo`. `Shieldon\Core\Branding\Logo` checks a file

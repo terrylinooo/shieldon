@@ -74,9 +74,12 @@ code, configuration and the database together.
    edge, and schedule `php artisan shieldon:edge-ranges` weekly
    (`->onOneServer()`). See `docs/3.x/EDGE.md`.
 
-7. Define the `viewShieldon` gate for the admin panel. 2.x protected its
-   panel with a user name and password in `config.json`; 3.x has no
-   credentials of its own.
+7. Create the first admin panel account, an Owner, with
+   `php artisan shieldon:admin create` and sign in at `/shieldon/login`.
+   2.x kept one user name and password in `config.json`; 3.x has accounts
+   with roles, permissions and an optional second factor (see the
+   README's Admin panel section). To let your app's users in instead, set
+   `SHIELDON_PANEL_AUTH=gate` and define the `viewShieldon` gate.
 
 ## What changed
 
@@ -150,6 +153,19 @@ code, configuration and the database together.
   on, and send `Retry-After` when the block ends.
 
 ## From a 3.0 development build
+
+- The panel now asks for a login of its own by default
+  (`shieldon.panel.auth = "shieldon"`): run the migrations (the new
+  `shieldon_users` table; publish the new migration or copy it from the
+  package's `database/migrations`), then create an Owner with
+  `php artisan shieldon:admin create`. Until one exists the login page
+  says how. If your app's users signed in through the `viewShieldon`
+  gate, set `SHIELDON_PANEL_AUTH=gate` to keep that; a published
+  `config/shieldon.php` needs the new `panel.auth` and
+  `panel.session_minutes` keys only to change their defaults.
+- The panel no longer opens in the local environment without the gate:
+  no environment or mode lets a visitor in unsigned. In gate mode an
+  undefined `viewShieldon` refuses everyone, and `shieldon:doctor` says so.
 
 - The edge options (`shieldon.edge.drivers`, `dry_run`, `max_entries`,
   `never_block`, `skip_trusted_bots`, `sync_on_change` and the fields of

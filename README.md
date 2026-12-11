@@ -106,8 +106,9 @@ Finally:
   `Schedule::command('shieldon:prune')->daily()->onOneServer();`
   (`onOneServer()` matters once there are several servers; see
   [Running on several servers](#running-on-several-servers));
-- define the `viewShieldon` gate to open the admin panel outside the local
-  environment (see [Admin panel](#admin-panel)).
+- create the first panel account, an Owner, with
+  `php artisan shieldon:admin create` (`shieldon:install` offers to), then
+  sign in at `/shieldon/login` (see [Admin panel](#admin-panel)).
 
 ## How it works
 
@@ -339,14 +340,97 @@ light on a system set to dark.
 
 ![The Settings page: your own logo, and the run-time settings such as escalation, bans, the CAPTCHA and the JavaScript cookie, each showing its config value.](docs/images/panel-settings.png)
 
-Only users the `viewShieldon` gate allows get in; until you define it, the
-panel opens in the local environment only. Define it in a service provider:
+Nothing in the panel opens without signing in, in any environment.
+
+### Signing in and accounts
+
+The panel has accounts of its own, separate from your app's users: a
+username, a password of at least 12 characters (hashed with Laravel's
+`Hash`), a display name, a role and a set of permissions. The first
+account is an Owner, and it can only be created on the server:
+
+```bash
+php artisan shieldon:admin create admin            # asks for the password twice, hidden
+printf '%s\n' "$PASSWORD" | php artisan shieldon:admin create admin --password-stdin
+```
+
+| `shieldon:admin` | |
+|---|---|
+| `create {username} [--name=] [--role=owner] [--password-stdin]` | Create an account (Owner unless `--role` says otherwise). |
+| `password {username} [--password-stdin]` | Set a new password; the account is signed out everywhere. |
+| `delete {username} [--force]` | Delete an account; the last Owner stays. |
+| `list` | The accounts, their roles, second factor and last sign-in. |
+| `reset-2fa {username}` | Turn off an account's second factor, for a lost phone. |
+
+Passwords are read from a hidden prompt or from standard input, never
+from an argument, and never echoed or logged.
+
+![The login page: the Shieldon logo over a white card with the username, the password and the Sign in button.](docs/images/panel-login.png)
+
+The login page is at `{panel.path}/login`. A failed sign-in says only that
+the credentials do not match, whether or not the username exists; attempts
+are throttled per username and address and per address. Signing in gives
+the session a new ID, keeps the account in a session key of Shieldon's own
+(your app's `Auth` user is untouched), and ends after
+`shieldon.panel.session_minutes` (30) idle minutes, or at once when the
+password changes. Signing out is a POST.
+
+**Roles and permissions.** Each permission is an action on an area of the
+panel: `dashboard`, `rules`, `logs`, `edge`, `edge_credentials`,
+`settings`, `users`, `api_keys` and `audit`, with `view`, `create`,
+`update`, `delete`, and `logs:export`, `edge:sync`, `edge:test`. A role
+ticks its preset; every box stays editable per account.
+
+| Role | Preset |
+|---|---|
+| Owner | Everything, and the only role that manages accounts. |
+| Admin | Everything but the accounts. |
+| Operator | The rules, logs, edge firewalls and API keys; sees the settings and whether credentials are set. |
+| Viewer | Sees the dashboard, rules, logs, edge firewalls and settings; changes nothing. |
+
+The server checks the permission on every API call; the panel only hides
+what an account may not use. Edge credentials are write-only: the panel
+says whether one is set, never what it is. The last Owner can be neither
+deleted nor given another role.
+
+![The Users page: an account's role and permission matrix being edited, the accounts with their role, second factor and last sign-in, and the roles that must use a second factor.](docs/images/panel-users.png)
+
+**Two-factor authentication.** On the Account page each person can change
+their password and turn on a second factor: a TOTP code from an
+authenticator app (RFC 6238: 30 seconds, 6 digits), set up from a QR code
+drawn in the page, plus 10 single-use recovery codes shown once. Secrets
+are encrypted with your app key, recovery codes are stored hashed, and a
+code is accepted once. On the Users page an Owner can require a second
+factor of some roles (those accounts set it up right after their password)
+and reset another account's.
+
+**Confirming sensitive changes.** Changing accounts or permissions, edge
+credentials and second factors asks for the password (or a code) again
+when it was last given more than 15 minutes earlier.
+
+### Using your app's users instead
+
+Set `SHIELDON_PANEL_AUTH=gate` (`shieldon.panel.auth`) to let your app's
+signed-in users in through the `viewShieldon` gate, with no login page or
+accounts of Shieldon's own. Until you define the gate, it refuses
+everyone:
 
 ```php
 use Illuminate\Support\Facades\Gate;
 
 Gate::define('viewShieldon', fn (User $user) => $user->is_admin);
 ```
+
+Whoever the gate lets in holds every permission but those on accounts,
+unless you define gates named `shieldon:<area>:<action>`; then each
+permission follows its own gate:
+
+```php
+Gate::define('shieldon:rules:delete', fn (User $user) => $user->is_security_lead);
+```
+
+`php artisan shieldon:doctor` checks the mode, warns when no Owner exists
+yet, and fails in gate mode while `viewShieldon` is undefined.
 
 Republish the panel's files after every upgrade (the panel says when they
 are out of date):
@@ -392,7 +476,8 @@ only `img-src 'self'` for it; the preview before saving uses a `blob:` URL.
 
 | Command | |
 |---|---|
-| `shieldon:install` | Publish the config, migration and panel files. |
+| `shieldon:install` | Publish the config, migration and panel files; offers to migrate and create the first Owner. |
+| `shieldon:admin {task} [username]` | Manage the panel's accounts: `create`, `password`, `delete`, `list`, `reset-2fa`. |
 | `shieldon:doctor [--edge]` | Check the setup; `--edge` also asks each edge provider for its list. |
 | `shieldon:ban {ip} [--seconds=]` | Ban an address, for good or for a while. |
 | `shieldon:unban {ip} [--keep-counters]` | Lift a ban and start the address's counts over. |

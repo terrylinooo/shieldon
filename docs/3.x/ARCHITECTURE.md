@@ -193,7 +193,9 @@ src/Core/
   Logs/         LogEntry, LogQuery
   Storage/      in-memory fakes; Pdo/ (MySQL, PostgreSQL, SQLite), SimpleCache/ (PSR-16)
   Actions/      BanIp, UnbanIp, UpdateSettings, SyncEdge, KeepOffEdge, ...
-  Enums/        every enum: Action, Reason, RuleType, SettingType, ChallengeOutcome, Dialect, AlertKind, LogoFormat, LogoProblem, IpFamily, EdgeExclusion, AwsWafScope, AzureWafPolicyType, AzureMatchVariable, TrustedEdge
+  Enums/        every enum: Action, Reason, RuleType, SettingType, ChallengeOutcome, Dialect, AlertKind, LogoFormat, LogoProblem, IpFamily, EdgeExclusion, AwsWafScope, AzureWafPolicyType, AzureMatchVariable, TrustedEdge, AccessResource, AccessAction, Role
+  Access/       Permissions: the panel's permission matrix (area x action) as an immutable set
+  Auth/         Totp (RFC 6238), Base32, RecoveryCodes: the second factor, with no framework
   Branding/     Logo, InvalidLogo: a panel logo checked by its content
   Alerts/       Alert, AlertChannels, AlertComposer, AlertThrottle, SendBanAlerts, DeferredAlerts, Secret, Slack/Discord/Telegram senders, Psr18WebhookPoster
   Edge/         EdgeSync, DesiredBlocklist, EdgeSafety, EdgeEntry, EdgeSet, CloudflareIpList, AwsWafIpSets, GoogleAddressGroups, AzureWafPolicy, Psr18EdgeHttp, EdgeSyncRecord (see EDGE.md)
@@ -202,8 +204,10 @@ src/Core/
   Events/       VisitorBlocked, IpBanned, CaptchaPassed, EdgeSynced, ...
 src/Laravel/
   ShieldonServiceProvider.php, Facades/
-  Http/         Middleware, VisitorFactory, VerdictResponder, Panel API controllers
-  Storage/      Eloquent models + repositories, DatabaseEdgeStateRepository, cache counter store, LogoStore, EdgeRangesStore
+  Http/         Middleware (AuthorizePanel, RequirePermission, RequireConfirmation, RequireAccounts), VisitorFactory, VerdictResponder, Panel API controllers
+  Auth/         PanelAuth (session or gate), Accounts, TwoFactor, TwoFactorPolicy, LoginThrottle, PanelActor, ClosedGate
+  Enums/        Laravel-only enums: PanelAuthMode
+  Storage/      Eloquent models + repositories, DatabaseEdgeStateRepository, cache counter store, LogoStore, EdgeRangesStore, AccountStore
   Edge/         EdgeSetup (shieldon.edge to drivers), EdgeRunner (one locked run), HttpEdgeHttp, EdgeRangesEditor
   Console/      Artisan commands
   Listeners/    SendFirewallAlert, QueueLogEntry, RefreshCachedSettings, QueueEdgeSync
@@ -223,8 +227,27 @@ tests/Core  tests/Laravel  tests/ArchTest.php
 - IP: Laravel uses `Request::ip()` (TrustProxies decides). Core's
   `fromGlobals()` trusts proxy headers only from configured proxy CIDRs and
   validates every address.
-- No default credentials anywhere. The panel is authorised through a Laravel
-  Gate (`viewShieldon`), local environment only by default, like Horizon.
+- No default credentials anywhere, and nothing in the panel without signing
+  in, in every environment. By default (`shieldon.panel.auth = "shieldon"`)
+  the panel has accounts of its own in `shieldon_users`, a Laravel-only
+  store like the logo's: passwords hashed with Laravel's `Hash`, TOTP
+  secrets encrypted with its encrypter, recovery codes hashed, none ever
+  returned or logged. The first Owner is created only with
+  `shieldon:admin`. The signed-in account lives in a session key of its
+  own (never the app's `Auth` guard); signing in regenerates the session
+  ID, a session ends after `panel.session_minutes` idle or when the
+  password changes, and attempts are throttled per username and address.
+  In gate mode the app's users get in through `viewShieldon`, which
+  refuses everyone until the app defines it.
+- Permissions are a matrix of area x action (`Core\Access\Permissions`),
+  enforced per route by `RequirePermission`, so every endpoint checks
+  them on the server; the SPA only hides what the account cannot use.
+  Core's Actions stay unaware of who calls them (artisan and the facade
+  call them too). Only Owners hold `users:*`; the last Owner cannot be
+  deleted or demoted.
+- Sudo mode: changes to accounts, permissions, edge credentials and the
+  second factor answer 423 unless the password or a code was given in the
+  last 15 minutes (`RequireConfirmation`).
 - Panel API uses Laravel session auth with CSRF protection; state changes use
   POST/PUT/DELETE only.
 - Cookies are `HttpOnly`, `SameSite=Lax`, `Secure` when the request is secure.

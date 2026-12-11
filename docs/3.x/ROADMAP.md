@@ -91,8 +91,8 @@ setups without Laravel.
 
 ## Phase 5: Admin panel
 
-- JSON API under a configurable path, protected by the `viewShieldon` Gate and
-  Laravel session auth with CSRF: dashboard stats, rules CRUD, logs with
+- JSON API under a configurable path, behind the panel's own sign-in (or
+  the `viewShieldon` Gate in gate mode) and Laravel session auth with CSRF: dashboard stats, rules CRUD, logs with
   filters and pagination, settings read and update.
 - React 19 + TypeScript + Tailwind CSS 4 + Vite SPA in `resources/panel`:
   dashboard, rules, logs, settings. Accessible, light only (no dark mode), i18n.
@@ -304,6 +304,22 @@ P3 decisions:
   `shieldon:edge-ranges azure` takes `--file`; Google documents its
   ranges in prose, so they change with a release.
 - The system layer (nftables) stays future work.
+
+## Panel accounts (done)
+
+The panel signs in with accounts of its own: a permission matrix with
+Owner, Admin, Operator and Viewer presets, TOTP two-factor authentication
+with recovery codes, sudo mode for sensitive changes, and
+`shieldon:admin`. Gate mode keeps the app's users as an option.
+
+Future work:
+
+- Passkeys (WebAuthn) as a second factor, and as a way to sign in
+  without a password.
+- An audit log of who changed what (the `audit` area is in the matrix
+  already), and API keys for scripts (`api_keys`).
+- A logs export endpoint for `logs:export`, which is in the matrix ahead
+  of it.
 
 ## Several servers (done)
 
