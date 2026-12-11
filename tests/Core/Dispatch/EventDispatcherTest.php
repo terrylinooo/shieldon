@@ -52,3 +52,19 @@ it('does nothing without listeners', function () {
 
     expect((new EventDispatcher)->dispatch($event))->toBe($event);
 });
+
+it('hears the listeners of several maps, map by map', function () {
+    $calls = [];
+    $listener = function (string $name) use (&$calls): Closure {
+        return function (object $e) use (&$calls, $name) {
+            $calls[] = $name;
+        };
+    };
+
+    (new EventDispatcher(
+        [ArrayObject::class => [$listener('alerts')]],
+        [ArrayObject::class => [$listener('log')], Countable::class => [$listener('count')]],
+    ))->dispatch(new ArrayObject);
+
+    expect($calls)->toBe(['alerts', 'log', 'count']);
+});

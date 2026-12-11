@@ -9,7 +9,8 @@ use Psr\EventDispatcher\StoppableEventInterface;
 
 /**
  * A minimal PSR-14 dispatcher for setups without a framework: give it the
- * listeners per event class, pass it to Firewall and the actions.
+ * listeners per event class, pass it to Firewall and the actions. Give it
+ * several maps (the alerts' and your own) and it hears them all, in turn.
  *
  * A listener registered for a class or interface hears its subclasses and
  * implementations too. Listeners run in the order given; what they throw
@@ -17,10 +18,24 @@ use Psr\EventDispatcher\StoppableEventInterface;
  */
 final readonly class EventDispatcher implements EventDispatcherInterface
 {
+    /** @var array<class-string, list<callable(object): mixed>> */
+    private array $listeners;
+
     /**
-     * @param  array<class-string, list<callable(object): mixed>>  $listeners
+     * @param  array<class-string, list<callable(object): mixed>>  ...$maps
      */
-    public function __construct(private array $listeners = []) {}
+    public function __construct(array ...$maps)
+    {
+        $listeners = [];
+
+        foreach ($maps as $map) {
+            foreach ($map as $class => $callables) {
+                $listeners[$class] = [...$listeners[$class] ?? [], ...$callables];
+            }
+        }
+
+        $this->listeners = $listeners;
+    }
 
     public function dispatch(object $event): object
     {
