@@ -58,10 +58,15 @@ counted by `EdgeExclusion` in the result.
 3. Diff by canonical CIDR (`EdgeEntry::$cidr`): what is desired and
    missing is added; what the provider holds and is not desired is
    removed, including entries added by hand, so **give Shieldon a list
-   of its own**.
-4. Apply removals, then additions, in batches of `batchSize()` (removals
-   first, so a full list has room). A failed batch stops that provider for
-   this run; the result counts what was applied.
+   of its own**. Items the provider holds twice for one entry (a hand
+   edit can add `::ffff:192.0.2.1` next to `192.0.2.1`, or
+   `2001:db8::1/64` next to `2001:db8::/64`) are read into
+   `EdgeSet::duplicates()` by id and removed too, so the list converges
+   on one item per entry; the result counts them as `duplicates`.
+4. Apply removals (duplicates first), then additions, in batches of
+   `batchSize()` (removals first, so a full list has room). A failed
+   batch stops that provider for this run; the result counts what was
+   applied.
 
 Because each run converges on the desired set, a failed run, a provider
 outage, a ban lifted or expired meanwhile and a hand edit at the provider
@@ -99,7 +104,7 @@ would be added and removed (`EdgeSyncResult::$toAdd`, `$toRemove`).
 Contracts/EdgeBlocklist   a provider's list: provider(), batchSize(), normalize(), read(), apply()
 Contracts/EdgeHttp        one API request; Psr18EdgeHttp on any PSR-18 client
 Edge/EdgeEntry            an address or CIDR range: cidr, family (IpFamily), reason, since
-Edge/EdgeSet              what a provider holds: entries, provider ids, version (lock token, ETag)
+Edge/EdgeSet              what a provider holds: entries, provider ids, versions (lock tokens, ETag), duplicate ids
 Edge/EdgeSafety           the exclusions
 Edge/DesiredBlocklist     the desired set for one provider (DesiredSet)
 Edge/EdgeSync             the reconciler; EdgeSyncResult per provider
@@ -175,9 +180,19 @@ Two **IP sets** (one `IPV4`, one `IPV6`; an IP set holds one address
 version), each referenced by an IP set reference statement in a block rule
 of the web ACL. Updates go through `UpdateIPSet`, which replaces the
 whole address list and needs the `LockToken` from `GetIPSet`; a stale
-token is refused, so the driver reads again and retries once. Requests are
-signed with Signature Version 4, implemented in Core and checked against
-the test vectors AWS publishes. Fixed quotas
+token is refused, so the driver reads again and retries once.
+
+Layout (decided before the contract is released): **one driver for
+both IP sets**, so `normalize()` accepts both families and no ban is
+reported as unsupported. `read()` reads both sets and keeps each lock
+token in `EdgeSet::$versions` under its `IpFamily` value (`ipv4`,
+`ipv6`); `apply()` splits the batch by family and calls `UpdateIPSet`
+for each set the batch changes, returning the new tokens through
+`EdgeSet::with(..., versions: [...])`, which keeps the other set's
+token.
+
+Requests are signed with Signature Version 4, implemented in Core and
+checked against the test vectors AWS publishes. Fixed quotas
 ([AWS WAF quotas](https://docs.aws.amazon.com/waf/latest/developerguide/limits.html)):
 10,000 addresses in CIDR notation per IP set, 100 IP sets per account
 and Region by default, one `Update` call per second and five `Get`
@@ -206,7 +221,8 @@ Front Door or Application Gateway WAF policy (which match variable fits
 each will be checked against the documentation with the driver), read
 and written whole with its `etag` (`If-Match`), so a concurrent edit is
 refused instead of lost
-([Front Door custom rules](https://learn.microsoft.com/en-us/azure/web-application-firewall/afds/waf-front-door-custom-rules)).
+([Front Door custom rules](https://learn.microsoft.com/en-us/azure/web-application-firewall/afds/waf-front-door-custom-rules));
+the driver keeps the `etag` in `EdgeSet::$versions` under one key.
 Authentication: an Entra ID app (client credentials) for an access token,
 in Core. The per-rule and per-policy limits will be checked against the
 documentation when the driver is written.

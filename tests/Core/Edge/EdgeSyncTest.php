@@ -76,6 +76,33 @@ it('applies the difference in batches of the provider\'s size', function () {
         ->and($result->removed)->toBe(3);
 });
 
+it('removes the items a provider holds twice for one entry, in batches, before anything else', function () {
+    ($this->deny)('1.1.1.1', '2.2.2.2');
+    $edge = new FakeEdge(batchSize: 2);
+    $edge->seed(['1.1.1.1', '7.7.7.7']);
+    $edge->duplicates = ['dup-1', 'dup-2', 'dup-3'];
+    $sync = new EdgeSync(new DesiredBlocklist($this->rules), ['main' => $edge]);
+
+    $dry = $sync->run(dryRun: true)['main'];
+
+    expect($dry->duplicates)->toBe(3)
+        ->and($edge->batches)->toBe([])
+        ->and($dry->summary())->toBe('main (Fake): dry run, would add 1 and remove 1, 1 unchanged; 3 duplicate items');
+
+    $result = $sync->run()['main'];
+
+    expect($edge->batches)->toBe([
+        ['add' => [], 'remove' => [], 'duplicates' => ['dup-1', 'dup-2']],
+        ['add' => [], 'remove' => [], 'duplicates' => ['dup-3']],
+        ['add' => [], 'remove' => ['7.7.7.7/32']],
+        ['add' => ['2.2.2.2/32'], 'remove' => []],
+    ])
+        ->and($result->removed)->toBe(4)
+        ->and($result->summary())->toBe('main (Fake): 1 added, 4 removed, 1 unchanged; 3 duplicate items')
+        ->and($edge->duplicates)->toBe([])
+        ->and($sync->run()['main']->summary())->toBe('main (Fake): 0 added, 0 removed, 2 unchanged');
+});
+
 it('treats a batch size below one as one', function () {
     ($this->deny)('1.1.1.1', '1.1.1.2');
     $edge = new FakeEdge(batchSize: 0);

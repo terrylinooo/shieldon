@@ -13,7 +13,8 @@ use Throwable;
  *
  * Each run works out what a provider should hold (DesiredBlocklist),
  * reads what it holds, and applies the difference in batches, removals
- * first so a full list has room. Whatever went wrong last time (a
+ * first so a full list has room (duplicate items the provider holds for
+ * one entry, then entries that should not be there). Whatever went wrong last time (a
  * failed batch, an outage, a ban lifted or expired meanwhile, an entry
  * added or deleted by hand at the provider) is therefore put right by the
  * next run. Run it from a scheduled job, and after bans if you want them
@@ -90,8 +91,10 @@ final readonly class EdgeSync
         $toRemove = array_values(array_filter($current->entries(), static fn (EdgeEntry $entry): bool => ! $wanted->has($entry)));
         $unchanged = $current->count() - count($toRemove);
 
+        $duplicates = $current->duplicates();
+
         $result = static fn (int $added, int $removed, ?string $error = null): EdgeSyncResult => new EdgeSyncResult(
-            $name, $provider, $dryRun, $toAdd, $toRemove, $added, $removed, $unchanged, $desired->excluded, $desired->overCap, $error,
+            $name, $provider, $dryRun, $toAdd, $toRemove, $added, $removed, $unchanged, $desired->excluded, $desired->overCap, count($duplicates), $error,
         );
 
         if ($dryRun) {
@@ -103,6 +106,11 @@ final readonly class EdgeSync
 
         try {
             $batch = max(1, $edge->batchSize());
+
+            foreach (array_chunk($duplicates, $batch) as $chunk) {
+                $current = $edge->apply($current->withDuplicates($chunk), [], []);
+                $removed += count($chunk);
+            }
 
             foreach (array_chunk($toRemove, $batch) as $chunk) {
                 $current = $edge->apply($current, [], $chunk);

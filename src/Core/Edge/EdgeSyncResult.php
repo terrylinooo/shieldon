@@ -8,10 +8,12 @@ namespace Shieldon\Core\Edge;
  * How one provider's sync went, or would go in a dry run.
  *
  * $toAdd and $toRemove are the difference found between what the
- * provider should hold and what it held; $added and $removed count what
- * was applied, in batches, before any failure. $error is safe to log and
- * to show (EdgeLog::describe()); a provider that failed is left as the
- * applied batches made it, and the next run carries on from there.
+ * provider should hold and what it held, and $duplicates the items it
+ * held twice for one entry, which are removed too; $added and $removed
+ * (duplicates included) count what was applied, in batches, before any
+ * failure. $error is safe to log and to show (EdgeLog::describe()); a
+ * provider that failed is left as the applied batches made it, and the
+ * next run carries on from there.
  */
 final readonly class EdgeSyncResult
 {
@@ -23,6 +25,7 @@ final readonly class EdgeSyncResult
      * @param  int  $unchanged  Entries the provider held already and keeps.
      * @param  array<string, int>  $excluded  Bans left out, by EdgeExclusion value.
      * @param  int  $overCap  Bans left out because the cap was reached.
+     * @param  int  $duplicates  Items the provider held twice for one entry.
      */
     public function __construct(
         public string $name,
@@ -35,6 +38,7 @@ final readonly class EdgeSyncResult
         public int $unchanged = 0,
         public array $excluded = [],
         public int $overCap = 0,
+        public int $duplicates = 0,
         public ?string $error = null,
     ) {}
 
@@ -45,13 +49,18 @@ final readonly class EdgeSyncResult
 
     /**
      * One line for a log or a console: "cloudflare (Cloudflare): 2 added,
-     * 1 removed, 40 unchanged; left out: 1 reserved; 3 over the cap".
+     * 1 removed, 40 unchanged; 2 duplicate items; left out: 1 reserved;
+     * 3 over the cap".
      */
     public function summary(): string
     {
         $counts = $this->dryRun
             ? sprintf('dry run, would add %d and remove %d, %d unchanged', count($this->toAdd), count($this->toRemove), $this->unchanged)
             : sprintf('%d added, %d removed, %d unchanged', $this->added, $this->removed, $this->unchanged);
+
+        if ($this->duplicates > 0) {
+            $counts .= sprintf('; %d duplicate items', $this->duplicates);
+        }
 
         if ($this->excluded !== []) {
             $parts = [];

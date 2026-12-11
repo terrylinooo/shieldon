@@ -121,6 +121,7 @@ final readonly class CloudflareIpList implements EdgeBlocklist
     {
         $entries = [];
         $refs = [];
+        $duplicates = [];
         $cursor = null;
         $seen = [];
 
@@ -135,6 +136,15 @@ final readonly class CloudflareIpList implements EdgeBlocklist
 
             foreach ($items as $item) {
                 [$entry, $id] = self::item($item);
+
+                // Cloudflare keeps "192.0.2.1" and "::ffff:192.0.2.1" as
+                // two items; the first is the entry, the rest are removed.
+                if (isset($refs[$entry->cidr])) {
+                    $duplicates[] = $id;
+
+                    continue;
+                }
+
                 $entries[] = $entry;
                 $refs[$entry->cidr] = $id;
             }
@@ -142,7 +152,7 @@ final readonly class CloudflareIpList implements EdgeBlocklist
             $after = self::dig($json, 'result_info', 'cursors', 'after');
 
             if (! is_string($after) || $after === '') {
-                return new EdgeSet($entries, $refs);
+                return new EdgeSet($entries, $refs, duplicates: $duplicates);
             }
 
             if (isset($seen[$after])) {
@@ -158,7 +168,7 @@ final readonly class CloudflareIpList implements EdgeBlocklist
 
     public function apply(EdgeSet $current, array $add, array $remove): EdgeSet
     {
-        $ids = [];
+        $ids = array_map(static fn (string $id): array => ['id' => $id], $current->duplicates());
 
         foreach ($remove as $entry) {
             $id = $current->ref($entry);

@@ -39,15 +39,19 @@ interface EdgeBlocklist
     public function normalize(EdgeEntry $entry): ?EdgeEntry;
 
     /**
-     * Everything the list holds now.
+     * Everything the list holds now. An item that comes out as an entry
+     * already read goes to EdgeSet::duplicates() by its id, so it can be
+     * removed.
      *
      * @throws EdgeSyncFailed
      */
     public function read(): EdgeSet;
 
     /**
-     * Add $add and remove $remove (entries of $current), at most
-     * batchSize() together, and return the set after the change.
+     * Add $add, remove $remove (entries of $current) and the items of
+     * $current->duplicates(), at most batchSize() together, and return
+     * the set after the change (EdgeSet::with(), which drops the
+     * duplicates). EdgeSync sends duplicates in batches of their own.
      *
      * @param  list<EdgeEntry>  $add
      * @param  list<EdgeEntry>  $remove

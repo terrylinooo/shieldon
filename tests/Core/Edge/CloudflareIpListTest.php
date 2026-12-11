@@ -66,6 +66,25 @@ it('reads every page of the list, at most 500 items a page', function () {
         ->and($api->requests[0]['body'])->toBe('');
 });
 
+it('removes the items Cloudflare holds twice for one entry, so a hand edit converges', function () {
+    $api = new FakeCloudflare;
+    $api->pendingPolls = 0;
+    $api->seed(['8.8.8.8', '::ffff:8.8.8.8', '2606:4700::/64', '2606:4700::1/64']);
+    $list = cloudflare($api);
+
+    $set = $list->read();
+
+    expect($set->count())->toBe(2)
+        ->and($set->ref(new EdgeEntry('8.8.8.8')))->toBe(md5('8.8.8.8'))
+        ->and($set->duplicates())->toBe([md5('::ffff:8.8.8.8'), md5('2606:4700::1/64')]);
+
+    $after = $list->apply($set, [], []);
+
+    expect($api->ips())->toBe(['8.8.8.8', '2606:4700::/64'])
+        ->and(json_decode($api->requests[1]['body'], true))->toBe(['items' => [['id' => md5('::ffff:8.8.8.8')], ['id' => md5('2606:4700::1/64')]]])
+        ->and($after->duplicates())->toBe([]);
+});
+
 it('removes by id and adds with a comment, waiting for each bulk operation', function () {
     $api = new FakeCloudflare;
     $api->seed(['7.7.7.7', '6.6.6.6']);

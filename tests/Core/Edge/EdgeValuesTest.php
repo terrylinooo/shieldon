@@ -41,25 +41,31 @@ it('builds an entry from a stored ban, to the second', function () {
         ->and((new EdgeEntry('1.1.1.1'))->since)->toBeNull();
 });
 
-it('keeps a set of entries with their ids and version, and changes it in batches', function () {
+it('keeps a set of entries with their ids, versions and duplicates, and changes it in batches', function () {
     $a = new EdgeEntry('1.1.1.1');
     $b = new EdgeEntry('1.0.0.1');
     $c = new EdgeEntry('9.9.9.9');
-    $set = new EdgeSet([$a, $b, new EdgeEntry('1.1.1.1/32')], ['1.1.1.1/32' => 'id-a', '5.5.5.5/32' => 'stray'], 'v1');
+    $set = new EdgeSet([$a, $b, new EdgeEntry('1.1.1.1/32')], ['1.1.1.1/32' => 'id-a', '5.5.5.5/32' => 'stray'], ['ipv4' => 'v1', 'ipv6' => 'w1'], ['dup-1', 'dup-2', 'dup-1']);
 
     expect($set->count())->toBe(2)
         ->and($set->has($a))->toBeTrue()
         ->and($set->has($c))->toBeFalse()
         ->and($set->ref($a))->toBe('id-a')
         ->and($set->ref($b))->toBeNull()
-        ->and($set->version)->toBe('v1');
+        ->and($set->version('ipv4'))->toBe('v1')
+        ->and($set->version('other'))->toBeNull()
+        ->and($set->duplicates())->toBe(['dup-1', 'dup-2'])
+        ->and($set->withDuplicates(['dup-2'])->duplicates())->toBe(['dup-2'])
+        ->and($set->withDuplicates(['dup-2'])->ref($a))->toBe('id-a')
+        ->and($set->withDuplicates([])->versions)->toBe(['ipv4' => 'v1', 'ipv6' => 'w1']);
 
     $after = $set->with([$c], [$b]);
 
     expect(array_map(fn (EdgeEntry $e) => $e->cidr, $after->entries()))->toBe(['1.1.1.1/32', '9.9.9.9/32'])
         ->and($after->ref($a))->toBe('id-a')
-        ->and($after->version)->toBe('v1')
-        ->and($after->with([], [$a], 'v2')->version)->toBe('v2')
+        ->and($after->versions)->toBe(['ipv4' => 'v1', 'ipv6' => 'w1'])
+        ->and($after->duplicates())->toBe([])
+        ->and($after->with([], [$a], ['ipv6' => 'w2'])->versions)->toBe(['ipv6' => 'w2', 'ipv4' => 'v1'])
         ->and($after->with([], [$a])->ref($a))->toBeNull()
         ->and($set->count())->toBe(2);
 });
