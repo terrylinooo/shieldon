@@ -164,10 +164,47 @@ it('warns about counters in the array store and a sync queue, without failing', 
         ->assertSuccessful();
 });
 
-it('fails on a Slack route that is not https', function () {
-    config()->set('shieldon.notifications.routes.slack', 'http://hooks.slack.test/x');
+it('fails on a webhook route the alert would fail on, without showing it', function (mixed $routes, string $message) {
+    config()->set('shieldon.notifications.routes', $routes);
 
-    $this->artisan('shieldon:doctor')->expectsOutputToContain('must be an https webhook URL')->assertFailed();
+    $this->artisan('shieldon:doctor')
+        ->expectsOutputToContain($message)
+        ->doesntExpectOutputToContain('secretpart')
+        ->assertFailed();
+})->with([
+    'slack over http' => [['slack' => 'http://hooks.slack.test/secretpart'], 'The Slack webhook URL must be an https URL. (shieldon.notifications.routes.slack)'],
+    'half a telegram route' => [['telegram' => ['token' => '1:secretpart', 'chat_id' => null]], 'The Telegram channel needs both telegram_bot_token and telegram_chat_id. (shieldon.notifications.routes.telegram.chat_id)'],
+    'routes that are no array' => ['secretpart', 'shieldon.notifications.routes must be an array'],
+]);
+
+it('keeps the other webhook routes when one has the wrong type', function () {
+    config()->set('shieldon.notifications.routes', ['telegram' => '1:secretpart', 'slack' => 'https://hooks.slack.test/secretpart']);
+
+    $this->artisan('shieldon:doctor')
+        ->expectsOutputToContain('Alert route slack valid')
+        ->expectsOutputToContain('Alert route telegram shieldon.notifications.routes.telegram must be an array with "token" and "chat_id".')
+        ->assertFailed();
+});
+
+it('says which alert routes are set and how the throttle holds them back', function () {
+    config()->set('shieldon.notifications.routes', ['mail' => 'ops@example.com', 'discord' => 'https://discord.test/api/webhooks/1/secretpart']);
+
+    $this->artisan('shieldon:doctor')
+        ->expectsOutputToContain('Alert routes mail, discord')
+        ->expectsOutputToContain('Alert route discord valid')
+        ->expectsOutputToContain('one alert per kind every 600 seconds')
+        ->doesntExpectOutputToContain('secretpart')
+        ->assertSuccessful();
+
+    config()->set('shieldon.notifications.throttle.window', null);
+
+    $this->artisan('shieldon:doctor')->expectsOutputToContain('off: every alert is sent')->assertSuccessful();
+});
+
+it('fails on a throttle window out of range', function () {
+    config()->set('shieldon.notifications.throttle.window', 0);
+
+    $this->artisan('shieldon:doctor')->expectsOutputToContain('shieldon.notifications.throttle: The alert window must last at least one second')->assertFailed();
 });
 
 it('says when the panel files are missing or out of date, without failing', function () {

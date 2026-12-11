@@ -13,21 +13,27 @@ use Shieldon\Core\Alerts\SlackWebhookSender;
 use Shieldon\Core\Enums\AlertKind;
 
 /**
- * Tells administrators that the firewall banned an address.
+ * Tells administrators that the firewall banned an address, sums up the
+ * alerts the throttle held back, or tests the routes.
  *
- * It goes to the routes of shieldon.notifications: "mail" and "slack" (an
- * incoming webhook) are built in. For another channel, extend this class
- * with the channel's to<Channel>() method and set it as
- * shieldon.notifications.notification; subject(), intro() and details()
- * hold the text, already translated.
+ * It goes to the routes of shieldon.notifications: "mail", "slack" (an
+ * incoming webhook), "discord" (a webhook) and "telegram" (a bot) are
+ * built in; the last three post Core's payloads, written from toAlert().
+ * For another channel, extend this class with the channel's to<Channel>()
+ * method and set it as shieldon.notifications.notification; $subject,
+ * $intro and $details hold the text, already translated.
  */
 class FirewallAlert extends Notification implements ShouldQueue
 {
-    public const BAN_ESCALATED = 'ban_escalated';
+    /**
+     * The kind of a test alert (shieldon:alert-test).
+     */
+    public const TEST = 'test';
 
-    public const TEMPORARY_BAN = 'temporary_ban';
-
-    public const MANUAL_BAN = 'manual_ban';
+    /**
+     * The start of a summary's kind: "summary.temporary_ban".
+     */
+    public const SUMMARY = 'summary.';
 
     /**
      * No delay. Laravel 12 reads it from every queued notification; the
@@ -38,7 +44,8 @@ class FirewallAlert extends Notification implements ShouldQueue
     public $delay = null;
 
     /**
-     * @param  string  $kind  One of the constants above.
+     * @param  string  $kind  An AlertKind value for a ban ("ban_escalated"), SUMMARY and one for a summary of held back alerts, TEST for a test.
+     * @param  string  $ip  The banned address; empty for a summary or a test.
      * @param  array<string, string>  $details  Labels and values, in order.
      * @param  string|null  $connection  The queue connection; null for the default.
      * @param  string|null  $queue  The queue; null for the default.
@@ -54,8 +61,26 @@ class FirewallAlert extends Notification implements ShouldQueue
     ) {}
 
     /**
-     * The channels of the notifiable's routes; "slack" is the incoming
-     * webhook channel.
+     * A notification of Core's $alert.
+     *
+     * @param  string  $kind  As for the constructor; the alert's AlertKind value by default.
+     */
+    public static function fromAlert(Alert $alert, ?string $kind = null, ?string $connection = null, ?string $queue = null): static
+    {
+        return new static(
+            $kind ?? $alert->kind->value ?? self::TEST,
+            $alert->ip ?? '',
+            $alert->subject,
+            $alert->intro,
+            $alert->details,
+            $connection,
+            $queue,
+        );
+    }
+
+    /**
+     * The channels of the notifiable's routes; "slack", "discord" and
+     * "telegram" are Shieldon's own webhook channels.
      *
      * @return list<string>
      */
@@ -64,9 +89,22 @@ class FirewallAlert extends Notification implements ShouldQueue
         $channels = $notifiable instanceof AnonymousNotifiable ? array_keys($notifiable->routes) : ['mail'];
 
         return array_map(
-            static fn (int|string $channel): string => $channel === 'slack' ? SlackWebhookChannel::class : (string) $channel,
+            static fn (int|string $channel): string => AlertRoutes::WEBHOOKS[$channel] ?? (string) $channel,
             $channels,
         );
+    }
+
+    /**
+     * The alert as Core's senders take it: the Slack, Discord and Telegram
+     * channels post what Core writes from it. Override it to change what
+     * they get.
+     */
+    public function toAlert(): Alert
+    {
+        $kind = str_starts_with($this->kind, self::SUMMARY) ? substr($this->kind, strlen(self::SUMMARY)) : $this->kind;
+
+        // A test or custom alert has no AlertKind; the payloads do not depend on it.
+        return new Alert(AlertKind::tryFrom($kind), $this->subject, $this->intro, $this->details, $this->ip === '' ? null : $this->ip);
     }
 
     public function toMail(object $notifiable): MailMessage
@@ -81,15 +119,15 @@ class FirewallAlert extends Notification implements ShouldQueue
     }
 
     /**
-     * The payload of a Slack incoming webhook, as Core's
-     * SlackWebhookSender writes it.
+     * The payload the "slack" channel posts, as Core's SlackWebhookSender
+     * writes it. Final, because the channel writes it from toAlert():
+     * override that instead.
      *
      * @return array{text: string, blocks?: list<array{type: string, text: array{type: string, text: string, emoji: bool}}>, unfurl_links: bool, unfurl_media: bool}
      */
-    public function toSlackWebhook(object $notifiable): array
+    final public function toSlackWebhook(object $notifiable): array
     {
-        // A test or custom alert has no AlertKind; the payload does not depend on it.
-        return SlackWebhookSender::payload(new Alert(AlertKind::tryFrom($this->kind), $this->subject, $this->intro, $this->details, $this->ip));
+        return SlackWebhookSender::payload($this->toAlert());
     }
 
     /**

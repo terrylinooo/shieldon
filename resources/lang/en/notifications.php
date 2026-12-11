@@ -16,11 +16,23 @@ return [
         'temporary_ban' => 'A visitor tripped a filter. They are challenged until the ban expires or they solve the CAPTCHA.',
         'manual_ban' => 'An administrator banned this address.',
     ],
+    'summary' => [
+        'ban_escalated' => ':app: :count more ban made permanent during this period|:app: :count more bans made permanent during this period',
+        'temporary_ban' => ':app: :count more temporary ban during this period|:app: :count more temporary bans during this period',
+        'manual_ban' => ':app: :count more manual ban during this period|:app: :count more manual bans during this period',
+    ],
+    'summary_intro' => 'Only the first alert of a kind in each period is sent, so a flood of bans does not flood this channel. These were held back; the firewall logs list every one.',
+    'test' => [
+        'subject' => ':app: test alert',
+        'intro' => 'Shieldon alerts reach this channel. Nothing was banned.',
+    ],
     'ip' => 'IP address',
     'reason' => 'Reason',
     'attempts' => 'Requests in a row',
     'expires' => 'Expires',
     'never' => 'Never',
     'time' => 'Time',
+    'from' => 'From',
+    'until' => 'Until',
     'site' => 'Site',
 ];

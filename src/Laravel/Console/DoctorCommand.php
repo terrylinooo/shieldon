@@ -24,6 +24,8 @@ use Shieldon\Core\Logs\LogQuery;
 use Shieldon\Core\Queries\Dashboard;
 use Shieldon\Laravel\Captcha\CaptchaManager;
 use Shieldon\Laravel\Http\Panel\PanelAssets;
+use Shieldon\Laravel\Notifications\AlertNotifier;
+use Shieldon\Laravel\Notifications\AlertRoutes;
 use Shieldon\Laravel\Notifications\FirewallAlert;
 use Shieldon\Laravel\Settings\SettingsLoader;
 use Shieldon\Laravel\Storage\CacheCounterStore;
@@ -54,7 +56,7 @@ final class DoctorCommand extends Command
     protected $signature = 'shieldon:doctor';
 
     /** @var string */
-    protected $description = 'Check that the Shieldon tables, settings, stages, counters, CAPTCHA and panel work';
+    protected $description = 'Check that the Shieldon tables, settings, stages, counters, CAPTCHA, alerts and panel work';
 
     private bool $failed = false;
 
@@ -82,6 +84,7 @@ final class DoctorCommand extends Command
         $this->checkCounters($app, $config);
         $this->checkCaptcha($app, $skip);
         $this->checkQueue($config);
+        $this->checkAlerts($app, $config);
         $this->checkPanel($app, $config);
 
         if ($this->failed) {
@@ -241,11 +244,47 @@ final class DoctorCommand extends Command
             $this->report('Notification class', 'FAIL', sprintf('shieldon.notifications.notification must be %s or a subclass of it', FirewallAlert::class));
         }
 
-        $slack = $config->get('shieldon.notifications.routes.slack');
+    }
 
-        if (is_string($slack) && $slack !== '' && ! str_starts_with($slack, 'https://')) {
-            $this->report('Slack notifications', 'FAIL', 'shieldon.notifications.routes.slack must be an https webhook URL');
+    /**
+     * Builds Core's senders from the webhook routes, as an alert would, so
+     * a malformed URL, token or chat id shows here and not as a failed
+     * job; and the throttle, so a window out of range does too. Nothing is
+     * sent: shieldon:alert-test does that. The routes' values are never
+     * shown.
+     */
+    private function checkAlerts(Container $app, Config $config): void
+    {
+        $routes = null;
+
+        $ok = $this->check('Alert routes', function () use ($config, &$routes): string {
+            $routes = AlertRoutes::configured(Options::from($config, 'notifications')->section('routes')->all());
+
+            return $routes === [] ? 'none set: no alerts are sent' : implode(', ', array_keys($routes));
+        });
+
+        if ($ok && is_array($routes)) {
+            $failures = [];
+            $channels = $app->make(AlertRoutes::class)->channels($routes, static function (Throwable $e, string $channel) use (&$failures): void {
+                $failures[$channel] = $e;
+            });
+
+            foreach ($channels->names() as $channel) {
+                $this->report(sprintf('Alert route %s', $channel), 'OK', 'valid (php artisan shieldon:alert-test sends a test)');
+            }
+
+            foreach ($failures as $channel => $e) {
+                $this->report(sprintf('Alert route %s', $channel), 'FAIL', AlertRoutes::describe($e));
+            }
         }
+
+        $this->check('Alert throttle', function () use ($app): string {
+            $throttle = $app->make(AlertNotifier::class)->throttle();
+
+            return $throttle === null
+                ? 'off: every alert is sent'
+                : sprintf('one alert per kind every %d seconds, then a summary', $throttle->window);
+        });
     }
 
     private function checkPanel(Container $app, Config $config): void

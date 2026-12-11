@@ -457,14 +457,36 @@ return [
     | Shieldon\Core\Alerts\AlertComposer::MESSAGES, so plain PHP alerts and
     | these notifications share one list of names.
     |
-    | "routes" maps a channel to its route: "mail" to an address (or a list),
-    | "slack" to an incoming webhook URL (https://hooks.slack.com/...). Other
-    | channels work too: add the channel's route here and set "notification"
-    | to your subclass of Shieldon\Laravel\Notifications\FirewallAlert with
-    | its to<Channel>() method. Nothing is sent while "routes" is empty.
+    | "routes" maps a channel to its route. Built in:
+    |
+    |   mail      an address, or a list of them
+    |   slack     an incoming webhook URL (https://hooks.slack.com/...)
+    |   discord   a webhook URL (https://discord.com/api/webhooks/...)
+    |   telegram  a bot's "token" (from @BotFather) and the "chat_id" to post
+    |             to; "api_base" points at your own Bot API server
+    |
+    | Webhook URLs and bot tokens are secrets: keep them in .env, as below.
+    | They are read from here when an alert is sent, never stored in the
+    | queue or the database, and never shown in errors or logs. Other
+    | channels work too: add the channel's route here and set
+    | "notification" to your subclass of
+    | Shieldon\Laravel\Notifications\FirewallAlert with its to<Channel>()
+    | method. Nothing is sent while "routes" is empty. Check them all with
+    | "php artisan shieldon:alert-test".
+    |
+    | "throttle" keeps a flood of bans from flooding the routes: one alert
+    | of each kind per "window" seconds (null sends every alert), then one
+    | summary, "N more bans during this period", queued for the end of the
+    | window. The count lives in the counters' cache store, so every worker
+    | shares it. A summary nobody sent is kept for "lookback" windows.
+    | Windows follow the clock (10:00, 10:10, ...), not the first ban.
+    | Changing the window drops the summaries still waiting. On SQS, which
+    | delays a job by 15 minutes at most, keep the window that short.
     |
     | Notifications are queued on "queue" (null for the defaults) and
-    | written in "locale" (null for the app's locale).
+    | written in "locale" (null for the app's current locale; set it if a
+    | middleware switches the locale per visitor). The webhooks wait
+    | "timeout" seconds for an answer.
     |
     */
 
@@ -473,7 +495,18 @@ return [
         'routes' => [
             'mail' => env('SHIELDON_NOTIFY_MAIL'),
             'slack' => env('SHIELDON_NOTIFY_SLACK_WEBHOOK'),
+            'discord' => env('SHIELDON_NOTIFY_DISCORD_WEBHOOK'),
+            'telegram' => [
+                'token' => env('SHIELDON_NOTIFY_TELEGRAM_TOKEN'),
+                'chat_id' => env('SHIELDON_NOTIFY_TELEGRAM_CHAT_ID'),
+                'api_base' => env('SHIELDON_NOTIFY_TELEGRAM_API_BASE'),
+            ],
         ],
+        'throttle' => [
+            'window' => env('SHIELDON_NOTIFY_THROTTLE_WINDOW', 600),
+            'lookback' => 6,
+        ],
+        'timeout' => 5,
         'notification' => FirewallAlert::class,
         'locale' => null,
         'queue' => [

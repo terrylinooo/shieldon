@@ -4,32 +4,26 @@ declare(strict_types=1);
 
 namespace Shieldon\Laravel\Notifications;
 
-use Illuminate\Http\Client\Factory as Http;
-use Illuminate\Http\Client\RequestException;
-use InvalidArgumentException;
+use Shieldon\Core\Alerts\AlertFailed;
+use Shieldon\Core\Alerts\InvalidAlertSetting;
 
 /**
  * Posts a FirewallAlert to a Slack incoming webhook, the "slack" route of
- * shieldon.notifications. It needs no Slack package.
+ * shieldon.notifications, through Core's SlackWebhookSender. It needs no
+ * Slack package.
  */
 final readonly class SlackWebhookChannel
 {
-    private const TIMEOUT = 5;
-
-    public function __construct(private Http $http) {}
+    public function __construct(private AlertRoutes $routes) {}
 
     /**
-     * @throws InvalidArgumentException when the route is not an https URL.
-     * @throws RequestException when Slack refuses the message, so the queue retries it.
+     * @throws InvalidAlertSetting when the route is not an https URL; the message leaves the URL out.
+     * @throws AlertFailed when Slack cannot be reached or refuses the message, so the queue retries it.
      */
     public function send(object $notifiable, FirewallAlert $notification): void
     {
-        $url = method_exists($notifiable, 'routeNotificationFor') ? $notifiable->routeNotificationFor('slack', $notification) : null;
+        $route = method_exists($notifiable, 'routeNotificationFor') ? $notifiable->routeNotificationFor('slack', $notification) : null;
 
-        if (! is_string($url) || ! str_starts_with($url, 'https://')) {
-            throw new InvalidArgumentException('The slack route of shieldon.notifications must be an https webhook URL.');
-        }
-
-        $this->http->timeout(self::TIMEOUT)->post($url, $notification->toSlackWebhook($notifiable))->throw();
+        $this->routes->send('slack', $route, $notification->toAlert());
     }
 }

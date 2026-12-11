@@ -18,6 +18,7 @@ use Shieldon\Core\Alerts\SlackWebhookSender;
 use Shieldon\Core\Enums\AlertKind;
 use Shieldon\Core\Inspection\Filters\FrequencyFilter;
 use Shieldon\Core\Inspection\Rules\RuleListRule;
+use Shieldon\Core\Settings\SettingsSchema;
 use Shieldon\Laravel\Facades\Shieldon;
 use Shieldon\Laravel\Notifications\FirewallAlert;
 use Shieldon\Laravel\Notifications\SlackWebhookChannel;
@@ -47,7 +48,7 @@ it('notifies when a temporary ban becomes permanent, as 2.x did', function () {
     Notification::assertSentOnDemand(FirewallAlert::class, function (FirewallAlert $alert, array $channels, AnonymousNotifiable $notifiable) {
         $mail = $alert->toMail($notifiable);
 
-        return $alert->kind === FirewallAlert::BAN_ESCALATED
+        return $alert->kind === AlertKind::BanEscalated->value
             && $channels === ['mail']
             && $notifiable->routes === ['mail' => 'ops@example.com']
             && $mail->subject === 'Shop: 127.0.0.1 is now banned for good'
@@ -205,8 +206,14 @@ it('sends the mail through the queue for real', function () {
         ->and($messages[0]->getOriginalMessage()->getTo()[0]->getAddress())->toBe('ops@example.com');
 });
 
-it('names its kinds as Core\'s AlertKind does, so one list of names serves both', function () {
-    expect([FirewallAlert::BAN_ESCALATED, FirewallAlert::TEMPORARY_BAN, FirewallAlert::MANUAL_BAN])
-        ->toBe([AlertKind::BanEscalated->value, AlertKind::TemporaryBan->value, AlertKind::ManualBan->value])
-        ->and(config('shieldon.notifications.events'))->toBe([AlertKind::BanEscalated->value]);
+it('notifies about the kinds Core\'s AlertKind names, so one list of names serves both', function () {
+    expect(config('shieldon.notifications.events'))->toBe([AlertKind::BanEscalated->value])
+        ->and(app(SettingsSchema::class)->setting('notifications.events')->choices)->toBe(array_map(fn (AlertKind $kind) => $kind->value, AlertKind::cases()));
 });
+
+it('has every message Core\'s composer words, in every locale it ships', function (string $locale) {
+    /** @var array<string, mixed> $translations */
+    $translations = Arr::dot(require __DIR__.'/../../resources/lang/'.$locale.'/notifications.php');
+
+    expect(array_keys($translations))->toEqualCanonicalizing(array_keys(AlertComposer::MESSAGES));
+})->with(['en', 'zh_TW', 'zh_CN', 'ja']);

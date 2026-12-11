@@ -272,6 +272,7 @@ it('points enabled messengers at Laravel notifications without copying their sec
         'smtp' => ['enable' => true, 'config' => ['pass' => 'smtp-secret']],
         'slack_webhook' => ['enable' => true, 'config' => ['webhook_url' => 'https://hooks.slack.com/secret']],
         'telegram' => ['enable' => true, 'config' => ['api_key' => 'telegram-secret']],
+        'line_notify' => ['enable' => true, 'config' => ['access_token' => 'line-secret']],
         'mailgun' => ['enable' => false],
     ]]);
 
@@ -279,7 +280,8 @@ it('points enabled messengers at Laravel notifications without copying their sec
 
     expect($notes)->toContain('messengers (smtp): mail goes through Laravel')
         ->toContain('SHIELDON_NOTIFY_SLACK_WEBHOOK')
-        ->toContain('messengers (telegram)')
+        ->toContain('messengers.telegram: set SHIELDON_NOTIFY_TELEGRAM_TOKEN and SHIELDON_NOTIFY_TELEGRAM_CHAT_ID')
+        ->toContain('messengers (line_notify): send them through a Laravel notification channel')
         ->not->toContain('mailgun')
         ->not->toContain('secret');
 });

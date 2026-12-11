@@ -357,6 +357,7 @@ final class LegacyConfig
     {
         $mail = [];
         $slack = false;
+        $telegram = false;
         $other = [];
 
         foreach ((array) $this->get('messengers') as $name => $messenger) {
@@ -367,6 +368,7 @@ final class LegacyConfig
             match (true) {
                 in_array($name, self::MAIL_MESSENGERS, true) => $mail[] = (string) $name,
                 $name === 'slack_webhook' => $slack = true,
+                $name === 'telegram' => $telegram = true,
                 default => $other[] = (string) $name,
             };
         }
@@ -377,6 +379,10 @@ final class LegacyConfig
 
         if ($slack) {
             $this->note('messengers.slack_webhook: set SHIELDON_NOTIFY_SLACK_WEBHOOK in .env (the URL is not copied).');
+        }
+
+        if ($telegram) {
+            $this->note('messengers.telegram: set SHIELDON_NOTIFY_TELEGRAM_TOKEN and SHIELDON_NOTIFY_TELEGRAM_CHAT_ID in .env (the token and channel are not copied).');
         }
 
         if ($other !== []) {

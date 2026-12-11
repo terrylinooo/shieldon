@@ -32,6 +32,7 @@ use Shieldon\Core\Contracts\HostnameResolver;
 use Shieldon\Core\Contracts\LogRepository;
 use Shieldon\Core\Contracts\RuleRepository;
 use Shieldon\Core\Contracts\SettingsRepository;
+use Shieldon\Core\Contracts\WebhookPoster;
 use Shieldon\Core\Dns\CachedResolver;
 use Shieldon\Core\Dns\SystemResolver;
 use Shieldon\Core\Events\BanEscalated;
@@ -75,6 +76,7 @@ use Shieldon\Laravel\Inspection\StageFactory;
 use Shieldon\Laravel\Listeners\QueueLogEntry;
 use Shieldon\Laravel\Listeners\RefreshCachedSettings;
 use Shieldon\Laravel\Listeners\SendFirewallAlert;
+use Shieldon\Laravel\Notifications\HttpWebhookPoster;
 use Shieldon\Laravel\Settings\SettingsLoader;
 use Shieldon\Laravel\Storage\CacheCounterStore;
 use Shieldon\Laravel\Storage\DatabaseOptions;
@@ -129,6 +131,13 @@ final class ShieldonServiceProvider extends ServiceProvider
 
         $this->registerChallenges();
         $this->registerActions();
+
+        // Core's Slack, Discord and Telegram senders post through Laravel's
+        // HTTP client. Bind your own WebhookPoster first to post otherwise.
+        $this->app->singletonIf(WebhookPoster::class, fn (Application $app): WebhookPoster => new HttpWebhookPoster(
+            $app->make(HttpFactory::class),
+            Options::from($app->make(Config::class), 'notifications')->int('timeout', 5),
+        ));
 
         $this->app->singleton(Shieldon::class);
     }
