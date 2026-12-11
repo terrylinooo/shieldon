@@ -6,6 +6,7 @@ namespace Shieldon\Core\Http;
 
 use InvalidArgumentException;
 use Psr\Http\Message\ServerRequestInterface;
+use Shieldon\Core\Enums\TrustedEdge;
 use Shieldon\Core\Inspection\Visitor;
 use Shieldon\Core\Net\IpSet;
 
@@ -21,6 +22,9 @@ use Shieldon\Core\Net\IpSet;
  *
  * Supported headers: X-Forwarded-For (the default), RFC 7239 Forwarded, and
  * any single-address header such as CF-Connecting-IP or X-Real-IP.
+ *
+ * forEdge() sets it up for a site behind Cloudflare, CloudFront, Google's
+ * load balancer or Azure Front Door, with their published ranges.
  */
 final readonly class VisitorFactory
 {
@@ -29,18 +33,60 @@ final readonly class VisitorFactory
     private string $forwardedHeader;
 
     /**
-     * @param  iterable<string>  $trustedProxies  Proxy addresses and CIDR ranges.
-     *
-     * @throws InvalidArgumentException when a proxy entry or the header name is invalid.
+     * The most entries $trailingHops may skip.
      */
-    public function __construct(iterable $trustedProxies = [], string $forwardedHeader = 'X-Forwarded-For')
+    public const MAX_TRAILING_HOPS = 10;
+
+    /**
+     * @param  iterable<string>  $trustedProxies  Proxy addresses and CIDR ranges.
+     * @param  int  $trailingHops  Entries a trusted proxy appends to the header after the client's address, skipped before the walk (Google's load balancer appends its own address).
+     *
+     * @throws InvalidArgumentException when a proxy entry, the header name or $trailingHops is invalid.
+     */
+    public function __construct(iterable $trustedProxies = [], string $forwardedHeader = 'X-Forwarded-For', private int $trailingHops = 0)
     {
         if (preg_match('/^[A-Za-z0-9-]+\z/', $forwardedHeader) !== 1) {
             throw new InvalidArgumentException(sprintf('"%s" is not a valid header name.', $forwardedHeader));
         }
 
+        if ($trailingHops < 0 || $trailingHops > self::MAX_TRAILING_HOPS) {
+            throw new InvalidArgumentException(sprintf('The trailing hops must be between 0 and %d, %d given.', self::MAX_TRAILING_HOPS, $trailingHops));
+        }
+
         $this->trustedProxies = IpSet::from($trustedProxies);
         $this->forwardedHeader = strtolower($forwardedHeader);
+    }
+
+    /**
+     * A factory for a site behind $edge: its ranges (EdgeRanges::load())
+     * and $proxies (your own load balancer, say) are trusted, and the
+     * client's address is read from the edge's header.
+     *
+     * @param  iterable<string>  $proxies  More proxy addresses and CIDR ranges, such as the subnet of a load balancer between the edge and the server.
+     *
+     * @throws InvalidArgumentException when a proxy entry is invalid.
+     */
+    public static function forEdge(TrustedEdge $edge, ?ProxyRanges $ranges = null, iterable $proxies = []): self
+    {
+        $ranges ??= EdgeRanges::load($edge);
+        $trusted = $ranges->ranges;
+
+        foreach ($proxies as $proxy) {
+            $trusted[] = $proxy;
+        }
+
+        return new self($trusted, $edge->header(), $edge->trailingHops());
+    }
+
+    /**
+     * The client's address for a request that came from $remoteAddr with
+     * $headers (lower-case names), as the Visitor would hold it.
+     *
+     * @param  array<string, string>  $headers
+     */
+    public function clientIpFrom(string $remoteAddr, array $headers): string
+    {
+        return $this->clientIp(trim($remoteAddr), $headers[$this->forwardedHeader] ?? null);
     }
 
     /**
@@ -121,7 +167,7 @@ final readonly class VisitorFactory
     private function build(string $remoteAddr, array $headers, ?string $sessionId, string $method, string $path): Visitor
     {
         return new Visitor(
-            ip: $this->clientIp(trim($remoteAddr), $headers[$this->forwardedHeader] ?? null),
+            ip: $this->clientIpFrom($remoteAddr, $headers),
             userAgent: $headers['user-agent'] ?? '',
             headers: $headers,
             sessionId: $sessionId,
@@ -137,8 +183,13 @@ final readonly class VisitorFactory
         }
 
         $client = $remoteAddr;
+        $hops = $this->hops($forwarded);
 
-        foreach (array_reverse($this->hops($forwarded)) as $hop) {
+        if ($this->trailingHops > 0) {
+            $hops = array_slice($hops, 0, max(0, count($hops) - $this->trailingHops));
+        }
+
+        foreach (array_reverse($hops) as $hop) {
             if ($hop === null) {
                 return $client;
             }
