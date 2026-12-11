@@ -37,6 +37,14 @@ describe('Layout', () => {
     expect(document.documentElement).not.toHaveClass('dark');
   });
 
+  it('keeps the focus outline on the theme picker', () => {
+    const { fetcher } = fakeFetch({ 'GET /shieldon/api/dashboard': { body: dashboard } });
+    renderPanel('/', fetcher);
+
+    // The global :focus-visible outline must reach the select (WCAG 2.4.7).
+    expect(screen.getByRole('combobox', { name: 'Theme' }).className).not.toMatch(/outline-none/);
+  });
+
   it('shows the Shieldon logo at the top left, linking to the dashboard', async () => {
     const { fetcher } = fakeFetch({
       'GET /shieldon/api/dashboard': { body: dashboard },

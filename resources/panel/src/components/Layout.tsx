@@ -22,7 +22,7 @@ function ThemePicker() {
       <Glyph name="theme" className="size-4" />
       <span className="sr-only">{t('theme.label')}</span>
       <select
-        className="min-h-9 cursor-pointer bg-transparent pr-7 text-sm font-medium text-ink focus:outline-none"
+        className="min-h-9 cursor-pointer bg-transparent pr-7 text-sm font-medium text-ink"
         value={theme}
         onChange={(event) => {
           setTheme(event.target.value as Theme);
