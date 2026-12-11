@@ -210,6 +210,15 @@ permanent; an admin panel; notifications) on a new code base. See
   filters it by who, area, event and time; `shieldon:prune` deletes
   entries older than `shieldon.audit.retention_days` (365) or
   `--audit-days`.
+- A REST API v1 under `{panel.path}/api/v1` (rules, logs, dashboard, edge
+  status, sync, test and blocklists, settings, audit log) with an OpenAPI
+  3.1 document, taking API keys (`shd_...`, new `shieldon_api_keys`
+  table) made on the panel's API keys page: scopes out of the maker's own
+  permissions (read only by default) and re-checked on every request,
+  shown once and stored as a SHA-256 hash, an expiry, an optional CIDR
+  allow list and a rate limit per key, revoked at once. Stateless (no
+  session or CSRF), errors in one JSON shape, every change and refused
+  key in the audit log. `shieldon.api` configures it.
 - `shieldon:admin create|password|delete|list|reset-2fa`;
   `shieldon:install` offers to create the first Owner; `shieldon:doctor`
   checks the panel's sign-in.

@@ -204,11 +204,12 @@ src/Core/
   Events/       VisitorBlocked, IpBanned, CaptchaPassed, EdgeSynced, ...
 src/Laravel/
   ShieldonServiceProvider.php, Facades/
-  Http/         Middleware (AuthorizePanel, RequirePermission, RequireConfirmation, RequireAccounts), VisitorFactory, VerdictResponder, Panel API controllers
-  Auth/         PanelAuth (session or gate), Accounts, TwoFactor, TwoFactorPolicy, LoginThrottle, PanelActor, PermissionDenied, ClosedGate
+  Http/         Middleware (AuthorizePanel, RequirePermission, RequireConfirmation, RequireAccounts, AuthenticateApiKey, ApiResponses), VisitorFactory, VerdictResponder, Panel API controllers
+  Http/Api/     the REST API v1's own endpoints (KeyController) and its OpenAPI document (OpenApi); the rest are the panel's controllers
+  Auth/         PanelAuth (session, gate or API key), Accounts, TwoFactor, TwoFactorPolicy, LoginThrottle, PanelActor, PermissionDenied, ClosedGate, ApiKeys, ApiKey, ApiKeyCheck
   Audit/        AuditTrail (writes the audit log, redacts secrets), AuditActor, AuditEntry, AuditQuery, AuditedValues (what an entry keeps of a rule or an account)
   Enums/        Laravel-only enums: PanelAuthMode, AuditEvent, AuditActorType, TwoFactorMethod
-  Storage/      Eloquent models + repositories, DatabaseEdgeStateRepository, cache counter store, LogoStore, EdgeRangesStore, AccountStore, AuditStore
+  Storage/      Eloquent models + repositories, DatabaseEdgeStateRepository, cache counter store, LogoStore, EdgeRangesStore, AccountStore, AuditStore, ApiKeyStore
   Edge/         EdgeSetup (shieldon.edge to drivers), EdgeRunner (one locked run), HttpEdgeHttp, EdgeRangesEditor
   Console/      Artisan commands
   Listeners/    SendFirewallAlert, QueueLogEntry, RefreshCachedSettings, QueueEdgeSync
@@ -259,10 +260,13 @@ tests/Core  tests/Laravel  tests/ArchTest.php
   (`BanIp` is `rules:create` on the Rules page and `edge:create` on an
   edge blocklist). So the permission belongs to the entry point, not to
   the Action, and each entry point declares it once, next to itself.
-  The API (P3) and the MCP tools (P4) are further entry points: each
-  endpoint or tool names its permission and calls the same
+  The REST API (P3) and the MCP tools (P4) are further entry points:
+  each endpoint or tool names its permission and calls the same
   `authorize()` for its actor (a key's scopes) before the Action, so
   there is no second table of Actions and permissions to keep in step.
+  The API's endpoints are the panel's own controllers on routes of
+  their own, with `RequirePermission` as in the panel; only the actor
+  differs.
 - Audit log: every change made in the panel, by `shieldon:admin`,
   `shieldon:ban` or `shieldon:unban`, and every sign-in (failed or not)
   and sign-out is recorded in `shieldon_audit` (`AuditStore`, a
@@ -278,13 +282,30 @@ tests/Core  tests/Laravel  tests/ArchTest.php
   any value under a secret's key as a second line. A failed write is
   reported and never undoes the change or fails the request. Entries are
   never changed; `shieldon:prune` deletes those older than
-  `shieldon.audit.retention_days`. The API (P3) and MCP tools (P4) record
-  through the same `AuditTrail`, with the key as the actor.
+  `shieldon.audit.retention_days`. The REST API records through the
+  same `AuditTrail`, with the key as the actor (its public id, its name
+  and its account's username), as will the MCP tools (P4); a key
+  refused is recorded too, when the key exists.
 - Sudo mode: changes to accounts, permissions, edge credentials and the
   second factor answer 423 unless the password or a code was given in the
   last 15 minutes (`RequireConfirmation`).
 - Panel API uses Laravel session auth with CSRF protection; state changes use
   POST/PUT/DELETE only.
+- REST API v1 (`{panel.path}/api/v1`): stateless, outside the `web`
+  group (no session, cookie or CSRF token), an API key on every request
+  (`AuthenticateApiKey`). A key is `shd_` + a public id + a secret; only
+  the secret's SHA-256 is stored (`ApiKeyStore`, Laravel-only like the
+  accounts that own it), compared in constant time, and the key is shown
+  once. Its scopes are a subset of its account's permissions and of the
+  permissions the API serves (`ApiKeys::SCOPES`: no accounts, keys,
+  settings changes or credentials, which need sudo mode), re-read on
+  every request: the actor holds the key's scopes its account still
+  holds, so a key stops with its account. Expiry (only Owners may make
+  one that never expires), an optional CIDR allow list, a rate limit
+  per key, and a limit on refused keys per address. A refusal never says
+  why. Every error has one shape (`ApiResponses`), and a server error
+  never shows its exception. Keys belong to the panel's accounts, so the
+  API is not found in gate mode.
 - Cookies are `HttpOnly`, `SameSite=Lax`, `Secure` when the request is secure.
   Random values come from `random_bytes()`.
 - File writes are atomic (temp file + rename) with restrictive permissions;

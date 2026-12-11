@@ -316,13 +316,64 @@ Future work:
 
 - Passkeys (WebAuthn) as a second factor, and as a way to sign in
   without a password.
-- API keys for scripts (`api_keys`).
 - A logs export endpoint for `logs:export`, which is in the matrix ahead
   of it.
-- The API and MCP tools check permissions the way the panel does: each
-  endpoint or tool names its permission and calls
+- The MCP tools check permissions the way the panel and the REST API
+  do: each tool names its permission and calls
   `PanelAuth::authorize()` before its Core Action (see ARCHITECTURE,
   "Where the permission is checked").
+
+## API keys and REST API v1 (done)
+
+API keys made on the panel's API keys page (`api_keys:*`), and a REST
+API at `{panel.path}/api/v1` for scripts and agents: the dashboard, the
+rules, the logs, the edge firewalls (status, sync, test, blocklists),
+the settings in force and the audit log, with an OpenAPI 3.1 document
+(`/api/v1/openapi.json`, committed as [openapi.json](openapi.json)).
+
+Decisions:
+
+- A key is `shd_` + a 16-character public id + `_` + a 40-character
+  secret. The prefix and the fixed shape let secret scanners match it;
+  the public id finds the row and names the key in the audit log, so the
+  secret is compared once, in constant time, against its SHA-256 hash.
+  A fast hash is enough for 238 bits of randomness; a password hash
+  would only slow every request.
+- The scopes a key can hold are the permissions the API serves
+  (`ApiKeys::SCOPES`), intersected with its maker's permissions when it
+  is made and again on every request. Accounts, keys, settings changes
+  and edge credentials are not among them: they need sudo mode, which a
+  key cannot give. So no key can make another key, and a leaked key
+  cannot change who gets in.
+- A key acts as its account would, through the same `PanelActor`: if
+  the account must set up a second factor first, its keys can do
+  nothing until it does. A key whose account is deleted is refused and
+  stays listed as such until revoked.
+- The API's endpoints are the panel's controllers on routes of their
+  own, so a change made with a key runs the same validation, Core
+  Action and audit entry as one made in the panel. Its responses are
+  the panel's; only errors are reshaped into one form.
+- Every key can be seen (`api_keys:view`, never its secret) and revoked
+  (`api_keys:delete`) by those allowed to, not only by its maker: in an
+  incident anyone who may revoke keys should be able to. Revoking
+  deletes the row; the audit log keeps what it was. `api_keys:update`
+  has no endpoint yet.
+- The last use is written at most once a minute per key (or when the
+  address changes), so a busy script does not write on every request.
+- Keys belong to the panel's own accounts: in gate mode the API and the
+  page are not found. A key per app user would need the app's user
+  provider on every request.
+- A refused key is recorded only when its id exists (wrong secret,
+  expired, wrong address, account gone), so made-up tokens cannot fill
+  the log; refusals are limited per address (20 a minute).
+
+Future work:
+
+- Endpoints for `logs:export`, the edge ranges (`edge:update`) and
+  settings changes, with a way to confirm sensitive ones.
+- Renaming a key or changing its allow list (`api_keys:update`), and
+  rotating one without a gap.
+- MCP tools (P4) on the same keys.
 
 ## Audit log (done)
 
@@ -364,8 +415,8 @@ Decisions:
 
 Future work:
 
-- API keys (P3) and MCP tools (P4) record through the same `AuditTrail`,
-  with the key's id and name as the actor.
+- MCP tools (P4) record through the same `AuditTrail`, with the key as
+  the actor, as the REST API does.
 - An export of the audit log, and sending entries to a SIEM.
 
 ## Several servers (done)

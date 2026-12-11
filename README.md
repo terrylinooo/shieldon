@@ -326,8 +326,8 @@ queue workers, scheduling, trusted proxies and the plain PHP equivalent.
 The panel lives at `/shieldon` (`shieldon.panel.path`): a dashboard of
 blocked requests, the stored rules, the logs with filters, the edge
 firewalls (with the addresses each provider holds and the edge
-networks' ranges, both editable), the run-time settings, the accounts and
-an audit log of who changed what. Its JSON API runs under the `web` middleware, so it uses your
+networks' ranges, both editable), the run-time settings, the accounts, the
+[API](#api) keys and an audit log of who changed what. Its JSON API runs under the `web` middleware, so it uses your
 session and checks the CSRF token. The panel has one light design; it stays
 light on a system set to dark.
 
@@ -421,12 +421,14 @@ permissions, the two-factor requirement, and each person's own password
 and second factor. So does every sign-in and confirmation of a sensitive
 change (with the second factor used: an app code, or a recovery code and
 how many are left), every failed password or code (with the username
-tried, and a wrong code while setting up a second factor) and sign-out,
-and what `shieldon:admin`,
-`shieldon:ban` and `shieldon:unban` change, by "artisan" and the command's
-name. Each entry says who (the account, or in gate mode the app user's
-email, name or id), what, the address or account it was about, the values
-before and after, and the address and browser it came from.
+tried, and a wrong code while setting up a second factor) and sign-out;
+what `shieldon:admin`, `shieldon:ban` and `shieldon:unban` change, by
+"artisan" and the command's name; and every API key made or revoked,
+every change made with one and every key refused (see [API](#api)).
+Each entry says who (the account, the API key and its account, or in
+gate mode the app user's email, name or id), what, the address or
+account it was about, the values before and after, and the address and
+browser it came from.
 
 Secrets are never recorded: no password, code, TOTP secret or recovery
 code, and an edge credential only as set, cleared or forgotten, by its
@@ -519,6 +521,85 @@ is served from the panel's own address (`/shieldon/logo`) with its
 Content-Type, `X-Content-Type-Options: nosniff` and a sandboxing
 Content-Security-Policy, so a Content-Security-Policy of your own needs
 only `img-src 'self'` for it; the preview before saving uses a `blob:` URL.
+
+## API
+
+A REST API under `{panel.path}/api/v1` (`/shieldon/api/v1`) lets scripts
+and agents read and change what the panel does: the dashboard, the rules,
+the logs, the edge firewalls (status, a sync, a connection test, the
+blocklists), the settings in force (read only) and the audit log. It
+takes an API key, never a session: no cookie, no CSRF token.
+
+**Keys.** Make one on the panel's API keys page (`api_keys:create`;
+it asks for your password again after 15 minutes). Give it a name, an
+expiry (90 days unless you pick another, at most
+`shieldon.api.max_key_days`, 365; only Owners may make one that never
+expires), optionally the addresses or CIDR ranges it may be used from
+and its own rate limit a minute, and tick its scopes. Only permissions
+you hold yourself can be ticked, and only view is ticked to start, so a
+key reads unless you give it more. Changing accounts, keys, settings and
+credentials stays in the panel, where the password is asked again.
+
+The key is shown once, with a copy button: `shd_` and the key's id,
+then its secret. Shieldon keeps only a SHA-256 hash of the secret, so a
+lost key cannot be read back; make another and revoke the old one. The
+`shd_` prefix lets secret scanners spot one that leaked
+(`shd_[a-z0-9]{16}_[A-Za-z0-9]{40}`).
+
+A key never does more than its account: the account's permissions are
+read on every request, so a key loses a scope the moment its account
+does and stops working when the account is deleted. The page lists
+every key with its account, scopes, expiry and last use (time and
+address); revoking one (`api_keys:delete`) stops it at once. Making,
+revoking and every change made with a key go into the audit log, under
+the key's name and its account's; so does a key refused (wrong secret,
+expired, from an address it does not allow, or its account gone).
+
+```bash
+KEY=shd_...   # from the API keys page
+API=https://example.com/shieldon/api/v1
+
+# What the key may do.
+curl -s "$API/key" -H "Authorization: Bearer $KEY"
+
+# Ban an address for an hour, then lift the ban.
+curl -s -X POST "$API/rules" -H "Authorization: Bearer $KEY" \
+     -H 'Content-Type: application/json' \
+     -d '{"ip": "203.0.113.7", "type": "deny", "seconds": 3600}'
+curl -s -X DELETE "$API/rules/203.0.113.7" -H "Authorization: Bearer $KEY"
+
+# The last day's blocked requests from an address, 50 a page.
+curl -s -G "$API/logs" -H "Authorization: Bearer $KEY" \
+     --data-urlencode "ip=203.0.113.7" --data-urlencode "action=deny" \
+     --data-urlencode "since=$(date -u -d '1 day ago' +%FT%TZ)" -d per_page=50
+
+# Push the bans to the edge firewalls now.
+curl -s -X POST "$API/edge/sync" -H "Authorization: Bearer $KEY"
+```
+
+Lists take `page` and `per_page` (at most 100) and answer
+`{"data": [...], "meta": {"total", "page", "per_page", "last_page"}}`.
+Every error has one shape, whatever its cause:
+
+```json
+{"error": {"code": "invalid", "message": "\"nope\" is not a valid IP address.", "fields": {"ip": ["\"nope\" is not a valid IP address."]}}}
+```
+
+`code` is `unauthenticated` (401), `forbidden` (403, with the
+`permission` missing), `not_found`, `conflict` (409: the address has a
+rule already), `invalid` (422, with `fields`), `throttled` (429, with
+`retry_after`) or `server_error`. Each key may send
+`shieldon.api.rate_limit` (60) requests a minute unless it was given its
+own; the answers carry `X-RateLimit-Limit` and `X-RateLimit-Remaining`.
+An address that sends 20 refused keys in a minute is turned away for
+the rest of it.
+
+The OpenAPI 3.1 document is served at `/shieldon/api/v1/openapi.json`
+(with a key) and kept in [docs/3.x/openapi.json](docs/3.x/openapi.json);
+each operation names its permission in `x-shieldon-permission`. Set
+`SHIELDON_API_ENABLED=false` to turn the API off. Keys belong to the
+panel's own accounts, so in gate mode the API and the API keys page are
+not there.
 
 ## Artisan commands and the facade
 
