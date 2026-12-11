@@ -5,8 +5,11 @@ declare(strict_types=1);
 use Nyholm\Psr7\Factory\Psr17Factory;
 use Nyholm\Psr7\Response;
 use Psr\Http\Client\ClientExceptionInterface;
+use Psr\Http\Client\NetworkExceptionInterface;
+use Psr\Http\Client\RequestExceptionInterface;
 use Psr\Http\Message\RequestFactoryInterface;
 use Psr\Http\Message\RequestInterface;
+use Psr\Http\Message\StreamInterface;
 use Shieldon\Core\Alerts\Alert;
 use Shieldon\Core\Alerts\AlertFailed;
 use Shieldon\Core\Alerts\DiscordWebhookSender;
@@ -43,25 +46,44 @@ it('posts a Slack message with Slack markup escaped', function () {
     expect($request->getMethod())->toBe('POST')
         ->and((string) $request->getUri())->toBe(SLACK_URL)
         ->and($request->getHeaderLine('Content-Type'))->toBe('application/json')
-        ->and($client->lastJson())->toBe(['text' => "*Site: 192.0.2.1 is now banned for good*\nA &lt;b&gt;visitor&lt;/b&gt; &amp; *friends* @everyone\nIP address: 192.0.2.1"]);
+        ->and($client->lastJson())->toBe([
+            'text' => "*Site: 192.0.2.1 is now banned for good*\nA &lt;b&gt;visitor&lt;/b&gt; &amp; *friends* @everyone\nIP address: 192.0.2.1",
+            'unfurl_links' => false,
+            'unfurl_media' => false,
+        ]);
 });
 
-it('posts a Discord message that pings no one, with Markdown escaped', function () {
+it('posts a Discord message that pings no one and previews no links, with Markdown escaped', function () {
     $client = new FakeHttpClient;
 
     (new DiscordWebhookSender(webhookClient($client), DISCORD_URL))->send(sampleAlert());
 
     expect((string) $client->requests[0]->getUri())->toBe(DISCORD_URL)
         ->and($client->lastJson())->toBe([
-            'content' => "**Site: 192.0.2.1 is now banned for good**\nA <b\\>visitor</b\\> & \\*friends\\* @everyone\nIP address: 192.0.2.1",
+            'content' => "**Site: 192.0.2.1 is now banned for good**\nA \\<b\\>visitor\\</b\\> & \\*friends\\* @everyone\nIP address: 192.0.2.1",
             'allowed_mentions' => ['parse' => []],
+            'flags' => DiscordWebhookSender::SUPPRESS_EMBEDS,
         ]);
 });
 
-it('keeps Discord and Telegram messages within their limits', function () {
-    $long = new Alert(AlertKind::Test, 'S', str_repeat('x', 5000));
+it('escapes Discord headings, lists and tags', function (string $intro, string $escaped) {
+    $content = DiscordWebhookSender::payload(new Alert(AlertKind::Test, 'S', $intro))['content'];
 
-    expect(mb_strlen(DiscordWebhookSender::payload($long)['content']))->toBe(DiscordWebhookSender::MAX_LENGTH)
+    expect($content)->toBe("**S**\n".$escaped);
+})->with([
+    'heading' => ['# Big', '\\# Big'],
+    'small text' => ['-# small', '\\-# small'],
+    'list' => ["- one\n  + two", "\\- one\n  \\+ two"],
+    'ordered list' => ['12. twelve', '12\\. twelve'],
+    'mention and timestamp' => ['hi <@123> at <t:1700000000>', 'hi \\<@123\\> at \\<t:1700000000\\>'],
+    'not at the start of a line' => ['a - b # c 1. d', 'a - b # c 1. d'],
+]);
+
+it('keeps Slack, Discord and Telegram messages within their limits', function () {
+    $long = new Alert(AlertKind::Test, 'S', str_repeat('x', 50000));
+
+    expect(mb_strlen(SlackWebhookSender::payload($long)['text']))->toBe(SlackWebhookSender::MAX_LENGTH)
+        ->and(mb_strlen(DiscordWebhookSender::payload($long)['content']))->toBe(DiscordWebhookSender::MAX_LENGTH)
         ->and(mb_strlen((new TelegramBotSender(webhookClient(new FakeHttpClient), TELEGRAM_TOKEN, '-1001'))->payload($long)['text']))->toBe(TelegramBotSender::MAX_LENGTH);
 });
 
@@ -74,6 +96,7 @@ it('sends a Telegram message as plain text through the bot API', function () {
         ->and($client->lastJson())->toBe([
             'chat_id' => '-100123',
             'text' => sampleAlert()->text(),
+            'link_preview_options' => ['is_disabled' => true],
             'disable_web_page_preview' => true,
         ]);
 });
@@ -121,6 +144,62 @@ it('reports failures without the URL or token', function (Closure $send, Respons
         new class('Could not reach https://api.telegram.org/bot'.TELEGRAM_TOKEN) extends RuntimeException implements ClientExceptionInterface {},
         'Telegram could not be reached.',
     ],
+    'network error' => [
+        fn (WebhookPoster $http) => (new SlackWebhookSender($http, SLACK_URL))->send(sampleAlert()),
+        new class('cURL error 6: Could not resolve host for '.SLACK_URL) extends RuntimeException implements NetworkExceptionInterface
+        {
+            public function getRequest(): RequestInterface
+            {
+                return (new Psr17Factory)->createRequest('POST', SLACK_URL);
+            }
+        },
+        'Slack could not be reached (network error).',
+    ],
+    'request refused' => [
+        fn (WebhookPoster $http) => (new DiscordWebhookSender($http, DISCORD_URL))->send(sampleAlert()),
+        new class('Invalid request to '.DISCORD_URL) extends RuntimeException implements RequestExceptionInterface
+        {
+            public function getRequest(): RequestInterface
+            {
+                return (new Psr17Factory)->createRequest('POST', DISCORD_URL);
+            }
+        },
+        'Discord could not be reached (request refused by the HTTP client).',
+    ],
+    'named exception' => [
+        fn (WebhookPoster $http) => (new TelegramBotSender($http, TELEGRAM_TOKEN, '1'))->send(sampleAlert()),
+        new UnexpectedValueException('TLS failed for https://api.telegram.org/bot'.TELEGRAM_TOKEN),
+        'Telegram could not be reached (UnexpectedValueException).',
+    ],
+]);
+
+it('reads only the start of an error answer', function () {
+    // Read whole, the second line would make it a page rather than a one-line explanation.
+    $body = str_repeat('y', Psr18WebhookPoster::MAX_ERROR_BODY)."\nsecond line";
+
+    try {
+        webhookClient(new FakeHttpClient(new Response(502, [], $body)))->post('Slack', SLACK_URL, []);
+        $this->fail('No exception thrown.');
+    } catch (AlertFailed $e) {
+        expect($e->getMessage())->toBe('Slack answered with HTTP 502: '.str_repeat('y', AlertFailed::MAX_DETAIL - 1).'…');
+    }
+});
+
+it('reports a refusal whose answer cannot be read', function (StreamInterface $stream) {
+    try {
+        webhookClient(new FakeHttpClient((new Response(500))->withBody($stream)))->post('Slack', SLACK_URL, []);
+        $this->fail('No exception thrown.');
+    } catch (AlertFailed $e) {
+        expect($e->getMessage())->toBe('Slack answered with HTTP 500.');
+    }
+})->with([
+    'not readable' => fn () => Mockery::mock(StreamInterface::class, ['isReadable' => false]),
+    'failing' => function () {
+        $stream = Mockery::mock(StreamInterface::class, ['isReadable' => true]);
+        $stream->allows('read')->andThrow(new RuntimeException('Stream is detached'));
+
+        return $stream;
+    },
 ]);
 
 it('names the channel of a failure', function () {

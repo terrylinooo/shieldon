@@ -5,8 +5,12 @@ declare(strict_types=1);
 namespace Shieldon\Core\Alerts;
 
 use Psr\Http\Client\ClientInterface;
+use Psr\Http\Client\NetworkExceptionInterface;
+use Psr\Http\Client\RequestExceptionInterface;
 use Psr\Http\Message\RequestFactoryInterface;
+use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\StreamFactoryInterface;
+use ReflectionClass;
 use SensitiveParameter;
 use Shieldon\Core\Contracts\WebhookPoster;
 use Throwable;
@@ -17,10 +21,16 @@ use Throwable;
  * Configure the client with a short timeout (a few seconds): the request
  * that caused the alert waits for the answer. Whatever goes wrong becomes
  * an AlertFailed without the URL in it; the client's own exception is
- * dropped, because clients often quote the URL they failed to reach.
+ * dropped, because clients often quote the URL they failed to reach. Only
+ * its kind is kept: a network error, a refused request, or its class name.
  */
 final readonly class Psr18WebhookPoster implements WebhookPoster
 {
+    /**
+     * The most of an error answer read, for the service's explanation.
+     */
+    public const MAX_ERROR_BODY = 4096;
+
     public function __construct(
         private ClientInterface $client,
         private RequestFactoryInterface $requests,
@@ -42,15 +52,42 @@ final readonly class Psr18WebhookPoster implements WebhookPoster
 
         try {
             $response = $this->client->sendRequest($request);
-        } catch (Throwable) {
-            throw AlertFailed::unreachable($channel);
+        } catch (Throwable $e) {
+            throw AlertFailed::unreachable($channel, self::cause($e));
         }
 
         $status = $response->getStatusCode();
 
         if ($status < 200 || $status >= 300) {
-            // PSR-7: casting a stream to a string never throws.
-            throw AlertFailed::status($channel, $status, (string) $response->getBody(), $url);
+            throw AlertFailed::status($channel, $status, self::errorBody($response), $url);
+        }
+    }
+
+    /**
+     * What went wrong, without the client's message, which may quote the URL.
+     */
+    private static function cause(Throwable $e): string
+    {
+        return match (true) {
+            $e instanceof NetworkExceptionInterface => 'network error',
+            $e instanceof RequestExceptionInterface => 'request refused by the HTTP client',
+            (new ReflectionClass($e))->isAnonymous() => '',
+            default => (new ReflectionClass($e))->getShortName(),
+        };
+    }
+
+    /**
+     * The start of the answer: an error page may be large, and the request
+     * that caused the alert is waiting.
+     */
+    private static function errorBody(ResponseInterface $response): string
+    {
+        try {
+            $stream = $response->getBody();
+
+            return $stream->isReadable() ? $stream->read(self::MAX_ERROR_BODY) : '';
+        } catch (Throwable) {
+            return '';
         }
     }
 }

@@ -10,10 +10,18 @@ use Shieldon\Core\Contracts\AlertSender;
 use Shieldon\Core\Contracts\WebhookPoster;
 
 /**
- * Sends alerts to a Slack incoming webhook.
+ * Sends alerts to a Slack incoming webhook, without link previews.
+ *
+ * The subject is shown in bold between "*"; Slack has no way to escape a
+ * "*", so keep it out of the subjects of custom messages.
  */
 final readonly class SlackWebhookSender implements AlertSender
 {
+    /**
+     * Slack cuts or refuses longer messages.
+     */
+    public const MAX_LENGTH = 40000;
+
     /**
      * @param  string  $url  The webhook URL, https://hooks.slack.com/services/...; keep it in your configuration, it is a secret.
      *
@@ -34,7 +42,7 @@ final readonly class SlackWebhookSender implements AlertSender
     /**
      * The webhook's JSON body.
      *
-     * @return array{text: string}
+     * @return array{text: string, unfurl_links: bool, unfurl_media: bool}
      */
     public static function payload(Alert $alert): array
     {
@@ -44,7 +52,11 @@ final readonly class SlackWebhookSender implements AlertSender
             $lines[] = self::escape($line);
         }
 
-        return ['text' => implode("\n", $lines)];
+        return [
+            'text' => Truncate::to(implode("\n", $lines), self::MAX_LENGTH),
+            'unfurl_links' => false,
+            'unfurl_media' => false,
+        ];
     }
 
     /**

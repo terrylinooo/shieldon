@@ -32,9 +32,12 @@ final class AlertFailed extends RuntimeException
         return new self($channel, sprintf('%s: the request could not be built; check the webhook URL or token.', $channel));
     }
 
-    public static function unreachable(string $channel): self
+    /**
+     * @param  string  $cause  What went wrong, in a few words free of secrets ("network error"); empty if unknown.
+     */
+    public static function unreachable(string $channel, string $cause = ''): self
     {
-        return new self($channel, sprintf('%s could not be reached.', $channel));
+        return new self($channel, sprintf('%s could not be reached%s.', $channel, $cause === '' ? '' : ' ('.$cause.')'));
     }
 
     /**

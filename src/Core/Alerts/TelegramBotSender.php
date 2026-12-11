@@ -60,13 +60,17 @@ final readonly class TelegramBotSender implements AlertSender
     /**
      * The sendMessage JSON body.
      *
-     * @return array{chat_id: string, text: string, disable_web_page_preview: bool}
+     * Bot API 7.0 replaced disable_web_page_preview with
+     * link_preview_options; both are sent, for older self-hosted servers.
+     *
+     * @return array{chat_id: string, text: string, link_preview_options: array{is_disabled: bool}, disable_web_page_preview: bool}
      */
     public function payload(Alert $alert): array
     {
         return [
             'chat_id' => $this->chatId,
             'text' => Truncate::to($alert->text(), self::MAX_LENGTH, utf16: true),
+            'link_preview_options' => ['is_disabled' => true],
             'disable_web_page_preview' => true,
         ];
     }

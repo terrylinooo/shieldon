@@ -10,8 +10,8 @@ use Shieldon\Core\Contracts\AlertSender;
 use Shieldon\Core\Contracts\WebhookPoster;
 
 /**
- * Sends alerts to a Discord webhook. The message pings no one, whatever
- * its text says.
+ * Sends alerts to a Discord webhook. The message pings no one and shows
+ * no link previews, whatever its text says.
  */
 final readonly class DiscordWebhookSender implements AlertSender
 {
@@ -19,6 +19,11 @@ final readonly class DiscordWebhookSender implements AlertSender
      * Discord refuses longer messages.
      */
     public const MAX_LENGTH = 2000;
+
+    /**
+     * The message flag SUPPRESS_EMBEDS: no previews of the links in it.
+     */
+    public const SUPPRESS_EMBEDS = 4;
 
     /**
      * @param  string  $url  The webhook URL, https://discord.com/api/webhooks/...; keep it in your configuration, it is a secret.
@@ -40,7 +45,7 @@ final readonly class DiscordWebhookSender implements AlertSender
     /**
      * The webhook's JSON body.
      *
-     * @return array{content: string, allowed_mentions: array{parse: list<string>}}
+     * @return array{content: string, allowed_mentions: array{parse: list<string>}, flags: int}
      */
     public static function payload(Alert $alert): array
     {
@@ -56,6 +61,7 @@ final readonly class DiscordWebhookSender implements AlertSender
         return [
             'content' => $content,
             'allowed_mentions' => ['parse' => []],
+            'flags' => self::SUPPRESS_EMBEDS,
         ];
     }
 
@@ -70,10 +76,15 @@ final readonly class DiscordWebhookSender implements AlertSender
     }
 
     /**
-     * Discord reads these characters as Markdown.
+     * Discord reads these characters as Markdown, "<" as the start of a
+     * mention or timestamp tag, and "#", "-", "+" and "1." at the start of
+     * a line as a heading or a list.
      */
     private static function escape(string $text): string
     {
-        return (string) preg_replace('/([\\\\*_~`|>\[\]])/', '\\\\$1', $text);
+        $text = (string) preg_replace('/([\\\\*_~`|<>\[\]])/', '\\\\$1', $text);
+
+        // A digit is no Markdown escape, so "1." becomes "1\.".
+        return (string) preg_replace(['/^([ \t]*)([#+-])/m', '/^([ \t]*\d+)\./m'], ['$1\\\\$2', '$1\\\\.'], $text);
     }
 }
