@@ -589,8 +589,9 @@ Every error has one shape, whatever its cause:
 ```
 
 `code` is `unauthenticated` (401), `forbidden` (403, with the
-`permission` missing), `not_found`, `conflict` (409: the address has a
-rule already), `invalid` (422, with `fields`), `throttled` (429, with
+`permission` missing), `not_found`, `method_not_allowed` (405, with an
+`Allow` header naming the methods the path takes), `conflict` (409: the
+address has a rule already), `invalid` (422, with `fields`), `throttled` (429, with
 `retry_after`) or `server_error`. Each key may send
 `shieldon.api.rate_limit` (60) requests a minute unless it was given its
 own; the answers carry `X-RateLimit-Limit` and `X-RateLimit-Remaining`.

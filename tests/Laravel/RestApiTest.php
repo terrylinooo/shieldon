@@ -230,6 +230,16 @@ describe('the endpoints', function () {
             ->assertExactJson(['error' => ['code' => 'not_found', 'message' => 'There is no such endpoint; see openapi.json.']]);
     });
 
+    it('answers a wrong method on a real path with 405 and the methods it takes', function () {
+        $this->getJson('/shieldon/api/v1/edge/sync', api($this->token))
+            ->assertStatus(405)
+            ->assertHeader('Allow', 'POST')
+            ->assertExactJson(['error' => ['code' => 'method_not_allowed', 'message' => 'This endpoint takes POST.']]);
+        $this->patchJson('/shieldon/api/v1/rules/192.0.2.1', [], api($this->token))
+            ->assertStatus(405)
+            ->assertHeader('Allow', 'GET, PUT, DELETE');
+    });
+
     it('reads the logs, the dashboard, the edge, the settings and the audit log with the scopes for them', function () {
         [, $token] = $this->keys->create($this->owner, 'all', $this->keys->scopes(), 30);
 
