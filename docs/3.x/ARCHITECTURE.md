@@ -233,6 +233,14 @@ tests/Core  tests/Laravel  tests/ArchTest.php
   served same-origin with its own Content-Type, `nosniff` and a sandboxing
   CSP, so an SVG opened directly runs nothing; refusing SVGs with scripts
   or embedded documents is a further layer, not the guarantee.
+- The logo is the one deliberate exception to "state changes go through a
+  Core Action and a Core contract": `LogoController` writes straight to the
+  Laravel-only `LogoStore`. A logo is how the Laravel panel looks, not a
+  firewall use case; no Firewall, Action or listener reads it, and nothing
+  else would share it. Core owns only the content check (`Logo`). An
+  integration with its own panel (a WordPress admin, say) keeps its logo in
+  its own storage; if two ever need to share one, the store moves behind a
+  `Core\Contracts` repository with `SetLogo`/`ForgetLogo` Actions.
 
 ## Performance baseline
 
