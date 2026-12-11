@@ -11,6 +11,7 @@ use Shieldon\Core\Enums\RuleType;
 use Shieldon\Laravel\Auth\ApiKeys;
 use Shieldon\Laravel\Edge\EdgeSetup;
 use Shieldon\Laravel\Enums\AuditEvent;
+use Shieldon\Laravel\Enums\BanRefusal;
 use Shieldon\Laravel\Http\Middleware\ApiResponses;
 use Shieldon\Laravel\Http\Panel\EdgeBlocklistController;
 use Shieldon\Laravel\Http\Panel\EdgeBlocklistView;
@@ -46,6 +47,8 @@ final class OpenApi
                     .'and loses a scope as soon as its account does.',
                     'Errors share one shape: `{"error": {"code", "message"}}`, with `fields` on 422, `permission` on 403 and `retry_after` on 429. '
                     .'Each key has a rate limit a minute (`X-RateLimit-Limit`, `X-RateLimit-Remaining`); past it the answer is 429 with `Retry-After`.',
+                    'A ban made with a key is refused (422, `refusal` says why) for a private or reserved address, the server\'s own addresses (edge `never_block`), an allowed address or a verified search engine crawler, '
+                    .'and past the key\'s bans an hour (429, `refusal`: `limit`). A key whose writes need a person\'s approval only reads here; its writes go through the MCP server, which holds them for approval.',
                     'Every change made with a key is recorded in the audit log under the key\'s name. Times are ISO 8601 in UTC.',
                 ]),
                 'license' => ['name' => 'MIT', 'identifier' => 'MIT'],
@@ -83,8 +86,8 @@ final class OpenApi
                     'Forbidden' => self::errorResponse('The key lacks the permission (error.permission), or its account does.'),
                     'NotFound' => self::errorResponse('Not found.'),
                     'Conflict' => self::errorResponse('The address has a rule already.'),
-                    'Invalid' => self::errorResponse('The input is refused; error.fields has the messages by input.'),
-                    'Throttled' => self::errorResponse('Past the key\'s rate limit, or too many refused keys from this address; see Retry-After.'),
+                    'Invalid' => self::errorResponse('The input is refused; error.fields has the messages by input, error.refusal why a ban may not be made with a key.'),
+                    'Throttled' => self::errorResponse('Past the key\'s rate limit or its bans an hour (error.refusal "limit"), or too many refused keys from this address; see Retry-After.'),
                 ],
                 'schemas' => self::schemas(),
             ],
@@ -251,6 +254,7 @@ final class OpenApi
                             'message' => ['type' => 'string'],
                             'fields' => ['type' => 'object', 'additionalProperties' => ['type' => 'array', 'items' => ['type' => 'string']]],
                             'permission' => ['type' => 'string'],
+                            'refusal' => ['type' => 'string', 'enum' => array_map(static fn (BanRefusal $refusal): string => $refusal->value, BanRefusal::cases()), 'description' => 'Why a hard limit refused a ban.'],
                             'retry_after' => ['type' => 'integer'],
                         ],
                     ],
@@ -275,6 +279,8 @@ final class OpenApi
                     'permissions' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'What it may do now: its scopes its account still holds.'],
                     'allowed_ips' => ['type' => 'array', 'items' => ['type' => 'string']],
                     'rate_limit' => ['type' => 'integer', 'description' => 'Requests a minute.'],
+                    'requires_approval' => ['type' => 'boolean', 'description' => 'Its writes need a person\'s approval: it only reads on this API.'],
+                    'bans_per_hour' => ['type' => 'integer', 'description' => 'The most bans it may make in an hour.'],
                     'expires_at' => $nullableTime,
                     'created_at' => $time,
                 ],

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Shieldon\Tests\Laravel;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Laravel\Mcp\Server\McpServiceProvider;
 use Orchestra\Testbench\TestCase as Orchestra;
 use Shieldon\Laravel\ShieldonServiceProvider;
 
@@ -14,7 +15,9 @@ abstract class TestCase extends Orchestra
 
     protected function getPackageProviders($app): array
     {
-        return [ShieldonServiceProvider::class];
+        // laravel/mcp's own provider, as package discovery loads it in an
+        // app: the MCP server at {panel.path}/mcp needs it.
+        return [ShieldonServiceProvider::class, McpServiceProvider::class];
     }
 
     protected function defineEnvironment($app): void

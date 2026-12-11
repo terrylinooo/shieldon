@@ -55,6 +55,8 @@ describe('the API keys screen', function () {
             'permissions' => ['rules:view'],
             'allowed_ips' => ['10.0.0.0/8'],
             'rate_limit' => 5,
+            'requires_approval' => false,
+            'bans_per_hour' => null,
             'expires_at' => '2023-12-14T22:13:20+00:00',
             'expired' => false,
             'last_used_at' => null,
@@ -74,6 +76,8 @@ describe('the API keys screen', function () {
                 'default_rate_limit' => 60,
                 'max_rate_limit' => 1000,
                 'max_allowed_ips' => 50,
+                'default_bans_per_hour' => 20,
+                'max_bans_per_hour' => 1000,
             ])
             ->and($response->getContent())->not->toContain('secret_hash');
     });
@@ -85,6 +89,8 @@ describe('the API keys screen', function () {
             'expires_in_days' => 30,
             'allowed_ips' => ['192.0.2.7', '2001:db8::/32', '', '192.0.2.7/32'],
             'rate_limit' => 120,
+            'requires_approval' => true,
+            'bans_per_hour' => 5,
         ])->assertCreated();
 
         $token = $response->json('token');
@@ -95,6 +101,8 @@ describe('the API keys screen', function () {
             ->and($response->json('data.name'))->toBe('CI deploy')
             ->and($response->json('data.allowed_ips'))->toBe(['192.0.2.7', '2001:db8::/32'])
             ->and($response->json('data.expires_at'))->toBe('2023-12-14T22:13:20+00:00')
+            ->and($response->json('data.requires_approval'))->toBeTrue()
+            ->and($response->json('data.bans_per_hour'))->toBe(5)
             ->and($row->secret_hash)->toBe(hash('sha256', substr($token, 21)))
             ->and(json_encode(DB::table('shieldon_api_keys')->get()))->not->toContain(substr($token, 21))
             ->and(json_encode(DB::table('shieldon_audit')->get()))->not->toContain(substr($token, 21));
@@ -110,6 +118,8 @@ describe('the API keys screen', function () {
                 'expires_at' => '2023-12-14T22:13:20+00:00',
                 'allowed_ips' => ['192.0.2.7', '2001:db8::/32'],
                 'rate_limit' => 120,
+                'requires_approval' => true,
+                'bans_per_hour' => 5,
             ]);
 
         // The list never shows the token again.
@@ -151,6 +161,8 @@ describe('the API keys screen', function () {
         'too long' => [['expires_in_days' => 366], 'expires_in_days'],
         'too short' => [['expires_in_days' => 0], 'expires_in_days'],
         'rate' => [['rate_limit' => 1001], 'rate_limit'],
+        'bans' => [['bans_per_hour' => 1001], 'bans_per_hour'],
+        'negative bans' => [['bans_per_hour' => -1], 'bans_per_hour'],
         'address' => [['allowed_ips' => ['10.0.0.0/33']], 'allowed_ips'],
         'addresses' => [['allowed_ips' => array_map(fn (int $i): string => '10.0.0.'.$i, range(1, 51))], 'allowed_ips'],
     ]);
@@ -235,11 +247,15 @@ describe('ApiKeys', function () {
     });
 
     it('caps the configured lengths and rates', function () {
-        config()->set('shieldon.api', ['key_days' => 500, 'max_key_days' => 0, 'rate_limit' => 5000, 'max_rate_limit' => 100]);
+        config()->set('shieldon.api', ['key_days' => 500, 'max_key_days' => 0, 'rate_limit' => 5000, 'max_rate_limit' => 100, 'bans_per_hour' => 5000]);
 
         [$key] = $this->keys->create($this->owner, 'k', Permissions::of(['rules:view']), 1, [], null);
+        [$own] = $this->keys->create($this->owner, 'own', Permissions::of(['rules:view']), 1, bansPerHour: 0);
 
-        expect($this->keys->defaultDays())->toBe(1)
+        expect($this->keys->defaultBansPerHour())->toBe(1000)
+            ->and($this->keys->bansPerHour($key))->toBe(1000)
+            ->and($this->keys->bansPerHour($own))->toBe(0)
+            ->and($this->keys->defaultDays())->toBe(1)
             ->and($this->keys->maxDays())->toBe(1)
             ->and($this->keys->defaultRateLimit())->toBe(100)
             ->and($this->keys->rateLimit($key))->toBe(100);

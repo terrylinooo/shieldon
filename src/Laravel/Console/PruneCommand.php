@@ -12,6 +12,7 @@ use Shieldon\Core\Contracts\CounterStore;
 use Shieldon\Core\Settings\Settings;
 use Shieldon\Core\Storage\Pdo\PdoCounterStore;
 use Shieldon\Laravel\Shieldon;
+use Shieldon\Laravel\Storage\ApprovalStore;
 use Shieldon\Laravel\Storage\AuditStore;
 use Shieldon\Laravel\Support\Options;
 use Throwable;
@@ -29,7 +30,7 @@ final class PruneCommand extends Command
         {--audit-days= : Days of the audit log to keep, instead of shieldon.audit.retention_days}';
 
     /** @var string */
-    protected $description = 'Delete expired rules, old log entries and old audit log entries (schedule it daily)';
+    protected $description = 'Delete expired rules, old log entries, old audit log entries and old requests for approval (schedule it daily)';
 
     /** @var string */
     protected $help = <<<'HELP'
@@ -39,7 +40,7 @@ final class PruneCommand extends Command
             Schedule::command('shieldon:prune')->daily()->onOneServer();
         HELP;
 
-    public function handle(Shieldon $shieldon, Settings $settings, CounterStore $counters, AuditStore $audit, Config $config, Clock $clock): int
+    public function handle(Shieldon $shieldon, Settings $settings, CounterStore $counters, AuditStore $audit, ApprovalStore $approvals, Config $config, Clock $clock): int
     {
         $option = $this->option('log-days');
         $auditOption = $this->option('audit-days');
@@ -75,7 +76,44 @@ final class PruneCommand extends Command
             $this->components->info(sprintf('Deleted %d expired counter rows.', $counters->prune()));
         }
 
-        return $this->pruneAudit($audit, $config, $auditOption === null ? null : (int) $auditOption, $clock);
+        $audited = $this->pruneAudit($audit, $config, $auditOption === null ? null : (int) $auditOption, $clock);
+        $approved = $this->pruneApprovals($approvals, $config, $clock);
+
+        return $audited === self::SUCCESS && $approved === self::SUCCESS ? self::SUCCESS : self::FAILURE;
+    }
+
+    /**
+     * The agents' requests for approval decided or expired more than
+     * shieldon.mcp.approval_retention_days ago: the audit log keeps the
+     * decisions.
+     */
+    private function pruneApprovals(ApprovalStore $approvals, Config $config, Clock $clock): int
+    {
+        try {
+            $days = Options::from($config, 'mcp')->int('approval_retention_days', 30);
+        } catch (InvalidArgumentException $e) {
+            $this->components->error($e->getMessage());
+
+            return self::FAILURE;
+        }
+
+        if ($days < 1) {
+            $this->components->error('shieldon.mcp.approval_retention_days must be at least 1.');
+
+            return self::FAILURE;
+        }
+
+        try {
+            $deleted = $approvals->prune($clock->now()->getTimestamp() - $days * 86400);
+        } catch (Throwable $e) {
+            $this->components->error('The requests for approval could not be pruned: '.$e->getMessage().' Run "php artisan migrate" if their table is missing.');
+
+            return self::FAILURE;
+        }
+
+        $this->components->info(sprintf('Deleted %d %s for approval decided or expired more than %d %s ago.', $deleted, $deleted === 1 ? 'request' : 'requests', $days, $days === 1 ? 'day' : 'days'));
+
+        return self::SUCCESS;
     }
 
     /**

@@ -21,6 +21,7 @@ use Illuminate\Routing\Router;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\View\Compilers\BladeCompiler;
 use InvalidArgumentException;
+use Laravel\Mcp\Server\Registrar as McpRegistrar;
 use Shieldon\Core\Actions\AllowIp;
 use Shieldon\Core\Actions\BanIp;
 use Shieldon\Core\Actions\KeepOffEdge;
@@ -105,12 +106,14 @@ use Shieldon\Laravel\Listeners\QueueEdgeSync;
 use Shieldon\Laravel\Listeners\QueueLogEntry;
 use Shieldon\Laravel\Listeners\RefreshCachedSettings;
 use Shieldon\Laravel\Listeners\SendFirewallAlert;
+use Shieldon\Laravel\Mcp\ShieldonServer;
 use Shieldon\Laravel\Notifications\HttpWebhookPoster;
 use Shieldon\Laravel\Settings\EncrypterSecretBox;
 use Shieldon\Laravel\Settings\LazySecretBox;
 use Shieldon\Laravel\Settings\SettingsLoader;
 use Shieldon\Laravel\Storage\AccountStore;
 use Shieldon\Laravel\Storage\ApiKeyStore;
+use Shieldon\Laravel\Storage\ApprovalStore;
 use Shieldon\Laravel\Storage\AuditStore;
 use Shieldon\Laravel\Storage\CacheCounterStore;
 use Shieldon\Laravel\Storage\DatabaseEdgeStateRepository;
@@ -556,6 +559,19 @@ final class ShieldonServiceProvider extends ServiceProvider
                         $router->delete('{id}', [Panel\ApiKeyController::class, 'destroy'])->where('id', '[0-9]+')->middleware($can('api_keys:delete'))->name('destroy');
                     });
 
+                    // What AI agents asked to change, waiting for a person's approval.
+                    $router->middleware($accounts)->prefix('approvals')->name('approvals.')->group(static function (Router $router) use ($can): void {
+                        $router->get('/', [Panel\ApprovalController::class, 'index'])->middleware($can('approvals:view'))->name('index');
+                        $router->post('{id}/approve', [Panel\ApprovalController::class, 'approve'])
+                            ->where('id', '[0-9]+')
+                            ->middleware([$can('approvals:update'), ThrottleRequests::class.':60,1,shieldon-approvals'])
+                            ->name('approve');
+                        $router->post('{id}/reject', [Panel\ApprovalController::class, 'reject'])
+                            ->where('id', '[0-9]+')
+                            ->middleware([$can('approvals:update'), ThrottleRequests::class.':60,1,shieldon-approvals'])
+                            ->name('reject');
+                    });
+
                     // The accounts: Owners only (users:*), every change in sudo mode.
                     $router->middleware($accounts)->prefix('users')->name('users.')->group(static function (Router $router) use ($can, $sudo): void {
                         $id = '[0-9]+';
@@ -575,12 +591,36 @@ final class ShieldonServiceProvider extends ServiceProvider
 
                 // The SPA's own pages; React Router takes over in the browser.
                 $router->get('{page?}', Panel\ShellController::class)
-                    ->where('page', 'rules|logs|edge|edge/blocklist/[a-z]+|edge/ranges/[a-z]+|settings|users|api-keys|audit|account')
+                    ->where('page', 'rules|logs|edge|edge/blocklist/[a-z]+|edge/ranges/[a-z]+|settings|users|api-keys|approvals|audit|account')
                     ->name('shell');
             });
         });
 
         $this->registerApi($router, $prefix, $domain === '' ? null : $domain, $can);
+        $this->registerMcp($router, $prefix, $domain === '' ? null : $domain);
+    }
+
+    /**
+     * The MCP server at {panel.path}/mcp, for AI agents, when laravel/mcp
+     * is installed: laravel/mcp's Streamable HTTP transport, stateless
+     * like the REST API, behind the same API keys (AuthenticateApiKey).
+     * Each tool checks its own permission; see ShieldonServer.
+     */
+    private function registerMcp(Router $router, string $prefix, ?string $domain): void
+    {
+        $options = Options::from($this->app->make(Config::class), 'mcp');
+
+        if (! $options->bool('enabled', true) || ! class_exists(McpRegistrar::class)) {
+            return;
+        }
+
+        $router->group([
+            'prefix' => $prefix,
+            'domain' => $domain,
+            'middleware' => [...$options->strings('middleware'), AuthenticateApiKey::class.':'.AuthenticateApiKey::MCP],
+        ], function (): void {
+            $this->app->make(McpRegistrar::class)->web('mcp', ShieldonServer::class)->name('shieldon.mcp');
+        });
     }
 
     /**
@@ -697,6 +737,11 @@ final class ShieldonServiceProvider extends ServiceProvider
             $database = DatabaseOptions::from($app->make(Config::class));
 
             return new ApiKeyStore($app->make(ConnectionResolverInterface::class), $database->connection, $database->table('api_keys'));
+        });
+        $this->app->singletonIf(ApprovalStore::class, static function (Application $app): ApprovalStore {
+            $database = DatabaseOptions::from($app->make(Config::class));
+
+            return new ApprovalStore($app->make(ConnectionResolverInterface::class), $database->connection, $database->table('approvals'));
         });
         // Who changed what in the panel, and every sign-in.
         $this->app->singletonIf(AuditStore::class, static function (Application $app): AuditStore {

@@ -52,6 +52,9 @@ final readonly class ApiKeys
 
     public const MAX_ALLOWED_IPS = 50;
 
+    /** The most bans an hour a key may be given. */
+    public const MAX_BANS_PER_HOUR = 1000;
+
     /** Seconds between two writes of a key's last use. */
     private const TOUCH_SECONDS = 60;
 
@@ -125,6 +128,34 @@ final readonly class ApiKeys
         return min($this->maxRateLimit(), $key->rateLimit ?? $this->defaultRateLimit());
     }
 
+    public function defaultBansPerHour(): int
+    {
+        return min(self::MAX_BANS_PER_HOUR, max(0, $this->options()->int('bans_per_hour', 20)));
+    }
+
+    /**
+     * How many bans $key may make in an hour, on the REST API and through
+     * the MCP server together.
+     */
+    public function bansPerHour(ApiKey $key): int
+    {
+        return $key->bansPerHour ?? $this->defaultBansPerHour();
+    }
+
+    /**
+     * What $key may do on a REST API request: a key whose writes need a
+     * person's approval only reads there, since the approval queue is the
+     * MCP server's; through MCP its writes become requests instead.
+     */
+    public function forRest(ApiKey $key, Permissions $permissions): Permissions
+    {
+        if (! $key->requiresApproval) {
+            return $permissions;
+        }
+
+        return Permissions::of(array_filter($permissions->toArray(), static fn (string $permission): bool => str_ends_with($permission, ':view')));
+    }
+
     /**
      * Only Owners may make a key that never expires.
      */
@@ -135,13 +166,15 @@ final readonly class ApiKeys
 
     /**
      * Make a key for $creator. $days null: it never expires.
+     * $requiresApproval: its writes through MCP wait for a person's
+     * approval. $bansPerHour null: shieldon.api.bans_per_hour.
      *
      * @param  iterable<mixed>  $allowedIps  Addresses and CIDR ranges; empty for any.
      * @return array{0: ApiKey, 1: string} The key and the token, which is never shown again.
      *
      * @throws ApiKeyException when the rules refuse it.
      */
-    public function create(Account $creator, string $name, Permissions $scopes, ?int $days, iterable $allowedIps = [], ?int $rateLimit = null): array
+    public function create(Account $creator, string $name, Permissions $scopes, ?int $days, iterable $allowedIps = [], ?int $rateLimit = null, bool $requiresApproval = false, ?int $bansPerHour = null): array
     {
         $name = trim($name);
 
@@ -169,6 +202,10 @@ final readonly class ApiKeys
             throw new ApiKeyException('rate_limit', sprintf('The rate limit is 1 to %d requests a minute.', $this->maxRateLimit()));
         }
 
+        if ($bansPerHour !== null && ($bansPerHour < 0 || $bansPerHour > self::MAX_BANS_PER_HOUR)) {
+            throw new ApiKeyException('bans_per_hour', sprintf('A key makes 0 to %d bans an hour.', self::MAX_BANS_PER_HOUR));
+        }
+
         $now = $this->now();
         $keyId = self::random('abcdefghijklmnopqrstuvwxyz0123456789', 16);
         $secret = self::random('ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789', 40);
@@ -182,6 +219,8 @@ final readonly class ApiKeys
             'allowed_ips' => self::ranges($allowedIps),
             'rate_limit' => $rateLimit,
             'expires_at' => $days === null ? null : $now + $days * 86400,
+            'requires_approval' => $requiresApproval,
+            'bans_per_hour' => $bansPerHour,
         ], $now);
 
         return [$key, self::PREFIX.$keyId.'_'.$secret];

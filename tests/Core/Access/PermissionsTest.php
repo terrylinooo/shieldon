@@ -18,6 +18,7 @@ it('lists every resource and action of the matrix in order', function () {
         'users:view', 'users:create', 'users:update', 'users:delete',
         'api_keys:view', 'api_keys:create', 'api_keys:update', 'api_keys:delete',
         'audit:view',
+        'approvals:view', 'approvals:update',
     ])
         ->and(Permissions::all()->toArray())->toBe(Permissions::matrix())
         ->and(Permissions::none()->toArray())->toBe([]);
@@ -47,7 +48,7 @@ it('compares, narrows and intersects sets', function () {
     expect($operator->contains($viewer->without(AccessResource::Rules, AccessResource::Edge)))->toBeTrue()
         ->and($viewer->contains($operator))->toBeFalse()
         ->and($operator->intersect($viewer)->toArray())->toBe([
-            'dashboard:view', 'rules:view', 'logs:view', 'edge:view', 'edge_credentials:view', 'settings:view',
+            'dashboard:view', 'rules:view', 'logs:view', 'edge:view', 'edge_credentials:view', 'settings:view', 'approvals:view',
         ])
         ->and(Permissions::all()->without(AccessResource::Users, AccessResource::Audit)->has('users:view'))->toBeFalse()
         ->and(Permissions::all()->without(AccessResource::Users)->has('audit:view'))->toBeTrue();
@@ -63,9 +64,10 @@ it('presets the roles, and keeps users:* to Owners', function () {
             'edge:view', 'edge:create', 'edge:update', 'edge:delete', 'edge:sync', 'edge:test',
             'edge_credentials:view', 'settings:view',
             'api_keys:view', 'api_keys:create', 'api_keys:delete',
+            'approvals:view', 'approvals:update',
         ])
         ->and(Role::Viewer->preset()->toArray())->toBe([
-            'dashboard:view', 'rules:view', 'logs:view', 'edge:view', 'edge_credentials:view', 'settings:view',
+            'dashboard:view', 'rules:view', 'logs:view', 'edge:view', 'edge_credentials:view', 'settings:view', 'approvals:view',
         ])
         ->and(Role::Owner->grant(Permissions::none())->equals(Permissions::all()))->toBeTrue()
         ->and(Role::Viewer->grant()->equals(Role::Viewer->preset()))->toBeTrue()

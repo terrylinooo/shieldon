@@ -31,6 +31,10 @@ final readonly class ApiKey
         public ?int $lastUsedAt,
         public ?string $lastUsedIp,
         public int $createdAt,
+        /** Its writes through the MCP server wait for a person's approval; on the REST API it only reads. */
+        public bool $requiresApproval = false,
+        /** Bans an hour; null for shieldon.api.bans_per_hour. */
+        public ?int $bansPerHour = null,
     ) {}
 
     public function expired(int $now): bool

@@ -32,6 +32,9 @@ enum AccessResource: string
 
     case Audit = 'audit';
 
+    /** What an AI agent's key asked to change and a person must approve first (approve and reject are updates). */
+    case Approvals = 'approvals';
+
     /**
      * @return list<AccessAction>
      */
@@ -42,7 +45,7 @@ enum AccessResource: string
             self::Rules, self::Users, self::ApiKeys => [AccessAction::View, AccessAction::Create, AccessAction::Update, AccessAction::Delete],
             self::Logs => [AccessAction::View, AccessAction::Export],
             self::Edge => [AccessAction::View, AccessAction::Create, AccessAction::Update, AccessAction::Delete, AccessAction::Sync, AccessAction::Test],
-            self::EdgeCredentials, self::Settings => [AccessAction::View, AccessAction::Update],
+            self::EdgeCredentials, self::Settings, self::Approvals => [AccessAction::View, AccessAction::Update],
         };
     }
 

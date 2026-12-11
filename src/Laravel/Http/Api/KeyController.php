@@ -42,6 +42,8 @@ final readonly class KeyController
             'permissions' => $actor->mustSetUpTwoFactor ? [] : $actor->permissions->toArray(),
             'allowed_ips' => $key->allowedIps,
             'rate_limit' => $this->keys->rateLimit($key),
+            'requires_approval' => $key->requiresApproval,
+            'bans_per_hour' => $this->keys->bansPerHour($key),
             'expires_at' => Json::timestamp($key->expiresAt),
             'created_at' => Json::timestamp($key->createdAt),
         ]]);

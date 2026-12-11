@@ -21,6 +21,7 @@ use Shieldon\Core\Contracts\RuleRepository;
 use Shieldon\Core\Enums\RuleType;
 use Shieldon\Core\Net\IpAddress;
 use Shieldon\Core\Rules\Rule;
+use Shieldon\Laravel\Agents\BanGuard;
 use Shieldon\Laravel\Audit\AuditedValues;
 use Shieldon\Laravel\Audit\AuditTrail;
 use Shieldon\Laravel\Enums\AuditEvent;
@@ -35,6 +36,7 @@ use Throwable;
  * (AllowIp) or a ban (BanIp), for good or for a number of seconds;
  * temporary bans are the firewall's own and can only be lifted here.
  * Each change goes into the audit log, with the rule before and after.
+ * A ban made with an API key is held to the hard limits (BanGuard).
  */
 final readonly class RuleController
 {
@@ -46,6 +48,7 @@ final readonly class RuleController
         private Validation $validation,
         private EdgeStatus $edge,
         private AuditTrail $audit,
+        private BanGuard $guard,
     ) {}
 
     /**
@@ -133,7 +136,7 @@ final readonly class RuleController
             return new JsonResponse(['message' => sprintf('%s already has a rule.', $ip)], 409);
         }
 
-        $rule = $this->save($ip, $input, $allow, $ban);
+        $rule = $this->save($request, $ip, $input, $allow, $ban);
         $this->audit->record($request, AuditEvent::RuleCreated, $ip, after: AuditedValues::rule($rule));
 
         return new JsonResponse(['data' => Json::rule($rule, $this->clock->now())], 201);
@@ -148,7 +151,7 @@ final readonly class RuleController
         $ip = IpAddress::canonical($ip) ?? throw new NotFoundHttpException;
         $input = $this->validate($request, withIp: false);
         $before = $this->rules->find($ip);
-        $rule = $this->save($ip, $input, $allow, $ban);
+        $rule = $this->save($request, $ip, $input, $allow, $ban);
         $this->audit->record(
             $request,
             $before === null ? AuditEvent::RuleCreated : AuditEvent::RuleUpdated,
@@ -190,13 +193,17 @@ final readonly class RuleController
     /**
      * @param  array{ip?: string, type: string, seconds: int|null}  $input
      */
-    private function save(string $ip, array $input, AllowIp $allow, BanIp $ban): Rule
+    private function save(Request $request, string $ip, array $input, AllowIp $allow, BanIp $ban): Rule
     {
-        // The address is canonical and validate() holds the seconds to the
-        // range both actions take, so neither throws.
-        return $input['type'] === RuleType::Allow->value
-            ? $allow($ip, $input['seconds'])
-            : $ban($ip, $input['seconds']);
+        if ($input['type'] === RuleType::Allow->value) {
+            // The address is canonical and validate() holds the seconds to
+            // the range both actions take, so neither throws.
+            return $allow($ip, $input['seconds']);
+        }
+
+        $this->guard->check($request, $ip);
+
+        return $ban($ip, $input['seconds']);
     }
 
     /**

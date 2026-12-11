@@ -40,6 +40,7 @@ enum Role: string
                 'logs:export',
                 'edge:view', 'edge:create', 'edge:update', 'edge:delete', 'edge:sync', 'edge:test',
                 'api_keys:create', 'api_keys:delete',
+                'approvals:view', 'approvals:update',
             ]),
             self::Viewer => Permissions::of($view(
                 AccessResource::Dashboard,
@@ -48,6 +49,7 @@ enum Role: string
                 AccessResource::Edge,
                 AccessResource::EdgeCredentials,
                 AccessResource::Settings,
+                AccessResource::Approvals,
             )),
         };
     }

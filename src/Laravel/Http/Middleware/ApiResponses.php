@@ -18,6 +18,7 @@ use Symfony\Component\HttpFoundation\Response;
  *
  * "code" is a word per status (CODES); "fields" comes with 422, the
  * messages by input; "permission" with 403, the one missing;
+ * "refusal" when a hard limit refused a key's ban (BanRefusal);
  * "retry_after" with 429. A server error never shows its exception.
  */
 final readonly class ApiResponses
@@ -71,6 +72,10 @@ final readonly class ApiResponses
 
         if (is_string($body['permission'] ?? null)) {
             $error['permission'] = $body['permission'];
+        }
+
+        if (is_string($body['refusal'] ?? null)) {
+            $error['refusal'] = $body['refusal'];
         }
 
         if ($status === 429 && $response->headers->has('Retry-After')) {

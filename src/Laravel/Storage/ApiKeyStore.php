@@ -24,7 +24,7 @@ final readonly class ApiKeyStore
     ) {}
 
     /**
-     * @param  array{key_id: string, name: string, user_id: int, secret_hash: string, scopes: Permissions, allowed_ips: list<string>, rate_limit: ?int, expires_at: ?int}  $key
+     * @param  array{key_id: string, name: string, user_id: int, secret_hash: string, scopes: Permissions, allowed_ips: list<string>, rate_limit: ?int, expires_at: ?int, requires_approval: bool, bans_per_hour: ?int}  $key
      */
     public function insert(array $key, int $now): ApiKey
     {
@@ -37,10 +37,15 @@ final readonly class ApiKeyStore
             'allowed_ips' => $key['allowed_ips'] === [] ? null : json_encode($key['allowed_ips'], JSON_THROW_ON_ERROR),
             'rate_limit' => $key['rate_limit'],
             'expires_at' => $key['expires_at'],
+            'requires_approval' => $key['requires_approval'],
+            'bans_per_hour' => $key['bans_per_hour'],
             'created_at' => $now,
         ]);
 
-        return new ApiKey($id, $key['key_id'], $key['name'], $key['user_id'], $key['scopes'], $key['allowed_ips'], $key['rate_limit'], $key['expires_at'], null, null, $now);
+        return new ApiKey(
+            $id, $key['key_id'], $key['name'], $key['user_id'], $key['scopes'], $key['allowed_ips'], $key['rate_limit'], $key['expires_at'], null, null, $now,
+            $key['requires_approval'], $key['bans_per_hour'],
+        );
     }
 
     public function find(int $id): ?ApiKey
@@ -104,7 +109,7 @@ final readonly class ApiKeyStore
 
     private function fromRow(object $row): ApiKey
     {
-        /** @var object{id: int|string, key_id: string, name: string, user_id: int|string, scopes: string, allowed_ips: ?string, rate_limit: int|string|null, expires_at: int|string|null, last_used_at: int|string|null, last_used_ip: ?string, created_at: int|string} $row */
+        /** @var object{id: int|string, key_id: string, name: string, user_id: int|string, scopes: string, allowed_ips: ?string, rate_limit: int|string|null, expires_at: int|string|null, last_used_at: int|string|null, last_used_ip: ?string, created_at: int|string, requires_approval: bool|int|string, bans_per_hour: int|string|null} $row */
         $scopes = json_decode($row->scopes, true);
         $ips = json_decode($row->allowed_ips ?? '[]', true);
 
@@ -120,6 +125,8 @@ final readonly class ApiKeyStore
             lastUsedAt: $row->last_used_at === null ? null : (int) $row->last_used_at,
             lastUsedIp: $row->last_used_ip,
             createdAt: (int) $row->created_at,
+            requiresApproval: (bool) $row->requires_approval,
+            bansPerHour: $row->bans_per_hour === null ? null : (int) $row->bans_per_hour,
         );
     }
 

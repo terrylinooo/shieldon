@@ -108,6 +108,7 @@ describe('access', function () {
             'login', 'twoFactor', 'logout', 'confirm', 'begin', 'confirm', 'password', 'recoveryCodes', 'disable',
             'store', 'policy', 'update', 'password', 'resetTwoFactor', 'destroy',
             'store', 'destroy',
+            'approve', 'reject',
         ])
             ->and($routes->every(fn ($route) => in_array('web', $route->gatherMiddleware(), true)))->toBeTrue();
     });

@@ -18,6 +18,7 @@ use Shieldon\Core\Contracts\Clock;
 use Shieldon\Core\Contracts\RuleRepository;
 use Shieldon\Core\Net\IpAddress;
 use Shieldon\Core\Settings\InvalidSetting;
+use Shieldon\Laravel\Agents\BanGuard;
 use Shieldon\Laravel\Audit\AuditedValues;
 use Shieldon\Laravel\Audit\AuditTrail;
 use Shieldon\Laravel\Edge\EdgeSetup;
@@ -83,7 +84,7 @@ final readonly class EdgeBlocklistController
      * sync pushes to every provider. A ban is for one address: the rules
      * hold no ranges. An address that has a rule already answers 409.
      */
-    public function store(Request $request, BanIp $ban, RuleRepository $rules, Clock $clock): JsonResponse
+    public function store(Request $request, BanIp $ban, RuleRepository $rules, Clock $clock, BanGuard $guard): JsonResponse
     {
         $input = $this->validation->make($request->all(), ['ip' => ['required', 'string', 'max:64']])->validate();
         $given = trim((string) $input['ip']);
@@ -99,6 +100,8 @@ final readonly class EdgeBlocklistController
             return new JsonResponse(['message' => sprintf('%s already has a rule; change it on the Rules page.', $ip)], 409);
         }
 
+        // A key's ban is held to the hard limits; a person's is not.
+        $guard->check($request, $ip);
         $rule = $ban($ip);
         $this->audit->record($request, AuditEvent::BlocklistAdded, $ip, after: AuditedValues::rule($rule));
 

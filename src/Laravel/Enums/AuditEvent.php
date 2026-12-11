@@ -36,9 +36,15 @@ enum AuditEvent: string
     case ApiKeyRevoked = 'api_keys.delete';
     case ApiKeyRefused = 'api_keys.refused';
 
+    case ApprovalRequested = 'approvals.request';
+    case ApprovalApproved = 'approvals.approve';
+    case ApprovalRejected = 'approvals.reject';
+    case ApprovalFailed = 'approvals.approve_failed';
+
     case RuleCreated = 'rules.create';
     case RuleUpdated = 'rules.update';
     case RuleDeleted = 'rules.delete';
+    case BanRefused = 'rules.ban_refused';
 
     case SettingsUpdated = 'settings.update';
     case LogoUpdated = 'settings.logo_update';

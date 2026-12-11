@@ -36,6 +36,7 @@
     },
     "require-dev": {
         "larastan/larastan": "^3.0",
+        "laravel/mcp": "^1.4",
         "laravel/pint": "^1.18",
         "nyholm/psr7": "^1.8",
         "orchestra/testbench": "^10.0 || ^11.0",
@@ -49,6 +50,7 @@
         "ext-openssl": "Required for Shieldon\\Core\\Edge\\GoogleAddressGroups, which signs in to Google Cloud with a service account's key.",
         "ext-pdo": "Required for the PDO stores of Shieldon\\Core (MySQL, PostgreSQL, SQLite).",
         "laravel/framework": "Required for the Laravel integration (^12.0 || ^13.0).",
+        "laravel/mcp": "For the MCP server at {panel.path}/mcp, which lets AI agents use Shieldon with an API key (^1.4; see docs/3.x/AGENTS.md).",
         "psr/http-client": "For Shieldon\\Core\\Captcha\\Psr18FormPoster, Shieldon\\Core\\Alerts\\Psr18WebhookPoster and Shieldon\\Core\\Edge\\Psr18EdgeHttp, which send CAPTCHA checks, Slack, Discord and Telegram alerts and edge firewall updates through a PSR-18 client outside Laravel.",
         "psr/http-factory": "For Shieldon\\Core\\Captcha\\Psr18FormPoster, Shieldon\\Core\\Alerts\\Psr18WebhookPoster and Shieldon\\Core\\Edge\\Psr18EdgeHttp, which build their requests with PSR-17 factories.",
         "psr/http-message": "For Shieldon\\Core\\Http\\VisitorFactory::fromServerRequest() (PSR-7) outside Laravel.",

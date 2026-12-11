@@ -426,7 +426,9 @@ return [
     | length, at most "max_key_days"; only Owners may make a key that never
     | expires. "rate_limit" is how many requests a key may send a minute
     | unless it was given its own limit, at most "max_rate_limit".
-    | "middleware" runs before the key is checked (the panel's "web" group
+    | "bans_per_hour" is how many bans a key may make in an hour unless it
+    | was given its own limit (0 to 1000), on this API and the MCP server
+    | alike. "middleware" runs before the key is checked (the panel's "web" group
     | is not used: the API is stateless).
     |
     */
@@ -437,6 +439,41 @@ return [
         'max_key_days' => 365,
         'rate_limit' => 60,
         'max_rate_limit' => 1000,
+        'bans_per_hour' => 20,
+        'middleware' => [],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | MCP server for AI agents
+    |--------------------------------------------------------------------------
+    |
+    | An MCP (Model Context Protocol) server at {panel.path}/mcp, so an AI
+    | agent such as Claude Code can read the dashboard, the logs and the
+    | rules, explain why an address was blocked, and ban, unban or sync
+    | the edge firewalls. It needs the laravel/mcp package:
+    |
+    |     composer require laravel/mcp
+    |
+    | Without it, or with "enabled" false, there is no /mcp endpoint. The
+    | agent signs in with an API key ("Authorization: Bearer shd_..."), and
+    | each tool needs the key's scope for it, as the REST API does. Every
+    | write tool takes "dry_run" to see what it would do. A key made with
+    | "writes need approval" turns each write into a request a person
+    | approves or rejects on the panel's Approvals screen; one still
+    | pending after "approval_minutes" expires. Whatever the key, no ban
+    | ever reaches an allowed address, one in edge.never_block, a verified
+    | search engine crawler or a private or reserved range, and a key bans
+    | at most its own limit an hour (api.bans_per_hour unless it was given
+    | one). shieldon:prune deletes requests decided or expired more than
+    | "approval_retention_days" ago. See docs/3.x/AGENTS.md.
+    |
+    */
+
+    'mcp' => [
+        'enabled' => env('SHIELDON_MCP_ENABLED', true),
+        'approval_minutes' => 1440,
+        'approval_retention_days' => 30,
         'middleware' => [],
     ],
 
@@ -758,7 +795,8 @@ return [
     |
     | Stored rules, logs and settings live in these tables, the admin
     | panel's accounts in "users", its audit log in "audit", its API keys
-    | in "api_keys", and its custom logo, its two-factor policy and the
+    | in "api_keys", the agents' requests waiting for approval in
+    | "approvals", and its custom logo, its two-factor policy and the
     | refreshed edge ranges in "files". Create them before enabling the middleware, and again after
     | upgrading Shieldon:
     |
@@ -786,6 +824,7 @@ return [
             'users' => 'shieldon_users',
             'audit' => 'shieldon_audit',
             'api_keys' => 'shieldon_api_keys',
+            'approvals' => 'shieldon_approvals',
         ],
     ],
 

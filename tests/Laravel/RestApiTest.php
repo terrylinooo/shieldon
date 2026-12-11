@@ -129,7 +129,7 @@ describe('signing in with a key', function () {
     });
 
     it('is stateless: no session, no cookie, no CSRF token', function () {
-        $response = $this->post('/shieldon/api/v1/rules', ['ip' => '192.0.2.1', 'type' => 'deny'], api($this->token))->assertCreated();
+        $response = $this->post('/shieldon/api/v1/rules', ['ip' => '1.2.3.4', 'type' => 'deny'], api($this->token))->assertCreated();
         $routes = collect(Route::getRoutes()->getRoutes())->filter(fn ($route) => str_starts_with((string) $route->getName(), 'shieldon.api.v1.'));
 
         expect($response->headers->getCookies())->toBe([])
@@ -164,6 +164,8 @@ describe('what a key may do', function () {
                 'permissions' => ['rules:view', 'rules:create', 'rules:delete', 'logs:view'],
                 'allowed_ips' => [],
                 'rate_limit' => 60,
+                'requires_approval' => false,
+                'bans_per_hour' => 20,
                 'expires_at' => '2024-02-12T22:13:20+00:00',
                 'created_at' => '2023-11-14T22:13:20+00:00',
             ]]);
@@ -182,7 +184,7 @@ describe('what a key may do', function () {
         $this->accounts->update($viewer, 'Vic', Role::Viewer);
 
         $this->getJson('/shieldon/api/v1/rules', api($token))->assertOk();
-        $this->postJson('/shieldon/api/v1/rules', ['ip' => '192.0.2.1', 'type' => 'deny'], api($token))->assertForbidden();
+        $this->postJson('/shieldon/api/v1/rules', ['ip' => '1.2.3.4', 'type' => 'deny'], api($token))->assertForbidden();
         $this->getJson('/shieldon/api/v1/key', api($token))->assertJsonPath('data.permissions', ['rules:view']);
     });
 
@@ -196,14 +198,14 @@ describe('what a key may do', function () {
 
 describe('the endpoints', function () {
     it('changes rules through the same actions, recorded under the key', function () {
-        $this->postJson('/shieldon/api/v1/rules', ['ip' => '192.0.2.1', 'type' => 'deny', 'seconds' => 600], api($this->token))
+        $this->postJson('/shieldon/api/v1/rules', ['ip' => '1.2.3.4', 'type' => 'deny', 'seconds' => 600], api($this->token))
             ->assertCreated()
-            ->assertJsonPath('data.ip', '192.0.2.1');
+            ->assertJsonPath('data.ip', '1.2.3.4');
         $this->getJson('/shieldon/api/v1/rules', api($this->token))->assertOk()->assertJsonPath('meta.total', 1);
-        $this->getJson('/shieldon/api/v1/rules/192.0.2.1', api($this->token))->assertOk()->assertJsonPath('data.type', 'deny');
-        $this->deleteJson('/shieldon/api/v1/rules/192.0.2.1', [], api($this->token))->assertNoContent();
+        $this->getJson('/shieldon/api/v1/rules/1.2.3.4', api($this->token))->assertOk()->assertJsonPath('data.type', 'deny');
+        $this->deleteJson('/shieldon/api/v1/rules/1.2.3.4', [], api($this->token))->assertNoContent();
 
-        expect(app(RuleRepository::class)->find('192.0.2.1'))->toBeNull();
+        expect(app(RuleRepository::class)->find('1.2.3.4'))->toBeNull();
 
         $rows = DB::table('shieldon_audit')->whereIn('event', ['rules.create', 'rules.delete'])->orderBy('id')->get();
 
@@ -211,7 +213,37 @@ describe('the endpoints', function () {
             ->and($rows[0]->actor_type)->toBe('api_key')
             ->and($rows[0]->actor_id)->toBe($this->key->keyId)
             ->and($rows[0]->actor_name)->toBe('ci (admin)')
-            ->and($rows[0]->target)->toBe('192.0.2.1');
+            ->and($rows[0]->target)->toBe('1.2.3.4');
+    });
+
+    it('holds a key\'s bans to the hard limits, which a person\'s are not', function () {
+        [, $token] = $this->keys->create($this->owner, 'edge', Permissions::of(['rules:create', 'rules:update', 'edge:create']), 30, bansPerHour: 1);
+
+        $this->postJson('/shieldon/api/v1/rules', ['ip' => '10.0.0.1', 'type' => 'deny'], api($token))
+            ->assertUnprocessable()
+            ->assertExactJson(['error' => [
+                'code' => 'invalid',
+                'message' => '10.0.0.1 is in a private or reserved range, which a key may never ban.',
+                'fields' => ['ip' => ['10.0.0.1 is in a private or reserved range, which a key may never ban.']],
+                'refusal' => 'reserved',
+            ]]);
+        $this->postJson('/shieldon/api/v1/edge/blocklist', ['ip' => '192.168.0.1'], api($token))->assertUnprocessable()->assertJsonPath('error.refusal', 'reserved');
+        // An allow may still be stored, and a ban may not replace it.
+        $this->putJson('/shieldon/api/v1/rules/1.2.3.4', ['type' => 'allow'], api($token))->assertOk();
+        $this->putJson('/shieldon/api/v1/rules/1.2.3.4', ['type' => 'deny'], api($token))->assertUnprocessable()->assertJsonPath('error.refusal', 'allowed');
+
+        $this->postJson('/shieldon/api/v1/edge/blocklist', ['ip' => '5.6.7.8'], api($token))->assertCreated();
+        $this->postJson('/shieldon/api/v1/rules', ['ip' => '5.6.7.9', 'type' => 'deny'], api($token))
+            ->assertStatus(429)
+            ->assertHeader('Retry-After', '3600')
+            ->assertJsonPath('error.refusal', 'limit')
+            ->assertJsonPath('error.retry_after', 3600);
+
+        expect(DB::table('shieldon_audit')->where('event', 'rules.ban_refused')->pluck('target')->all())->toBe(['10.0.0.1', '192.168.0.1', '1.2.3.4', '5.6.7.9']);
+
+        // A person in the panel bans what they choose.
+        $this->postJson('/shieldon/api/auth/login', ['username' => 'admin', 'password' => 'correct horse battery'])->assertOk();
+        $this->postJson('/shieldon/api/rules', ['ip' => '10.0.0.1', 'type' => 'deny'])->assertCreated();
     });
 
     it('answers a refused input, a conflict and a missing rule in one shape', function () {
@@ -219,10 +251,10 @@ describe('the endpoints', function () {
             ->assertUnprocessable()
             ->assertExactJson(['error' => ['code' => 'invalid', 'message' => '"nope" is not a valid IP address.', 'fields' => ['ip' => ['"nope" is not a valid IP address.']]]]);
 
-        $this->postJson('/shieldon/api/v1/rules', ['ip' => '192.0.2.1', 'type' => 'deny'], api($this->token))->assertCreated();
-        $this->postJson('/shieldon/api/v1/rules', ['ip' => '192.0.2.1', 'type' => 'deny'], api($this->token))
+        $this->postJson('/shieldon/api/v1/rules', ['ip' => '1.2.3.4', 'type' => 'deny'], api($this->token))->assertCreated();
+        $this->postJson('/shieldon/api/v1/rules', ['ip' => '1.2.3.4', 'type' => 'deny'], api($this->token))
             ->assertStatus(409)
-            ->assertExactJson(['error' => ['code' => 'conflict', 'message' => '192.0.2.1 already has a rule.']]);
+            ->assertExactJson(['error' => ['code' => 'conflict', 'message' => '1.2.3.4 already has a rule.']]);
 
         $this->getJson('/shieldon/api/v1/rules/192.0.2.9', api($this->token))->assertNotFound()->assertJsonPath('error.code', 'not_found');
         $this->get('/shieldon/api/v1/nothing/here', api($this->token))
@@ -235,7 +267,7 @@ describe('the endpoints', function () {
             ->assertStatus(405)
             ->assertHeader('Allow', 'POST')
             ->assertExactJson(['error' => ['code' => 'method_not_allowed', 'message' => 'This endpoint takes POST.']]);
-        $this->patchJson('/shieldon/api/v1/rules/192.0.2.1', [], api($this->token))
+        $this->patchJson('/shieldon/api/v1/rules/1.2.3.4', [], api($this->token))
             ->assertStatus(405)
             ->assertHeader('Allow', 'GET, PUT, DELETE');
     });

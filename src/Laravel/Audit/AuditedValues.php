@@ -34,7 +34,7 @@ final class AuditedValues
     /**
      * A key without its secret, which is never stored anyway.
      *
-     * @return array{name: string, account: int, scopes: list<string>, expires_at: ?string, allowed_ips: list<string>, rate_limit: ?int}
+     * @return array{name: string, account: int, scopes: list<string>, expires_at: ?string, allowed_ips: list<string>, rate_limit: ?int, requires_approval: bool, bans_per_hour: ?int}
      */
     public static function apiKey(ApiKey $key): array
     {
@@ -45,6 +45,8 @@ final class AuditedValues
             'expires_at' => $key->expiresAt === null ? null : gmdate(DATE_ATOM, $key->expiresAt),
             'allowed_ips' => $key->allowedIps,
             'rate_limit' => $key->rateLimit,
+            'requires_approval' => $key->requiresApproval,
+            'bans_per_hour' => $key->bansPerHour,
         ];
     }
 

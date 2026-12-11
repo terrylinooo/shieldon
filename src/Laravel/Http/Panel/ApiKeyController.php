@@ -84,13 +84,16 @@ final readonly class ApiKeyController
                 'default_rate_limit' => $this->keys->defaultRateLimit(),
                 'max_rate_limit' => $this->keys->maxRateLimit(),
                 'max_allowed_ips' => ApiKeys::MAX_ALLOWED_IPS,
+                'default_bans_per_hour' => $this->keys->defaultBansPerHour(),
+                'max_bans_per_hour' => ApiKeys::MAX_BANS_PER_HOUR,
             ],
         ]);
     }
 
     /**
      * POST api-keys {name, scopes, expires_in_days, never_expires?,
-     * allowed_ips?, rate_limit?}: the key and its token, shown once.
+     * allowed_ips?, rate_limit?, requires_approval?, bans_per_hour?}: the
+     * key and its token, shown once.
      */
     public function store(Request $request): JsonResponse
     {
@@ -104,6 +107,8 @@ final readonly class ApiKeyController
             'allowed_ips' => ['nullable', 'array'],
             'allowed_ips.*' => ['nullable', 'string', 'max:64'],
             'rate_limit' => ['nullable', 'integer'],
+            'requires_approval' => ['nullable', 'boolean'],
+            'bans_per_hour' => ['nullable', 'integer'],
         ])->validate();
 
         try {
@@ -115,6 +120,8 @@ final readonly class ApiKeyController
                 (bool) ($input['never_expires'] ?? false) ? null : (int) ($input['expires_in_days'] ?? $this->keys->defaultDays()),
                 (array) ($input['allowed_ips'] ?? []),
                 isset($input['rate_limit']) ? (int) $input['rate_limit'] : null,
+                (bool) ($input['requires_approval'] ?? false),
+                isset($input['bans_per_hour']) ? (int) $input['bans_per_hour'] : null,
             );
         } catch (ApiKeyException $e) {
             throw ValidationException::withMessages([$e->field => $e->getMessage()]);
@@ -154,6 +161,8 @@ final readonly class ApiKeyController
             'permissions' => $this->keys->effective($key, $account)->toArray(),
             'allowed_ips' => $key->allowedIps,
             'rate_limit' => $key->rateLimit,
+            'requires_approval' => $key->requiresApproval,
+            'bans_per_hour' => $key->bansPerHour,
             'expires_at' => Json::timestamp($key->expiresAt),
             'expired' => $key->expired($this->clock->now()->getTimestamp()),
             'last_used_at' => Json::timestamp($key->lastUsedAt),

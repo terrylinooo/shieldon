@@ -33,12 +33,19 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  * the key's scopes, held by its account today, and AuditTrail names the
  * key as the actor.
  *
+ * On the REST API a key whose writes need a person's approval only
+ * reads (ApiKeys::forRest()); on the MCP server ("mcp") it holds all its
+ * scopes, and the tools turn its writes into requests for approval.
+ *
  * Keys belong to the panel's accounts, so in gate mode the API is not
  * found.
  */
 final readonly class AuthenticateApiKey
 {
     public const FAILURES = 20;
+
+    /** The MCP server: a key's writes are its tools' to hold for approval. */
+    public const MCP = 'mcp';
 
     public function __construct(
         private ApiKeys $keys,
@@ -50,7 +57,7 @@ final readonly class AuthenticateApiKey
     /**
      * @param  Closure(Request): Response  $next
      */
-    public function handle(Request $request, Closure $next): Response
+    public function handle(Request $request, Closure $next, string $surface = 'rest'): Response
     {
         if ($this->auth->mode() === PanelAuthMode::Gate) {
             throw new NotFoundHttpException;
@@ -89,7 +96,8 @@ final readonly class AuthenticateApiKey
 
         $this->limiter->hit($counter, 60);
         $this->keys->touch($key, $request->ip());
-        $this->auth->actAs($request, new PanelActor($check->permissions, $check->account, $check->mustSetUpTwoFactor, $key));
+        $permissions = $surface === self::MCP ? $check->permissions : $this->keys->forRest($key, $check->permissions);
+        $this->auth->actAs($request, new PanelActor($permissions, $check->account, $check->mustSetUpTwoFactor, $key));
 
         $response = $next($request);
         $response->headers->set('X-RateLimit-Limit', (string) $limit);
