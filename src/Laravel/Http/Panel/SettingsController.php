@@ -15,7 +15,10 @@ use Shieldon\Core\Enums\SettingType;
 use Shieldon\Core\Settings\InvalidSetting;
 use Shieldon\Core\Settings\Settings;
 use Shieldon\Core\Settings\SettingsSchema;
+use Shieldon\Laravel\Auth\PanelAuth;
 use Shieldon\Laravel\Edge\EdgeSetup;
+use Shieldon\Laravel\Http\Middleware\RequireConfirmation;
+use Shieldon\Laravel\Http\Middleware\RequirePermission;
 use Shieldon\Laravel\Settings\SettingsLoader;
 
 /**
@@ -28,6 +31,10 @@ use Shieldon\Laravel\Settings\SettingsLoader;
  * sealed: its "value" and "default" are null, and "set" and
  * "default_set" say whether each holds one. Store a new one to replace
  * it, null to clear it, or forget it to use the configuration's.
+ *
+ * The credentials have permissions of their own: edge_credentials:view
+ * to see whether each is set, edge_credentials:update (and a recent
+ * confirmation, sudo mode) to change one, on top of settings:update.
  */
 final readonly class SettingsController
 {
@@ -35,14 +42,15 @@ final readonly class SettingsController
         private SettingsSchema $schema,
         private SettingsLoader $loader,
         private Config $config,
+        private PanelAuth $auth,
     ) {}
 
     /**
      * GET settings
      */
-    public function show(): JsonResponse
+    public function show(Request $request): JsonResponse
     {
-        return new JsonResponse($this->payload($this->loader->load()));
+        return new JsonResponse($this->payload($this->loader->load(), $request));
     }
 
     /**
@@ -63,6 +71,20 @@ final readonly class SettingsController
         $values = $input['values'];
         /** @var list<string> $forget */
         $forget = array_values($input['forget']);
+        $secrets = array_filter(
+            [...array_map(strval(...), array_keys($values)), ...$forget],
+            fn (string $key): bool => $this->schema->has($key) && $this->schema->setting($key)->type === SettingType::Secret,
+        );
+
+        if ($secrets !== []) {
+            if ($this->auth->actor($request)?->can('edge_credentials:update') !== true) {
+                return RequirePermission::refuse('edge_credentials:update');
+            }
+
+            if (! $this->auth->confirmed($request)) {
+                return RequireConfirmation::refuse();
+            }
+        }
 
         try {
             $settings = $update($values, $forget);
@@ -72,20 +94,25 @@ final readonly class SettingsController
             throw ValidationException::withMessages([$key => $e->getMessage()]);
         }
 
-        return new JsonResponse($this->payload($settings));
+        return new JsonResponse($this->payload($settings, $request));
     }
 
     /**
      * @return array{settings: list<array<string, mixed>>}
      */
-    private function payload(Settings $settings): array
+    private function payload(Settings $settings, Request $request): array
     {
+        $credentials = $this->auth->actor($request)?->can('edge_credentials:view') === true;
         $defaults = Settings::resolve($this->loader->static(), [], $this->schema);
         $drivers = $this->config->get('shieldon.captcha.drivers', []);
         $list = [];
 
         foreach ($this->schema->all() as $key => $setting) {
             if ($setting->type === SettingType::Secret) {
+                if (! $credentials) {
+                    continue;
+                }
+
                 $list[] = [
                     'key' => $key,
                     'type' => $setting->type->value,

@@ -190,12 +190,13 @@ it('publishes the config, the migrations and the panel on install', function () 
     $removeMigrations();
 
     try {
-        $this->artisan('shieldon:install')
+        $this->artisan('shieldon:install', ['--no-interaction' => true])
             ->expectsOutputToContain('php artisan migrate')
+            ->expectsOutputToContain('php artisan shieldon:admin create')
             ->assertSuccessful();
 
         expect(file_exists($config))->toBeTrue()
-            ->and(glob(database_path('migrations/*_create_shieldon_*.php')))->toHaveCount(3)
+            ->and(glob(database_path('migrations/*_create_shieldon_*.php')))->toHaveCount(4)
             ->and(file_get_contents($assets.'/manifest.json'))->toBe(file_get_contents(__DIR__.'/../../public/manifest.json'));
     } finally {
         @unlink($config);
@@ -225,7 +226,7 @@ it('stops installing at the first tag it cannot publish', function (string $fail
     $publish->failing = $failing;
     Artisan::registerCommand($publish);
 
-    $this->artisan('shieldon:install')
+    $this->artisan('shieldon:install', ['--no-interaction' => true])
         ->doesntExpectOutputToContain('Shieldon is published.')
         ->assertFailed();
 

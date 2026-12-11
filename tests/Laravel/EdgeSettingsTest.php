@@ -28,6 +28,8 @@ use Shieldon\Laravel\Settings\SettingsLoader;
 use Shieldon\Tests\Core\Fakes\FakeCloudflare;
 
 beforeEach(function () {
+    // These tests sign in as the app's users, through the viewShieldon gate.
+    config()->set('shieldon.panel.auth', 'gate');
     Carbon::setTestNow(Carbon::createFromTimestamp(1_765_000_000));
     $this->cloudflare = new FakeCloudflare;
     $this->cloudflare->pendingPolls = 0;

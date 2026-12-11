@@ -7,6 +7,7 @@ namespace Shieldon\Laravel\Console;
 use Closure;
 use DateTimeImmutable;
 use Illuminate\Console\Command;
+use Illuminate\Contracts\Auth\Access\Gate;
 use Illuminate\Contracts\Config\Repository as Config;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Database\ConnectionResolverInterface;
@@ -31,8 +32,12 @@ use Shieldon\Core\Logs\LogQuery;
 use Shieldon\Core\Queries\Dashboard;
 use Shieldon\Core\Settings\SettingsSchema;
 use Shieldon\Core\Settings\UnreadableSecret;
+use Shieldon\Laravel\Auth\Accounts;
+use Shieldon\Laravel\Auth\ClosedGate;
+use Shieldon\Laravel\Auth\PanelAuth;
 use Shieldon\Laravel\Captcha\CaptchaManager;
 use Shieldon\Laravel\Edge\EdgeSetup;
+use Shieldon\Laravel\Enums\PanelAuthMode;
 use Shieldon\Laravel\Http\Panel\PanelAssets;
 use Shieldon\Laravel\Http\Panel\PanelLogo;
 use Shieldon\Laravel\Http\VisitorFactory;
@@ -597,6 +602,7 @@ final class DoctorCommand extends Command
             return sprintf('counts %d %s', $days, $days === 1 ? 'day' : 'days');
         });
 
+        $this->checkPanelAuth($app, $config);
         $this->checkLogo($app, $config);
 
         $assets = $app->make(PanelAssets::class);
@@ -607,6 +613,45 @@ final class DoctorCommand extends Command
             $assets->isStale() => $this->report('Admin panel files', 'WARN', 'out of date: '.$publish),
             default => $this->report('Admin panel files', 'OK', 'published'),
         };
+    }
+
+    /**
+     * Who may sign in: Shieldon's accounts need their table and an Owner,
+     * gate mode needs the app's viewShieldon gate.
+     */
+    private function checkPanelAuth(Container $app, Config $config): void
+    {
+        try {
+            $mode = PanelAuth::modeOf($config);
+        } catch (InvalidArgumentException $e) {
+            $this->report('Admin panel sign-in', 'FAIL', $e->getMessage());
+
+            return;
+        }
+
+        if ($mode === PanelAuthMode::Gate) {
+            $gate = $app->make(Gate::class);
+            $defined = ! ClosedGate::is($gate->abilities()[PanelAuth::ABILITY] ?? ClosedGate::callback());
+            $abilities = count(array_filter(array_keys($gate->abilities()), static fn (string $ability): bool => str_starts_with($ability, 'shieldon:')));
+
+            $defined
+                ? $this->report('Admin panel sign-in', 'OK', sprintf('gate mode, the app\'s users through viewShieldon%s', $abilities === 0 ? ', every permission' : sprintf(', %d shieldon:* gates', $abilities)))
+                : $this->report('Admin panel sign-in', 'FAIL', 'shieldon.panel.auth is "gate" but the app does not define the viewShieldon gate, so no one can open the panel');
+
+            return;
+        }
+
+        try {
+            $owner = $app->make(Accounts::class)->hasOwner();
+        } catch (Throwable) {
+            $this->report('Admin panel sign-in', 'FAIL', 'the users table cannot be read, so no one can sign in: run "php artisan migrate"');
+
+            return;
+        }
+
+        $owner
+            ? $this->report('Admin panel sign-in', 'OK', sprintf('Shieldon accounts, sessions end after %d idle minutes', PanelAuth::sessionMinutesOf($config)))
+            : $this->report('Admin panel sign-in', 'WARN', 'no Owner yet, so no one can sign in: run "php artisan shieldon:admin create"');
     }
 
     /**

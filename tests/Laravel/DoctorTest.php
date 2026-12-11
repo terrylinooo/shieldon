@@ -5,15 +5,18 @@ declare(strict_types=1);
 use Illuminate\Cache\ArrayStore;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
 use Shieldon\Core\Branding\Logo;
 use Shieldon\Core\Contracts\CounterStore;
 use Shieldon\Core\Contracts\RuleRepository;
+use Shieldon\Core\Enums\Role;
 use Shieldon\Core\Inspection\Filters\MultiSessionFilter;
 use Shieldon\Core\Inspection\Filters\SessionLimitFilter;
 use Shieldon\Core\Inspection\Rules\RuleListRule;
 use Shieldon\Core\Storage\InMemoryCounterStore;
 use Shieldon\Core\Storage\InMemoryRuleRepository;
+use Shieldon\Laravel\Auth\Accounts;
 use Shieldon\Laravel\Captcha\CaptchaManager;
 use Shieldon\Laravel\Storage\LogoStore;
 use Shieldon\Tests\Core\Fakes\FakeCaptcha;
@@ -357,4 +360,45 @@ it('warns, without failing, when the files table is missing', function () {
         ->expectsOutputToContain('Admin panel logo the files table cannot be read')
         ->expectsOutputToContain('Shieldon is ready.')
         ->assertSuccessful();
+});
+
+describe('panel sign-in', function () {
+    it('warns, without failing, until there is an Owner', function () {
+        $this->artisan('shieldon:doctor')
+            ->expectsOutputToContain('Admin panel sign-in no Owner yet, so no one can sign in: run "php artisan shieldon:admin create"')
+            ->assertSuccessful();
+
+        config()->set('hashing.bcrypt.rounds', 4);
+        app(Accounts::class)->create('admin', '', 'correct horse battery', Role::Owner);
+
+        $this->artisan('shieldon:doctor')
+            ->expectsOutputToContain('Admin panel sign-in Shieldon accounts, sessions end after 30 idle minutes')
+            ->assertSuccessful();
+    });
+
+    it('fails without the users table', function () {
+        Schema::drop('shieldon_users');
+
+        $this->artisan('shieldon:doctor')->expectsOutputToContain('the users table cannot be read, so no one can sign in')->assertFailed();
+    });
+
+    it('fails on a mode it does not know', function () {
+        config()->set('shieldon.panel.auth', 'open');
+
+        $this->artisan('shieldon:doctor')->expectsOutputToContain('shieldon.panel.auth must be "shieldon" or "gate", "open" given.')->assertFailed();
+    });
+
+    it('fails in gate mode until the app defines the gate, and says how permissions are granted', function () {
+        config()->set('shieldon.panel.auth', 'gate');
+
+        $this->artisan('shieldon:doctor')
+            ->expectsOutputToContain('shieldon.panel.auth is "gate" but the app does not define the viewShieldon gate')
+            ->assertFailed();
+
+        Gate::define('viewShieldon', fn ($user): bool => true);
+        $this->artisan('shieldon:doctor')->expectsOutputToContain('gate mode, the app\'s users through viewShieldon, every permission');
+
+        Gate::define('shieldon:rules:delete', fn ($user): bool => false);
+        $this->artisan('shieldon:doctor')->expectsOutputToContain('gate mode, the app\'s users through viewShieldon, 1 shieldon:* gates');
+    });
 });

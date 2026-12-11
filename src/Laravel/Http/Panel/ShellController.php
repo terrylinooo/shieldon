@@ -11,9 +11,13 @@ use Illuminate\Contracts\View\Factory as ViewFactory;
 use Illuminate\Foundation\Vite;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Shieldon\Core\Branding\Logo;
+use Shieldon\Laravel\Auth\PanelAuth;
 
 /**
- * GET shieldon.panel.shell: the Blade page that loads the panel's SPA.
+ * GET shieldon.panel.shell: the Blade page that loads the panel's SPA,
+ * and shieldon.panel.login, the same page for guests, which holds nothing
+ * but the app's name and Shieldon's own logo.
  *
  * The SPA reads its settings from a JSON script element, not an inline
  * script, and the shell has no style attributes, so a
@@ -31,6 +35,7 @@ final readonly class ShellController
         private Vite $vite,
         private PanelLogo $logo,
         private Config $config,
+        private PanelAuth $auth,
     ) {}
 
     public function __invoke(Request $request): Response
@@ -63,7 +68,10 @@ final readonly class ShellController
                 'csrfToken' => $request->hasSession() ? $request->session()->token() : null,
                 'locale' => $locale,
                 'appName' => $this->appName(),
-                'logo' => $this->logo->state(),
+                'logo' => $this->auth->actor($request) === null
+                    ? ['url' => null, 'custom' => false, 'max_bytes' => Logo::MAX_BYTES]
+                    : $this->logo->state(),
+                'auth' => $this->auth->mode()->value,
             ],
         ])->render(), 200, [
             'Cache-Control' => 'no-store, private',

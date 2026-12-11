@@ -68,8 +68,12 @@ use Shieldon\Core\Queries\Dashboard;
 use Shieldon\Core\Rules\TemporaryBans;
 use Shieldon\Core\Settings\Settings;
 use Shieldon\Core\Settings\SettingsSchema;
+use Shieldon\Laravel\Auth\ClosedGate;
+use Shieldon\Laravel\Auth\TwoFactor;
+use Shieldon\Laravel\Auth\TwoFactorPolicy;
 use Shieldon\Laravel\Captcha\CaptchaManager;
 use Shieldon\Laravel\Captcha\HttpFormPoster;
+use Shieldon\Laravel\Console\AdminCommand;
 use Shieldon\Laravel\Console\AlertTestCommand;
 use Shieldon\Laravel\Console\BanCommand;
 use Shieldon\Laravel\Console\DoctorCommand;
@@ -87,6 +91,9 @@ use Shieldon\Laravel\Http\Controllers\ChallengeController;
 use Shieldon\Laravel\Http\Middleware\AuthorizePanel;
 use Shieldon\Laravel\Http\Middleware\FirewallMiddleware;
 use Shieldon\Laravel\Http\Middleware\PanelHeaders;
+use Shieldon\Laravel\Http\Middleware\RequireAccounts;
+use Shieldon\Laravel\Http\Middleware\RequireConfirmation;
+use Shieldon\Laravel\Http\Middleware\RequirePermission;
 use Shieldon\Laravel\Http\Panel;
 use Shieldon\Laravel\Http\VisitorFactory;
 use Shieldon\Laravel\Inspection\StageFactory;
@@ -98,6 +105,7 @@ use Shieldon\Laravel\Notifications\HttpWebhookPoster;
 use Shieldon\Laravel\Settings\EncrypterSecretBox;
 use Shieldon\Laravel\Settings\LazySecretBox;
 use Shieldon\Laravel\Settings\SettingsLoader;
+use Shieldon\Laravel\Storage\AccountStore;
 use Shieldon\Laravel\Storage\CacheCounterStore;
 use Shieldon\Laravel\Storage\DatabaseEdgeStateRepository;
 use Shieldon\Laravel\Storage\DatabaseOptions;
@@ -209,6 +217,7 @@ final class ShieldonServiceProvider extends ServiceProvider
 
             $this->commands([
                 InstallCommand::class,
+                AdminCommand::class,
                 DoctorCommand::class,
                 BanCommand::class,
                 UnbanCommand::class,
@@ -400,15 +409,19 @@ final class ShieldonServiceProvider extends ServiceProvider
 
     /**
      * The admin panel: the Blade shell that serves the SPA and its JSON
-     * API, under shieldon.panel.path, behind the "viewShieldon" gate.
+     * API, under shieldon.panel.path. Everything but the login page and
+     * the sign-in endpoints needs someone signed in (AuthorizePanel), and
+     * every API endpoint its permission (RequirePermission); sensitive
+     * changes need a recent confirmation (RequireConfirmation).
      *
-     * Unless the app defines the gate itself, only the local environment
-     * may open the panel, as with Horizon and Telescope.
+     * No environment opens the panel without signing in. In gate mode the
+     * "viewShieldon" gate must be defined by the app; until then it
+     * refuses everyone.
      */
     private function registerPanel(Router $router, Gate $gate): void
     {
         if (! $gate->has(AuthorizePanel::ABILITY)) {
-            $gate->define(AuthorizePanel::ABILITY, fn (mixed $user = null): bool => $this->app->environment('local'));
+            $gate->define(AuthorizePanel::ABILITY, ClosedGate::callback());
         }
 
         $options = Options::from($this->app->make(Config::class), 'panel');
@@ -426,80 +439,129 @@ final class ShieldonServiceProvider extends ServiceProvider
             throw new InvalidArgumentException('shieldon.panel.path must not be empty; set shieldon.panel.enabled to false to turn the panel off.');
         }
 
+        $can = static fn (string $permission): string => RequirePermission::class.':'.$permission;
+        $sudo = RequireConfirmation::class;
+        $accounts = RequireAccounts::class;
+
         $router->group([
             'prefix' => $prefix,
             'domain' => $domain === '' ? null : $domain,
             // PanelHeaders goes first, so even the app middleware's answers,
             // such as the redirect of a guest to the login page, carry it.
-            'middleware' => [PanelHeaders::class, ...$options->strings('middleware'), AuthorizePanel::class],
+            'middleware' => [PanelHeaders::class, ...$options->strings('middleware')],
             'as' => 'shieldon.panel.',
-        ], static function (Router $router): void {
-            $router->prefix('api')->name('api.')->group(static function (Router $router): void {
-                $ip = '[0-9A-Fa-f:.]{2,45}';
-
-                $router->get('dashboard', Panel\DashboardController::class)->name('dashboard');
-                $router->get('rules', [Panel\RuleController::class, 'index'])->name('rules.index');
-                $router->post('rules', [Panel\RuleController::class, 'store'])->name('rules.store');
-                $router->get('rules/{ip}', [Panel\RuleController::class, 'show'])->where('ip', $ip)->name('rules.show');
-                $router->put('rules/{ip}', [Panel\RuleController::class, 'update'])->where('ip', $ip)->name('rules.update');
-                $router->delete('rules/{ip}', [Panel\RuleController::class, 'destroy'])->where('ip', $ip)->name('rules.destroy');
-                $router->get('logs', Panel\LogController::class)->name('logs');
-                $router->get('edge', [Panel\EdgeController::class, 'show'])->name('edge');
-                // Each asks a provider or runs a sync: a few a minute is plenty.
-                // Each has its own counter (the prefix), not shared with the
-                // other or with the host app's plain throttle:N,1 routes.
-                $router->post('edge/test/{provider}', [Panel\EdgeController::class, 'test'])
-                    ->whereIn('provider', array_keys(EdgeSetup::DRIVERS))
-                    ->middleware(ThrottleRequests::class.':10,1,shieldon-edge-test')
-                    ->name('edge.test');
-                $router->post('edge/sync', [Panel\EdgeController::class, 'sync'])
-                    ->middleware(ThrottleRequests::class.':6,1,shieldon-edge-sync')
-                    ->name('edge.sync');
-                // What each provider blocks, and the bans changed from there.
-                $router->get('edge/blocklist/{provider}', [Panel\EdgeBlocklistController::class, 'show'])
-                    ->whereIn('provider', array_keys(EdgeSetup::DRIVERS))
-                    ->name('edge.blocklist.show');
-                $router->post('edge/blocklist', [Panel\EdgeBlocklistController::class, 'store'])
-                    ->middleware(ThrottleRequests::class.':30,1,shieldon-edge-blocklist')
-                    ->name('edge.blocklist.store');
-                $router->post('edge/blocklist/remove', [Panel\EdgeBlocklistController::class, 'remove'])
-                    ->middleware(ThrottleRequests::class.':30,1,shieldon-edge-blocklist')
-                    ->name('edge.blocklist.remove');
-                // The edge networks' published ranges, as the trusted-proxy presets read them.
-                $edges = array_map(static fn (TrustedEdge $edge): string => $edge->value, TrustedEdge::cases());
-                $router->get('edge/ranges', [Panel\EdgeRangesController::class, 'index'])->name('edge.ranges.index');
-                $router->get('edge/ranges/{edge}', [Panel\EdgeRangesController::class, 'show'])->whereIn('edge', $edges)->name('edge.ranges.show');
-                $router->get('edge/ranges/{edge}/check', [Panel\EdgeRangesController::class, 'check'])->whereIn('edge', $edges)->name('edge.ranges.check');
-                $router->post('edge/ranges/{edge}', [Panel\EdgeRangesController::class, 'store'])
-                    ->whereIn('edge', $edges)
-                    ->middleware(ThrottleRequests::class.':30,1,shieldon-edge-ranges')
-                    ->name('edge.ranges.store');
-                $router->delete('edge/ranges/{edge}', [Panel\EdgeRangesController::class, 'destroy'])
-                    ->whereIn('edge', $edges)
-                    ->middleware(ThrottleRequests::class.':30,1,shieldon-edge-ranges')
-                    ->name('edge.ranges.destroy');
-                $router->post('edge/ranges/{edge}/reset', [Panel\EdgeRangesController::class, 'reset'])
-                    ->whereIn('edge', $edges)
-                    ->middleware(ThrottleRequests::class.':30,1,shieldon-edge-ranges')
-                    ->name('edge.ranges.reset');
-                // Fetches the provider's list: a few a minute is plenty.
-                $router->post('edge/ranges/{edge}/refresh', [Panel\EdgeRangesController::class, 'refresh'])
-                    ->whereIn('edge', $edges)
-                    ->middleware(ThrottleRequests::class.':6,1,shieldon-edge-refresh')
-                    ->name('edge.ranges.refresh');
-                $router->get('settings', [Panel\SettingsController::class, 'show'])->name('settings.show');
-                $router->put('settings', [Panel\SettingsController::class, 'update'])->name('settings.update');
-                $router->post('logo', [Panel\LogoController::class, 'store'])->name('logo.store');
-                $router->delete('logo', [Panel\LogoController::class, 'destroy'])->name('logo.destroy');
+        ], static function (Router $router) use ($can, $sudo, $accounts): void {
+            // Open to guests: the login page and signing in and out.
+            $router->get('login', Panel\ShellController::class)->middleware($accounts)->name('login');
+            $router->prefix('api/auth')->name('api.auth.')->group(static function (Router $router) use ($accounts): void {
+                $router->get('session', [Panel\AuthController::class, 'session'])->name('session');
+                $router->post('login', [Panel\AuthController::class, 'login'])->middleware($accounts)->name('login');
+                $router->post('two-factor', [Panel\AuthController::class, 'twoFactor'])->middleware($accounts)->name('two-factor');
+                $router->post('logout', [Panel\AuthController::class, 'logout'])->middleware($accounts)->name('logout');
             });
 
-            // The uploaded logo, outside the API: the SPA shows it in an <img>.
-            $router->get('logo', [Panel\LogoController::class, 'show'])->name('logo');
+            // Signed in, even before a required second factor is set up.
+            $router->middleware([AuthorizePanel::class.':'.AuthorizePanel::SETUP, $accounts])->group(static function (Router $router) use ($sudo): void {
+                $router->post('api/auth/confirm', [Panel\AuthController::class, 'confirm'])
+                    ->middleware(ThrottleRequests::class.':20,1,shieldon-confirm')
+                    ->name('api.auth.confirm');
+                $router->get('api/account', [Panel\AccountController::class, 'show'])->name('api.account.show');
+                $router->post('api/account/two-factor', [Panel\AccountController::class, 'begin'])->middleware($sudo)->name('api.account.two-factor.begin');
+                $router->post('api/account/two-factor/confirm', [Panel\AccountController::class, 'confirm'])->name('api.account.two-factor.confirm');
+            });
 
-            // The SPA's own pages; React Router takes over in the browser.
-            $router->get('{page?}', Panel\ShellController::class)
-                ->where('page', 'rules|logs|edge|edge/blocklist/[a-z]+|edge/ranges/[a-z]+|settings')
-                ->name('shell');
+            $router->middleware(AuthorizePanel::class)->group(static function (Router $router) use ($can, $sudo, $accounts): void {
+                $router->prefix('api')->name('api.')->group(static function (Router $router) use ($can, $sudo, $accounts): void {
+                    $ip = '[0-9A-Fa-f:.]{2,45}';
+
+                    $router->get('dashboard', Panel\DashboardController::class)->middleware($can('dashboard:view'))->name('dashboard');
+                    $router->get('rules', [Panel\RuleController::class, 'index'])->middleware($can('rules:view'))->name('rules.index');
+                    $router->post('rules', [Panel\RuleController::class, 'store'])->middleware($can('rules:create'))->name('rules.store');
+                    $router->get('rules/{ip}', [Panel\RuleController::class, 'show'])->where('ip', $ip)->middleware($can('rules:view'))->name('rules.show');
+                    $router->put('rules/{ip}', [Panel\RuleController::class, 'update'])->where('ip', $ip)->middleware($can('rules:update'))->name('rules.update');
+                    $router->delete('rules/{ip}', [Panel\RuleController::class, 'destroy'])->where('ip', $ip)->middleware($can('rules:delete'))->name('rules.destroy');
+                    $router->get('logs', Panel\LogController::class)->middleware($can('logs:view'))->name('logs');
+                    $router->get('edge', [Panel\EdgeController::class, 'show'])->middleware($can('edge:view'))->name('edge');
+                    // Each asks a provider or runs a sync: a few a minute is plenty.
+                    // Each has its own counter (the prefix), not shared with the
+                    // other or with the host app's plain throttle:N,1 routes.
+                    $router->post('edge/test/{provider}', [Panel\EdgeController::class, 'test'])
+                        ->whereIn('provider', array_keys(EdgeSetup::DRIVERS))
+                        ->middleware([$can('edge:test'), ThrottleRequests::class.':10,1,shieldon-edge-test'])
+                        ->name('edge.test');
+                    $router->post('edge/sync', [Panel\EdgeController::class, 'sync'])
+                        ->middleware([$can('edge:sync'), ThrottleRequests::class.':6,1,shieldon-edge-sync'])
+                        ->name('edge.sync');
+                    // What each provider blocks, and the bans changed from there.
+                    $router->get('edge/blocklist/{provider}', [Panel\EdgeBlocklistController::class, 'show'])
+                        ->whereIn('provider', array_keys(EdgeSetup::DRIVERS))
+                        ->middleware($can('edge:view'))
+                        ->name('edge.blocklist.show');
+                    $router->post('edge/blocklist', [Panel\EdgeBlocklistController::class, 'store'])
+                        ->middleware([$can('edge:create'), ThrottleRequests::class.':30,1,shieldon-edge-blocklist'])
+                        ->name('edge.blocklist.store');
+                    $router->post('edge/blocklist/remove', [Panel\EdgeBlocklistController::class, 'remove'])
+                        ->middleware([$can('edge:delete'), ThrottleRequests::class.':30,1,shieldon-edge-blocklist'])
+                        ->name('edge.blocklist.remove');
+                    // The edge networks' published ranges, as the trusted-proxy presets read them.
+                    $edges = array_map(static fn (TrustedEdge $edge): string => $edge->value, TrustedEdge::cases());
+                    $router->get('edge/ranges', [Panel\EdgeRangesController::class, 'index'])->middleware($can('edge:view'))->name('edge.ranges.index');
+                    $router->get('edge/ranges/{edge}', [Panel\EdgeRangesController::class, 'show'])->whereIn('edge', $edges)->middleware($can('edge:view'))->name('edge.ranges.show');
+                    $router->get('edge/ranges/{edge}/check', [Panel\EdgeRangesController::class, 'check'])->whereIn('edge', $edges)->middleware($can('edge:view'))->name('edge.ranges.check');
+                    $router->post('edge/ranges/{edge}', [Panel\EdgeRangesController::class, 'store'])
+                        ->whereIn('edge', $edges)
+                        ->middleware([$can('edge:create'), ThrottleRequests::class.':30,1,shieldon-edge-ranges'])
+                        ->name('edge.ranges.store');
+                    $router->delete('edge/ranges/{edge}', [Panel\EdgeRangesController::class, 'destroy'])
+                        ->whereIn('edge', $edges)
+                        ->middleware([$can('edge:delete'), ThrottleRequests::class.':30,1,shieldon-edge-ranges'])
+                        ->name('edge.ranges.destroy');
+                    $router->post('edge/ranges/{edge}/reset', [Panel\EdgeRangesController::class, 'reset'])
+                        ->whereIn('edge', $edges)
+                        ->middleware([$can('edge:update'), ThrottleRequests::class.':30,1,shieldon-edge-ranges'])
+                        ->name('edge.ranges.reset');
+                    // Fetches the provider's list: a few a minute is plenty.
+                    $router->post('edge/ranges/{edge}/refresh', [Panel\EdgeRangesController::class, 'refresh'])
+                        ->whereIn('edge', $edges)
+                        ->middleware([$can('edge:update'), ThrottleRequests::class.':6,1,shieldon-edge-refresh'])
+                        ->name('edge.ranges.refresh');
+                    // The edge credentials are checked inside: edge_credentials:update and sudo.
+                    $router->get('settings', [Panel\SettingsController::class, 'show'])->middleware($can('settings:view'))->name('settings.show');
+                    $router->put('settings', [Panel\SettingsController::class, 'update'])->middleware($can('settings:update'))->name('settings.update');
+                    $router->post('logo', [Panel\LogoController::class, 'store'])->middleware($can('settings:update'))->name('logo.store');
+                    $router->delete('logo', [Panel\LogoController::class, 'destroy'])->middleware($can('settings:update'))->name('logo.destroy');
+
+                    // The signed-in account's own password and second factor.
+                    $router->middleware($accounts)->group(static function (Router $router) use ($sudo): void {
+                        $router->put('account/password', [Panel\AccountController::class, 'password'])
+                            ->middleware(ThrottleRequests::class.':10,1,shieldon-account')
+                            ->name('account.password');
+                        $router->post('account/two-factor/recovery-codes', [Panel\AccountController::class, 'recoveryCodes'])->middleware($sudo)->name('account.two-factor.recovery-codes');
+                        $router->delete('account/two-factor', [Panel\AccountController::class, 'disable'])->middleware($sudo)->name('account.two-factor.disable');
+                    });
+
+                    // The accounts: Owners only (users:*), every change in sudo mode.
+                    $router->middleware($accounts)->prefix('users')->name('users.')->group(static function (Router $router) use ($can, $sudo): void {
+                        $id = '[0-9]+';
+
+                        $router->get('/', [Panel\UserController::class, 'index'])->middleware($can('users:view'))->name('index');
+                        $router->post('/', [Panel\UserController::class, 'store'])->middleware([$can('users:create'), $sudo])->name('store');
+                        $router->put('two-factor-policy', [Panel\UserController::class, 'policy'])->middleware([$can('users:update'), $sudo])->name('policy');
+                        $router->put('{id}', [Panel\UserController::class, 'update'])->where('id', $id)->middleware([$can('users:update'), $sudo])->name('update');
+                        $router->put('{id}/password', [Panel\UserController::class, 'password'])->where('id', $id)->middleware([$can('users:update'), $sudo])->name('password');
+                        $router->delete('{id}/two-factor', [Panel\UserController::class, 'resetTwoFactor'])->where('id', $id)->middleware([$can('users:update'), $sudo])->name('two-factor');
+                        $router->delete('{id}', [Panel\UserController::class, 'destroy'])->where('id', $id)->middleware([$can('users:delete'), $sudo])->name('destroy');
+                    });
+                });
+
+                // The uploaded logo, outside the API: the SPA shows it in an <img>.
+                $router->get('logo', [Panel\LogoController::class, 'show'])->name('logo');
+
+                // The SPA's own pages; React Router takes over in the browser.
+                $router->get('{page?}', Panel\ShellController::class)
+                    ->where('page', 'rules|logs|edge|edge/blocklist/[a-z]+|edge/ranges/[a-z]+|settings|users|account')
+                    ->name('shell');
+            });
         });
     }
 
@@ -547,6 +609,28 @@ final class ShieldonServiceProvider extends ServiceProvider
             $database = DatabaseOptions::from($app->make(Config::class));
 
             return new LogoStore($app->make(ConnectionResolverInterface::class), $database->connection, $database->table('files'));
+        });
+
+        // The panel's own accounts and their second factor.
+        $this->app->singletonIf(AccountStore::class, static function (Application $app): AccountStore {
+            $database = DatabaseOptions::from($app->make(Config::class));
+
+            return new AccountStore($app->make(ConnectionResolverInterface::class), $database->connection, $database->table('users'));
+        });
+        $this->app->singletonIf(TwoFactorPolicy::class, static function (Application $app): TwoFactorPolicy {
+            $database = DatabaseOptions::from($app->make(Config::class));
+
+            return new TwoFactorPolicy($app->make(ConnectionResolverInterface::class), $database->connection, $database->table('files'));
+        });
+        $this->app->singletonIf(TwoFactor::class, static function (Application $app): TwoFactor {
+            $name = $app->make(Config::class)->get('app.name');
+
+            return new TwoFactor(
+                $app->make(AccountStore::class),
+                $app->make(SecretBox::class),
+                $app->make(Clock::class),
+                is_string($name) && trim($name) !== '' ? 'Shieldon ('.trim($name).')' : 'Shieldon',
+            );
         });
 
         // config/shieldon.php with the settings stored at run time over it.

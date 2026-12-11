@@ -12,6 +12,7 @@ use Shieldon\Core\Logs\LogEntry;
 use Shieldon\Core\Queries\DailyCount;
 use Shieldon\Core\Queries\DashboardStats;
 use Shieldon\Core\Rules\Rule;
+use Shieldon\Laravel\Auth\Account;
 
 /**
  * How the panel API writes Core's value objects. Times are ISO 8601 in
@@ -94,6 +95,27 @@ final class Json
     }
 
     /**
+     * An account, without anything secret.
+     *
+     * @return array<string, mixed>
+     */
+    public static function account(Account $account): array
+    {
+        return [
+            'id' => $account->id,
+            'username' => $account->username,
+            'name' => $account->name,
+            'role' => $account->role->value,
+            'permissions' => $account->permissions->toArray(),
+            'custom' => $account->isCustom(),
+            'two_factor' => $account->twoFactor,
+            'last_login_at' => self::timestamp($account->lastLoginAt),
+            'last_login_ip' => $account->lastLoginIp,
+            'created_at' => self::timestamp($account->createdAt),
+        ];
+    }
+
+    /**
      * @return array{total: int, page: int, per_page: int, last_page: int}
      */
     public static function paging(int $total, int $page, int $perPage): array
@@ -104,6 +126,11 @@ final class Json
             'per_page' => $perPage,
             'last_page' => max(1, (int) ceil($total / $perPage)),
         ];
+    }
+
+    public static function timestamp(?int $time): ?string
+    {
+        return $time === null ? null : self::time((new DateTimeImmutable)->setTimestamp($time));
     }
 
     public static function time(?DateTimeInterface $time): ?string

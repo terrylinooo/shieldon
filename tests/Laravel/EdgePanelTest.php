@@ -34,6 +34,8 @@ use Shieldon\Tests\Core\Fakes\FakeAwsWaf;
 use Shieldon\Tests\Core\Fakes\FakeCloudflare;
 
 beforeEach(function () {
+    // These tests sign in as the app's users, through the viewShieldon gate.
+    config()->set('shieldon.panel.auth', 'gate');
     Carbon::setTestNow(Carbon::createFromTimestamp(1_765_000_000));
     app()->instance(EdgeHttp::class, new FakeCloudflare);
     Gate::define('viewShieldon', fn (GenericUser $user): bool => $user->getAuthIdentifier() === 1);

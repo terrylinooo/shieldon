@@ -20,6 +20,8 @@ use Shieldon\Tests\Core\Fakes\TestDatabases;
 use Shieldon\Tests\Laravel\Fixtures\TestConnections;
 
 beforeEach(function () {
+    // These tests sign in as the app's users, through the viewShieldon gate.
+    config()->set('shieldon.panel.auth', 'gate');
     Carbon::setTestNow(Carbon::createFromTimestamp(1_700_000_000));
     Gate::define('viewShieldon', fn (GenericUser $user): bool => true);
     $this->admin = new GenericUser(['id' => 1]);

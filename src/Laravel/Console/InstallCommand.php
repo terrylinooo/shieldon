@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Shieldon\Laravel\Console;
 
 use Illuminate\Console\Command;
+use Shieldon\Laravel\Auth\Accounts;
+use Throwable;
 
 final class InstallCommand extends Command
 {
@@ -15,7 +17,7 @@ final class InstallCommand extends Command
     /** @var string */
     protected $description = 'Publish the Shieldon config, migrations and panel assets';
 
-    public function handle(): int
+    public function handle(Accounts $accounts): int
     {
         foreach (['shieldon-config', 'shieldon-migrations'] as $tag) {
             $status = $this->call('vendor:publish', ['--tag' => $tag, '--force' => (bool) $this->option('force')]);
@@ -34,15 +36,48 @@ final class InstallCommand extends Command
             return $status;
         }
 
+        $owner = $this->input->isInteractive() ? $this->offerOwner($accounts) : $this->hasOwner($accounts);
+
         $this->components->info('Shieldon is published. Next:');
-        $this->components->bulletList([
+        $this->components->bulletList(array_values(array_filter([
             'Run "php artisan migrate" to create the Shieldon tables. The firewall reads them on every request, so do it before enabling the middleware.',
+            $owner === true ? null : 'Create the first Owner of the admin panel: "php artisan shieldon:admin create". No one can sign in until then.',
             'Add the "shieldon" middleware to your routes or the "web" group.',
             'Run "php artisan shieldon:doctor" to check the setup.',
             'Schedule "shieldon:prune" daily, and run a queue worker for the logs and notifications.',
-            'Define the "viewShieldon" gate to open the admin panel outside the local environment.',
-        ]);
+        ])));
 
         return self::SUCCESS;
+    }
+
+    /**
+     * Offer to run the migrations and create the first Owner, which only
+     * Artisan can do. Whether there is an Owner afterwards; null when the
+     * tables are not there.
+     */
+    private function offerOwner(Accounts $accounts): ?bool
+    {
+        $owner = $this->hasOwner($accounts);
+
+        if ($owner === null && $this->confirm('Run "php artisan migrate" now to create the Shieldon tables?', true)) {
+            $this->call('migrate');
+            $owner = $this->hasOwner($accounts);
+        }
+
+        if ($owner === false && $this->confirm('Create the first Owner of the admin panel now?', true)) {
+            $this->call('shieldon:admin', ['task' => 'create']);
+            $owner = $this->hasOwner($accounts);
+        }
+
+        return $owner;
+    }
+
+    private function hasOwner(Accounts $accounts): ?bool
+    {
+        try {
+            return $accounts->hasOwner();
+        } catch (Throwable) {
+            return null;
+        }
     }
 }

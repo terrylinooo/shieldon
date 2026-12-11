@@ -447,6 +447,7 @@ describe('SyncEdgeFirewall', function () {
 
 describe('panel', function () {
     beforeEach(function () {
+        config()->set('shieldon.panel.auth', 'gate');
         Gate::define('viewShieldon', fn (): bool => true);
         $this->admin = new GenericUser(['id' => 1, 'name' => 'admin']);
     });

@@ -19,6 +19,8 @@ use Shieldon\Core\Rules\Rule;
 use Shieldon\Laravel\Settings\SettingsLoader;
 
 beforeEach(function () {
+    // These tests sign in as the app's users, through the viewShieldon gate.
+    config()->set('shieldon.panel.auth', 'gate');
     Carbon::setTestNow(Carbon::createFromTimestamp(1_700_000_000));
     $this->admin = new GenericUser(['id' => 1, 'name' => 'admin']);
     $this->rules = app(RuleRepository::class);
@@ -66,12 +68,11 @@ describe('access', function () {
         ['GET', '/shieldon/rules'],
     ]);
 
-    it('opens only in the local environment until the app defines the gate', function () {
-        $this->getJson('/shieldon/api/dashboard')->assertForbidden();
-
+    it('stays closed in every environment until the app defines the gate', function () {
         app()->detectEnvironment(fn () => 'local');
 
-        $this->getJson('/shieldon/api/dashboard')->assertOk();
+        $this->getJson('/shieldon/api/dashboard')->assertForbidden();
+        $this->actingAs($this->admin)->getJson('/shieldon/api/dashboard')->assertForbidden();
     });
 
     it('refuses a change without the CSRF token of the session', function () {
@@ -101,7 +102,12 @@ describe('access', function () {
             ->values()
             ->all();
 
-        expect($changing)->toEqualCanonicalizing(['store', 'update', 'destroy', 'update', 'store', 'destroy', 'test', 'sync'])
+        expect($changing)->toEqualCanonicalizing([
+            'store', 'update', 'destroy', 'update', 'store', 'destroy', 'test', 'sync',
+            'store', 'remove', 'store', 'destroy', 'reset', 'refresh',
+            'login', 'twoFactor', 'logout', 'confirm', 'begin', 'confirm', 'password', 'recoveryCodes', 'disable',
+            'store', 'policy', 'update', 'password', 'resetTwoFactor', 'destroy',
+        ])
             ->and($routes->every(fn ($route) => in_array('web', $route->gatherMiddleware(), true)))->toBeTrue();
     });
 });

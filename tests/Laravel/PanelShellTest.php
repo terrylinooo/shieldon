@@ -9,10 +9,13 @@ use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\Gate;
 use Shieldon\Laravel\Http\Middleware\AuthorizePanel;
 use Shieldon\Laravel\Http\Middleware\PanelHeaders;
+use Shieldon\Laravel\Http\Middleware\RequirePermission;
 use Shieldon\Laravel\Http\Panel\PanelAssets;
 use Shieldon\Laravel\ShieldonServiceProvider;
 
 beforeEach(function () {
+    // These tests sign in as the app's users, through the viewShieldon gate.
+    config()->set('shieldon.panel.auth', 'gate');
     Gate::define('viewShieldon', fn (GenericUser $user): bool => true);
     $this->admin = new GenericUser(['id' => 1]);
     $this->published = public_path(PanelAssets::PUBLIC_PATH);
@@ -63,6 +66,7 @@ it('serves the SPA with its settings on every panel page', function (string $pag
         'locale' => 'en',
         'appName' => 'Laravel',
         'logo' => ['url' => null, 'custom' => false, 'max_bytes' => 262144],
+        'auth' => 'gate',
     ]);
 })->with(['', '/', '/rules', '/logs', '/edge', '/edge/blocklist/cloudflare', '/edge/ranges/aws', '/settings']);
 
@@ -93,7 +97,7 @@ it('puts the CSP nonce on its style, stylesheets and script', function () {
 });
 
 it('serves no other page', function () {
-    $this->actingAs($this->admin)->get('/shieldon/users')->assertNotFound();
+    $this->actingAs($this->admin)->get('/shieldon/people')->assertNotFound();
 });
 
 it('says how to publish the files when they are missing or out of date', function () {
@@ -139,7 +143,7 @@ it('puts the panel at the configured path and domain, or nowhere', function () {
     expect($routes->getByName('shieldon.panel.shell')?->uri())->toBe('admin/firewall/{page?}')
         ->and($routes->getByName('shieldon.panel.api.rules.update')?->uri())->toBe('admin/firewall/api/rules/{ip}')
         ->and($routes->getByName('shieldon.panel.api.dashboard')?->getDomain())->toBe('admin.example.com')
-        ->and($routes->getByName('shieldon.panel.api.logs')?->gatherMiddleware())->toBe([PanelHeaders::class, 'web', 'auth', AuthorizePanel::class])
+        ->and($routes->getByName('shieldon.panel.api.logs')?->gatherMiddleware())->toBe([PanelHeaders::class, 'web', 'auth', AuthorizePanel::class, RequirePermission::class.':logs:view'])
         ->and($register(['domain' => ''])->getRoutes()->getByName('shieldon.panel.shell')?->getDomain())->toBeNull()
         ->and($register(['enabled' => false])->getRoutes()->getByName('shieldon.panel.shell'))->toBeNull();
 

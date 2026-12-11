@@ -87,7 +87,7 @@ arch('the enums folder holds only enums')
 arch('enums live only in the enums folder')
     ->expect(['Shieldon\Core', 'Shieldon\Laravel'])
     ->not->toBeEnums()
-    ->ignoring('Shieldon\Core\Enums');
+    ->ignoring(['Shieldon\Core\Enums', 'Shieldon\Laravel\Enums']);
 
 arch('alert classes are final')
     ->expect(['Shieldon\Core\Alerts', 'Shieldon\Core\Dispatch'])

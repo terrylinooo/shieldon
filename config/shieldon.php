@@ -353,17 +353,31 @@ return [
     |
     |     php artisan vendor:publish --tag=shieldon-assets --force
     |
-    | Only users the "viewShieldon" gate allows get in. Until you define it,
-    | the panel opens in the local environment only. Define it in a service
-    | provider's boot() method:
+    | No one gets in without signing in, in any environment. "auth" picks
+    | how:
     |
-    |     Gate::define('viewShieldon', fn (User $user) => $user->is_admin);
+    |   "shieldon"  Shieldon's own accounts and login page ("path"/login),
+    |               apart from the app's users. Create the first Owner with
+    |               "php artisan shieldon:admin create"; Owners add the
+    |               others on the Users screen. A sign-in ends after
+    |               "session_minutes" without a request.
+    |   "gate"      The app's signed-in users the "viewShieldon" gate allows
+    |               (for single sign-on). Define it in a service provider's
+    |               boot() method:
+    |
+    |                   Gate::define('viewShieldon', fn (User $user) => $user->is_admin);
+    |
+    |               Every permission is then granted, unless the app defines
+    |               the gate "shieldon:<resource>:<action>" for it, such as
+    |               "shieldon:rules:delete". Until viewShieldon is defined,
+    |               no one gets in. The Users and Account screens are off:
+    |               the app keeps its users and their second factor.
     |
     | "middleware" must start a session and check the CSRF token, as "web"
     | does: the API is called with the session's cookie, so without the
-    | token check another site could ban addresses in your name. Add your
-    | authentication middleware ("auth") to send guests to the login page
-    | instead of a 403.
+    | token check another site could ban addresses in your name. In gate
+    | mode, add your authentication middleware ("auth") to send guests to
+    | the app's login page instead of a 403.
     |
     | "path" must not be empty (the panel would take the app's home page);
     | set "enabled" to false to turn it off. "dashboard_days" is how many
@@ -382,6 +396,8 @@ return [
         'path' => env('SHIELDON_PANEL_PATH', 'shieldon'),
         'domain' => env('SHIELDON_PANEL_DOMAIN'),
         'middleware' => ['web'],
+        'auth' => env('SHIELDON_PANEL_AUTH', 'shieldon'),
+        'session_minutes' => (int) env('SHIELDON_PANEL_SESSION_MINUTES', 30),
         'dashboard_days' => 7,
         'logo' => env('SHIELDON_PANEL_LOGO'),
     ],
@@ -680,8 +696,9 @@ return [
     | Database
     |--------------------------------------------------------------------------
     |
-    | Stored rules, logs and settings live in these tables, and the admin
-    | panel's custom logo and the refreshed edge ranges in "files". Create
+    | Stored rules, logs and settings live in these tables, the admin
+    | panel's accounts in "users", and its custom logo, its two-factor
+    | policy and the refreshed edge ranges in "files". Create
     | them before enabling the middleware, and again after upgrading
     | Shieldon:
     |
@@ -706,6 +723,7 @@ return [
             'logs' => 'shieldon_logs',
             'settings' => 'shieldon_settings',
             'files' => 'shieldon_files',
+            'users' => 'shieldon_users',
         ],
     ],
 
