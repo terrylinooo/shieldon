@@ -53,6 +53,8 @@ final readonly class ShellController
             'nonce' => $this->vite->cspNonce(),
             'script' => $script,
             'styles' => $this->assets->styles(),
+            'icon' => $this->assets->icon(),
+            'touchIcon' => $this->assets->touchIcon(),
             'problem' => $problem,
             'config' => [
                 'basePath' => $base === '' ? '/' : $base,

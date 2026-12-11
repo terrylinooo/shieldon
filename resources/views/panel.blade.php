@@ -17,7 +17,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
     <meta name="color-scheme" content="light">
-    <link rel="icon" href="data:,">
+    <link rel="icon" type="image/png" sizes="32x32" href="{{ $icon }}">
+    <link rel="apple-touch-icon" href="{{ $touchIcon }}">
     <title>{{ __('shieldon::panel.title') }}</title>
     <style @if ($nonce) nonce="{{ $nonce }}" @endif>
         :root { color-scheme: light; }

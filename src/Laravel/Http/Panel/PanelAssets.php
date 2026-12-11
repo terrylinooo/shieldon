@@ -23,6 +23,14 @@ final readonly class PanelAssets
     private const MANIFEST = 'manifest.json';
 
     /**
+     * The favicons, cut from the Shieldon logo's shield. Vite copies them
+     * from resources/panel/public under fixed names, beside the manifest.
+     */
+    private const ICON = 'favicon-32.png';
+
+    private const TOUCH_ICON = 'apple-touch-icon.png';
+
+    /**
      * @param  string  $publishedDirectory  Where the files are served from, public/vendor/shieldon.
      * @param  string  $packageDirectory  The package's own built files.
      */
@@ -69,6 +77,23 @@ final readonly class PanelAssets
     public function styles(): array
     {
         return array_map($this->url(...), $this->entry()['css'] ?? []);
+    }
+
+    /**
+     * The URL of the browser tab's icon, 32 pixels square.
+     */
+    public function icon(): string
+    {
+        return $this->url(self::ICON);
+    }
+
+    /**
+     * The URL of the icon a phone shows for a bookmark on its home screen,
+     * 180 pixels square.
+     */
+    public function touchIcon(): string
+    {
+        return $this->url(self::TOUCH_ICON);
     }
 
     private function url(string $file): string
