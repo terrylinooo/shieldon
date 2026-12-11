@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 640" width="960" height="640" role="img" aria-labelledby="title desc">
+  <title id="title">Shieldon's layers of defence</title>
+  <desc id="desc">Three nested layers. The outer layer is the edge: Cloudflare, AWS WAF, Google Cloud Armor and Azure Front Door. The middle layer is the system firewall, planned for the future. The inner layer is the application, where Shieldon runs its rules, then its filters, then a CAPTCHA, a temporary ban and a permanent ban. An arrow leads from the permanent ban back out to the edge: permanent bans are pushed to the edge firewalls.</desc>
+  <defs>
+    <marker id="head" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#334155"/>
+    </marker>
+    <marker id="push" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#c2410c"/>
+    </marker>
+  </defs>
+  <style>
+    text { font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; fill: #0f172a; }
+    .layer { font-size: 20px; font-weight: 700; }
+    .note { font-size: 13px; fill: #475569; }
+    .chip { font-size: 13px; font-weight: 600; }
+    .step { font-size: 15px; font-weight: 700; text-anchor: middle; }
+    .hint { font-size: 11.5px; fill: #475569; text-anchor: middle; }
+    .push { font-size: 13.5px; font-weight: 700; fill: #c2410c; }
+  </style>
+
+  <rect x="0" y="0" width="960" height="640" rx="24" fill="#ffffff"/>
+
+  <!-- Edge -->
+  <rect x="20" y="20" width="920" height="600" rx="28" fill="#eaf1ff" stroke="#3b6fd8" stroke-width="2"/>
+  <text x="48" y="58" class="layer">Edge</text>
+  <text x="48" y="80" class="note">Blocks requests before your server</text>
+  <g class="chips">
+    <rect x="330" y="44" width="100" height="32" rx="16" fill="#ffffff" stroke="#3b6fd8"/>
+    <text x="380" y="65" class="chip" text-anchor="middle">Cloudflare</text>
+    <rect x="440" y="44" width="90" height="32" rx="16" fill="#ffffff" stroke="#3b6fd8"/>
+    <text x="485" y="65" class="chip" text-anchor="middle">AWS WAF</text>
+    <rect x="540" y="44" width="150" height="32" rx="16" fill="#ffffff" stroke="#3b6fd8"/>
+    <text x="615" y="65" class="chip" text-anchor="middle">Google Cloud Armor</text>
+    <rect x="700" y="44" width="140" height="32" rx="16" fill="#ffffff" stroke="#3b6fd8"/>
+    <text x="770" y="65" class="chip" text-anchor="middle">Azure Front Door</text>
+  </g>
+
+  <!-- System (future) -->
+  <rect x="100" y="120" width="790" height="420" rx="22" fill="#f4f2ff" stroke="#7c6fd0" stroke-width="2" stroke-dasharray="8 6"/>
+  <text x="128" y="156" class="layer">System <tspan class="note" font-weight="400">(future)</tspan></text>
+  <text x="128" y="177" class="note">The server's own firewall, such as nftables: planned</text>
+
+  <!-- Application -->
+  <rect x="150" y="200" width="700" height="280" rx="18" fill="#ffffff" stroke="#16865a" stroke-width="2"/>
+  <text x="178" y="236" class="layer">Application</text>
+  <text x="178" y="257" class="note">Shieldon, in front of your PHP code</text>
+
+  <!-- Requests come in through every layer -->
+  <text x="28" y="318" class="note" font-weight="600">Requests</text>
+  <path d="M28 334 H164" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#head)"/>
+
+  <!-- The application's steps -->
+  <g>
+    <rect x="170" y="300" width="108" height="64" rx="12" fill="#e7f6ee" stroke="#16865a"/>
+    <text x="224" y="338" class="step">Rules</text>
+    <text x="224" y="388" class="hint">allow and deny lists,</text>
+    <text x="224" y="403" class="hint">verified crawlers</text>
+
+    <rect x="302" y="300" width="108" height="64" rx="12" fill="#e7f6ee" stroke="#16865a"/>
+    <text x="356" y="338" class="step">Filters</text>
+    <text x="356" y="388" class="hint">rate, cookie, referer,</text>
+    <text x="356" y="403" class="hint">sessions</text>
+
+    <rect x="434" y="300" width="108" height="64" rx="12" fill="#fff7e0" stroke="#b7791f"/>
+    <text x="488" y="338" class="step">CAPTCHA</text>
+    <text x="488" y="388" class="hint">solve it to</text>
+    <text x="488" y="403" class="hint">go on browsing</text>
+
+    <rect x="566" y="300" width="108" height="64" rx="12" fill="#fff7e0" stroke="#b7791f"/>
+    <text x="620" y="330" class="step">Temporary</text>
+    <text x="620" y="348" class="step">ban</text>
+    <text x="620" y="388" class="hint">until solved</text>
+    <text x="620" y="403" class="hint">or expired</text>
+
+    <rect x="698" y="300" width="108" height="64" rx="12" fill="#fde8e8" stroke="#c53030"/>
+    <text x="752" y="330" class="step">Permanent</text>
+    <text x="752" y="348" class="step">ban</text>
+    <text x="752" y="388" class="hint">by escalation</text>
+    <text x="752" y="403" class="hint">or by hand</text>
+  </g>
+  <g fill="none" stroke="#334155" stroke-width="2" marker-end="url(#head)">
+    <path d="M278 332 H296"/>
+    <path d="M410 332 H428"/>
+    <path d="M542 332 H560"/>
+    <path d="M674 332 H692"/>
+  </g>
+
+  <!-- Feedback: permanent bans are pushed out to the edge -->
+  <path d="M752 418 V580 H910 V60 H846" fill="none" stroke="#c2410c" stroke-width="2.5" stroke-dasharray="10 6" marker-end="url(#push)"/>
+  <text x="738" y="585" class="push" text-anchor="end">Permanent ban → pushed to the edge (shieldon:edge-sync)</text>
+</svg>

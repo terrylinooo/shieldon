@@ -15,17 +15,35 @@ dependency, so it also runs in WordPress or any PHP application. Laravel
 gets middleware, configuration, migrations, Artisan commands, events,
 notifications, queued logging and the admin panel (`Shieldon\Laravel`).
 
+- [Concepts](#concepts)
 - [Requirements](#requirements)
 - [Installation (Laravel)](#installation-laravel)
 - [How it works](#how-it-works)
 - [Configuration](#configuration)
 - [Alerts](#alerts)
+- [Edge firewalls](#edge-firewalls)
 - [Admin panel](#admin-panel)
 - [Artisan commands and the facade](#artisan-commands-and-the-facade)
 - [Extending](#extending)
 - [Without Laravel](#without-laravel)
 - [Known limitations](#known-limitations)
 - [Upgrading from 2.x](#upgrading-from-2x)
+
+## Concepts
+
+![Shieldon's layers: the edge (Cloudflare, AWS, Google Cloud, Azure) around the system (future) around the application, where requests go through rules, filters, a CAPTCHA, a temporary ban and a permanent ban; permanent bans are pushed back out to the edge.](docs/images/layers.svg)
+
+Shieldon defends in layers, from the inside out:
+
+- **Application.** Shieldon runs in front of your code. Its rules decide
+  from what a request looks like, its filters from how the client
+  behaves; a suspicious client gets a CAPTCHA and a temporary ban, and
+  one that keeps going can be banned for good.
+- **System** (future). The server's own firewall, such as nftables.
+- **Edge.** Cloudflare, AWS WAF, Google Cloud Armor or Azure WAF, in front
+  of the server. Permanent bans are pushed there, so a banned client is
+  dropped before it costs the server anything. Behind an edge, Shieldon
+  reads the client's real address from the edge's header.
 
 ## Requirements
 
@@ -218,6 +236,47 @@ malformed. `shieldon:doctor` checks the routes too, without sending.
   `to<Channel>()` method and add its route. To change what Slack, Discord
   and Telegram get, override its `toAlert()`.
 
+## Edge firewalls
+
+Permanent bans can be pushed to Cloudflare, AWS WAF, Google Cloud Armor
+or Azure WAF. Temporary bans stay in the application. Name the providers
+and their credentials in `.env` (`config/shieldon.php` lists every key):
+
+```dotenv
+SHIELDON_EDGE_DRIVERS=cloudflare
+SHIELDON_EDGE_CLOUDFLARE_API_TOKEN=...
+SHIELDON_EDGE_CLOUDFLARE_ACCOUNT_ID=...
+SHIELDON_EDGE_CLOUDFLARE_LIST_ID=...
+```
+
+```bash
+php artisan shieldon:doctor --edge          # asks each provider for its list
+php artisan shieldon:edge-sync --dry-run    # what a sync would change
+```
+
+```php
+// routes/console.php
+Schedule::command('shieldon:edge-sync')->everyFiveMinutes();
+```
+
+Each sync reconciles the provider's list with the active permanent bans,
+most recent first, up to `SHIELDON_EDGE_MAX_ENTRIES` (1,000). A ban or an
+unban also queues a sync a few seconds later. Private ranges, the IP
+allow list, verified crawlers and `shieldon.edge.never_block` are never
+pushed: list your own servers and office there. The dashboard shows the
+last sync of each provider, and the Rules page whether each ban has
+reached the edge. A provider that is down never slows a request.
+
+Behind an edge, the connection comes from the edge. Set
+`SHIELDON_TRUSTED_PROXY_PRESET` to `cloudflare`, `aws`, `google` or
+`azure` and Shieldon reads the client from the edge's header, only when
+the connection comes from the edge's published ranges. Refresh those
+with `php artisan shieldon:edge-ranges`, weekly. The rest of your app
+still uses Laravel's `TrustProxies`.
+
+Setting up each provider, the limits and the design:
+[docs/3.x/EDGE.md](docs/3.x/EDGE.md).
+
 ## Admin panel
 
 The panel lives at `/shieldon` (`shieldon.panel.path`): a dashboard of
@@ -275,13 +334,15 @@ only `img-src 'self'` for it; the preview before saving uses a `blob:` URL.
 | Command | |
 |---|---|
 | `shieldon:install` | Publish the config, migration and panel files. |
-| `shieldon:doctor` | Check the setup. |
+| `shieldon:doctor [--edge]` | Check the setup; `--edge` also asks each edge provider for its list. |
 | `shieldon:ban {ip} [--seconds=]` | Ban an address, for good or for a while. |
 | `shieldon:unban {ip} [--keep-counters]` | Lift a ban and start the address's counts over. |
 | `shieldon:list [--type=] [--limit=] [--page=]` | List the stored allows and bans. |
 | `shieldon:prune [--log-days=]` | Delete expired rules and old logs; schedule it daily. |
 | `shieldon:migrate-config {path} [--dry-run]` | Convert a 2.x `config.json` into settings. |
 | `shieldon:alert-test` | Send a test alert to every route and report each one. |
+| `shieldon:edge-sync [--dry-run]` | Push the permanent bans to the edge firewalls; schedule it. |
+| `shieldon:edge-ranges [preset] [--file=]` | Refresh the edge's published ranges for the trusted-proxy preset. |
 
 The same actions from code:
 
