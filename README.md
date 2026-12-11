@@ -365,37 +365,27 @@ use Shieldon\Core\Actions\BanIp;
 use Shieldon\Core\Alerts\AlertChannels;
 use Shieldon\Core\Alerts\AlertComposer;
 use Shieldon\Core\Alerts\AlertThrottle;
-use Shieldon\Core\Alerts\DiscordWebhookSender;
 use Shieldon\Core\Alerts\Psr18WebhookPoster;
 use Shieldon\Core\Alerts\SendBanAlerts;
-use Shieldon\Core\Alerts\SlackWebhookSender;
-use Shieldon\Core\Alerts\TelegramBotSender;
 use Shieldon\Core\Dispatch\EventDispatcher;
 use Shieldon\Core\Enums\AlertKind;
 use Shieldon\Core\Events\VisitorBlocked;
 
 // A short timeout: the request that caused the ban waits for the channels.
+// No redirects: a webhook never redirects, and following one would post
+// the alert to another host.
 $factory = new HttpFactory;
-$poster = new Psr18WebhookPoster(new Client(['timeout' => 3]), $factory, $factory);
+$poster = new Psr18WebhookPoster(new Client(['timeout' => 3, 'allow_redirects' => false]), $factory, $factory);
 
-// Only the channels you configured. A malformed setting (a token with a
-// typo) costs its own channel, logged, not the request.
-$factories = [];
-
-if (($config['slack_webhook_url'] ?? '') !== '') {
-    $factories['slack'] = fn () => new SlackWebhookSender($poster, $config['slack_webhook_url']);
-}
-
-if (($config['discord_webhook_url'] ?? '') !== '') {
-    $factories['discord'] = fn () => new DiscordWebhookSender($poster, $config['discord_webhook_url']);
-}
-
-// Telegram needs both the bot's token and the chat's id.
-if (($config['telegram_bot_token'] ?? '') !== '' && ($config['telegram_chat_id'] ?? '') !== '') {
-    $factories['telegram'] = fn () => new TelegramBotSender($poster, $config['telegram_bot_token'], $config['telegram_chat_id']);
-}
-
-$channels = AlertChannels::build($factories);
+// Only the channels you configured: an empty or missing setting leaves its
+// channel out. A malformed one (a token with a typo) costs its own channel,
+// logged, not the request. Telegram needs both its token and the chat id.
+$channels = AlertChannels::fromSettings($poster, [
+    'slack_webhook_url' => getenv('SHIELDON_SLACK_WEBHOOK_URL') ?: null,
+    'discord_webhook_url' => getenv('SHIELDON_DISCORD_WEBHOOK_URL') ?: null,
+    'telegram_bot_token' => getenv('SHIELDON_TELEGRAM_BOT_TOKEN') ?: null,
+    'telegram_chat_id' => getenv('SHIELDON_TELEGRAM_CHAT_ID') ?: null,
+]);
 
 $alerts = SendBanAlerts::throttled(
     $channels,
@@ -419,13 +409,18 @@ $ban = new BanIp($rules, $clock, $events); // manual bans alert too
   `serialize()` refuses the senders.
 - A sender's constructor throws `InvalidAlertSetting` (an
   `InvalidArgumentException`) when its URL, token or chat id is malformed
-  (an `http://` URL, a token with a typo). `AlertChannels::build()` takes a
-  closure per channel and catches that: the channel is left out, the
-  error goes to PHP's error log (or to `build()`'s second argument, a
-  `report` closure), and the other channels and the request carry on.
-  Build only the channels you configured, as above, or an empty value is
-  logged on every request. A channel's name must not be empty or start
-  with `@`; `build()` leaves out such a channel the same way.
+  (an `http://` URL, a URL with a user name or password, a token with a
+  typo). `AlertChannels::fromSettings()` catches that: the channel is left
+  out, the error goes to PHP's error log (or to its third argument, a
+  `report` closure), and the other channels and the request carry on. An
+  empty or missing setting leaves its channel out quietly; a Telegram
+  channel with only one of its two settings is reported. Other keys are
+  ignored, so you can pass your whole configuration array, and
+  `telegram_api_base` points Telegram at your own Bot API server or a
+  proxy. For channels of your own, `AlertChannels::build()` takes a
+  closure per channel, by name, and catches the same way. A channel's
+  name must not be empty, a number or start with `@`; `build()` leaves
+  out such a channel the same way.
 - `AlertComposer` (an unknown time zone) and `AlertThrottle` (a `window`
   or `lookback` below one, a malformed `scope`) throw `InvalidAlertSetting`
   too, on purpose, so a typo is never quietly replaced. You build them on
@@ -441,12 +436,14 @@ $ban = new BanIp($rules, $clock, $events); // manual bans alert too
 - With the throttle, a ban sends at most two messages per channel (the
   summary of earlier windows, then its own alert), so the request that
   caused it waits at worst about 2 × channels × the client's timeout.
-  Keep the timeout short. With no channel configured, the alerts do
-  nothing and touch no store.
+  Keep the timeout short, or send the alerts after the response (below).
+  With no channel configured, the alerts do nothing and touch no store.
 - The throttle counts in the `CounterStore`, so every PHP worker sharing
   it shares the limit. Windows are fixed and follow the clock (10:00,
   10:10, ...), not the first ban, so two alerts on either side of a
-  boundary can come less than a second apart. Two listeners on one store
+  boundary can come less than a second apart. The counts are kept per
+  window length, so when you change `window`, the summaries still
+  waiting under the old length are dropped. Two listeners on one store
   share their counts too, so only one of them would alert: give each
   `AlertThrottle` its own `scope`, such as `scope: 'security'`. A
   window's summary goes out with the first alert of a later window; to
@@ -487,7 +484,43 @@ $ban = new BanIp($rules, $clock, $events); // manual bans alert too
   and add it to `AlertChannels`. To post through another HTTP client,
   implement `Shieldon\Core\Contracts\WebhookPoster`.
 - `TelegramBotSender` takes your own Bot API server or a proxy as its
-  fourth argument, `apiBase`.
+  fourth argument, `apiBase`. Put a proxy's credentials in the HTTP
+  client, not in the URL, which the sender refuses with them.
+- Discord pings no one, whatever the text says. Telegram has no such
+  switch: an `@username` in your site's name or your own messages
+  notifies that member of the chat.
+
+To keep the visitor from waiting for the channels at all, collect the
+events and send their alerts once the response is out. Under PHP-FPM,
+`fastcgi_finish_request()` ends the response first; the worker stays
+busy until the alerts are sent, so the client's timeout still matters:
+
+```php
+use Shieldon\Core\Events\BanEscalated;
+use Shieldon\Core\Events\IpBanned;
+
+$pending = [];
+$later = function (object $event) use (&$pending, $alerts): void {
+    if ($pending === []) {
+        register_shutdown_function(function () use (&$pending, $alerts): void {
+            if (function_exists('fastcgi_finish_request')) {
+                fastcgi_finish_request();
+            }
+
+            foreach ($pending as $event) {
+                $alerts($event);
+            }
+        });
+    }
+
+    $pending[] = $event;
+};
+
+$events = new EventDispatcher([IpBanned::class => [$later], BanEscalated::class => [$later]]);
+```
+
+The shutdown function runs after `exit` too, so the firewall's block
+page goes out first.
 
 **WordPress.** Run the same code from a must-use plugin
 (`wp-content/mu-plugins/shieldon.php`), so it runs before other plugins and

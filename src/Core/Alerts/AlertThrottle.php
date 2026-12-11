@@ -23,7 +23,10 @@ use Shieldon\Core\Enums\AlertKind;
  * per kind, so a hit never brings more than one summary with it. Counts
  * are kept for $lookback windows after their own (an hour by default), so
  * a late or skipped run still finds them; a window older than that, with
- * no alert and no due() since, is dropped unreported.
+ * no alert and no due() since, is dropped unreported. The counts are
+ * keyed by the window's length too, so changing $window (or $scope)
+ * starts afresh: the summaries still waiting under the old length are
+ * dropped unreported.
  *
  * The counts live in the CounterStore, so every worker sharing the store
  * shares the throttle; a store kept in the PHP process throttles nothing

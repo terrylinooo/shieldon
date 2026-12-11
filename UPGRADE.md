@@ -112,6 +112,10 @@ code, configuration and the database together.
 
 ## Behaviour to know about
 
+- Slack alerts are Block Kit blocks in plain text, the same payload as
+  Core's `SlackWebhookSender`: the subject is a header block and the
+  details a section, with no bold `mrkdwn` text as in 2.x. Adjust
+  anything that parses the old messages.
 - IPv6 clients are counted per `/64` network (`shieldon.ipv6_prefix`), not
   per address. Bans are still per address.
 - A challenged visitor is banned for `bans.temporary_seconds` (an hour by

@@ -80,6 +80,16 @@ the roadmap moves it onto the same pieces.
   layer implements it on its own HTTP client and reuses the senders, as
   `FormPoster` does for CAPTCHAs. Their payloads are static, and Laravel's
   Slack notification already takes `SlackWebhookSender::payload()`.
+  `AlertWriter` has one method per kind of event (`forBan()` for
+  `IpBanned` and `BanEscalated`); alerts about other events will come as
+  new methods (in a major release, or with a default in a base class),
+  never by widening `forBan()`.
+- **Channels.** `AlertChannels::fromSettings()` maps the flat settings
+  (`slack_webhook_url`, `discord_webhook_url`, `telegram_bot_token`,
+  `telegram_chat_id`, `telegram_api_base`) to the built-in senders, so a
+  framework layer passes its configuration instead of repeating the
+  mapping. Channel names are non-numeric strings, so results are keyed by
+  them as given.
 - **Listener.** `SendBanAlerts` (built with `throttled()` or
   `unthrottled()`) listens to `IpBanned` and `BanEscalated`. An `Alert`
   about a ban has an `AlertKind`; a test or custom message has none.
@@ -87,7 +97,11 @@ the roadmap moves it onto the same pieces.
   every worker shares it: one alert per kind and fixed window, then one
   summary of the rest, late windows summed into one and kept for
   `lookback` windows. A ban therefore sends at most two messages per
-  channel, and the request waits at worst about 2 × channels × timeout.
+  channel, and the request waits at worst about 2 × channels × timeout;
+  a plain PHP site can collect the events and send them from a shutdown
+  function after `fastcgi_finish_request()` (README), Laravel from a
+  queue. The counts are keyed by the window's length, so changing it
+  drops the summaries still waiting.
   The one-first-alert, one-summary guarantee holds on stores that
   increment atomically (PDO, Laravel cache), not on the read-then-write
   PSR-16 store. Listeners that must count apart take their own `scope`.
@@ -97,8 +111,9 @@ the roadmap moves it onto the same pieces.
   site with no logger still hears of a dead channel. With no channel, the
   listener does nothing and writes no counter.
 - **Settings.** Every bad setting throws `InvalidAlertSetting`.
-  `AlertChannels::build()` takes each sender as a closure, so a malformed
-  URL, token or channel name drops only its channel (reported). The
+  `AlertChannels::build()` takes each sender as a closure, and
+  `fromSettings()` goes through it, so a malformed URL, token or channel
+  name drops only its channel (reported). The
   constructors of the senders, `AlertComposer` (time zone) and
   `AlertThrottle` (window, lookback, scope) stay strict on purpose, so a
   typo is never quietly replaced and checks such as `shieldon:doctor` can
@@ -106,7 +121,8 @@ the roadmap moves it onto the same pieces.
   `try`, by the caller.
 - **Secrets.** Webhook URLs and bot tokens stay in the caller's
   configuration. They never reach exceptions, logs, `var_dump()` or
-  `serialize()` (refused); the error log quotes only Core's own exceptions
+  `serialize()` (refused); URLs with a user name or password are refused,
+  since those would not be redacted; the error log quotes only Core's own exceptions
   (`AlertFailed`, `InvalidAlertSetting`) and names the class of any other,
   since a third-party HTTP client's message may quote a URL.
 

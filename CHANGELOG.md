@@ -57,8 +57,11 @@ permanent; an admin panel; notifications) on a new code base. See
   bans during this period" summary, kept for an hour if no job sends it
   sooner. Late windows are summed into one, so a ban sends at most two
   messages per channel. A `scope` keeps the counts of two listeners apart.
-- Alert failures never reach the request: `AlertChannels::build()` leaves
-  out a channel whose setting is malformed, and a channel that fails is
+- `AlertChannels::fromSettings()` builds the Slack, Discord and Telegram
+  channels from flat settings (`slack_webhook_url`, `telegram_bot_token`,
+  ...), leaving out the empty ones.
+- Alert failures never reach the request: `AlertChannels::fromSettings()`
+  and `build()` leave out a channel whose setting is malformed, and a channel that fails is
   reported, by name, with the kind of error but never the URL or token.
   The messages show no link previews and cannot ping anyone or format
   themselves (Slack gets plain text blocks). The Laravel Slack

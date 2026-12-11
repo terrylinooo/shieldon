@@ -147,8 +147,8 @@ the `AlertSender`, `AlertWriter` and `WebhookPoster` contracts, Slack,
 Discord and Telegram senders on `Psr18WebhookPoster`, `AlertThrottle` on
 `CounterStore` + `Clock` (one alert per kind per window, then one summary,
 late summaries kept for `lookback` windows and summed into one),
-`AlertChannels::build()` (a malformed setting drops its channel, not the
-request), and `SendBanAlerts`, a PSR-14 listener for `IpBanned` and
+`AlertChannels::build()` and `fromSettings()` (a malformed setting drops
+its channel, not the request; empty settings leave theirs out), and `SendBanAlerts`, a PSR-14 listener for `IpBanned` and
 `BanEscalated`. The three senders' payloads are static
 (`TelegramBotSender::payload($alert, $chatId)` too), so a framework layer
 can reuse them without building a sender. One piece of P2 was done early,
@@ -172,6 +172,11 @@ P2 (Laravel):
   constructors report a malformed setting (`InvalidAlertSetting`).
 - `SlackWebhookChannel` posts through `SlackWebhookSender` and drops its
   own https check.
+- The Laravel routes come from `AlertChannels::fromSettings()`, given the
+  `shieldon.notifications` values, so the settings-to-channels mapping
+  lives once, in Core.
+- Alerts are sent from a queued job (or after the response), so the
+  banned request does not wait for the channels.
 - One set of wordings: the Laravel translations and
   `AlertComposer::MESSAGES` share their keys and English text (a test in
   `NotificationsTest` checks it); build the Core composer's messages from
