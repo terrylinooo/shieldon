@@ -41,7 +41,7 @@ function readmeEdgeExample(): string
     return $swapped;
 }
 
-function runReadmeEdgeExample(PdoRuleRepository $rules, ClientInterface $client, array $argv): string
+function runReadmeEdgeExample(PdoRuleRepository $rules, ClientInterface $client, array $argv, array $config = ['ip_allow' => ['127.0.0.1', '5.5.5.5']]): string
 {
     ob_start();
 
@@ -92,17 +92,18 @@ it('pushes the permanent bans to Cloudflare, leaving out the protected ones', fu
     $this->rules->save(Rule::deny('1.1.1.1', Reason::ManualBan, $now));
     $this->rules->save(Rule::deny('8.8.8.8', Reason::SecondlyLimit, $now->modify('-1 minute')));
     $this->rules->save(Rule::deny('198.51.100.10', Reason::ManualBan, $now));
+    $this->rules->save(Rule::deny('5.5.5.5', Reason::ManualBan, $now));
     $this->rules->save(Rule::temporaryDeny('9.9.9.9', Reason::SecondlyLimit, $now, $now->modify('+1 hour')));
     $this->cloudflare->seed(['4.4.4.4']);
 
     $dry = runReadmeEdgeExample($this->rules, $this->client, ['shieldon-edge.php', '--dry-run']);
 
-    expect($dry)->toBe("cloudflare (Cloudflare): dry run, would add 2 and remove 1, 0 unchanged; left out: 1 reserved\n")
+    expect($dry)->toBe("cloudflare (Cloudflare): dry run, would add 2 and remove 1, 0 unchanged; left out: 1 reserved, 1 allowed\n")
         ->and($this->cloudflare->ips())->toBe(['4.4.4.4']);
 
     $run = runReadmeEdgeExample($this->rules, $this->client, ['shieldon-edge.php']);
 
-    expect($run)->toBe("cloudflare (Cloudflare): 2 added, 1 removed, 0 unchanged; left out: 1 reserved\n")
+    expect($run)->toBe("cloudflare (Cloudflare): 2 added, 1 removed, 0 unchanged; left out: 1 reserved, 1 allowed\n")
         ->and($this->cloudflare->ips())->toBe(['1.1.1.1', '8.8.8.8']);
 });
 

@@ -384,7 +384,7 @@ $rules = new PdoRuleRepository($db, $clock);
 $counters = new PdoCounterStore($db, $clock);
 
 $pipeline = new InspectionPipeline([
-    new IpRule(allow: ['127.0.0.1']),
+    new IpRule(allow: $config['ip_allow']), // e.g. ['127.0.0.1', '203.0.113.7']
     new RuleListRule($rules, $clock),
     new UserAgentRule(deny: ['Ahrefs', 'MJ12bot']),
     new FrequencyFilter($counters, $clock, perSecond: 5, perMinute: 60),
@@ -634,7 +634,7 @@ bans leave the list, and a failed run or a hand edit is put right by the
 next one. Give Shieldon a list of its own, blocked by one WAF custom rule;
 [docs/3.x/EDGE.md](docs/3.x/EDGE.md) explains the setup, the API token's
 permission and the limits. Run it from cron, for example every five
-minutes, with the same `$rules` as your front controller:
+minutes, with the same `$config` and `$rules` as your front controller:
 
 <!-- tests/Core/PlainPhpEdgeTest.php runs this example. -->
 ```php
@@ -652,8 +652,8 @@ $http = new Psr18EdgeHttp(new Client(['timeout' => 10, 'allow_redirects' => fals
 $sync = new EdgeSync(
     new DesiredBlocklist(
         $rules,
-        // Never pushed: your own servers and load balancers, and the allow list.
-        new EdgeSafety(neverBlock: ['198.51.100.10', '2001:db8::10'], allowed: ['127.0.0.1']),
+        // Never pushed: your own servers and load balancers, and the list IpRule allows.
+        new EdgeSafety(neverBlock: ['198.51.100.10', '2001:db8::10'], allowed: $config['ip_allow']),
         maxEntries: 5000, // the most recent bans first; keep it within your plan's list limit
     ),
     EdgeProviders::fromSettings($http, [
