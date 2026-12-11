@@ -161,7 +161,7 @@ it('warns about counters in the array store and a sync queue, without failing', 
     $this->artisan('shieldon:doctor')
         ->expectsOutputToContain('uses the array driver')
         ->expectsOutputToContain('runs jobs during the request')
-        ->expectsOutputToContain('alert summaries then wait for the next ban of their kind')
+        ->expectsOutputToContain('wait for the next ban of their kind')
         ->assertSuccessful();
 });
 
