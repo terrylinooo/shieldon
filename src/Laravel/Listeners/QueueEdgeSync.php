@@ -55,19 +55,23 @@ final readonly class QueueEdgeSync
         }
 
         try {
-            $this->queue();
+            if ($this->setup->syncOnChange()) {
+                $this->queue($this->setup->delay());
+            }
         } catch (Throwable $e) {
             $this->exceptions->report($e);
         }
     }
 
-    private function queue(): void
+    /**
+     * Queue a sync in $delay seconds, unless one is queued and has not
+     * started.
+     */
+    public function queue(int $delay): void
     {
-        if (! $this->setup->enabled() || ! $this->setup->syncOnChange()) {
+        if (! $this->setup->enabled()) {
             return;
         }
-
-        $delay = $this->setup->delay();
 
         // Held until the job starts, or for a while after its delay should
         // the queue lose it.

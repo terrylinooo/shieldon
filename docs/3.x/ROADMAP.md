@@ -286,8 +286,9 @@ P3 decisions:
   not a history; a dry run is not recorded. A rule's state at the edge is
   those entries plus a live safety check, so a ban added to
   `never_block` shows as kept off at once.
-- The busy lock is not a failure (exit 0, or the job goes back on the
-  queue), and the job is never retried: the next scheduled run
+- The busy lock is not a failure (exit 0, or the job queues a new one
+  30 seconds later instead of releasing itself, which a job of one try
+  cannot do), and the job is never retried: the next scheduled run
   converges anyway.
 - One preset at a time, since the edges send different headers; `gcp`
   is accepted for `google`, the driver's name. Laravel's `TrustProxies`

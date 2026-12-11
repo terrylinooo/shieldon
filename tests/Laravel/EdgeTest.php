@@ -5,13 +5,14 @@ declare(strict_types=1);
 use Illuminate\Auth\GenericUser;
 use Illuminate\Contracts\Bus\Dispatcher;
 use Illuminate\Contracts\Debug\ExceptionHandler;
-use Illuminate\Contracts\Queue\Job;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
@@ -373,23 +374,64 @@ describe('SyncEdgeFirewall', function () {
         app()->call([new SyncEdgeFirewall, 'handle']);
     });
 
-    it('goes back on the queue while another sync runs', function () {
+    it('queues a new job while another sync runs', function () {
         configureCloudflare();
         $lock = Cache::lock(EdgeRunner::LOCK, 60);
         $lock->get();
-        $job = Mockery::mock(Job::class);
-        $job->shouldReceive('isReleased', 'isDeleted', 'hasFailed')->andReturn(false);
-        $job->shouldReceive('release')->once()->with(SyncEdgeFirewall::RETRY_AFTER);
-        $sync = new SyncEdgeFirewall;
-        $sync->setJob($job);
 
         try {
-            app()->call([$sync, 'handle']);
+            app()->call([new SyncEdgeFirewall, 'handle']);
+        config()->set('shieldon.edge.queue', ['connection' => 'database', 'name' => 'edge']);
+        Bus::fake([SyncEdgeFirewall::class]);
         } finally {
             $lock->release();
         }
 
-        expect($this->cloudflare->requests)->toBe([]);
+        Bus::assertDispatchedTimes(SyncEdgeFirewall::class, 1);
+        Bus::assertDispatched(SyncEdgeFirewall::class, fn (SyncEdgeFirewall $job): bool => $job->delay === SyncEdgeFirewall::RETRY_AFTER
+            && $job->connection === 'database' && $job->queue === 'edge');
+        expect($this->cloudflare->requests)->toBe([])
+            ->and(Cache::has(QueueEdgeSync::PENDING))->toBeTrue();
+    });
+
+    it('runs the sync on a real worker once the lock is free', function () {
+        configureCloudflare();
+        config()->set('queue.default', 'database');
+        config()->set('queue.connections.database', ['driver' => 'database', 'connection' => 'testing', 'table' => 'jobs', 'queue' => 'default', 'retry_after' => 90]);
+        config()->set('queue.failed.driver', 'null');
+        Schema::create('jobs', function (Blueprint $table) {
+            $table->id();
+            $table->string('queue')->index();
+            $table->longText('payload');
+            $table->unsignedTinyInteger('attempts');
+            $table->unsignedInteger('reserved_at')->nullable();
+            $table->unsignedInteger('available_at');
+            $table->unsignedInteger('created_at');
+        });
+        $handler = Mockery::mock(ExceptionHandler::class)->shouldIgnoreMissing();
+        $handler->shouldNotReceive('report');
+        app()->instance(ExceptionHandler::class, $handler);
+        $this->rules->save(Rule::deny('1.1.1.7', Reason::ManualBan, $this->now));
+        $lock = Cache::lock(EdgeRunner::LOCK, 60);
+        $lock->get();
+
+        try {
+            app(BanIp::class)('1.1.1.8');
+            Carbon::setTestNow(Carbon::now()->addSeconds(app(EdgeSetup::class)->delay()));
+            $this->artisan('queue:work', ['connection' => 'database', '--once' => true])->assertSuccessful();
+        } finally {
+            $lock->release();
+        }
+
+        // The busy run queued the next one, which runs after RETRY_AFTER.
+        expect($this->cloudflare->requests)->toBe([])
+            ->and(DB::table('jobs')->count())->toBe(1);
+
+        Carbon::setTestNow(Carbon::now()->addSeconds(SyncEdgeFirewall::RETRY_AFTER));
+        $this->artisan('queue:work', ['connection' => 'database', '--once' => true])->assertSuccessful();
+
+        expect($this->cloudflare->ips())->toBe(['1.1.1.7', '1.1.1.8'])
+            ->and(DB::table('jobs')->count())->toBe(0);
     });
 });
 
