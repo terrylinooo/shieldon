@@ -181,6 +181,15 @@ it('skips the address Google\'s load balancer appends', function () {
         ->and($google->clientIpFrom('9.9.9.9', ['x-forwarded-for' => '8.8.8.8, 34.120.0.9']))->toBe('9.9.9.9');
 });
 
+it('skips the trailing entries only after a proxy that appends them', function () {
+    $factory = new VisitorFactory(['10.0.0.0/8', '35.191.0.0/16'], 'X-Forwarded-For', 1, ['35.191.0.0/16']);
+    $everyProxy = new VisitorFactory(['10.0.0.0/8'], 'X-Forwarded-For', 1);
+
+    expect($factory->clientIpFrom('10.1.2.3', ['x-forwarded-for' => '6.6.6.6, 8.8.8.8, 34.1.1.1, 35.191.0.9']))->toBe('8.8.8.8')
+        ->and($factory->clientIpFrom('10.1.2.3', ['x-forwarded-for' => '8.8.8.8']))->toBe('8.8.8.8')
+        ->and($everyProxy->clientIpFrom('10.1.2.3', ['x-forwarded-for' => '8.8.8.8, 10.9.9.9']))->toBe('8.8.8.8');
+});
+
 it('refuses trailing hops out of range', function (int $hops) {
     new VisitorFactory([], 'X-Forwarded-For', $hops);
 })->throws(InvalidArgumentException::class, 'between 0 and 10')->with([-1, 11]);

@@ -131,9 +131,8 @@ final class EdgeRanges
         $temporary = is_dir($file) ? false : @tempnam($directory, '.edge-ranges-');
 
         if ($temporary === false || @file_put_contents($temporary, $contents) !== strlen($contents) || ! @chmod($temporary, 0644) || ! @rename($temporary, $file)) {
-            if (is_string($temporary)) {
-                @unlink($temporary);
-            }
+            // Leave no temporary file behind (none was made when tempnam() failed).
+            is_string($temporary) && @unlink($temporary);
 
             throw new RuntimeException(sprintf('%s could not be written.', $file));
         }

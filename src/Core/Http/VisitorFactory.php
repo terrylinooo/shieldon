@@ -30,6 +30,8 @@ final readonly class VisitorFactory
 {
     private IpSet $trustedProxies;
 
+    private IpSet $appendingProxies;
+
     private string $forwardedHeader;
 
     /**
@@ -39,11 +41,12 @@ final readonly class VisitorFactory
 
     /**
      * @param  iterable<string>  $trustedProxies  Proxy addresses and CIDR ranges.
-     * @param  int  $trailingHops  Entries a trusted proxy appends to the header after the client's address, skipped before the walk (Google's load balancer appends its own address).
+     * @param  int  $trailingHops  Entries the proxies in $appendingProxies append to the header after the address they received the request from (Google's load balancer appends its own address after the client's): skipped when the walk passes such a proxy.
+     * @param  iterable<string>  $appendingProxies  The proxies that append $trailingHops entries, among the trusted ones; all of them when empty.
      *
      * @throws InvalidArgumentException when a proxy entry, the header name or $trailingHops is invalid.
      */
-    public function __construct(iterable $trustedProxies = [], string $forwardedHeader = 'X-Forwarded-For', private int $trailingHops = 0)
+    public function __construct(iterable $trustedProxies = [], string $forwardedHeader = 'X-Forwarded-For', private int $trailingHops = 0, iterable $appendingProxies = [])
     {
         if (preg_match('/^[A-Za-z0-9-]+\z/', $forwardedHeader) !== 1) {
             throw new InvalidArgumentException(sprintf('"%s" is not a valid header name.', $forwardedHeader));
@@ -54,6 +57,8 @@ final readonly class VisitorFactory
         }
 
         $this->trustedProxies = IpSet::from($trustedProxies);
+        $appending = IpSet::from($appendingProxies);
+        $this->appendingProxies = $appending->isEmpty() ? $this->trustedProxies : $appending;
         $this->forwardedHeader = strtolower($forwardedHeader);
     }
 
@@ -75,7 +80,7 @@ final readonly class VisitorFactory
             $trusted[] = $proxy;
         }
 
-        return new self($trusted, $edge->header(), $edge->trailingHops());
+        return new self($trusted, $edge->header(), $edge->trailingHops(), $ranges->ranges);
     }
 
     /**
@@ -183,13 +188,18 @@ final readonly class VisitorFactory
         }
 
         $client = $remoteAddr;
-        $hops = $this->hops($forwarded);
+        $hops = array_reverse($this->hops($forwarded));
+        $i = 0;
 
-        if ($this->trailingHops > 0) {
-            $hops = array_slice($hops, 0, max(0, count($hops) - $this->trailingHops));
-        }
+        while (true) {
+            // The proxy that sent the request on appended entries of its
+            // own after the address it received it from.
+            if ($this->trailingHops > 0 && $this->appendingProxies->contains($client)) {
+                $i += $this->trailingHops;
+            }
 
-        foreach (array_reverse($hops) as $hop) {
+            $hop = $hops[$i++] ?? null;
+
             if ($hop === null) {
                 return $client;
             }
@@ -200,8 +210,6 @@ final readonly class VisitorFactory
                 return $hop;
             }
         }
-
-        return $client;
     }
 
     /**
