@@ -131,6 +131,24 @@ permanent; an admin panel; notifications) on a new code base. See
   saved there replaces the `config/shieldon.php` one at the next sync and
   "Use config value" brings it back; a change queues a sync. The
   trusted-proxy preset is shown read-only. All four locales.
+- The addresses each edge provider blocks, in the panel: what it held
+  after its last sync (`EdgeStateRepository::entries()` and
+  `countEntries()`, paged and searched on the server; the provider is
+  never asked), the bans waiting for the next sync and those kept off it,
+  each with its ban and a link to it on the Rules page, and the entries
+  the next sync removes. Changes go through the permanent bans, which
+  stay the one source of what is pushed: adding an address bans it
+  (`BanIp`), removing lifts the ban (`UnbanIp`) or keeps it and adds the
+  address to `edge.never_block` (the new `KeepOffEdge` action). The Rules
+  page takes `?ip=`.
+- The edge networks' ranges in the panel: for each trusted-proxy preset,
+  whether it is in use, where its ranges come from, their counts, an
+  address check, and edits to the database copy every server reads (add,
+  remove, refresh from Cloudflare's or AWS's list, reset to the shipped
+  ranges) through `EdgeRangesEditor`, which `shieldon:edge-ranges` now
+  uses too. Ranges added by hand go through `EdgeRanges::manual()`, which
+  also refuses private and special-purpose ranges. A refresh replaces
+  hand edits.
 - `SettingType::Secret` for credentials stored as settings:
   `UpdateSettings` stores them only sealed by a `SecretBox` (in Laravel,
   the encrypter, keyed by `APP_KEY`), the settings API answers only

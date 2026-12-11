@@ -274,6 +274,15 @@ pushed: list your own servers and office there. The dashboard shows the
 last sync of each provider, and the Rules page whether each ban has
 reached the edge. A provider that is down never slows a request.
 
+"View addresses" on the Edge firewalls page lists what a provider held
+after its last sync (searched and paged on the server, read from the
+recorded sync, never from the provider), the bans waiting for the next
+sync and those kept off it, with the ban behind each entry. Your
+permanent bans stay the one source of what is pushed, so changes made
+there are changes to them: **Add address** bans an address for good,
+and **Remove** lifts its ban, or keeps the ban and adds the address to
+`never_block`. Both are stored in the database and queue a sync.
+
 A value saved on the Edge firewalls page replaces the one in `.env` from
 the next sync, without a deploy, and "Use config value" brings that one
 back. Credentials saved there are encrypted with `APP_KEY` and never
@@ -287,8 +296,13 @@ Behind an edge, the connection comes from the edge. Set
 `azure` and Shieldon reads the client from the edge's header, only when
 the connection comes from the edge's published ranges. Refresh those
 with `php artisan shieldon:edge-ranges`, weekly: it stores them in the
-database, so every server trusts the same copy. The rest of your app
-still uses Laravel's `TrustProxies`.
+database, so every server trusts the same copy. The **Edge network
+ranges** card on the Edge firewalls page shows each edge's ranges and
+where they come from, checks an address against them, and edits that
+database copy: add or remove ranges (private, documentation and
+over-wide ranges are refused), refresh from Cloudflare's or AWS's list,
+or reset to the ranges Shieldon ships. A refresh replaces edits made by
+hand. The rest of your app still uses Laravel's `TrustProxies`.
 
 Setting up each provider, the limits and the design:
 [docs/3.x/EDGE.md](docs/3.x/EDGE.md).
@@ -310,7 +324,8 @@ queue workers, scheduling, trusted proxies and the plain PHP equivalent.
 
 The panel lives at `/shieldon` (`shieldon.panel.path`): a dashboard of
 blocked requests, the stored rules, the logs with filters, the edge
-firewalls, and the run-time settings. Its JSON API runs under the `web` middleware, so it uses your
+firewalls (with the addresses each provider holds and the edge
+networks' ranges, both editable), and the run-time settings. Its JSON API runs under the `web` middleware, so it uses your
 session and checks the CSRF token. The panel has one light design; it stays
 light on a system set to dark.
 
@@ -318,7 +333,9 @@ light on a system set to dark.
 | --- | --- |
 | ![The Rules page: add an allow or a ban for an IP address, and the stored rules with where each ban stands at the edge.](docs/images/panel-rules.png) | ![The Logs page: filters by IP address, action, reason and time, and the requests the firewall stopped.](docs/images/panel-logs.png) |
 
-![The Edge firewalls page: the last sync of each provider, the options every sync follows, the providers switched on, the edge in front of the site, and the Cloudflare card with its write-only API token, its fields, a link to its setup guide and a connection test.](docs/images/panel-edge.png)
+![The Edge firewalls page: the last sync of each provider with a link to the addresses it holds, the options every sync follows, the providers switched on, the edge in front of the site, and the Cloudflare card with its write-only API token, its fields, a link to its setup guide and a connection test.](docs/images/panel-edge.png)
+
+![The addresses Cloudflare blocks: the time of the sync the list reflects, a form to ban an address, and the entries held, each with its ban and a link to it on the Rules page, two marked removed at next sync, with tabs for the bans waiting and those kept off.](docs/images/panel-edge-blocklist.png)
 
 ![The Settings page: your own logo, and the run-time settings such as escalation, bans, the CAPTCHA and the JavaScript cookie, each showing its config value.](docs/images/panel-settings.png)
 

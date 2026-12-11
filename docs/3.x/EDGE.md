@@ -245,6 +245,88 @@ Settings page:
   read-only: it is read once per process, and a wrong edge would give
   every visitor the edge's own address.
 
+#### What each provider blocks
+
+"View addresses" in the sync status opens `{panel}/edge/blocklist/{provider}`
+for each provider switched on. It reads only what the sync recorded
+(`EdgeStateRepository::entries()` and `countEntries()`, paged and
+searched in the database, so a provider holding tens of thousands of
+entries is never sent at once) and the bans in force; it never calls the
+provider. Three lists:
+
+- **Held**: the entries the provider held after the sync whose time the
+  page shows, each with the permanent ban it stands for (reason, since
+  when, a link to it on the Rules page) and what the next sync does with
+  it: kept, or "Removed at next sync" with why (no permanent ban any
+  more, an exclusion such as `never_block`, or past the cap).
+- **Waiting**: permanent bans the provider does not hold yet.
+- **Kept off**: permanent bans the next sync leaves out, with the
+  exclusion (`EdgeExclusion`).
+
+Where a ban stands comes from `EdgeStatus`, as on the Rules page, and the
+cap is applied as `DesiredBlocklist` applies it, most recent bans first,
+so the page agrees with what the next sync does and does no more work
+than a sync.
+
+The permanent bans stay the one source of what is pushed: the
+reconciler takes anything else off the provider at the next sync. So the
+page changes them, through the same actions as the Rules page:
+
+- **Add address** (`POST {panel}/api/edge/blocklist`, `{ip}`) is
+  `BanIp`: a permanent ban, reason "banned by an administrator". Rules
+  hold single addresses, so a range is refused (keep a range off the
+  edge with `never_block`); an address that has a rule already answers
+  409, to be changed on the Rules page.
+- **Remove**, for one entry or a selection of up to 100
+  (`POST {panel}/api/edge/blocklist/remove`, `{addresses, keep_ban}`),
+  asks first how: lift the ban (`UnbanIp`, and the filters' counts start
+  over, as on the Rules page), or keep the ban on the site and add the
+  addresses to the `edge.never_block` run-time setting (`KeepOffEdge`,
+  through `UpdateSettings`, so the list in force, the configuration's
+  included, is stored with them).
+
+Both are stored in the database, announced by the usual events
+(`IpBanned`, `IpUnbanned`, `SettingsUpdated`), and so queue a sync when
+`sync_on_change` is on; until it runs the entry shows as waiting or
+"Removed at next sync". The panel keeps no separate audit log; the
+events are where to listen for one. The endpoints sit behind the
+`viewShieldon` gate, check the CSRF token and allow 30 changes a minute.
+
+#### The edge networks' ranges
+
+The **Edge network ranges** card lists the four presets' ranges as every
+server reads them (`EdgeRangesStore`: the copy in the database, or the
+ranges Shieldon ships): whether it is the preset in use, where they come
+from (shipped, refreshed on a date, or edited by an administrator on a
+date, with the source URL), how many IPv4 and IPv6 ranges, and why a
+stored copy cannot be used, if it cannot. `{panel}/edge/ranges/{edge}`
+lists them (searched, paged), checks whether an address is inside, and
+edits the database copy through `EdgeRangesEditor`, which
+`shieldon:edge-ranges` uses too:
+
+- **Add ranges**: each is checked by `EdgeRanges::manual()`, stricter than
+  a provider's list: besides the width a provider's list is held to (no
+  `0.0.0.0/0`, nothing wider than the edge has), a private, loopback,
+  documentation or other special-purpose range (`EdgeSafety::RESERVED`)
+  is refused, since no edge connects from one and trusting it would let
+  anyone name their own client IP. A load balancer of your own belongs
+  in `shieldon.trusted_proxies.proxies`.
+- **Remove** asks first, and at least one range must stay.
+- **Refresh** fetches Cloudflare's or AWS's published list (Azure's file
+  moves every week: use `shieldon:edge-ranges azure --file`; Google
+  publishes none). **Reset** deletes the copy, so the shipped ranges
+  apply again.
+
+An edit is made to the ranges in force and stored whole, marked with
+its date. A refresh replaces the list with the provider's, edits
+included, and the page says so: keeping hand-made additions as a second
+list merged into every refresh would leave a range the provider has
+dropped trusted with nothing to show it, which is the worse failure for
+the client-IP logic. Every change is written to the database and to the
+settings cache store, so every server uses it within a minute, without a
+deploy. These endpoints are behind the same gate and CSRF check, with
+30 changes a minute and 6 refreshes.
+
 ## Providers
 
 ### Cloudflare (P1, done)
@@ -591,7 +673,9 @@ to them), walking `X-Forwarded-For` from the right as before.
   Nothing is fetched on a request. Google documents its ranges in prose
   only, so they change with a Shieldon release. `shieldon:doctor` warns
   when the ranges in use are more than 90 days old or the stored copy
-  cannot be read or used.
+  cannot be read or used. The panel shows the same copy and edits it
+  ([The panel](#the-edge-networks-ranges)); a later refresh replaces
+  those edits.
 - Plain PHP reads refreshed files with `EdgeRanges::load($edge,
   $directory)`; `shieldon:edge-ranges --path=<dir>` writes one
   (atomically), as does `EdgeRanges::write()`. Files are per server:
