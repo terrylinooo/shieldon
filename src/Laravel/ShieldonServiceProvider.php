@@ -28,6 +28,8 @@ use Shieldon\Core\Actions\UnbanIp;
 use Shieldon\Core\Actions\UpdateSettings;
 use Shieldon\Core\Contracts\Clock;
 use Shieldon\Core\Contracts\CounterStore;
+use Shieldon\Core\Contracts\EdgeHttp;
+use Shieldon\Core\Contracts\EdgeStateRepository;
 use Shieldon\Core\Contracts\FormPoster;
 use Shieldon\Core\Contracts\HostnameResolver;
 use Shieldon\Core\Contracts\LogRepository;
@@ -37,7 +39,10 @@ use Shieldon\Core\Contracts\WebhookPoster;
 use Shieldon\Core\Dns\CachedResolver;
 use Shieldon\Core\Dns\SystemResolver;
 use Shieldon\Core\Events\BanEscalated;
+use Shieldon\Core\Events\ExpiredPruned;
+use Shieldon\Core\Events\IpAllowed;
 use Shieldon\Core\Events\IpBanned;
+use Shieldon\Core\Events\IpUnbanned;
 use Shieldon\Core\Events\SettingsUpdated;
 use Shieldon\Core\Events\VisitorBlocked;
 use Shieldon\Core\Firewall;
@@ -63,11 +68,14 @@ use Shieldon\Laravel\Captcha\HttpFormPoster;
 use Shieldon\Laravel\Console\AlertTestCommand;
 use Shieldon\Laravel\Console\BanCommand;
 use Shieldon\Laravel\Console\DoctorCommand;
+use Shieldon\Laravel\Console\EdgeSyncCommand;
 use Shieldon\Laravel\Console\InstallCommand;
 use Shieldon\Laravel\Console\ListCommand;
 use Shieldon\Laravel\Console\MigrateConfigCommand;
 use Shieldon\Laravel\Console\PruneCommand;
 use Shieldon\Laravel\Console\UnbanCommand;
+use Shieldon\Laravel\Edge\EdgeSetup;
+use Shieldon\Laravel\Edge\HttpEdgeHttp;
 use Shieldon\Laravel\Events\LaravelEventDispatcher;
 use Shieldon\Laravel\Http\Controllers\ChallengeController;
 use Shieldon\Laravel\Http\Middleware\AuthorizePanel;
@@ -75,12 +83,14 @@ use Shieldon\Laravel\Http\Middleware\FirewallMiddleware;
 use Shieldon\Laravel\Http\Middleware\PanelHeaders;
 use Shieldon\Laravel\Http\Panel;
 use Shieldon\Laravel\Inspection\StageFactory;
+use Shieldon\Laravel\Listeners\QueueEdgeSync;
 use Shieldon\Laravel\Listeners\QueueLogEntry;
 use Shieldon\Laravel\Listeners\RefreshCachedSettings;
 use Shieldon\Laravel\Listeners\SendFirewallAlert;
 use Shieldon\Laravel\Notifications\HttpWebhookPoster;
 use Shieldon\Laravel\Settings\SettingsLoader;
 use Shieldon\Laravel\Storage\CacheCounterStore;
+use Shieldon\Laravel\Storage\DatabaseEdgeStateRepository;
 use Shieldon\Laravel\Storage\DatabaseOptions;
 use Shieldon\Laravel\Storage\EloquentLogRepository;
 use Shieldon\Laravel\Storage\EloquentRuleRepository;
@@ -142,6 +152,8 @@ final class ShieldonServiceProvider extends ServiceProvider
             Options::from($app->make(Config::class), 'notifications')->int('timeout', 5),
         ));
 
+        $this->registerEdge();
+
         $this->app->singleton(Shieldon::class);
     }
 
@@ -194,6 +206,7 @@ final class ShieldonServiceProvider extends ServiceProvider
                 PruneCommand::class,
                 MigrateConfigCommand::class,
                 AlertTestCommand::class,
+                EdgeSyncCommand::class,
             ]);
         }
     }
@@ -207,6 +220,34 @@ final class ShieldonServiceProvider extends ServiceProvider
         $events->listen(VisitorBlocked::class, QueueLogEntry::class);
         $events->listen([IpBanned::class, BanEscalated::class], SendFirewallAlert::class);
         $events->listen(SettingsUpdated::class, RefreshCachedSettings::class);
+        $events->listen([IpBanned::class, IpUnbanned::class, IpAllowed::class, BanEscalated::class, ExpiredPruned::class], QueueEdgeSync::class);
+    }
+
+    /**
+     * The edge firewall sync (shieldon.edge).
+     */
+    private function registerEdge(): void
+    {
+        // Core's edge drivers send through Laravel's HTTP client. Bind your
+        // own EdgeHttp first to send otherwise.
+        $this->app->singletonIf(EdgeHttp::class, fn (Application $app): EdgeHttp => new HttpEdgeHttp(
+            $app->make(HttpFactory::class),
+            $app->make(EdgeSetup::class)->timeout(),
+        ));
+
+        $this->app->singletonIf(EdgeStateRepository::class, function (Application $app): EdgeStateRepository {
+            $database = DatabaseOptions::from($app->make(Config::class));
+
+            return new DatabaseEdgeStateRepository(
+                $app->make(ConnectionResolverInterface::class),
+                $database->connection,
+                $database->table('edge_syncs'),
+                $database->table('edge_entries'),
+            );
+        });
+
+        $this->app->singleton(EdgeSetup::class);
+
     }
 
     /**
@@ -352,6 +393,7 @@ final class ShieldonServiceProvider extends ServiceProvider
                 $router->put('rules/{ip}', [Panel\RuleController::class, 'update'])->where('ip', $ip)->name('rules.update');
                 $router->delete('rules/{ip}', [Panel\RuleController::class, 'destroy'])->where('ip', $ip)->name('rules.destroy');
                 $router->get('logs', Panel\LogController::class)->name('logs');
+                $router->get('edge', Panel\EdgeController::class)->name('edge');
                 $router->get('settings', [Panel\SettingsController::class, 'show'])->name('settings.show');
                 $router->put('settings', [Panel\SettingsController::class, 'update'])->name('settings.update');
                 $router->post('logo', [Panel\LogoController::class, 'store'])->name('logo.store');

@@ -7,6 +7,7 @@ namespace Shieldon\Laravel\Http\Panel;
 use DateTimeImmutable;
 use DateTimeInterface;
 use DateTimeZone;
+use Shieldon\Core\Edge\EdgeSyncRecord;
 use Shieldon\Core\Logs\LogEntry;
 use Shieldon\Core\Queries\DailyCount;
 use Shieldon\Core\Queries\DashboardStats;
@@ -32,6 +33,27 @@ final class Json
             'seconds_left' => $rule->secondsLeft($now),
             'attempts' => $rule->attempts,
             'last_attempt_at' => self::time($rule->lastAttemptAt),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public static function edgeSync(EdgeSyncRecord $record): array
+    {
+        return [
+            'name' => $record->name,
+            'provider' => $record->provider,
+            'synced_at' => self::time($record->syncedAt),
+            'succeeded' => $record->succeeded(),
+            'added' => $record->added,
+            'removed' => $record->removed,
+            'unchanged' => $record->unchanged,
+            'duplicates' => $record->duplicates,
+            'excluded' => (object) $record->excluded,
+            'over_cap' => $record->overCap,
+            'held' => $record->held,
+            'error' => $record->error,
         ];
     }
 

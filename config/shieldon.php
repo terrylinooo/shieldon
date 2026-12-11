@@ -528,6 +528,104 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Edge firewalls
+    |--------------------------------------------------------------------------
+    |
+    | Push the permanent bans (manual bans and escalated ones; temporary
+    | bans never) to an edge firewall, so those clients are dropped before
+    | they reach the server: a Cloudflare IP list, AWS WAF IP sets, Google
+    | Cloud Armor address groups or an Azure WAF policy. Set up each
+    | provider as docs/3.x/EDGE.md says, then list it in "drivers"
+    | (SHIELDON_EDGE_DRIVERS=cloudflare,aws). Nothing is pushed while
+    | "drivers" is empty.
+    |
+    | The sync reconciles: each run diffs the bans against what the
+    | provider holds and applies the difference, so a failed run, an
+    | outage, an unban, an expired ban or a hand edit at the provider is
+    | put right by the next one. Shieldon owns the list it is given and
+    | removes anything it did not put there. Schedule it:
+    |
+    |     Schedule::command('shieldon:edge-sync')->everyFiveMinutes()->withoutOverlapping();
+    |
+    | and, with "sync_on_change", a ban or an unban also queues a sync
+    | after "delay" seconds (one job for a burst of bans) on "queue". Run a
+    | queue worker: on the sync connection the request that bans waits for
+    | the provider. Runs take a lock in "lock_store" (null for the default
+    | cache store), so the job and the command never run at once.
+    |
+    | Never pushed: private and other special-purpose ranges, the IP allow
+    | list, crawlers TrustedBotRule verified ("skip_trusted_bots") and the
+    | addresses in "never_block": list your servers, load balancers and
+    | office there. At most "max_entries" bans go to each provider, the
+    | most recent first; keep it within the provider's limit (EDGE.md).
+    | "dry_run" makes every run only report what it would change, as
+    | shieldon:edge-sync --dry-run does.
+    |
+    | Credentials are secrets: keep them in .env, as below. They are never
+    | shown in errors, logs, the panel or the queue. "timeout" is how long
+    | each API call may take. php artisan shieldon:doctor --edge checks
+    | that each provider answers with the permissions it needs.
+    |
+    */
+
+    'edge' => [
+        'drivers' => env('SHIELDON_EDGE_DRIVERS', ''),
+        'dry_run' => env('SHIELDON_EDGE_DRY_RUN', false),
+        'max_entries' => env('SHIELDON_EDGE_MAX_ENTRIES', 1000),
+        'never_block' => [],
+        'skip_trusted_bots' => true,
+        'sync_on_change' => true,
+        'delay' => 10,
+        'timeout' => 10,
+        'lock_store' => null,
+        'queue' => [
+            'connection' => env('SHIELDON_QUEUE_CONNECTION'),
+            'name' => env('SHIELDON_QUEUE'),
+        ],
+        'providers' => [
+            'cloudflare' => [
+                'api_token' => env('SHIELDON_EDGE_CLOUDFLARE_API_TOKEN'),
+                'account_id' => env('SHIELDON_EDGE_CLOUDFLARE_ACCOUNT_ID'),
+                'list_id' => env('SHIELDON_EDGE_CLOUDFLARE_LIST_ID'),
+            ],
+            'aws' => [
+                'access_key_id' => env('SHIELDON_EDGE_AWS_ACCESS_KEY_ID'),
+                'secret_access_key' => env('SHIELDON_EDGE_AWS_SECRET_ACCESS_KEY'),
+                'session_token' => env('SHIELDON_EDGE_AWS_SESSION_TOKEN'),
+                'region' => env('SHIELDON_EDGE_AWS_REGION'),
+                // REGIONAL, or CLOUDFRONT (IP sets in us-east-1).
+                'scope' => env('SHIELDON_EDGE_AWS_SCOPE', 'REGIONAL'),
+                'ipv4_set_name' => env('SHIELDON_EDGE_AWS_IPV4_SET_NAME'),
+                'ipv4_set_id' => env('SHIELDON_EDGE_AWS_IPV4_SET_ID'),
+                'ipv6_set_name' => env('SHIELDON_EDGE_AWS_IPV6_SET_NAME'),
+                'ipv6_set_id' => env('SHIELDON_EDGE_AWS_IPV6_SET_ID'),
+            ],
+            'google' => [
+                // The service account's JSON key, or the path of its file.
+                'credentials' => env('SHIELDON_EDGE_GOOGLE_CREDENTIALS'),
+                'project_id' => env('SHIELDON_EDGE_GOOGLE_PROJECT_ID'),
+                'location' => env('SHIELDON_EDGE_GOOGLE_LOCATION', 'global'),
+                'ipv4_group' => env('SHIELDON_EDGE_GOOGLE_IPV4_GROUP'),
+                'ipv6_group' => env('SHIELDON_EDGE_GOOGLE_IPV6_GROUP'),
+            ],
+            'azure' => [
+                'tenant_id' => env('SHIELDON_EDGE_AZURE_TENANT_ID'),
+                'client_id' => env('SHIELDON_EDGE_AZURE_CLIENT_ID'),
+                'client_secret' => env('SHIELDON_EDGE_AZURE_CLIENT_SECRET'),
+                'subscription_id' => env('SHIELDON_EDGE_AZURE_SUBSCRIPTION_ID'),
+                'resource_group' => env('SHIELDON_EDGE_AZURE_RESOURCE_GROUP'),
+                'policy_name' => env('SHIELDON_EDGE_AZURE_POLICY_NAME'),
+                // front_door or application_gateway.
+                'policy_type' => env('SHIELDON_EDGE_AZURE_POLICY_TYPE', 'front_door'),
+                // SocketAddr (Front Door's default; read X-Azure-SocketIP) or RemoteAddr.
+                'match_variable' => env('SHIELDON_EDGE_AZURE_MATCH_VARIABLE'),
+                'ipv6' => env('SHIELDON_EDGE_AZURE_IPV6', false),
+            ],
+        ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Database
     |--------------------------------------------------------------------------
     |

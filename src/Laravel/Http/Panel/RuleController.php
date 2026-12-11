@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Shieldon\Laravel\Http\Panel;
 
+use DateTimeImmutable;
 use Illuminate\Contracts\Validation\Factory as Validation;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -21,6 +22,7 @@ use Shieldon\Core\Enums\RuleType;
 use Shieldon\Core\Net\IpAddress;
 use Shieldon\Core\Rules\Rule;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Throwable;
 
 /**
  * shieldon.panel.api.rules.*: the stored rules.
@@ -38,6 +40,7 @@ final readonly class RuleController
         private RuleRepository $rules,
         private Clock $clock,
         private Validation $validation,
+        private EdgeStatus $edge,
     ) {}
 
     /**
@@ -65,18 +68,38 @@ final readonly class RuleController
             $rules = $rule === null || ($type !== null && $rule->type !== $type) ? [] : [$rule];
 
             return new JsonResponse([
-                'data' => array_map(static fn (Rule $rule): array => Json::rule($rule, $now), $rules),
+                'data' => $this->withEdge($rules, $now),
                 'meta' => Json::paging(count($rules), 1, $perPage),
             ]);
         }
 
         return new JsonResponse([
-            'data' => array_map(
-                static fn (Rule $rule): array => Json::rule($rule, $now),
-                $this->rules->list($type, $perPage, ($page - 1) * $perPage),
-            ),
+            'data' => $this->withEdge($this->rules->list($type, $perPage, ($page - 1) * $perPage), $now),
             'meta' => Json::paging($this->rules->count($type), $page, $perPage),
         ]);
+    }
+
+    /**
+     * The rules as JSON, each with where it stands at the edge firewalls
+     * ("edge", EdgeStatus); null for a rule that is never pushed. A
+     * failure to read the edge state leaves "edge" out rather than the
+     * rules.
+     *
+     * @param  list<Rule>  $rules
+     * @return list<array<string, mixed>>
+     */
+    private function withEdge(array $rules, DateTimeImmutable $now): array
+    {
+        try {
+            $edge = $this->edge->forRules($rules);
+        } catch (Throwable) {
+            $edge = [];
+        }
+
+        return array_map(static fn (Rule $rule): array => [
+            ...Json::rule($rule, $now),
+            'edge' => $edge[$rule->ip] ?? null,
+        ], $rules);
     }
 
     /**

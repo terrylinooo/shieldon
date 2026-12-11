@@ -8,6 +8,7 @@ use Shieldon\Core\Clock\FrozenClock;
 use Shieldon\Core\Enums\Reason;
 use Shieldon\Core\Enums\RuleType;
 use Shieldon\Core\Rules\Rule;
+use Shieldon\Laravel\Storage\DatabaseEdgeStateRepository;
 use Shieldon\Laravel\Storage\DatabaseOptions;
 use Shieldon\Laravel\Storage\EloquentLogRepository;
 use Shieldon\Laravel\Storage\EloquentRuleRepository;
@@ -32,12 +33,15 @@ foreach (TestConnections::NAMES as $connection) {
             ]);
             $this->migration = require __DIR__.'/../../database/migrations/2026_12_11_000000_create_shieldon_tables.php';
             $this->migration->up();
+            $this->edgeMigration = require __DIR__.'/../../database/migrations/2026_12_11_000002_create_shieldon_edge_tables.php';
+            $this->edgeMigration->up();
 
             $options = DatabaseOptions::from(config());
             $this->clock = new FrozenClock(1_700_000_000);
             $this->rules = new EloquentRuleRepository($this->clock, $connection, $options->table('rules'));
             $this->logs = new EloquentLogRepository($connection, $options->table('logs'));
             $this->settings = new EloquentSettingsRepository($connection, $options->table('settings'));
+            $this->edgeState = new DatabaseEdgeStateRepository(app('db'), $connection, $options->table('edge_syncs'), $options->table('edge_entries'));
         });
 
         // Close the connection too: otherwise every MySQL and PostgreSQL
@@ -45,12 +49,14 @@ foreach (TestConnections::NAMES as $connection) {
         // combinations sharing one server run out of connections.
         afterEach(function () use ($connection) {
             $this->migration?->down();
+            $this->edgeMigration?->down();
             DB::purge($connection);
         });
 
         describe('rules', fn () => ruleRepositoryContract());
         describe('logs', fn () => logRepositoryContract());
         describe('settings', fn () => settingsRepositoryContract());
+        describe('edge state', fn () => edgeStateRepositoryContract());
     });
 }
 

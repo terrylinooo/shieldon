@@ -54,6 +54,7 @@ describe('access', function () {
         ['PUT', '/shieldon/api/rules/192.0.2.1'],
         ['DELETE', '/shieldon/api/rules/192.0.2.1'],
         ['GET', '/shieldon/api/logs'],
+        ['GET', '/shieldon/api/edge'],
         ['GET', '/shieldon/api/settings'],
         ['PUT', '/shieldon/api/settings'],
         ['POST', '/shieldon/api/logo'],
@@ -161,6 +162,7 @@ describe('rules', function () {
                 'seconds_left' => 3600,
                 'attempts' => 0,
                 'last_attempt_at' => null,
+                'edge' => null,
             ]);
     });
 

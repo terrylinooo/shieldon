@@ -14,6 +14,7 @@ use InvalidArgumentException;
 use RuntimeException;
 use Shieldon\Core\Captcha\FormOptions;
 use Shieldon\Core\Contracts\CounterStore;
+use Shieldon\Core\Contracts\EdgeStateRepository;
 use Shieldon\Core\Contracts\LogRepository;
 use Shieldon\Core\Contracts\RuleRepository;
 use Shieldon\Core\Contracts\SettingsRepository;
@@ -23,6 +24,7 @@ use Shieldon\Core\Inspection\Visitor;
 use Shieldon\Core\Logs\LogQuery;
 use Shieldon\Core\Queries\Dashboard;
 use Shieldon\Laravel\Captcha\CaptchaManager;
+use Shieldon\Laravel\Edge\EdgeSetup;
 use Shieldon\Laravel\Http\Panel\PanelAssets;
 use Shieldon\Laravel\Http\Panel\PanelLogo;
 use Shieldon\Laravel\Notifications\AlertNotifier;
@@ -55,10 +57,12 @@ final class DoctorCommand extends Command
     ];
 
     /** @var string */
-    protected $signature = 'shieldon:doctor';
+    protected $signature = 'shieldon:doctor
+        {--edge : Also ask each edge firewall for its list, to check that it answers and the credentials may read it}';
 
     /** @var string */
-    protected $description = 'Check that the Shieldon tables, settings, stages, counters, CAPTCHA, alerts and panel work';
+    protected $description = 'Check that the Shieldon tables, settings, stages, counters, CAPTCHA, alerts, edge firewalls and panel work';
+
 
     private bool $failed = false;
 
@@ -85,8 +89,17 @@ final class DoctorCommand extends Command
 
         $this->checkCounters($app, $config);
         $this->checkCaptcha($app, $skip);
-        $this->checkQueue($config);
+        try {
+            $edge = $app->make(EdgeSetup::class);
+            $edgeQueue = $edge->enabled() && $edge->syncOnChange();
+        } catch (Throwable) {
+            // checkEdge() reports the malformed section.
+            $edgeQueue = false;
+        }
+
+        $this->checkQueue($config, $edgeQueue);
         $this->checkAlerts($app, $config);
+        $this->checkEdge($app, $config, (bool) $this->option('edge'));
         $this->checkPanel($app, $config);
 
         if ($this->failed) {
@@ -226,9 +239,15 @@ final class DoctorCommand extends Command
         }, $skip);
     }
 
-    private function checkQueue(Config $config): void
+    private function checkQueue(Config $config, bool $edge): void
     {
-        foreach (['logs' => 'Log queue', 'notifications' => 'Notification queue'] as $section => $label) {
+        $queues = ['logs' => 'Log queue', 'notifications' => 'Notification queue'];
+
+        if ($edge) {
+            $queues['edge'] = 'Edge sync queue';
+        }
+
+        foreach ($queues as $section => $label) {
             $connection = $config->get(sprintf('shieldon.%s.queue.connection', $section));
             $connection = is_string($connection) && $connection !== '' ? $connection : $config->get('queue.default');
             $driver = is_string($connection) ? $config->get(sprintf('queue.connections.%s.driver', $connection)) : null;
@@ -292,6 +311,92 @@ final class DoctorCommand extends Command
                 ? 'off: every alert is sent'
                 : sprintf('one alert per kind every %d seconds, then a summary', $throttle->window);
         });
+    }
+
+    /**
+     * The edge firewalls in shieldon.edge: each listed driver is built
+     * from its settings, so a missing or malformed credential shows here;
+     * with --edge each is asked for its list (read only), which shows an
+     * unreachable API or a missing permission. Credentials are never shown.
+     */
+    private function checkEdge(Container $app, Config $config, bool $reach): void
+    {
+        $setup = $app->make(EdgeSetup::class);
+        $drivers = null;
+
+        $ok = $this->check('Edge firewalls', function () use ($setup, &$drivers): string {
+            $drivers = $setup->drivers();
+
+            return $drivers === [] ? 'none configured (shieldon.edge.drivers)' : implode(', ', $drivers);
+        });
+
+        if (! $ok || $drivers === []) {
+            return;
+        }
+
+        try {
+            [$built, $failed] = $setup->providers();
+        } catch (Throwable $e) {
+            $this->report('Edge providers', 'FAIL', $e->getMessage());
+
+            return;
+        }
+
+        foreach ($failed as $name => $message) {
+            $this->report(sprintf('Edge %s', $name), 'FAIL', $message);
+        }
+
+        foreach ($built as $name => $edge) {
+            if (! $reach) {
+                $this->report(sprintf('Edge %s', $name), 'OK', sprintf('%s, credentials set (--edge asks it for its list)', $edge->provider()));
+
+                continue;
+            }
+
+            $this->check(sprintf('Edge %s', $name), static function () use ($edge): string {
+                try {
+                    $held = $edge->read()->count();
+                } catch (Throwable $e) {
+                    throw new RuntimeException(EdgeSetup::describe($e));
+                }
+
+                return sprintf('%s answered: %d %s held', $edge->provider(), $held, $held === 1 ? 'entry' : 'entries');
+            });
+        }
+
+        $this->check('Edge exclusions and cap', function () use ($setup, $config): string {
+            try {
+                $setup->desired();
+            } catch (Throwable $e) {
+                throw new RuntimeException(EdgeSetup::describe($e));
+            }
+
+            return sprintf('at most %d bans per provider', Options::from($config, 'edge')->int('max_entries', 1000));
+        });
+
+        if ($setup->dryRun()) {
+            $this->report('Edge dry run', 'WARN', 'shieldon.edge.dry_run is on: syncs only report what they would change');
+        }
+
+        try {
+            $syncs = $app->make(EdgeStateRepository::class)->syncs();
+        } catch (Throwable) {
+            $this->report('Edge sync state', 'WARN', 'cannot be read, so the panel shows no sync: run "php artisan migrate"');
+
+            return;
+        }
+
+        if ($syncs === []) {
+            $this->report('Edge sync state', 'WARN', 'no sync yet: run "php artisan shieldon:edge-sync" and schedule it');
+        }
+
+        foreach ($syncs as $sync) {
+            $this->report(
+                sprintf('Edge last sync %s', $sync->name),
+                $sync->succeeded() ? 'OK' : 'WARN',
+                sprintf('%s UTC%s', $sync->syncedAt->format('Y-m-d H:i:s'), $sync->error === null ? '' : ': '.$sync->error),
+            );
+        }
     }
 
     private function checkPanel(Container $app, Config $config): void
