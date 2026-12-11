@@ -8,6 +8,9 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
+use Shieldon\Core\Alerts\Alert;
+use Shieldon\Core\Alerts\SlackWebhookSender;
+use Shieldon\Core\Enums\AlertKind;
 
 /**
  * Tells administrators that the firewall banned an address.
@@ -78,19 +81,17 @@ class FirewallAlert extends Notification implements ShouldQueue
     }
 
     /**
-     * The payload of a Slack incoming webhook.
+     * The payload of a Slack incoming webhook, as Core's
+     * SlackWebhookSender writes it.
      *
-     * @return array{text: string}
+     * @return array{text: string, unfurl_links: bool, unfurl_media: bool}
      */
     public function toSlackWebhook(object $notifiable): array
     {
-        $lines = ['*'.self::slack($this->subject).'*', self::slack($this->intro)];
+        // The payload does not depend on the kind; a custom one counts as a test.
+        $kind = AlertKind::tryFrom($this->kind) ?? AlertKind::Test;
 
-        foreach ($this->details as $label => $value) {
-            $lines[] = self::slack($label).': '.self::slack($value);
-        }
-
-        return ['text' => implode("\n", $lines)];
+        return SlackWebhookSender::payload(new Alert($kind, $this->subject, $this->intro, $this->details, $this->ip));
     }
 
     /**
@@ -107,13 +108,5 @@ class FirewallAlert extends Notification implements ShouldQueue
             'intro' => $this->intro,
             'details' => $this->details,
         ];
-    }
-
-    /**
-     * Slack reads <, > and & as markup.
-     */
-    private static function slack(string $text): string
-    {
-        return str_replace(['&', '<', '>'], ['&amp;', '&lt;', '&gt;'], $text);
     }
 }

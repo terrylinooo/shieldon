@@ -60,8 +60,11 @@ it('writes the summary of held back alerts', function (AlertKind $kind, int $cou
     [AlertKind::BanEscalated, 5, 'Shieldon: 5 more bans made permanent during this period'],
     [AlertKind::TemporaryBan, 2, 'Shieldon: 2 more temporary bans during this period'],
     [AlertKind::ManualBan, 3, 'Shieldon: 3 more manual bans during this period'],
-    [AlertKind::Test, 4, 'Shieldon: 4 more test alerts during this period'],
 ]);
+
+it('has no summary of test alerts, which are never held back', function () {
+    (new AlertComposer)->summary(new Suppressed(AlertKind::Test, 4, Timestamp::at(1_700_000_000), Timestamp::at(1_700_000_600)));
+})->throws(LogicException::class, 'Test alerts are never held back, so they have no summary.');
 
 it('writes a test alert', function () {
     $alert = (new AlertComposer('example.com'))->test(Timestamp::at(1_700_000_000));

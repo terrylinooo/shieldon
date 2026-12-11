@@ -7,6 +7,7 @@ namespace Shieldon\Core\Alerts;
 use DateTimeImmutable;
 use DateTimeZone;
 use Exception;
+use LogicException;
 use Shieldon\Core\Contracts\AlertWriter;
 use Shieldon\Core\Enums\AlertKind;
 use Shieldon\Core\Events\BanEscalated;
@@ -19,8 +20,9 @@ use Shieldon\Core\Events\IpBanned;
  * The keys follow the Laravel layer's translation file
  * (resources/lang/en/notifications.php): "subject.ban_escalated",
  * "intro.manual_ban", "reason" and so on, with ":app" for the site's name
- * and ":ip" for the address. The summaries add "summary.<kind>" with
- * ":count", written "one|many" when the plural differs, and
+ * and ":ip" for the address. The summaries add "summary.<kind>" (for the
+ * three ban kinds) with ":count", written "one|many" when the plural
+ * differs, and
  * "summary_intro"; the test message adds "test.subject" and "test.intro".
  */
 final readonly class AlertComposer implements AlertWriter
@@ -38,7 +40,6 @@ final readonly class AlertComposer implements AlertWriter
         'summary.ban_escalated' => ':app: :count more ban made permanent during this period|:app: :count more bans made permanent during this period',
         'summary.temporary_ban' => ':app: :count more temporary ban during this period|:app: :count more temporary bans during this period',
         'summary.manual_ban' => ':app: :count more manual ban during this period|:app: :count more manual bans during this period',
-        'summary.test' => ':app: :count more test alert during this period|:app: :count more test alerts during this period',
         'summary_intro' => 'Only the first alert of a kind in each period is sent, so a flood of bans does not flood this channel. These were held back; the firewall logs list every one.',
         'test.subject' => ':app: test alert',
         'test.intro' => 'Shieldon alerts reach this channel. Nothing was banned.',
@@ -100,8 +101,15 @@ final readonly class AlertComposer implements AlertWriter
         ]);
     }
 
+    /**
+     * @throws LogicException for test alerts, which AlertThrottle never holds back.
+     */
     public function summary(Suppressed $suppressed): Alert
     {
+        if ($suppressed->kind === AlertKind::Test) {
+            throw new LogicException('Test alerts are never held back, so they have no summary.');
+        }
+
         $forms = explode('|', $this->messages['summary.'.$suppressed->kind->value]);
         $subject = $suppressed->count === 1 || count($forms) === 1 ? $forms[0] : $forms[1];
 

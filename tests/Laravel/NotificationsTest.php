@@ -6,11 +6,15 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Notifications\ChannelManager;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Route;
+use Shieldon\Core\Alerts\Alert;
+use Shieldon\Core\Alerts\AlertComposer;
+use Shieldon\Core\Alerts\SlackWebhookSender;
 use Shieldon\Core\Enums\AlertKind;
 use Shieldon\Core\Inspection\Filters\FrequencyFilter;
 use Shieldon\Core\Inspection\Rules\RuleListRule;
@@ -134,7 +138,33 @@ it('posts to a Slack incoming webhook', function () {
     app(SlackWebhookChannel::class)->send($notifiable, $alert);
 
     Http::assertSent(fn (HttpRequest $request) => $request->url() === 'https://hooks.slack.test/services/x'
-        && $request['text'] === "*A &lt;b&gt; &amp; c*\nIntro\nIP address: 192.0.2.1");
+        && $request['text'] === "*A &lt;b&gt; &amp; c*\nIntro\nIP address: 192.0.2.1"
+        && $request['unfurl_links'] === false);
+});
+
+it('writes the Slack payload as Core\'s sender does, whatever the kind', function (string $kind) {
+    $alert = new FirewallAlert($kind, '192.0.2.1', 'A <b> & c', 'Intro', ['IP address' => '192.0.2.1']);
+
+    expect($alert->toSlackWebhook(new AnonymousNotifiable))
+        ->toBe(SlackWebhookSender::payload(new Alert(AlertKind::ManualBan, 'A <b> & c', 'Intro', ['IP address' => '192.0.2.1'], '192.0.2.1')));
+})->with(['manual_ban', 'custom']);
+
+it('keeps Core\'s English alert messages in step with the translation file', function () {
+    /** @var array<string, mixed> $translations */
+    $translations = Arr::dot(require __DIR__.'/../../resources/lang/en/notifications.php');
+
+    // Laravel's escalation alert also names the artisan command that lifts the ban.
+    $differ = ['intro.ban_escalated'];
+
+    foreach ($translations as $key => $english) {
+        expect(AlertComposer::MESSAGES)->toHaveKey($key);
+
+        if (! in_array($key, $differ, true)) {
+            expect(AlertComposer::MESSAGES[$key])->toBe($english, $key);
+        }
+    }
+
+    expect(AlertComposer::MESSAGES['intro.ban_escalated'])->not->toBe($translations['intro.ban_escalated']);
 });
 
 it('refuses a Slack route that is not https', function () {
