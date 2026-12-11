@@ -92,6 +92,8 @@ it('escapes Discord headings, lists and tags', function (string $intro, string $
     'ordered list' => ['12. twelve', '12\\. twelve'],
     'mention and timestamp' => ['hi <@123> at <t:1700000000>', 'hi \\<@123\\> at \\<t:1700000000\\>'],
     'not at the start of a line' => ['a - b # c 1. d', 'a - b # c 1. d'],
+    'links left whole' => ['Site: https://my_site.example/a*b and http://x.example/_y_ *z*', 'Site: https://my_site.example/a*b and http://x.example/_y_ \\*z\\*'],
+    'a link ends at a tag' => ['see https://a_b.example<@1>', 'see https://a_b.example\\<@1\\>'],
 ]);
 
 it('keeps Slack, Discord and Telegram messages within their limits', function () {
@@ -286,6 +288,17 @@ it('counts the Telegram limit in UTF-16 code units, as Telegram does', function 
     expect(strlen((string) mb_convert_encoding($text, 'UTF-16LE', 'UTF-8')) / 2)->toBeLessThanOrEqual(TelegramBotSender::MAX_LENGTH)
         ->and($text)->toEndWith('🔥…');
 });
+
+it('leaves no half entity where Slack\'s limit cuts the notification text', function (int $xs, string $end) {
+    // "S" and its newline take 2 characters; 39,999 are kept before the "…".
+    $text = SlackWebhookSender::payload(new Alert(null, 'S', str_repeat('x', $xs).'&&&'))['text'];
+
+    expect($text)->toEndWith($end)
+        ->and(mb_strlen($text))->toBeLessThanOrEqual(SlackWebhookSender::MAX_LENGTH);
+})->with([
+    'inside an entity' => [SlackWebhookSender::MAX_LENGTH - 6, 'x…'],
+    'after a whole entity' => [SlackWebhookSender::MAX_LENGTH - 8, 'x&amp;…'],
+]);
 
 it('leaves no lone backslash where Discord\'s limit cuts an escape', function () {
     // "**S**" and its newline take 6 characters; the cut falls inside the first escaped "*".

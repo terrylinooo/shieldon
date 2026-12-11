@@ -72,7 +72,8 @@ final readonly class SlackWebhookSender implements AlertSender
         }
 
         return [
-            'text' => Truncate::to(self::escape($alert->text()), self::MAX_LENGTH),
+            // A cut inside an entity ("&am…") would leave half of it.
+            'text' => (string) preg_replace('/&[a-z]*…$/u', '…', Truncate::to(self::escape($alert->text()), self::MAX_LENGTH)),
             'blocks' => $blocks,
             'unfurl_links' => false,
             'unfurl_media' => false,

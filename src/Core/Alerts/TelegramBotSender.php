@@ -14,6 +14,11 @@ use Shieldon\Core\Contracts\WebhookPoster;
  *
  * Create the bot with @BotFather, add it to the chat (or start a private
  * chat with it), and give its token and the chat's id.
+ *
+ * Unlike Discord, Telegram has no switch to keep a message from pinging:
+ * an "@username" in the text (in your site's name or your own messages;
+ * the rest is IP addresses, times and Core's words) notifies that member
+ * of the chat. Leave "@" out of them if that matters to you.
  */
 final readonly class TelegramBotSender implements AlertSender
 {

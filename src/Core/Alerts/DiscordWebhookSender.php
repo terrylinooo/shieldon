@@ -94,10 +94,24 @@ final readonly class DiscordWebhookSender implements AlertSender
      * Discord reads these characters as Markdown, "<" as the start of a
      * mention or timestamp tag, and "#", "-", "+" and "1." at the start of
      * a line as a heading or a list.
+     *
+     * A link (a site's URL in its name, say) is left as it is: Discord
+     * links it before it reads Markdown, so a backslash in it would end up
+     * in the link. It shows no preview (SUPPRESS_EMBEDS), and pings no one
+     * (allowed_mentions), whatever it holds.
      */
     private static function escape(string $text): string
     {
-        $text = (string) preg_replace('/([\\\\*_~`|<>\[\]])/', '\\\\$1', $text);
+        $parts = preg_split('~(https?://[^\s<>]+)~i', $text, -1, PREG_SPLIT_DELIM_CAPTURE) ?: [$text];
+
+        foreach ($parts as $i => $part) {
+            // The odd parts are the links.
+            if ($i % 2 === 0) {
+                $parts[$i] = (string) preg_replace('/([\\\\*_~`|<>\[\]])/', '\\\\$1', $part);
+            }
+        }
+
+        $text = implode('', $parts);
 
         // A digit is no Markdown escape, so "1." becomes "1\.".
         return (string) preg_replace(['/^([ \t]*)([#+-])/m', '/^([ \t]*\d+)\./m'], ['$1\\\\$2', '$1\\\\.'], $text);
