@@ -192,7 +192,7 @@ src/Core/
   Rules/        Rule (stored decisions), Escalation, TemporaryBans
   Logs/         LogEntry, LogQuery
   Storage/      in-memory fakes; Pdo/ (MySQL, PostgreSQL, SQLite), SimpleCache/ (PSR-16)
-  Actions/      BanIp, UnbanIp, UpdateSettings, SyncEdge, ...
+  Actions/      BanIp, UnbanIp, UpdateSettings, SyncEdge, KeepOffEdge, ...
   Enums/        every enum: Action, Reason, RuleType, SettingType, ChallengeOutcome, Dialect, AlertKind, LogoFormat, LogoProblem, IpFamily, EdgeExclusion, AwsWafScope, AzureWafPolicyType, AzureMatchVariable, TrustedEdge
   Branding/     Logo, InvalidLogo: a panel logo checked by its content
   Alerts/       Alert, AlertChannels, AlertComposer, AlertThrottle, SendBanAlerts, DeferredAlerts, Secret, Slack/Discord/Telegram senders, Psr18WebhookPoster
@@ -204,7 +204,7 @@ src/Laravel/
   ShieldonServiceProvider.php, Facades/
   Http/         Middleware, VisitorFactory, VerdictResponder, Panel API controllers
   Storage/      Eloquent models + repositories, DatabaseEdgeStateRepository, cache counter store, LogoStore, EdgeRangesStore
-  Edge/         EdgeSetup (shieldon.edge to drivers), EdgeRunner (one locked run), HttpEdgeHttp
+  Edge/         EdgeSetup (shieldon.edge to drivers), EdgeRunner (one locked run), HttpEdgeHttp, EdgeRangesEditor
   Console/      Artisan commands
   Listeners/    SendFirewallAlert, QueueLogEntry, RefreshCachedSettings, QueueEdgeSync
   Notifications/  FirewallAlert, AlertNotifier, AlertRoutes, HttpWebhookPoster, Slack/Discord/Telegram channels
@@ -245,6 +245,13 @@ tests/Core  tests/Laravel  tests/ArchTest.php
   integration with its own panel (a WordPress admin, say) keeps its logo in
   its own storage; if two ever need to share one, the store moves behind a
   `Core\Contracts` repository with `SetLogo`/`ForgetLogo` Actions.
+- The stored copy of the edge networks' ranges is the same kind of
+  exception: the panel and `shieldon:edge-ranges` change it through the
+  Laravel-only `EdgeRangesEditor` on `EdgeRangesStore`. Core owns the
+  checks (`EdgeRanges::canonical()`, `manual()`, `parse()`); plain PHP
+  keeps its copy in files (`EdgeRanges::write()`, `load()`). If another
+  integration needs the same database copy, the store moves behind a
+  Core contract with its Actions.
 
 ## Performance baseline
 
