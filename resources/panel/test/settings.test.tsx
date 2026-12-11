@@ -25,6 +25,22 @@ function api(update: Parameters<typeof fakeFetch>[0][string] = { body: { setting
 }
 
 describe('SettingsPage', () => {
+  it('gives a group of four or more numbers a whole row, its fields side by side', async () => {
+    const limits = ['per_second', 'per_minute', 'per_hour', 'per_day'].map((name) =>
+      setting({ key: `filters.frequency.${name}`, type: 'nullable_int', min: 1, value: 10, default: 10 }),
+    );
+    const flags = ['one', 'two', 'three', 'four'].map((name) => setting({ key: `app.${name}`, type: 'bool', value: false, default: false }));
+    const { fetcher } = fakeFetch({ 'GET /shieldon/api/settings': { body: { settings: [...limits, ...flags] } } });
+    renderPanel('/settings', fetcher);
+
+    const frequency = (await screen.findByRole('heading', { name: 'Request frequency' })).closest('section') as HTMLElement;
+    expect(frequency).toHaveClass('lg:col-span-2');
+    expect(within(frequency).getAllByRole('spinbutton')).toHaveLength(4);
+
+    const app = screen.getByRole('heading', { name: 'app' }).closest('section') as HTMLElement;
+    expect(app).not.toHaveClass('lg:col-span-2');
+  });
+
   it('shows each setting with the input its type needs, grouped', async () => {
     const { fetcher } = api();
     renderPanel('/settings', fetcher);

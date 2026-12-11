@@ -47,6 +47,11 @@ const zhCN: Messages = {
   'dashboard.escalation': '升级为永久封禁',
   'dashboard.logging': '日志',
   'dashboard.updated': '统计时间：{time}',
+  'dashboard.intro': '防火墙最近拦截了哪些请求，以及当前的设置。',
+  'dashboard.inLastDay': '最近 24 小时 {count} 次',
+  'dashboard.dailyTotal': '共 {count} 次',
+  'dashboard.viewRules': '查看规则',
+  'dashboard.viewSettings': '修改设置',
 
   'ruleType.allow': '允许',
   'ruleType.deny': '封禁',

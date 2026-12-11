@@ -47,6 +47,11 @@ const zhTW: Messages = {
   'dashboard.escalation': '升級為永久封鎖',
   'dashboard.logging': '紀錄',
   'dashboard.updated': '統計時間：{time}',
+  'dashboard.intro': '防火牆最近攔下了哪些請求，以及目前的設定。',
+  'dashboard.inLastDay': '最近 24 小時 {count} 次',
+  'dashboard.dailyTotal': '共 {count} 次',
+  'dashboard.viewRules': '查看規則',
+  'dashboard.viewSettings': '修改設定',
 
   'ruleType.allow': '允許',
   'ruleType.deny': '封鎖',

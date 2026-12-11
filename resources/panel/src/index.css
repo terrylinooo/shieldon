@@ -3,14 +3,129 @@
 /* The theme switch puts "dark" on <html>; see theme.ts. */
 @custom-variant dark (&:where(.dark, .dark *));
 
+/*
+ * The panel's palette: light and airy, white cards on a cool grey canvas,
+ * with a teal-to-blue accent used sparingly. Components use these names
+ * (bg-surface, text-muted, border-line…) rather than raw colours, so the
+ * dark theme only has to swap the values below.
+ */
+:root {
+  --sh-canvas: #f4f7fa;
+  --sh-surface: #ffffff;
+  --sh-subtle: #f3f7fa;
+  --sh-hover: #edf4f8;
+  --sh-line: #e4ebf1;
+  --sh-field: #a5b7c7;
+  --sh-ink: #172a3b;
+  --sh-muted: #526578;
+  --sh-accent: #006e6d;
+  --sh-accent-soft: #e1f4f2;
+  --sh-accent-ink: #075c5a;
+  --sh-from: #08796d;
+  --sh-to: #175eaa;
+  --sh-focus: #087c9d;
+  --sh-chart-line-from: #008477;
+  --sh-chart-line-to: #2977bd;
+  --sh-chart-fill: #1aa79b;
+  --sh-good-soft: #e7f6ec;
+  --sh-good: #176446;
+  --sh-bad-soft: #fcecf0;
+  --sh-bad: #a6334a;
+  --sh-warn-soft: #fff3dd;
+  --sh-warn: #845200;
+  --sh-info-soft: #eaf1ff;
+  --sh-info: #275ab1;
+  --sh-shadow: 0 3px 10px rgb(32 55 77 / 0.05);
+}
+
+.dark {
+  --sh-canvas: #0c151e;
+  --sh-surface: #131f2b;
+  --sh-subtle: #182736;
+  --sh-hover: #1c2e3f;
+  --sh-line: #243749;
+  --sh-field: #4b6379;
+  --sh-ink: #e5edf4;
+  --sh-muted: #9db0c2;
+  --sh-accent: #5fd0c3;
+  --sh-accent-soft: #123a3b;
+  --sh-accent-ink: #8de5d9;
+  --sh-from: #0a7d70;
+  --sh-to: #1d62ad;
+  --sh-focus: #62c7e6;
+  --sh-chart-line-from: #3cc7b6;
+  --sh-chart-line-to: #6aa8e8;
+  --sh-chart-fill: #2bb5a5;
+  --sh-good-soft: #123426;
+  --sh-good: #8fdcb2;
+  --sh-bad-soft: #3a1922;
+  --sh-bad: #f4a4b5;
+  --sh-warn-soft: #382a0e;
+  --sh-warn: #f2c46e;
+  --sh-info-soft: #172a47;
+  --sh-info: #a2c3fb;
+  --sh-shadow: 0 3px 12px rgb(0 0 0 / 0.25);
+}
+
+@theme inline {
+  --color-canvas: var(--sh-canvas);
+  --color-surface: var(--sh-surface);
+  --color-subtle: var(--sh-subtle);
+  --color-hover: var(--sh-hover);
+  --color-line: var(--sh-line);
+  --color-field: var(--sh-field);
+  --color-ink: var(--sh-ink);
+  --color-muted: var(--sh-muted);
+  --color-accent: var(--sh-accent);
+  --color-accent-soft: var(--sh-accent-soft);
+  --color-accent-ink: var(--sh-accent-ink);
+  --color-brand-from: var(--sh-from);
+  --color-brand-to: var(--sh-to);
+  --color-chart-from: var(--sh-chart-line-from);
+  --color-chart-to: var(--sh-chart-line-to);
+  --color-chart-fill: var(--sh-chart-fill);
+  --color-good: var(--sh-good);
+  --color-good-soft: var(--sh-good-soft);
+  --color-bad: var(--sh-bad);
+  --color-bad-soft: var(--sh-bad-soft);
+  --color-warn: var(--sh-warn);
+  --color-warn-soft: var(--sh-warn-soft);
+  --color-info: var(--sh-info);
+  --color-info-soft: var(--sh-info-soft);
+  --shadow-card: var(--sh-shadow);
+}
+
+@utility bg-brand {
+  background-image: linear-gradient(112deg, var(--sh-from), var(--sh-to));
+}
+
 @layer base {
   html {
     font-family:
-      system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+      Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+    background-color: var(--sh-canvas);
+    color: var(--sh-ink);
+  }
+
+  /*
+   * Selects get the same flat look in every browser, with a chevron
+   * drawn by two gradients: no image, so no CSP img-src to satisfy.
+   */
+  select {
+    appearance: none;
+    padding-right: 2.25rem;
+    background-image:
+      linear-gradient(45deg, transparent 50%, var(--sh-muted) 50%),
+      linear-gradient(135deg, var(--sh-muted) 50%, transparent 50%);
+    background-position:
+      calc(100% - 1.1rem) 50%,
+      calc(100% - 0.8rem) 50%;
+    background-size: 0.3rem 0.3rem;
+    background-repeat: no-repeat;
   }
 
   :focus-visible {
-    outline: 3px solid var(--color-amber-500);
+    outline: 3px solid var(--sh-focus);
     outline-offset: 2px;
   }
 }

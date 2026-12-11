@@ -37,6 +37,32 @@ describe('Layout', () => {
     expect(document.documentElement).not.toHaveClass('dark');
   });
 
+  it('shows the Shieldon logo at the top left, linking to the dashboard', async () => {
+    const { fetcher } = fakeFetch({
+      'GET /shieldon/api/dashboard': { body: dashboard },
+      'GET /shieldon/api/logs': { body: { data: [], meta: { total: 0, page: 1, per_page: 25, last_page: 1 } } },
+    });
+    renderPanel('/logs', fetcher);
+
+    const logo = screen.getByRole('link', { name: 'Shieldon' });
+    expect(logo.closest('aside')).not.toBeNull();
+    expect(logo.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.getByRole('banner')).toHaveTextContent('Shieldon/Logs');
+
+    await userEvent.click(logo);
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Dashboard' })).toHaveFocus();
+    expect(screen.getByRole('banner')).toHaveTextContent('Shieldon/Dashboard');
+  });
+
+  it('sends an unknown page to the dashboard', async () => {
+    const { fetcher } = fakeFetch({ 'GET /shieldon/api/dashboard': { body: dashboard } });
+    renderPanel('/nowhere', fetcher);
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Dashboard' })).toBeInTheDocument();
+    expect(window.location.pathname).toBe('/shieldon');
+  });
+
   it('offers a link that skips to the content', () => {
     const { fetcher } = fakeFetch({ 'GET /shieldon/api/dashboard': { body: dashboard } });
     renderPanel('/', fetcher);

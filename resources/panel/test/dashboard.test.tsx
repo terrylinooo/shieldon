@@ -10,11 +10,19 @@ describe('DashboardPage', () => {
     renderPanel('/', fetcher);
 
     const rules = (await screen.findByRole('heading', { name: 'Active rules' })).closest('section') as HTMLElement;
-    expect(within(rules).getByText('Banned').nextSibling).toHaveTextContent('5');
+    expect(within(rules).getByText('Banned').closest('dt')?.nextElementSibling).toHaveTextContent('5');
+    expect(within(rules).getByRole('link', { name: 'View rules' })).toHaveAttribute('href', '/shieldon/rules');
 
-    const lastDay = screen.getByRole('heading', { name: 'Last 24 hours' }).closest('section') as HTMLElement;
-    expect(within(lastDay).getByText('Denied').nextSibling).toHaveTextContent('12');
-    expect(screen.getByRole('heading', { name: 'Last 7 days' })).toBeInTheDocument();
+    // Each kind of blocked request: its count for the period, then for the last day.
+    const denied = screen.getByRole('heading', { name: 'Denied' }).closest('section') as HTMLElement;
+    expect(within(denied).getByText('Last 7 days').nextElementSibling).toHaveTextContent('80');
+    expect(within(denied).getByText('Last 24 hours').nextElementSibling).toHaveTextContent('12 in the last 24 hours');
+    const challenged = screen.getByRole('heading', { name: 'Challenged' }).closest('section') as HTMLElement;
+    expect(within(challenged).getByText('Last 7 days').nextElementSibling).toHaveTextContent('30');
+
+    const chart = screen.getByRole('heading', { name: 'Blocked requests per day' }).closest('section') as HTMLElement;
+    expect(chart).toHaveTextContent('63 in all');
+    expect(screen.getByRole('link', { name: 'Change settings' })).toHaveAttribute('href', '/shieldon/settings');
     expect(screen.getByText('FrequencyFilter')).toBeInTheDocument();
     expect(screen.getByText('1 hour')).toBeInTheDocument();
   });

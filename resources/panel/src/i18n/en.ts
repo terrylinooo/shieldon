@@ -45,6 +45,11 @@ const en = {
   'dashboard.escalation': 'Escalation to permanent bans',
   'dashboard.logging': 'Logging',
   'dashboard.updated': 'Figures as of {time}',
+  'dashboard.intro': 'What the firewall stopped lately, and how it is set up.',
+  'dashboard.inLastDay': '{count} in the last 24 hours',
+  'dashboard.dailyTotal': '{count} in all',
+  'dashboard.viewRules': 'View rules',
+  'dashboard.viewSettings': 'Change settings',
 
   'ruleType.allow': 'Allowed',
   'ruleType.deny': 'Banned',

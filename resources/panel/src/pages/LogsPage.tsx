@@ -2,17 +2,20 @@ import { useId, useState, type SyntheticEvent } from 'react';
 import { ApiError } from '../api/client';
 import { useLogs } from '../api/queries';
 import { REASONS, type LogAction, type LogFilters, type Reason } from '../api/types';
+import { Glyph } from '../components/icons';
 import { PageHeading } from '../components/Layout';
 import {
   Badge,
   Button,
   Card,
+  Empty,
   ErrorNotice,
   inputClass,
   labelClass,
   Loading,
   Notice,
   Pagination,
+  rowClass,
   tableClass,
   tdClass,
   thClass,
@@ -21,7 +24,7 @@ import { formatDateTime, localInputToIso } from '../format';
 import { useI18n } from '../i18n';
 
 const ACTIONS: LogAction[] = ['deny', 'challenge', 'queue'];
-const ACTION_TONE = { allow: 'good', deny: 'bad', challenge: 'warn', queue: 'neutral' } as const;
+const ACTION_TONE = { allow: 'good', deny: 'bad', challenge: 'warn', queue: 'info' } as const;
 
 interface Draft {
   ip: string;
@@ -75,14 +78,14 @@ export function LogsPage() {
     <>
       <PageHeading title={t('logs.title')} intro={t('logs.intro')} />
       <Card title={t('logs.filters')}>
-        <form onSubmit={apply} className="grid items-end gap-3 sm:grid-cols-3 lg:grid-cols-6">
-          <div>
+        <form onSubmit={apply} className="grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-12">
+          <div className="lg:col-span-4">
             <label htmlFor={`${id}-ip`} className={labelClass}>
               {t('logs.ip')}
             </label>
-            <input {...field('ip')} className={inputClass} spellCheck={false} autoComplete="off" />
+            <input {...field('ip')} className={`${inputClass} font-mono`} spellCheck={false} autoComplete="off" placeholder="203.0.113.7" />
           </div>
-          <div>
+          <div className="lg:col-span-3">
             <label htmlFor={`${id}-action`} className={labelClass}>
               {t('logs.action')}
             </label>
@@ -95,7 +98,7 @@ export function LogsPage() {
               ))}
             </select>
           </div>
-          <div>
+          <div className="lg:col-span-5">
             <label htmlFor={`${id}-reason`} className={labelClass}>
               {t('logs.reason')}
             </label>
@@ -108,20 +111,21 @@ export function LogsPage() {
               ))}
             </select>
           </div>
-          <div>
+          <div className="lg:col-span-4">
             <label htmlFor={`${id}-since`} className={labelClass}>
               {t('logs.since')}
             </label>
             <input {...field('since')} type="datetime-local" className={inputClass} />
           </div>
-          <div>
+          <div className="lg:col-span-4">
             <label htmlFor={`${id}-until`} className={labelClass}>
               {t('logs.until')}
             </label>
             <input {...field('until')} type="datetime-local" className={inputClass} />
           </div>
-          <div className="flex gap-2">
+          <div className="flex justify-end gap-2 sm:col-span-2 lg:col-span-4">
             <Button type="submit" variant="primary">
+              <Glyph name="search" className="size-4" />
               {t('logs.apply')}
             </Button>
             <Button
@@ -136,28 +140,37 @@ export function LogsPage() {
           </div>
         </form>
       </Card>
-      <Card className="mt-4">
-        {logs.isPending && <Loading />}
-        {invalid !== null && (
-          <Notice tone="error">
-            <ul>
-              {Object.values(invalid.errors)
-                .flat()
-                .map((message) => (
-                  <li key={message}>{message}</li>
-                ))}
-            </ul>
-          </Notice>
+      <Card
+        flush
+        title={t('logs.caption')}
+        className="mt-6"
+        action={logs.data !== undefined && <Badge tone="info">{t('common.total', { count: logs.data.meta.total })}</Badge>}
+      >
+        {(logs.isPending || logs.isError) && (
+          <div className="px-5 pb-5 sm:px-6">
+            {logs.isPending && <Loading />}
+            {invalid !== null && (
+              <Notice tone="error">
+                <ul>
+                  {Object.values(invalid.errors)
+                    .flat()
+                    .map((message) => (
+                      <li key={message}>{message}</li>
+                    ))}
+                </ul>
+              </Notice>
+            )}
+            {logs.isError && invalid === null && (
+              <ErrorNotice
+                error={logs.error}
+                onRetry={() => {
+                  void logs.refetch();
+                }}
+              />
+            )}
+          </div>
         )}
-        {logs.isError && invalid === null && (
-          <ErrorNotice
-            error={logs.error}
-            onRetry={() => {
-              void logs.refetch();
-            }}
-          />
-        )}
-        {logs.data !== undefined && logs.data.data.length === 0 && <p className="text-sm">{t('logs.empty')}</p>}
+        {logs.data !== undefined && logs.data.data.length === 0 && <Empty icon="logs">{t('logs.empty')}</Empty>}
         {logs.data !== undefined && logs.data.data.length > 0 && (
           <>
             <div className="overflow-x-auto">
@@ -187,22 +200,25 @@ export function LogsPage() {
                 </thead>
                 <tbody>
                   {logs.data.data.map((entry, index) => (
-                    <tr key={entry.id ?? `${entry.occurred_at}-${String(index)}`}>
-                      <td className={`${tdClass} whitespace-nowrap`}>{formatDateTime(entry.occurred_at, tag)}</td>
-                      <td className={`${tdClass} font-mono`}>{entry.ip}</td>
+                    <tr key={entry.id ?? `${entry.occurred_at}-${String(index)}`} className={rowClass}>
+                      <td className={`${tdClass} whitespace-nowrap text-muted`}>{formatDateTime(entry.occurred_at, tag)}</td>
+                      <td className={`${tdClass} whitespace-nowrap font-mono text-[13px]`}>{entry.ip}</td>
                       <td className={tdClass}>
                         <Badge tone={ACTION_TONE[entry.action]}>{t(`action.${entry.action}`)}</Badge>
                       </td>
                       <td className={tdClass}>
                         {entry.reason === null ? t('common.none') : t(`reason.${entry.reason}`)}
                         {entry.detail !== null && (
-                          <span className="block text-xs text-slate-600 dark:text-slate-400">{entry.detail}</span>
+                          <span className="mt-0.5 block font-mono text-xs text-muted">{entry.detail}</span>
                         )}
                       </td>
-                      <td className={`${tdClass} max-w-xs break-all font-mono text-xs`}>
-                        {entry.method} {entry.path}
+                      <td className={`${tdClass} max-w-xs min-w-44 break-all font-mono text-xs`}>
+                        <span className="mr-1.5 rounded-md bg-subtle px-1.5 py-0.5 text-[11px] font-bold text-muted ring-1 ring-line ring-inset">
+                          {entry.method}
+                        </span>{' '}
+                        {entry.path}
                       </td>
-                      <td className={`${tdClass} max-w-xs break-all text-xs`}>{entry.user_agent}</td>
+                      <td className={`${tdClass} max-w-xs break-all text-xs text-muted`}>{entry.user_agent}</td>
                     </tr>
                   ))}
                 </tbody>

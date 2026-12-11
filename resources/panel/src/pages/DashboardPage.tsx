@@ -1,72 +1,192 @@
+import { useId, type ReactNode } from 'react';
+import { Link } from 'react-router';
 import { useDashboard } from '../api/queries';
-import type { ActionCounts, Dashboard } from '../api/types';
+import type { Dashboard, LogAction } from '../api/types';
+import { Glyph, type IconName } from '../components/icons';
 import { PageHeading } from '../components/Layout';
-import { Badge, Card, ErrorNotice, Loading } from '../components/ui';
+import { Badge, Card, cardClass, Empty, ErrorNotice, Loading, toneClass, type Tone } from '../components/ui';
 import { formatDate, formatDateTime, formatNumber, formatSeconds } from '../format';
 import { useI18n } from '../i18n';
 
-const ACTIONS = ['deny', 'challenge', 'queue'] as const;
-const RULE_TYPES = ['allow', 'deny', 'temporary_deny'] as const;
+const ACTIONS: { action: Exclude<LogAction, 'allow'>; icon: IconName; tone: Tone }[] = [
+  { action: 'deny', icon: 'deny', tone: 'bad' },
+  { action: 'challenge', icon: 'challenge', tone: 'warn' },
+  { action: 'queue', icon: 'queue', tone: 'info' },
+];
+const RULE_TYPES = [
+  { type: 'allow', tone: 'good' },
+  { type: 'deny', tone: 'bad' },
+  { type: 'temporary_deny', tone: 'warn' },
+] as const;
 
-function Counts({ title, counts }: { title: string; counts: ActionCounts }) {
+/** One kind of blocked request: its count for the period and the last day. */
+function Kpi({ stats, entry }: { stats: Dashboard['stats']; entry: (typeof ACTIONS)[number] }) {
   const { t, tag } = useI18n();
 
   return (
-    <Card title={title}>
-      <dl className="grid grid-cols-3 gap-2">
-        {ACTIONS.map((action) => (
-          <div key={action}>
-            <dt className="text-xs text-slate-600 dark:text-slate-400">{t(`action.${action}`)}</dt>
-            <dd className="text-2xl font-bold">{formatNumber(counts[action], tag)}</dd>
-          </div>
-        ))}
+    <section className={`${cardClass} p-5`}>
+      <div className="flex items-center gap-3">
+        <span className={`grid size-9 place-items-center rounded-xl ${toneClass[entry.tone]}`}>
+          <Glyph name={entry.icon} />
+        </span>
+        <h2 className="text-base font-semibold text-ink">{t(`action.${entry.action}`)}</h2>
+      </div>
+      <dl className="mt-4 flex flex-col items-start text-xs text-muted">
+        <dt className="order-2 mt-0.5">{t('dashboard.period', { days: stats.days })}</dt>
+        <dd className="order-1 text-3xl font-bold tracking-tight text-ink tabular-nums">
+          {formatNumber(stats.period[entry.action], tag)}
+        </dd>
+        <dt className="sr-only order-3">{t('dashboard.lastDay')}</dt>
+        <dd className="order-4 mt-3 rounded-full bg-subtle px-2.5 py-1 font-medium ring-1 ring-line ring-inset">
+          {t('dashboard.inLastDay', { count: formatNumber(stats.last_day[entry.action], tag) })}
+        </dd>
       </dl>
-    </Card>
+    </section>
   );
 }
 
 const DAY = 86_400_000;
 
+/** A round number at or above $value for the top of the chart. */
+function ceiling(value: number): number {
+  const unit = 10 ** Math.floor(Math.log10(value)) / 2;
+
+  return Math.max(2, Math.ceil(value / unit) * unit);
+}
+
+interface Point {
+  since: string;
+  x: number;
+  y: number;
+}
+
+/** A smooth line through the points, in a 100 × 100 box. */
+function curve(points: Point[]): string {
+  return points
+    .map(({ x, y }, index) => {
+      const previous = points[index - 1];
+
+      if (previous === undefined) {
+        return `M${String(x)} ${String(y)}`;
+      }
+
+      const mid = (previous.x + x) / 2;
+
+      return `C${String(mid)} ${String(previous.y)} ${String(mid)} ${String(y)} ${String(x)} ${String(y)}`;
+    })
+    .join(' ');
+}
+
 function Daily({ daily }: { daily: Dashboard['stats']['daily'] }) {
   const { tag } = useI18n();
-  const max = Math.max(1, ...daily.map((day) => day.count));
+  const gradient = `${useId().replace(/\W/g, '')}-fill`;
+  const stroke = `${gradient}-line`;
+  const top = ceiling(Math.max(...daily.map((day) => day.count)));
+  const points = daily.map(
+    (day, index): Point => ({ since: day.since, x: ((index + 0.5) / daily.length) * 100, y: 100 - (day.count / top) * 100 }),
+  );
+  const line = curve(points);
+  const first = points[0] as Point;
+  const last = points.at(-1) as Point;
 
   return (
-    <ol className="flex h-40 items-end gap-2">
-      {daily.map((day) => {
-        // Each bar is the 24 hours from `since`, the last one ending now,
-        // so it is named after the day it ends.
-        const until = new Date(Date.parse(day.since) + DAY).toISOString();
-        const label = `${formatDateTime(day.since, tag)} – ${formatDateTime(until, tag)}: ${formatNumber(day.count, tag)}`;
+    <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3">
+      <div aria-hidden="true" className="flex h-48 flex-col justify-between text-right text-xs text-muted tabular-nums">
+        <span className="-translate-y-1/2">{formatNumber(top, tag)}</span>
+        <span>{formatNumber(top / 2, tag)}</span>
+        <span className="translate-y-1/2">0</span>
+      </div>
+      <div className="relative h-44">
+        <div aria-hidden="true" className="absolute inset-0 flex flex-col justify-between">
+          <span className="border-t border-line" />
+          <span className="border-t border-dashed border-line" />
+          <span className="border-t border-line" />
+        </div>
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" className="absolute inset-0 size-full overflow-visible">
+          <defs>
+            <linearGradient id={gradient} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" className="[stop-color:var(--sh-chart-fill)] [stop-opacity:0.28]" />
+              <stop offset="1" className="[stop-color:var(--sh-chart-fill)] [stop-opacity:0.02]" />
+            </linearGradient>
+            <linearGradient id={stroke} x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0" className="[stop-color:var(--sh-chart-line-from)]" />
+              <stop offset="1" className="[stop-color:var(--sh-chart-line-to)]" />
+            </linearGradient>
+          </defs>
+          <path d={`${line} L${String(last.x)} 100 L${String(first.x)} 100 Z`} fill={`url(#${gradient})`} />
+          <path d={line} fill="none" stroke={`url(#${stroke})`} strokeWidth="3" vectorEffect="non-scaling-stroke" />
+        </svg>
+        {points.map(({ since, x, y }) => (
+          <span
+            key={since}
+            aria-hidden="true"
+            className="absolute size-2.5 -translate-x-1/2 translate-y-1/2 rounded-full border-2 border-chart-from bg-surface"
+            style={{ left: `${String(x)}%`, bottom: `${String(100 - y)}%` }}
+          />
+        ))}
+      </div>
+      <ol className="col-start-2 mt-3 flex">
+        {daily.map((day) => {
+          // Each point is the 24 hours from `since`, the last one ending
+          // now, so it is named after the day it ends.
+          const until = new Date(Date.parse(day.since) + DAY).toISOString();
+          const label = `${formatDateTime(day.since, tag)} – ${formatDateTime(until, tag)}: ${formatNumber(day.count, tag)}`;
 
-        return (
-          <li key={day.since} title={label} className="flex h-full flex-1 flex-col items-center justify-end gap-1">
-            <span className="sr-only">{label}</span>
-            <span aria-hidden="true" className="text-xs">
-              {formatNumber(day.count, tag)}
-            </span>
-            <span
-              aria-hidden="true"
-              className="w-full rounded-t bg-blue-700 dark:bg-blue-300"
-              style={{ height: `${Math.max(2, (day.count / max) * 100)}%` }}
-            />
-            <span aria-hidden="true" className="text-xs text-slate-600 dark:text-slate-400">
-              {formatDate(until, tag)}
-            </span>
-          </li>
-        );
-      })}
-    </ol>
+          return (
+            <li key={day.since} title={label} className="flex min-w-0 flex-1 flex-col items-center text-center">
+              <span className="sr-only">{label}</span>
+              <span aria-hidden="true" className="text-xs font-semibold text-ink tabular-nums">
+                {formatNumber(day.count, tag)}
+              </span>
+              <span aria-hidden="true" className="truncate text-xs text-muted">
+                {formatDate(until, tag)}
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+}
+
+function More({ to, children }: { to: string; children: ReactNode }) {
+  return (
+    <Link to={to} className="inline-flex shrink-0 items-center gap-1 text-sm font-semibold text-accent hover:underline">
+      {children}
+      <Glyph name="arrow" className="size-4" />
+    </Link>
+  );
+}
+
+/** A term and its value on one line, in a list of them. */
+function Row({ term, children }: { term: string; children: ReactNode }) {
+  return (
+    <div className="flex items-start justify-between gap-4 border-t border-line py-3 first:border-t-0 first:pt-0">
+      <dt className="text-sm text-muted">{term}</dt>
+      <dd className="text-right text-sm font-semibold text-ink">{children}</dd>
+    </div>
   );
 }
 
 export function DashboardPage() {
   const { t, tag } = useI18n();
   const dashboard = useDashboard();
+  const data = dashboard.data;
 
   return (
     <>
-      <PageHeading title={t('dashboard.title')} />
+      <PageHeading
+        title={t('dashboard.title')}
+        intro={t('dashboard.intro')}
+        aside={
+          data !== undefined && (
+            <span className="inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-3.5 py-2 text-sm font-semibold text-ink shadow-card">
+              <Glyph name="calendar" className="size-4 text-muted" />
+              {t('dashboard.period', { days: data.stats.days })}
+            </span>
+          )
+        }
+      />
       {dashboard.isPending && <Loading />}
       {dashboard.isError && (
         <ErrorNotice
@@ -76,80 +196,85 @@ export function DashboardPage() {
           }}
         />
       )}
-      {dashboard.data !== undefined && (
-        <div className="grid gap-4 md:grid-cols-2">
-          <Card title={t('dashboard.rules')}>
-            <dl className="grid grid-cols-3 gap-2">
-              {RULE_TYPES.map((type) => (
-                <div key={type}>
-                  <dt className="text-xs text-slate-600 dark:text-slate-400">{t(`ruleType.${type}`)}</dt>
-                  <dd className="text-2xl font-bold">{formatNumber(dashboard.data.stats.rules[type], tag)}</dd>
+      {data !== undefined && (
+        <div className="grid gap-5 lg:grid-cols-3">
+          <div className="grid gap-5 sm:grid-cols-3 lg:col-span-3">
+            {ACTIONS.map((entry) => (
+              <Kpi key={entry.action} stats={data.stats} entry={entry} />
+            ))}
+          </div>
+          <Card
+            title={t('dashboard.daily')}
+            intro={t('dashboard.dailyTotal', {
+              count: formatNumber(
+                data.stats.daily.reduce((sum, day) => sum + day.count, 0),
+                tag,
+              ),
+            })}
+            className="lg:col-span-2"
+          >
+            {data.stats.daily.every((day) => day.count === 0) ? (
+              <Empty icon="check">{t('dashboard.dailyEmpty')}</Empty>
+            ) : (
+              <Daily daily={data.stats.daily} />
+            )}
+          </Card>
+          <Card title={t('dashboard.rules')} action={<More to="/rules">{t('dashboard.viewRules')}</More>}>
+            <dl>
+              {RULE_TYPES.map(({ type, tone }) => (
+                <div key={type} className="flex items-center justify-between gap-3 border-t border-line py-3 first:border-t-0 first:pt-0">
+                  <dt>
+                    <Badge tone={tone}>{t(`ruleType.${type}`)}</Badge>
+                  </dt>
+                  <dd className="text-xl font-bold text-ink tabular-nums">{formatNumber(data.stats.rules[type], tag)}</dd>
                 </div>
               ))}
             </dl>
           </Card>
-          <Counts title={t('dashboard.lastDay')} counts={dashboard.data.stats.last_day} />
-          <Counts title={t('dashboard.period', { days: dashboard.data.stats.days })} counts={dashboard.data.stats.period} />
-          <Card title={t('dashboard.daily')}>
-            {dashboard.data.stats.daily.every((day) => day.count === 0) ? (
-              <p className="text-sm">{t('dashboard.dailyEmpty')}</p>
-            ) : (
-              <Daily daily={dashboard.data.stats.daily} />
-            )}
-          </Card>
-          <Card title={t('dashboard.setup')} className="md:col-span-2">
-            <dl className="grid gap-3 text-sm sm:grid-cols-2">
-              <div>
-                <dt className="font-semibold">{t('dashboard.enabled')}</dt>
-                <dd>
-                  <Badge tone={dashboard.data.status.enabled ? 'good' : 'bad'}>
-                    {t(dashboard.data.status.enabled ? 'dashboard.on' : 'dashboard.off')}
-                  </Badge>
-                </dd>
-              </div>
-              <div>
-                <dt className="font-semibold">{t('dashboard.logging')}</dt>
-                <dd>
-                  <Badge tone={dashboard.data.status.logs ? 'good' : 'warn'}>
-                    {t(dashboard.data.status.logs ? 'dashboard.on' : 'dashboard.off')}
-                  </Badge>
-                </dd>
-              </div>
-              <div>
-                <dt className="font-semibold">{t('dashboard.temporaryBan')}</dt>
-                <dd>
-                  {dashboard.data.status.temporary_ban_seconds === null
+          <Card
+            title={t('dashboard.setup')}
+            className="lg:col-span-3"
+            action={<More to="/settings">{t('dashboard.viewSettings')}</More>}
+          >
+            <div className="grid gap-x-10 md:grid-cols-2">
+              <dl>
+                <Row term={t('dashboard.enabled')}>
+                  <Badge tone={data.status.enabled ? 'good' : 'bad'}>{t(data.status.enabled ? 'dashboard.on' : 'dashboard.off')}</Badge>
+                </Row>
+                <Row term={t('dashboard.logging')}>
+                  <Badge tone={data.status.logs ? 'good' : 'warn'}>{t(data.status.logs ? 'dashboard.on' : 'dashboard.off')}</Badge>
+                </Row>
+                <Row term={t('dashboard.temporaryBan')}>
+                  {data.status.temporary_ban_seconds === null
                     ? t('dashboard.off')
-                    : formatSeconds(dashboard.data.status.temporary_ban_seconds, tag)}
-                </dd>
-              </div>
-              <div>
-                <dt className="font-semibold">{t('dashboard.escalation')}</dt>
-                <dd>{t(dashboard.data.status.escalation === true ? 'dashboard.on' : 'dashboard.off')}</dd>
-              </div>
-              <div>
-                <dt className="font-semibold">{t('dashboard.captcha')}</dt>
-                <dd>
-                  <code>{dashboard.data.status.captcha_driver ?? t('common.none')}</code>
-                </dd>
-              </div>
-              <div>
-                <dt className="font-semibold">{t('dashboard.stages')}</dt>
-                <dd>
-                  <ol className="list-inside list-decimal">
-                    {dashboard.data.status.stages.map((stage, index) => (
-                      <li key={`${stage}-${String(index)}`}>
-                        <code>{stage}</code>
+                    : formatSeconds(data.status.temporary_ban_seconds, tag)}
+                </Row>
+                <Row term={t('dashboard.escalation')}>{t(data.status.escalation === true ? 'dashboard.on' : 'dashboard.off')}</Row>
+                <Row term={t('dashboard.captcha')}>
+                  <code className="font-mono">{data.status.captcha_driver ?? t('common.none')}</code>
+                </Row>
+              </dl>
+              <dl className="mt-3 border-t border-line pt-3 md:mt-0 md:border-t-0 md:pt-0">
+                <dt className="text-sm text-muted">{t('dashboard.stages')}</dt>
+                <dd className="mt-3">
+                  <ol className="flex flex-wrap gap-2">
+                    {data.status.stages.map((stage, index) => (
+                      <li
+                        key={`${stage}-${String(index)}`}
+                        className="inline-flex items-center gap-2 rounded-lg bg-subtle px-2.5 py-1 text-xs ring-1 ring-line ring-inset"
+                      >
+                        <span className="font-semibold text-muted tabular-nums">{index + 1}</span>
+                        <code className="font-mono text-ink">{stage}</code>
                       </li>
                     ))}
                   </ol>
                 </dd>
-              </div>
-            </dl>
-            <p className="mt-4 text-xs text-slate-600 dark:text-slate-400">
-              {t('dashboard.updated', { time: formatDateTime(dashboard.data.stats.generated_at, tag) })}
-            </p>
+              </dl>
+            </div>
           </Card>
+          <p className="text-right text-xs text-muted lg:col-span-3">
+            {t('dashboard.updated', { time: formatDateTime(data.stats.generated_at, tag) })}
+          </p>
         </div>
       )}
     </>

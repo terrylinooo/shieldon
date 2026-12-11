@@ -1,0 +1,46 @@
+import { useId } from 'react';
+import { Link } from 'react-router';
+import { useI18n } from '../i18n';
+
+/**
+ * The Shieldon mark: a shield, half filled, on a teal-to-blue tile.
+ */
+export function ShieldonMark() {
+  const gradient = `${useId().replace(/\W/g, '')}-mark`;
+
+  return (
+    <svg viewBox="0 0 40 40" aria-hidden="true" focusable="false" className="size-10 shrink-0 drop-shadow-sm">
+      <defs>
+        <linearGradient id={gradient} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#08796d" />
+          <stop offset="1" stopColor="#175eaa" />
+        </linearGradient>
+      </defs>
+      <rect width="40" height="40" rx="11" fill={`url(#${gradient})`} />
+      <path
+        d="M20 8.5 29 12v7.2c0 6.2-4.2 10.4-9 12.6-4.8-2.2-9-6.4-9-12.6V12Z"
+        fill="none"
+        stroke="#fff"
+        strokeWidth="2"
+        strokeLinejoin="round"
+      />
+      <path d="M20 8.5 11 12v7.2c0 6.2 4.2 10.4 9 12.6Z" fill="#fff" />
+    </svg>
+  );
+}
+
+/**
+ * The logo at the top left of every page: the mark and the name, linking
+ * to the dashboard. Everything that decides how the logo looks is here,
+ * so it is the one place to change it.
+ */
+export function Logo() {
+  const { t } = useI18n();
+
+  return (
+    <Link to="/" className="flex min-w-0 items-center gap-3 rounded-xl px-1 py-1">
+      <ShieldonMark />
+      <span className="truncate text-xl font-bold tracking-tight text-ink">{t('app.title')}</span>
+    </Link>
+  );
+}

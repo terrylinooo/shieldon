@@ -1,0 +1,128 @@
+import type { ReactNode } from 'react';
+
+/**
+ * Small line icons drawn for the panel. They are decoration: the text
+ * next to each one says what it means, so they stay hidden from screen
+ * readers.
+ */
+export type IconName =
+  | 'dashboard'
+  | 'rules'
+  | 'logs'
+  | 'settings'
+  | 'deny'
+  | 'challenge'
+  | 'queue'
+  | 'calendar'
+  | 'search'
+  | 'plus'
+  | 'check'
+  | 'alert'
+  | 'empty'
+  | 'theme'
+  | 'arrow';
+
+const paths: Record<IconName, ReactNode> = {
+  dashboard: (
+    <>
+      <rect x="3.5" y="3.5" width="7" height="8" rx="1.6" />
+      <rect x="13.5" y="3.5" width="7" height="5" rx="1.6" />
+      <rect x="3.5" y="14.5" width="7" height="6" rx="1.6" />
+      <rect x="13.5" y="11.5" width="7" height="9" rx="1.6" />
+    </>
+  ),
+  rules: (
+    <>
+      <path d="M4 6.5h9M17 6.5h3M4 12h3M11 12h9M4 17.5h11M19 17.5h1" />
+      <circle cx="15" cy="6.5" r="2" />
+      <circle cx="9" cy="12" r="2" />
+      <circle cx="17" cy="17.5" r="2" />
+    </>
+  ),
+  logs: (
+    <>
+      <rect x="5" y="3" width="14" height="18" rx="2.2" />
+      <path d="M9 8h6M9 12h6M9 16h3.5" />
+    </>
+  ),
+  settings: (
+    <>
+      <circle cx="12" cy="12" r="3" />
+      <path d="M12 3.5v2.2M12 18.3v2.2M20.5 12h-2.2M5.7 12H3.5M18 6l-1.6 1.6M7.6 16.4 6 18M18 18l-1.6-1.6M7.6 7.6 6 6" />
+    </>
+  ),
+  deny: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="m6 6 12 12" />
+    </>
+  ),
+  challenge: (
+    <>
+      <path d="M12 21s7-3.3 7-9.6V5.6L12 3 5 5.6v5.8C5 17.7 12 21 12 21Z" />
+      <path d="M12 8.5v4M12 15.5h.01" />
+    </>
+  ),
+  queue: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 7.5V12l3 2" />
+    </>
+  ),
+  calendar: (
+    <>
+      <rect x="3.5" y="5" width="17" height="15.5" rx="2" />
+      <path d="M8 3v4M16 3v4M3.5 10h17" />
+    </>
+  ),
+  search: (
+    <>
+      <circle cx="10.5" cy="10.5" r="6" />
+      <path d="m15 15 5 5" />
+    </>
+  ),
+  plus: <path d="M12 5v14M5 12h14" />,
+  check: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="m8.5 12 2.3 2.3 4.7-4.8" />
+    </>
+  ),
+  alert: (
+    <>
+      <path d="M10.3 4.2 2.9 17.4A2 2 0 0 0 4.6 20.4h14.8a2 2 0 0 0 1.7-3L13.7 4.2a2 2 0 0 0-3.4 0Z" />
+      <path d="M12 9.5v4M12 17h.01" />
+    </>
+  ),
+  empty: (
+    <>
+      <path d="M4 13.5 6.4 5.6A2 2 0 0 1 8.3 4.2h7.4a2 2 0 0 1 1.9 1.4l2.4 7.9" />
+      <path d="M4 13.5h4.5l1.5 2.5h4l1.5-2.5H20v4.3a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2Z" />
+    </>
+  ),
+  theme: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 3.5a8.5 8.5 0 0 0 0 17Z" fill="currentColor" />
+    </>
+  ),
+  arrow: <path d="M5 12h13M13 7l5 5-5 5" />,
+};
+
+export function Glyph({ name, className = 'size-5' }: { name: IconName; className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.7}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+      className={`shrink-0 ${className}`}
+    >
+      {paths[name]}
+    </svg>
+  );
+}

@@ -5,16 +5,21 @@ import { useApi } from '../api/context';
 import { keys, useRules } from '../api/queries';
 import type { Rule, RuleInput, RuleType } from '../api/types';
 import { PageHeading } from '../components/Layout';
+import { Glyph } from '../components/icons';
 import {
   Badge,
   Button,
   Card,
+  Empty,
+  errorClass,
   ErrorNotice,
+  hintClass,
   inputClass,
   labelClass,
   Loading,
   Notice,
   Pagination,
+  rowClass,
   tableClass,
   tdClass,
   thClass,
@@ -127,7 +132,7 @@ function RuleForm({
 
   return (
     <Card title={editing === null ? t('rules.add') : t('rules.edit', { ip: editing.ip })} headingRef={heading}>
-      <form onSubmit={submit} noValidate className="grid items-start gap-3 sm:grid-cols-4">
+      <form onSubmit={submit} noValidate className="grid items-start gap-4 sm:grid-cols-3 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
         <div>
           <label htmlFor={`${id}-ip`} className={labelClass}>
             {t('rules.ip')}
@@ -135,7 +140,7 @@ function RuleForm({
           <input
             ref={ipField}
             id={`${id}-ip`}
-            className={inputClass}
+            className={`${inputClass} font-mono`}
             value={editing?.ip ?? ip}
             readOnly={editing !== null}
             required
@@ -147,11 +152,11 @@ function RuleForm({
               setIp(event.target.value);
             }}
           />
-          <p id={`${id}-ip-hint`} className="mt-1 text-xs text-slate-600 dark:text-slate-400">
+          <p id={`${id}-ip-hint`} className={hintClass}>
             {t('rules.ipHint')}
           </p>
           {errors.ip !== undefined && (
-            <p id={`${id}-ip-error`} className="mt-1 text-sm text-red-700 dark:text-red-300">
+            <p id={`${id}-ip-error`} className={errorClass}>
               {errors.ip}
             </p>
           )}
@@ -174,12 +179,12 @@ function RuleForm({
             <option value="allow">{t('rules.typeAllow')}</option>
           </select>
           {editing?.type === 'temporary_deny' && (
-            <p id={`${id}-type-hint`} className="mt-1 text-xs text-slate-600 dark:text-slate-400">
+            <p id={`${id}-type-hint`} className={hintClass}>
               {t('rules.temporaryHint')}
             </p>
           )}
           {errors.type !== undefined && (
-            <p id={`${id}-type-error`} className="mt-1 text-sm text-red-700 dark:text-red-300">
+            <p id={`${id}-type-error`} className={errorClass}>
               {errors.type}
             </p>
           )}
@@ -206,20 +211,21 @@ function RuleForm({
             ))}
           </select>
           {errors.seconds !== undefined && (
-            <p id={`${id}-seconds-error`} className="mt-1 text-sm text-red-700 dark:text-red-300">
+            <p id={`${id}-seconds-error`} className={errorClass}>
               {errors.seconds}
             </p>
           )}
         </div>
-        <div className="flex gap-2 sm:pt-6">
+        <div className="flex gap-2 sm:col-span-3 lg:col-span-1 lg:pt-7">
           <Button type="submit" variant="primary" disabled={save.isPending}>
+            {editing === null && <Glyph name="plus" className="size-4" />}
             {editing === null ? t('rules.create') : t('rules.update')}
           </Button>
           {editing !== null && <Button onClick={onCancel}>{t('common.cancel')}</Button>}
         </div>
       </form>
       {failure !== null && (
-        <div className="mt-3">
+        <div className="mt-4">
           <Notice tone="error">{failure}</Notice>
         </div>
       )}
@@ -263,6 +269,7 @@ function DeleteButton({
   if (!confirming) {
     return (
       <Button
+        small
         onClick={() => {
           setConfirming(true);
         }}
@@ -273,9 +280,14 @@ function DeleteButton({
   }
 
   return (
-    <span role="group" aria-label={label} className="inline-flex flex-wrap items-center gap-2">
-      <span>{t(rule.type === 'allow' ? 'rules.confirmRevoke' : 'rules.confirmLift', { ip: rule.ip })}</span>
+    <span
+      role="group"
+      aria-label={label}
+      className="inline-flex flex-wrap items-center gap-2 rounded-xl bg-bad-soft px-3 py-1.5 whitespace-normal text-bad"
+    >
+      <span className="font-medium">{t(rule.type === 'allow' ? 'rules.confirmRevoke' : 'rules.confirmLift', { ip: rule.ip })}</span>
       <Button
+        small
         variant="danger"
         autoFocus
         disabled={remove.isPending}
@@ -286,6 +298,7 @@ function DeleteButton({
         {t('common.confirm')}
       </Button>
       <Button
+        small
         onClick={() => {
           setConfirming(false);
         }}
@@ -335,7 +348,7 @@ export function RulesPage() {
   return (
     <>
       <PageHeading title={t('rules.title')} intro={t('rules.intro')} />
-      <div ref={notice} tabIndex={-1} className="mb-4 focus:outline-none" aria-live="polite">
+      <div ref={notice} tabIndex={-1} className="mb-5 empty:mb-0 focus:outline-none" aria-live="polite">
         {message !== null && <Notice tone={message.tone}>{message.text}</Notice>}
       </div>
       <RuleForm
@@ -346,17 +359,22 @@ export function RulesPage() {
           setEditing(null);
         }}
       />
-      <Card className="mt-4">
+      <Card
+        flush
+        title={t('rules.caption')}
+        className="mt-6"
+        action={rules.data !== undefined && <Badge tone="info">{t('common.total', { count: rules.data.meta.total })}</Badge>}
+      >
         <form
           role="search"
-          className="mb-3 flex flex-wrap items-end gap-3"
+          className="flex flex-wrap items-end gap-3 px-5 pb-5 sm:px-6"
           onSubmit={(event) => {
             event.preventDefault();
             setIp(search.trim() === '' ? undefined : search.trim());
             setPage(1);
           }}
         >
-          <div>
+          <div className="w-full sm:w-48">
             <label htmlFor={`${filterId}-type`} className={labelClass}>
               {t('rules.show')}
             </label>
@@ -375,14 +393,14 @@ export function RulesPage() {
               <option value="temporary_deny">{t('ruleType.temporary_deny')}</option>
             </select>
           </div>
-          <div>
+          <div className="min-w-0 flex-1 sm:max-w-sm">
             <label htmlFor={`${filterId}-ip`} className={labelClass}>
               {t('rules.search')}
             </label>
             <input
               id={`${filterId}-ip`}
               type="search"
-              className={inputClass}
+              className={`${inputClass} font-mono`}
               value={search}
               spellCheck={false}
               onChange={(event) => {
@@ -390,19 +408,26 @@ export function RulesPage() {
               }}
             />
           </div>
-          <Button type="submit">{t('rules.find')}</Button>
+          <Button type="submit">
+            <Glyph name="search" className="size-4" />
+            {t('rules.find')}
+          </Button>
         </form>
-        {rules.isPending && <Loading />}
-        {invalid !== null && <Notice tone="error">{Object.values(invalid.errors).flat().join(' ')}</Notice>}
-        {rules.isError && invalid === null && (
-          <ErrorNotice
-            error={rules.error}
-            onRetry={() => {
-              void rules.refetch();
-            }}
-          />
+        {(rules.isPending || rules.isError) && (
+          <div className="px-5 pb-5 sm:px-6">
+            {rules.isPending && <Loading />}
+            {invalid !== null && <Notice tone="error">{Object.values(invalid.errors).flat().join(' ')}</Notice>}
+            {rules.isError && invalid === null && (
+              <ErrorNotice
+                error={rules.error}
+                onRetry={() => {
+                  void rules.refetch();
+                }}
+              />
+            )}
+          </div>
         )}
-        {rules.data !== undefined && rules.data.data.length === 0 && <p className="text-sm">{t('rules.empty')}</p>}
+        {rules.data !== undefined && rules.data.data.length === 0 && <Empty icon="rules">{t('rules.empty')}</Empty>}
         {rules.data !== undefined && rules.data.data.length > 0 && (
           <>
             <div className="overflow-x-auto">
@@ -435,20 +460,23 @@ export function RulesPage() {
                 </thead>
                 <tbody>
                   {rules.data.data.map((rule) => (
-                    <tr key={rule.ip}>
-                      <th scope="row" className={`${tdClass} font-mono font-normal`}>
+                    <tr key={rule.ip} className={rowClass}>
+                      <th scope="row" className={`${tdClass} whitespace-nowrap font-mono text-[13px] font-medium`}>
                         {rule.ip}
                       </th>
                       <td className={tdClass}>
                         <Badge tone={TYPE_TONE[rule.type]}>{t(`ruleType.${rule.type}`)}</Badge>
                       </td>
                       <td className={tdClass}>{t(`reason.${rule.reason}`)}</td>
-                      <td className={tdClass}>{formatDateTime(rule.created_at, tag)}</td>
-                      <td className={tdClass}>{rule.expires_at === null ? t('common.never') : formatDateTime(rule.expires_at, tag)}</td>
-                      <td className={tdClass}>{rule.attempts}</td>
+                      <td className={`${tdClass} whitespace-nowrap text-muted`}>{formatDateTime(rule.created_at, tag)}</td>
+                      <td className={`${tdClass} whitespace-nowrap text-muted`}>
+                        {rule.expires_at === null ? t('common.never') : formatDateTime(rule.expires_at, tag)}
+                      </td>
+                      <td className={`${tdClass} tabular-nums`}>{rule.attempts}</td>
                       <td className={`${tdClass} whitespace-nowrap`}>
                         <span className="inline-flex flex-wrap gap-2">
                           <Button
+                            small
                             onClick={() => {
                               setEditing(rule);
                               setMessage(null);

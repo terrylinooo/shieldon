@@ -47,6 +47,11 @@ const ja: Messages = {
   'dashboard.escalation': '永久ブロックへの切り替え',
   'dashboard.logging': 'ログ',
   'dashboard.updated': '{time} 時点の集計',
+  'dashboard.intro': 'ファイアウォールが最近ブロックしたリクエストと、現在の設定です。',
+  'dashboard.inLastDay': '過去 24 時間で {count} 件',
+  'dashboard.dailyTotal': '合計 {count} 件',
+  'dashboard.viewRules': 'ルールを見る',
+  'dashboard.viewSettings': '設定を変更',
 
   'ruleType.allow': '許可',
   'ruleType.deny': 'ブロック',

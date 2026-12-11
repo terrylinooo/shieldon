@@ -5,7 +5,7 @@ import { useApi } from '../api/context';
 import { keys, useSettings } from '../api/queries';
 import type { Setting, SettingValue } from '../api/types';
 import { PageHeading } from '../components/Layout';
-import { Badge, Button, Card, ErrorNotice, inputClass, labelClass, Loading, Notice, useErrorMessage } from '../components/ui';
+import { Badge, Button, Card, errorClass, ErrorNotice, hintClass, inputClass, labelClass, Loading, Notice, useErrorMessage } from '../components/ui';
 import { useI18n, type I18n } from '../i18n';
 
 /** What an input holds: a checkbox's state, a text, or the boxes ticked. */
@@ -81,6 +81,18 @@ function describe(setting: Setting, value: SettingValue, i18n: I18n): string {
   return String(value);
 }
 
+/**
+ * A group of four or more numbers, such as the request limits, gets a
+ * whole row, its fields side by side.
+ */
+function wide(list: Setting[]): boolean {
+  return list.length >= 4 && list.every((setting) => setting.type === 'int' || setting.type === 'nullable_int');
+}
+
+/** A checkbox drawn as an on/off switch; it stays a checkbox for assistive technology. */
+const switchClass =
+  "relative h-5 w-9 shrink-0 cursor-pointer appearance-none rounded-full bg-field transition-colors after:absolute after:top-0.5 after:left-0.5 after:size-4 after:rounded-full after:bg-white after:shadow-sm after:transition-[left] after:content-[''] checked:bg-(--sh-from) checked:after:left-[1.125rem] disabled:cursor-not-allowed disabled:opacity-50";
+
 function groupOf(key: string): string {
   return key.split('.').slice(0, -1).join('.');
 }
@@ -123,18 +135,18 @@ function SettingField({
 
   if (setting.type === 'bool') {
     input = (
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-3">
         <input
           id={id}
           type="checkbox"
-          className="size-4"
+          className={switchClass}
           checked={shown === true}
           {...common}
           onChange={(event) => {
             onChange(event.target.checked);
           }}
         />
-        <label htmlFor={id} className="text-sm font-semibold">
+        <label htmlFor={id} className="text-sm font-semibold text-ink">
           {label}
         </label>
       </div>
@@ -147,10 +159,10 @@ function SettingField({
       <fieldset aria-describedby={describedBy}>
         <legend className={labelClass}>{label}</legend>
         {setting.choices.map((choice) => (
-          <label key={choice} className="flex items-center gap-2 text-sm">
+          <label key={choice} className="mt-2 flex items-center gap-2.5 text-sm text-ink first-of-type:mt-0">
             <input
               type="checkbox"
-              className="size-4"
+              className="size-4 shrink-0 rounded accent-(--sh-from)"
               checked={ticked.includes(choice)}
               disabled={forgotten}
               onChange={(event) => {
@@ -175,7 +187,7 @@ function SettingField({
           <textarea
             id={id}
             rows={Math.min(8, Math.max(3, text.split('\n').length + 1))}
-            className={`${inputClass} font-mono`}
+            className={`${inputClass} font-mono leading-relaxed`}
             spellCheck={false}
             value={text}
             {...common}
@@ -210,22 +222,22 @@ function SettingField({
   }
 
   return (
-    <div className="border-t border-slate-200 py-3 first:border-t-0 dark:border-slate-800">
+    <div className="min-w-0">
       {input}
-      <p id={`${id}-hint`} className="mt-1 text-xs text-slate-600 dark:text-slate-400">
+      <p id={`${id}-hint`} className={hintClass}>
         {hints.join(' ')}
       </p>
       {error !== undefined && (
-        <p id={`${id}-error`} className="mt-1 text-sm text-red-700 dark:text-red-300">
+        <p id={`${id}-error`} className={errorClass}>
           {error}
         </p>
       )}
-      <div className="mt-1 flex flex-wrap items-center gap-2">
-        {setting.stored && !forgotten && <Badge>{t('settings.stored')}</Badge>}
+      <div className="mt-2 flex flex-wrap items-center gap-2 empty:hidden">
+        {setting.stored && !forgotten && <Badge tone="info">{t('settings.stored')}</Badge>}
         {forgotten && <Badge tone="warn">{t('settings.willReset')}</Badge>}
         {setting.stored && (
           <Button
-            className="text-xs"
+            small
             onClick={() => {
               onForget(!forgotten);
             }}
@@ -322,31 +334,33 @@ export function SettingsPage() {
       )}
       {settings.data !== undefined && (
         <form onSubmit={submit} noValidate>
-          <div className="mb-4" aria-live="polite">
+          <div className="mb-5 empty:mb-0" aria-live="polite">
             {message !== null && <Notice tone={message.tone}>{message.text}</Notice>}
           </div>
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid gap-5 lg:grid-cols-2">
             {[...groups.entries()].map(([group, list]) => (
-              <Card key={group} title={i18n.maybe(`group.${group}`) ?? group}>
-                {list.map((setting) => (
-                  <SettingField
-                    key={setting.key}
-                    setting={setting}
-                    raw={drafts[setting.key] ?? toRaw(setting, setting.value)}
-                    forgotten={forget.includes(setting.key)}
-                    error={invalid?.field(setting.key)}
-                    onChange={(raw) => {
-                      setDrafts({ ...drafts, [setting.key]: raw });
-                    }}
-                    onForget={(yes) => {
-                      setForget(yes ? [...forget, setting.key] : forget.filter((key) => key !== setting.key));
-                    }}
-                  />
-                ))}
+              <Card key={group} title={i18n.maybe(`group.${group}`) ?? group} className={wide(list) ? 'lg:col-span-2' : ''}>
+                <div className={wide(list) ? 'grid gap-5 sm:grid-cols-2 xl:grid-cols-4' : 'grid gap-5'}>
+                  {list.map((setting) => (
+                    <SettingField
+                      key={setting.key}
+                      setting={setting}
+                      raw={drafts[setting.key] ?? toRaw(setting, setting.value)}
+                      forgotten={forget.includes(setting.key)}
+                      error={invalid?.field(setting.key)}
+                      onChange={(raw) => {
+                        setDrafts({ ...drafts, [setting.key]: raw });
+                      }}
+                      onForget={(yes) => {
+                        setForget(yes ? [...forget, setting.key] : forget.filter((key) => key !== setting.key));
+                      }}
+                    />
+                  ))}
+                </div>
               </Card>
             ))}
           </div>
-          <div className="sticky bottom-0 mt-4 border-t border-slate-300 bg-slate-100/95 py-3 dark:border-slate-700 dark:bg-slate-950/95">
+          <div className="sticky bottom-4 z-10 mt-6 flex justify-end rounded-2xl border border-line bg-surface/95 px-4 py-3 shadow-card backdrop-blur">
             <Button type="submit" variant="primary" disabled={save.isPending}>
               {t('settings.save')}
             </Button>
