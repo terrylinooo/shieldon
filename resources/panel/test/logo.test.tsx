@@ -48,9 +48,9 @@ function file(name: string, size: number, type: string): File {
 }
 
 describe('the logo at the top left', () => {
-  it('shows an uploaded or configured logo as an image named after the app', () => {
+  it('shows an uploaded or configured logo as an image named after the app', async () => {
     const { fetcher } = fakeFetch({ 'GET /shieldon/api/dashboard': { body: dashboard } });
-    renderPanel('/', fetcher, 'en', { appName: 'Acme Store', logo: custom });
+    await renderPanel('/', fetcher, 'en', { appName: 'Acme Store', logo: custom });
 
     const link = within(screen.getByRole('complementary')).getByRole('link', { name: 'Acme Store' });
     const image = within(link).getByRole('img', { name: 'Acme Store' });
@@ -63,9 +63,9 @@ describe('the logo at the top left', () => {
     expect(link.querySelector('svg')).toBeNull();
   });
 
-  it('shows the Shieldon logo, bundled with the panel, without one', () => {
+  it('shows the Shieldon logo, bundled with the panel, without one', async () => {
     const { fetcher } = fakeFetch({ 'GET /shieldon/api/dashboard': { body: dashboard } });
-    renderPanel('/', fetcher, 'en', { appName: 'Acme Store', logo: none });
+    await renderPanel('/', fetcher, 'en', { appName: 'Acme Store', logo: none });
 
     const link = within(screen.getByRole('complementary')).getByRole('link', { name: 'Shieldon' });
     const image = within(link).getByRole('img', { name: 'Shieldon' });
@@ -99,7 +99,7 @@ describe('the logo card on the Settings screen', () => {
 
     for (const [logo, source] of cases) {
       const { fetcher } = settingsApi();
-      const { unmount } = renderPanel('/settings', fetcher, 'en', { logo });
+      const { unmount } = await renderPanel('/settings', fetcher, 'en', { logo });
 
       const figure = within(card()).getByRole('figure');
       expect(figure).toHaveTextContent(`Current logo${source}`);
@@ -128,7 +128,7 @@ describe('the logo card on the Settings screen', () => {
   it('previews the chosen file, uploads it and shows it at the top left', async () => {
     const saved: LogoState = { url: '/shieldon/logo?v=new', custom: true, max_bytes: 1024 };
     const { fetcher, calls } = settingsApi({ 'POST /shieldon/api/logo': { body: saved } });
-    renderPanel('/settings', fetcher, 'en', { logo: none });
+    await renderPanel('/settings', fetcher, 'en', { logo: none });
 
     const input = within(card()).getByLabelText('Image file');
     expect(input).toHaveAttribute('accept', expect.stringContaining('image/svg+xml') as string);
@@ -160,7 +160,7 @@ describe('the logo card on the Settings screen', () => {
 
   it('drops the chosen file on cancel, or when the choice is cancelled', async () => {
     const { fetcher } = settingsApi();
-    renderPanel('/settings', fetcher, 'en', { logo: custom });
+    await renderPanel('/settings', fetcher, 'en', { logo: custom });
 
     const input = within(card()).getByLabelText('Image file');
     await userEvent.upload(input, file('logo.webp', 10, 'image/webp'));
@@ -178,7 +178,7 @@ describe('the logo card on the Settings screen', () => {
 
   it('refuses a file over the limit before uploading it', async () => {
     const { fetcher, calls } = settingsApi();
-    renderPanel('/settings', fetcher, 'en', { logo: none });
+    await renderPanel('/settings', fetcher, 'en', { logo: none });
 
     const input = within(card()).getByLabelText('Image file');
     await userEvent.upload(input, file('huge.png', 1025, 'image/png'));
@@ -197,7 +197,7 @@ describe('the logo card on the Settings screen', () => {
         body: { message: 'Invalid.', errors: { logo: ['The logo must be a PNG, JPEG, WebP or SVG image.'] } },
       },
     });
-    renderPanel('/settings', fetcher, 'en', { logo: none });
+    await renderPanel('/settings', fetcher, 'en', { logo: none });
 
     const input = within(card()).getByLabelText('Image file');
     await userEvent.upload(input, file('logo.png', 10, 'image/png'));
@@ -218,7 +218,7 @@ describe('the logo card on the Settings screen', () => {
   it('shows a refusal without a field message, and other failures, as such', async () => {
     let answer: { status: number; body: unknown } = { status: 422, body: { message: 'The given data was invalid.' } };
     const { fetcher } = settingsApi({ 'POST /shieldon/api/logo': () => answer });
-    renderPanel('/settings', fetcher, 'en', { logo: none });
+    await renderPanel('/settings', fetcher, 'en', { logo: none });
 
     const input = within(card()).getByLabelText('Image file');
     await userEvent.upload(input, file('logo.png', 10, 'image/png'));
@@ -236,7 +236,7 @@ describe('the logo card on the Settings screen', () => {
 
   it('brings the default logo back', async () => {
     const { fetcher, calls } = settingsApi({ 'DELETE /shieldon/api/logo': { body: none } });
-    renderPanel('/settings', fetcher, 'en', { logo: custom });
+    await renderPanel('/settings', fetcher, 'en', { logo: custom });
 
     await userEvent.click(within(card()).getByRole('button', { name: 'Restore the default logo' }));
 
@@ -255,17 +255,17 @@ describe('the logo card on the Settings screen', () => {
 
   it('says when the default logo could not be brought back', async () => {
     const { fetcher } = settingsApi({ 'DELETE /shieldon/api/logo': { status: 403, body: { message: 'Forbidden' } } });
-    renderPanel('/settings', fetcher, 'en', { logo: custom });
+    await renderPanel('/settings', fetcher, 'en', { logo: custom });
 
     await userEvent.click(within(card()).getByRole('button', { name: 'Restore the default logo' }));
 
-    expect(await within(card()).findByRole('alert')).toHaveTextContent('You are not allowed to use the Shieldon panel.');
+    expect(await within(card()).findByRole('alert')).toHaveTextContent('You do not have permission to do this.');
     expect(within(card()).getByRole('figure')).toHaveTextContent('Uploaded here');
   });
 
-  it('speaks the app locale', () => {
+  it('speaks the app locale', async () => {
     const { fetcher } = settingsApi();
-    renderPanel('/settings', fetcher, 'zh_TW', { logo: none });
+    await renderPanel('/settings', fetcher, 'zh_TW', { logo: none });
 
     expect(screen.getByRole('heading', { name: 'Logo' })).toBeInTheDocument();
     expect(screen.getByLabelText('圖片檔案')).toHaveAccessibleDescription(/最大 1 KB/);

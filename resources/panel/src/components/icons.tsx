@@ -20,7 +20,11 @@ export type IconName =
   | 'check'
   | 'alert'
   | 'empty'
-  | 'arrow';
+  | 'arrow'
+  | 'users'
+  | 'account'
+  | 'key'
+  | 'logout';
 
 const paths: Record<IconName, ReactNode> = {
   dashboard: (
@@ -107,6 +111,32 @@ const paths: Record<IconName, ReactNode> = {
     </>
   ),
   arrow: <path d="M5 12h13M13 7l5 5-5 5" />,
+  users: (
+    <>
+      <circle cx="9" cy="8.5" r="3.2" />
+      <path d="M3.5 19.5a5.5 5.5 0 0 1 11 0" />
+      <path d="M15.5 5.6a3.2 3.2 0 0 1 0 5.8M17.5 14.4a5.5 5.5 0 0 1 3 5.1" />
+    </>
+  ),
+  account: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <circle cx="12" cy="10" r="3" />
+      <path d="M6.6 18.4a6 6 0 0 1 10.8 0" />
+    </>
+  ),
+  key: (
+    <>
+      <circle cx="8" cy="14" r="4" />
+      <path d="m11 11 8.5-8.5M16.5 5.5l2.5 2.5M14 8l2 2" />
+    </>
+  ),
+  logout: (
+    <>
+      <path d="M14 4.5H6.5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2H14" />
+      <path d="M10 12h10M16.5 8.5 20 12l-3.5 3.5" />
+    </>
+  ),
 };
 
 export function Glyph({ name, className = 'size-5' }: { name: IconName; className?: string }) {

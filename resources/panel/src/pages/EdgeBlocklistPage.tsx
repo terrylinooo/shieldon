@@ -3,6 +3,7 @@ import { useId, useState, type SyntheticEvent } from 'react';
 import { Link, useParams } from 'react-router';
 import { ApiError } from '../api/client';
 import { useApi } from '../api/context';
+import { useCan } from '../auth';
 import { keys, useBlocklist } from '../api/queries';
 import type { BlocklistItem, BlocklistPage, BlocklistView } from '../api/types';
 import { PageHeading } from '../components/Layout';
@@ -238,6 +239,8 @@ function SyncState({ meta }: { meta: BlocklistPage['meta'] }) {
 export function EdgeBlocklistPage() {
   const { t, tag } = useI18n();
   const { provider = '' } = useParams();
+  const can = useCan();
+  const canDelete = can('edge:delete');
   const filterId = useId();
   const [view, setView] = useState<BlocklistView>('held');
   const [search, setSearch] = useState('');
@@ -250,7 +253,7 @@ export function EdgeBlocklistPage() {
   const data = list.data;
   const name = data?.meta.provider ?? provider;
   const invalid = list.error instanceof ApiError && list.error.status === 422 ? list.error : null;
-  const selectable = (data?.data ?? []).filter(removable).map((item) => (item.rule as { ip: string }).ip);
+  const selectable = (data?.data ?? []).filter((item) => canDelete && removable(item)).map((item) => (item.rule as { ip: string }).ip);
   const allSelected = selectable.length > 0 && selectable.every((ip) => selected.includes(ip));
 
   const start = () => {
@@ -280,8 +283,8 @@ export function EdgeBlocklistPage() {
       <div className="mb-5 empty:mb-0" aria-live="polite">
         {message !== null && <Notice tone={message.tone}>{message.text}</Notice>}
       </div>
-      <AddAddress onDone={setMessage} />
-      <Card flush title={t('blocklist.list')} intro={t('blocklist.listIntro')} className="mt-6">
+      {can('edge:create') && <AddAddress onDone={setMessage} />}
+      <Card flush title={t('blocklist.list')} intro={t('blocklist.listIntro')} className={can('edge:create') ? 'mt-6' : ''}>
         <div className="flex flex-wrap items-end justify-between gap-3 px-5 pb-5 sm:px-6">
           <div role="group" aria-label={t('blocklist.show')} className="flex flex-wrap gap-2">
             {VIEWS.map((item) => (
@@ -414,7 +417,7 @@ export function EdgeBlocklistPage() {
                 <tbody>
                   {data.data.map((item) => {
                     const ip = item.rule?.ip;
-                    const canRemove = removable(item);
+                    const canRemove = canDelete && removable(item);
 
                     return (
                       <tr key={item.cidr} className={rowClass}>

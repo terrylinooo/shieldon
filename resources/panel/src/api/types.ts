@@ -254,3 +254,74 @@ export interface LogoState {
   /** The largest file the server takes. */
   max_bytes: number;
 }
+
+export type Role = 'owner' | 'admin' | 'operator' | 'viewer';
+
+/** One of the panel's own accounts, without anything secret. */
+export interface Account {
+  id: number;
+  username: string;
+  name: string;
+  role: Role;
+  /** "resource:action" strings, such as "rules:create". */
+  permissions: string[];
+  /** Whether the permissions differ from the role's preset. */
+  custom: boolean;
+  two_factor: boolean;
+  last_login_at: string | null;
+  last_login_ip: string | null;
+  created_at: string;
+}
+
+export type AuthMode = 'shieldon' | 'gate';
+
+/** Who is signed in, from GET auth/session and the sign-in endpoints. */
+export interface Session {
+  mode: AuthMode;
+  /** two_factor: the password was right and a code comes next; two_factor_setup: a second factor must be set up first. */
+  state: 'guest' | 'two_factor' | 'two_factor_setup' | 'signed_in';
+  /** Null in gate mode, where the app's user is signed in. */
+  user: Account | null;
+  permissions: string[];
+  /** No Owner yet: shieldon:admin create comes first. */
+  setup_required: boolean;
+  session_minutes: number;
+  csrf_token: string | null;
+}
+
+export interface AccountDetails {
+  data: Account;
+  two_factor: { enabled: boolean; required: boolean; recovery_left: number };
+}
+
+/** A new TOTP secret and its otpauth URI, shown once on the setup screen. */
+export interface TwoFactorSecret {
+  secret: string;
+  uri: string;
+}
+
+export type AccessResource = 'dashboard' | 'rules' | 'logs' | 'edge' | 'edge_credentials' | 'settings' | 'users' | 'api_keys' | 'audit';
+
+export type AccessAction = 'view' | 'create' | 'update' | 'delete' | 'export' | 'sync' | 'test';
+
+export interface MatrixRow {
+  resource: AccessResource;
+  actions: AccessAction[];
+  /** Users: only Owners hold these. */
+  owner_only: boolean;
+}
+
+export interface UsersOverview {
+  data: Account[];
+  matrix: MatrixRow[];
+  /** Each role's preset. */
+  roles: Record<Role, string[]>;
+  policy: { roles: Role[] };
+}
+
+export interface AccountInput {
+  name: string;
+  role: Role;
+  /** Null for the role's preset. */
+  permissions: string[] | null;
+}

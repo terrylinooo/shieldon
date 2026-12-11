@@ -28,7 +28,7 @@ describe('RulesPage', () => {
         rule('2001:db8::1', 'temporary_deny', { expires_at: '2026-12-11T11:00:00+00:00', attempts: 3 }),
       ]),
     });
-    renderPanel('/rules', fetcher);
+    await renderPanel('/rules', fetcher);
 
     const table = await screen.findByRole('table', { name: 'Stored rules' });
     const rows = within(table).getAllByRole('row');
@@ -43,7 +43,7 @@ describe('RulesPage', () => {
 
   it('filters by type and finds one address, starting from the first page', async () => {
     const { fetcher, calls } = fakeFetch({ 'GET /shieldon/api/rules': page([], { total: 60, last_page: 3 }) });
-    renderPanel('/rules', fetcher);
+    await renderPanel('/rules', fetcher);
 
     await screen.findByText('No rules.');
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Show' }), 'temporary_deny');
@@ -57,11 +57,11 @@ describe('RulesPage', () => {
 
   it('finds the address a link names', async () => {
     const { fetcher, calls } = fakeFetch({ 'GET /shieldon/api/rules': page([rule('198.51.100.7', 'deny')]) });
-    renderPanel('/rules?ip=198.51.100.7', fetcher);
+    await renderPanel('/rules?ip=198.51.100.7', fetcher);
 
     await screen.findByRole('rowheader', { name: '198.51.100.7' });
     expect(screen.getByRole('searchbox', { name: 'Find an IP address' })).toHaveValue('198.51.100.7');
-    expect(calls[0]?.url.search).toBe('?ip=198.51.100.7&page=1&per_page=25');
+    expect(calls[1]?.url.search).toBe('?ip=198.51.100.7&page=1&per_page=25');
   });
 
   it('pages through the rules', async () => {
@@ -72,7 +72,7 @@ describe('RulesPage', () => {
         page: Number(url.searchParams.get('page')),
       }),
     });
-    renderPanel('/rules', fetcher);
+    await renderPanel('/rules', fetcher);
 
     await screen.findByText('192.0.2.1');
     expect(screen.getByRole('button', { name: 'Previous' })).toBeDisabled();
@@ -99,7 +99,7 @@ describe('RulesPage', () => {
         return { status: 201, body: { data: rules[0] } };
       },
     });
-    renderPanel('/rules', fetcher);
+    await renderPanel('/rules', fetcher);
 
     await screen.findByText('No rules.');
     await userEvent.type(screen.getByRole('textbox', { name: 'IP address' }), ' 203.0.113.7 ');
@@ -117,7 +117,7 @@ describe('RulesPage', () => {
       'GET /shieldon/api/rules': page([]),
       'POST /shieldon/api/rules': { status: 422, body: { message: 'Invalid.', errors: { ip: ['The ip field must be a valid IP address.'] } } },
     });
-    renderPanel('/rules', fetcher);
+    await renderPanel('/rules', fetcher);
 
     const field = await screen.findByRole('textbox', { name: 'IP address' });
     await userEvent.type(field, 'example.com');
@@ -135,7 +135,7 @@ describe('RulesPage', () => {
       'GET /shieldon/api/rules': page([]),
       'POST /shieldon/api/rules': { status: 409, body: { message: '192.0.2.1 already has a rule.' } },
     });
-    renderPanel('/rules', fetcher);
+    await renderPanel('/rules', fetcher);
 
     await userEvent.type(await screen.findByRole('textbox', { name: 'IP address' }), '192.0.2.1');
     await userEvent.click(screen.getByRole('button', { name: 'Add rule' }));
@@ -148,7 +148,7 @@ describe('RulesPage', () => {
       'GET /shieldon/api/rules': page([rule('192.0.2.1', 'deny')]),
       'PUT /shieldon/api/rules/192.0.2.1': { body: { data: rule('192.0.2.1', 'allow') } },
     });
-    renderPanel('/rules', fetcher);
+    await renderPanel('/rules', fetcher);
 
     await userEvent.click(await screen.findByRole('button', { name: 'Edit 192.0.2.1' }));
 
@@ -172,7 +172,7 @@ describe('RulesPage', () => {
         return { status: 204 };
       },
     });
-    renderPanel('/rules', fetcher);
+    await renderPanel('/rules', fetcher);
 
     await userEvent.click(await screen.findByRole('button', { name: 'Lift ban' }));
     expect(screen.getByText('Lift the ban of 192.0.2.1?')).toBeInTheDocument();
@@ -194,7 +194,7 @@ describe('RulesPage', () => {
       'GET /shieldon/api/rules': page([rule('192.0.2.1', 'allow')]),
       'DELETE /shieldon/api/rules/192.0.2.1': { status: 404, body: { message: 'Not Found' } },
     });
-    renderPanel('/rules', fetcher);
+    await renderPanel('/rules', fetcher);
 
     await userEvent.click(await screen.findByRole('button', { name: 'Remove allow' }));
     await userEvent.click(screen.getByRole('button', { name: 'Confirm' }));
@@ -204,7 +204,7 @@ describe('RulesPage', () => {
 
   it('takes focus to the form of the rule edited', async () => {
     const { fetcher } = fakeFetch({ 'GET /shieldon/api/rules': page([rule('192.0.2.1', 'deny')]) });
-    renderPanel('/rules', fetcher);
+    await renderPanel('/rules', fetcher);
 
     await userEvent.click(await screen.findByRole('button', { name: 'Edit 192.0.2.1' }));
 
@@ -220,7 +220,7 @@ describe('RulesPage', () => {
       'GET /shieldon/api/rules': page([expiring]),
       'PUT /shieldon/api/rules/192.0.2.1': { body: { data: rule('192.0.2.1', 'allow') } },
     });
-    renderPanel('/rules', fetcher);
+    await renderPanel('/rules', fetcher);
 
     await userEvent.click(await screen.findByRole('button', { name: 'Edit 192.0.2.1' }));
 
@@ -245,7 +245,7 @@ describe('RulesPage', () => {
           ? { status: 422, body: { message: 'Invalid.', errors: { ip: ['The ip field must be a valid IP address.'] } } }
           : page([]),
     });
-    renderPanel('/rules', fetcher);
+    await renderPanel('/rules', fetcher);
 
     await screen.findByText('No rules.');
     await userEvent.type(screen.getByRole('searchbox', { name: 'Find an IP address' }), 'nonsense');
@@ -266,7 +266,7 @@ describe('RulesPage', () => {
         return { status: 204 };
       },
     });
-    renderPanel('/rules', fetcher);
+    await renderPanel('/rules', fetcher);
 
     await screen.findByText('192.0.2.1');
     await userEvent.click(screen.getByRole('button', { name: 'Next' }));
@@ -290,7 +290,7 @@ describe('RulesPage', () => {
         return page(all.filter((item) => matches('type', item.type) && matches('ip', item.ip)));
       },
     });
-    renderPanel('/rules', fetcher);
+    await renderPanel('/rules', fetcher);
 
     await screen.findByRole('rowheader', { name: '192.0.2.1' });
     const search = screen.getByRole('searchbox', { name: 'Find an IP address' });
@@ -317,7 +317,7 @@ describe('RulesPage', () => {
       'GET /shieldon/api/rules': page([rule('192.0.2.1', 'allow')]),
       'PUT /shieldon/api/rules/192.0.2.1': { body: { data: rule('192.0.2.1', 'deny') } },
     });
-    renderPanel('/rules', fetcher);
+    await renderPanel('/rules', fetcher);
 
     await userEvent.click(await screen.findByRole('button', { name: 'Edit 192.0.2.1' }));
     const type = screen.getByRole('combobox', { name: 'Rule' });
@@ -345,7 +345,7 @@ describe('RulesPage', () => {
         body: { message: 'Invalid.', errors: { type: ['The selected type is invalid.'], seconds: ['The seconds field must be at least 1.'] } },
       },
     });
-    renderPanel('/rules', fetcher);
+    await renderPanel('/rules', fetcher);
 
     await userEvent.type(await screen.findByRole('textbox', { name: 'IP address' }), '192.0.2.1');
     await userEvent.click(screen.getByRole('button', { name: 'Add rule' }));
@@ -364,7 +364,7 @@ describe('RulesPage', () => {
       'GET /shieldon/api/rules': page([]),
       'POST /shieldon/api/rules': { status: 500, body: { message: 'Server Error' } },
     });
-    renderPanel('/rules', fetcher);
+    await renderPanel('/rules', fetcher);
 
     await userEvent.type(await screen.findByRole('textbox', { name: 'IP address' }), '192.0.2.1');
     await userEvent.click(screen.getByRole('button', { name: 'Add rule' }));
@@ -378,7 +378,7 @@ describe('RulesPage', () => {
       'GET /shieldon/api/rules': page([rule('192.0.2.1', 'deny')]),
       'DELETE /shieldon/api/rules/192.0.2.1': { status: 419, body: { message: 'CSRF token mismatch.' } },
     });
-    renderPanel('/rules', fetcher);
+    await renderPanel('/rules', fetcher);
 
     await userEvent.click(await screen.findByRole('button', { name: 'Lift ban' }));
     await userEvent.click(screen.getByRole('button', { name: 'Confirm' }));
@@ -390,9 +390,9 @@ describe('RulesPage', () => {
   it('says why the rules did not load and loads them again when asked', async () => {
     let answer: { status: number; body: unknown } = { status: 403, body: { message: 'Forbidden' } };
     const { fetcher } = fakeFetch({ 'GET /shieldon/api/rules': () => answer });
-    renderPanel('/rules', fetcher);
+    await renderPanel('/rules', fetcher);
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('You are not allowed to use the Shieldon panel.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('You do not have permission to do this.');
 
     answer = { status: 200, body: page([rule('192.0.2.1', 'deny')]).body };
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));

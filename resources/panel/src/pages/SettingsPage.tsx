@@ -4,6 +4,7 @@ import { ApiError } from '../api/client';
 import { useApi } from '../api/context';
 import { keys, useSettings } from '../api/queries';
 import type { Setting, SettingValue } from '../api/types';
+import { useCan } from '../auth';
 import { PageHeading } from '../components/Layout';
 import { LogoSettings } from '../components/LogoSettings';
 import { changedValues, SettingField, withDraft, type Raw } from '../components/SettingField';
@@ -34,6 +35,7 @@ export function SettingsPage() {
   const queries = useQueryClient();
   const errorMessage = useErrorMessage();
   const settings = useSettings();
+  const canSave = useCan()('settings:update');
   const [drafts, setDrafts] = useState<Record<string, Raw>>({});
   const [forget, setForget] = useState<string[]>([]);
   const [invalid, setInvalid] = useState<ApiError | null>(null);
@@ -86,7 +88,7 @@ export function SettingsPage() {
   return (
     <>
       <PageHeading title={t('settings.title')} intro={t('settings.intro')} />
-      <LogoSettings />
+      {canSave ? <LogoSettings /> : <div className="mb-5"><Notice tone="success">{t('settings.readOnly')}</Notice></div>}
       {settings.isPending && <Loading />}
       {settings.isError && (
         <ErrorNotice
@@ -101,7 +103,7 @@ export function SettingsPage() {
           <div className="mb-5 empty:mb-0" aria-live="polite">
             {message !== null && <Notice tone={message.tone}>{message.text}</Notice>}
           </div>
-          <div className="grid gap-5 lg:grid-cols-2">
+          <fieldset disabled={!canSave} className="grid min-w-0 gap-5 lg:grid-cols-2">
             {[...groups.entries()].map(([group, list]) => (
               <Card key={group} title={i18n.maybe(`group.${group}`) ?? group} className={wide(list) ? 'lg:col-span-2' : ''}>
                 <div className={wide(list) ? 'grid gap-5 sm:grid-cols-2 xl:grid-cols-4' : 'grid gap-5'}>
@@ -123,12 +125,14 @@ export function SettingsPage() {
                 </div>
               </Card>
             ))}
-          </div>
-          <div className="sticky bottom-4 z-10 mt-6 flex justify-end rounded-2xl border border-line bg-surface/95 px-4 py-3 shadow-card backdrop-blur">
-            <Button type="submit" variant="primary" disabled={save.isPending}>
-              {t('settings.save')}
-            </Button>
-          </div>
+          </fieldset>
+          {canSave && (
+            <div className="sticky bottom-4 z-10 mt-6 flex justify-end rounded-2xl border border-line bg-surface/95 px-4 py-3 shadow-card backdrop-blur">
+              <Button type="submit" variant="primary" disabled={save.isPending}>
+                {t('settings.save')}
+              </Button>
+            </div>
+          )}
         </form>
       )}
     </>

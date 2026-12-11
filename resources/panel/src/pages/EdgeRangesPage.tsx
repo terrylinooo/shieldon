@@ -3,6 +3,7 @@ import { useId, useState, type SyntheticEvent } from 'react';
 import { Link, useParams } from 'react-router';
 import { ApiError } from '../api/client';
 import { useApi } from '../api/context';
+import { useCan } from '../auth';
 import { keys, useEdgeRangeList } from '../api/queries';
 import type { EdgeRangeCheck, EdgeRangesSummary } from '../api/types';
 import { RangesSource } from '../components/EdgeRanges';
@@ -56,6 +57,7 @@ function useRefreshRanges() {
 
 function Summary({ edge, onDone }: { edge: EdgeRangesSummary; onDone: (message: Message) => void }) {
   const { t, tag } = useI18n();
+  const can = useCan();
   const api = useApi();
   const refresh = useRefreshRanges();
   const changeError = useChangeError();
@@ -103,47 +105,49 @@ function Summary({ edge, onDone }: { edge: EdgeRangesSummary; onDone: (message: 
       </dl>
       {edge.problem !== null && <p className="mt-4 text-sm font-medium text-bad">{t('ranges.problem', { message: edge.problem })}</p>}
       <p className="mt-4 text-xs text-muted">{t('ranges.editNote')}</p>
-      <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-line pt-4">
-        {asking === null ? (
-          <>
-            {edge.refreshable ? (
-              <Button
-                small
-                onClick={() => {
-                  setAsking('refresh');
-                }}
-              >
-                {t('ranges.refresh', { edge: edge.label })}
-              </Button>
-            ) : (
-              <p className="text-xs text-muted">{t(edge.published === null ? 'ranges.noList' : 'ranges.manualList', { edge: edge.label })}</p>
-            )}
-            {(edge.refreshed || edge.problem !== null) && (
-              <Button
-                small
-                onClick={() => {
-                  setAsking('reset');
-                }}
-              >
-                {t('ranges.reset')}
-              </Button>
-            )}
-          </>
-        ) : (
-          <Confirm
-            label={t(asking === 'refresh' ? 'ranges.refresh' : 'ranges.reset', { edge: edge.label })}
-            pending={change.isPending}
-            onConfirm={() => {
-              change.mutate(asking);
-            }}
-            onCancel={() => {
-              setAsking(null);
-            }}
-          >
-            {t(asking === 'refresh' ? 'ranges.confirmRefresh' : 'ranges.confirmReset', { edge: edge.label })}
-          </Confirm>
-        )}
-      </div>
+      {can('edge:update') && (
+        <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-line pt-4">
+          {asking === null ? (
+            <>
+              {edge.refreshable ? (
+                <Button
+                  small
+                  onClick={() => {
+                    setAsking('refresh');
+                  }}
+                >
+                  {t('ranges.refresh', { edge: edge.label })}
+                </Button>
+              ) : (
+                <p className="text-xs text-muted">{t(edge.published === null ? 'ranges.noList' : 'ranges.manualList', { edge: edge.label })}</p>
+              )}
+              {(edge.refreshed || edge.problem !== null) && (
+                <Button
+                  small
+                  onClick={() => {
+                    setAsking('reset');
+                  }}
+                >
+                  {t('ranges.reset')}
+                </Button>
+              )}
+            </>
+          ) : (
+            <Confirm
+              label={t(asking === 'refresh' ? 'ranges.refresh' : 'ranges.reset', { edge: edge.label })}
+              pending={change.isPending}
+              onConfirm={() => {
+                change.mutate(asking);
+              }}
+              onCancel={() => {
+                setAsking(null);
+              }}
+            >
+              {t(asking === 'refresh' ? 'ranges.confirmRefresh' : 'ranges.confirmReset', { edge: edge.label })}
+            </Confirm>
+          )}
+        </div>
+      )}
     </Card>
   );
 }
@@ -278,6 +282,8 @@ function AddRanges({ edge, onDone }: { edge: EdgeRangesSummary; onDone: (message
 }
 
 export function EdgeRangesPage() {
+  const can = useCan();
+  const canDelete = can('edge:delete');
   const { t, tag, maybe } = useI18n();
   const { edge: name = '' } = useParams();
   const api = useApi();
@@ -332,7 +338,7 @@ export function EdgeRangesPage() {
             <Summary edge={edge} onDone={setMessage} />
           </div>
           <CheckAddress edge={edge} />
-          <AddRanges edge={edge} onDone={setMessage} />
+          {can('edge:create') && <AddRanges edge={edge} onDone={setMessage} />}
         </div>
       )}
       <Card flush title={t('ranges.list')} className="mt-6">
@@ -426,14 +432,16 @@ export function EdgeRangesPage() {
                 <thead>
                   <tr>
                     <th scope="col" className={`${thClass} w-10`}>
-                      <input
-                        type="checkbox"
-                        aria-label={t('blocklist.selectAll')}
-                        checked={allSelected}
-                        onChange={() => {
-                          setSelected(allSelected ? [] : shown);
-                        }}
-                      />
+                      {canDelete && (
+                        <input
+                          type="checkbox"
+                          aria-label={t('blocklist.selectAll')}
+                          checked={allSelected}
+                          onChange={() => {
+                            setSelected(allSelected ? [] : shown);
+                          }}
+                        />
+                      )}
                     </th>
                     <th scope="col" className={thClass}>
                       {t('ranges.colRange')}
@@ -447,28 +455,32 @@ export function EdgeRangesPage() {
                   {shown.map((range) => (
                     <tr key={range} className={rowClass}>
                       <td className={tdClass}>
-                        <input
-                          type="checkbox"
-                          aria-label={t('blocklist.select', { address: range })}
-                          checked={selected.includes(range)}
-                          onChange={(event) => {
-                            setSelected(event.target.checked ? [...selected, range] : selected.filter((other) => other !== range));
-                          }}
-                        />
+                        {canDelete && (
+                          <input
+                            type="checkbox"
+                            aria-label={t('blocklist.select', { address: range })}
+                            checked={selected.includes(range)}
+                            onChange={(event) => {
+                              setSelected(event.target.checked ? [...selected, range] : selected.filter((other) => other !== range));
+                            }}
+                          />
+                        )}
                       </td>
                       <th scope="row" className={`${tdClass} font-mono text-[13px] font-medium`}>
                         {range}
                       </th>
                       <td className={tdClass}>
-                        <Button
-                          small
-                          aria-label={t('blocklist.removeOne', { address: range })}
-                          onClick={() => {
-                            setRemoving([range]);
-                          }}
-                        >
-                          {t('blocklist.remove')}
-                        </Button>
+                        {canDelete && (
+                          <Button
+                            small
+                            aria-label={t('blocklist.removeOne', { address: range })}
+                            onClick={() => {
+                              setRemoving([range]);
+                            }}
+                          >
+                            {t('blocklist.remove')}
+                          </Button>
+                        )}
                       </td>
                     </tr>
                   ))}

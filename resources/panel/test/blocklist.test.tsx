@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { BlocklistItem, BlocklistPage, Rule } from '../src/api/types';
-import { fakeFetch, renderPanel, type Call } from './helpers';
+import { fakeFetch, renderPanel, type Call, viewer } from './helpers';
 
 const rule = (ip: string, extra: Partial<Rule> = {}): Rule => ({
   ip,
@@ -82,7 +82,7 @@ async function table() {
 describe('EdgeBlocklistPage', () => {
   it('lists what the provider held after its last sync, with the ban behind each entry and a link to it', async () => {
     const { fetcher, calls } = api();
-    renderPanel('/edge/blocklist/cloudflare', fetcher);
+    await renderPanel('/edge/blocklist/cloudflare', fetcher);
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Cloudflare: blocked addresses' })).toBeInTheDocument();
     const rows = within(await table()).getAllByRole('row').slice(1);
@@ -100,13 +100,13 @@ describe('EdgeBlocklistPage', () => {
     expect(screen.getByText('3 changes wait for the next sync')).toBeInTheDocument();
     expect(screen.getByText('2 held entries no longer match a permanent ban the next sync pushes: it removes them.')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: '← Edge firewalls' })).toHaveAttribute('href', '/shieldon/edge');
-    expect(calls[0]?.url.search).toBe('?view=held&page=1&per_page=25');
+    expect(calls[1]?.url.search).toBe('?view=held&page=1&per_page=25');
   });
 
   it('switches between held, waiting and kept off, and searches on the server', async () => {
     const user = userEvent.setup();
     const { fetcher, calls } = api();
-    renderPanel('/edge/blocklist/cloudflare', fetcher);
+    await renderPanel('/edge/blocklist/cloudflare', fetcher);
     await table();
 
     await user.click(screen.getByRole('button', { name: 'Waiting 1' }));
@@ -135,7 +135,7 @@ describe('EdgeBlocklistPage', () => {
         body: { data: [], meta: meta({ sync: null, dry_run: true, sync_queued: true, over_cap: 4, counts: { held: 0, pending: 0, excluded: 0, removing: 0 } }) },
       },
     });
-    renderPanel('/edge/blocklist/cloudflare', fetcher);
+    await renderPanel('/edge/blocklist/cloudflare', fetcher);
 
     expect(await screen.findByText('Not synced yet: the provider holds nothing Shieldon pushed.')).toBeInTheDocument();
     expect(screen.getByText('Dry run: nothing is changed at the edge')).toBeInTheDocument();
@@ -150,7 +150,7 @@ describe('EdgeBlocklistPage', () => {
     const { fetcher } = fakeFetch({
       'GET /shieldon/api/edge/blocklist/cloudflare': { body: { data: [], meta: { ...failed, sync: { ...failed.sync, succeeded: false } } } },
     });
-    renderPanel('/edge/blocklist/cloudflare', fetcher);
+    await renderPanel('/edge/blocklist/cloudflare', fetcher);
 
     expect(await screen.findByText('Failed')).toBeInTheDocument();
   });
@@ -160,7 +160,7 @@ describe('EdgeBlocklistPage', () => {
     const { fetcher, calls } = fakeFetch({
       'GET /shieldon/api/edge/blocklist/cloudflare': { body: { data: held, meta: meta({ total: 60, last_page: 3 }) } },
     });
-    renderPanel('/edge/blocklist/cloudflare', fetcher);
+    await renderPanel('/edge/blocklist/cloudflare', fetcher);
     await table();
 
     await user.click(screen.getByRole('checkbox', { name: 'Select 198.51.100.7' }));
@@ -177,7 +177,7 @@ describe('EdgeBlocklistPage', () => {
     const { fetcher, calls } = api({
       'POST /shieldon/api/edge/blocklist': { status: 201, body: { data: rule('192.0.2.44'), sync_on_change: true } },
     });
-    renderPanel('/edge/blocklist/cloudflare', fetcher);
+    await renderPanel('/edge/blocklist/cloudflare', fetcher);
     await table();
 
     await user.type(screen.getByLabelText('IP address'), ' 192.0.2.44 ');
@@ -193,7 +193,7 @@ describe('EdgeBlocklistPage', () => {
     const { fetcher } = api({
       'POST /shieldon/api/edge/blocklist': { status: 201, body: { data: rule('192.0.2.44'), sync_on_change: false } },
     });
-    renderPanel('/edge/blocklist/cloudflare', fetcher);
+    await renderPanel('/edge/blocklist/cloudflare', fetcher);
     await table();
 
     await user.type(screen.getByLabelText('IP address'), '192.0.2.44');
@@ -211,7 +211,7 @@ describe('EdgeBlocklistPage', () => {
       { status: 500, body: { message: 'Server Error' } },
     ];
     const { fetcher } = api({ 'POST /shieldon/api/edge/blocklist': () => answers.shift() });
-    renderPanel('/edge/blocklist/cloudflare', fetcher);
+    await renderPanel('/edge/blocklist/cloudflare', fetcher);
     await table();
     const field = screen.getByLabelText('IP address');
 
@@ -241,7 +241,7 @@ describe('EdgeBlocklistPage', () => {
       }),
       'POST /shieldon/api/edge/blocklist/remove': { body: { lifted: ['198.51.100.7'], missing: ['198.51.100.6'], sync_on_change: true } },
     });
-    renderPanel('/edge/blocklist/cloudflare', fetcher);
+    await renderPanel('/edge/blocklist/cloudflare', fetcher);
     await table();
 
     await user.click(screen.getByRole('checkbox', { name: 'Select all on this page' }));
@@ -273,7 +273,7 @@ describe('EdgeBlocklistPage', () => {
     const { fetcher, calls } = api({
       'POST /shieldon/api/edge/blocklist/remove': { body: { kept_off: ['198.51.100.7'], never_block: ['198.51.100.7'], sync_on_change: false } },
     });
-    renderPanel('/edge/blocklist/cloudflare', fetcher);
+    await renderPanel('/edge/blocklist/cloudflare', fetcher);
     await table();
 
     await user.click(screen.getByRole('button', { name: 'Remove 198.51.100.7' }));
@@ -299,7 +299,7 @@ describe('EdgeBlocklistPage', () => {
       { body: { lifted: ['198.51.100.7'], missing: [], sync_on_change: true } },
     ];
     const { fetcher } = api({ 'POST /shieldon/api/edge/blocklist/remove': () => answers.shift() });
-    renderPanel('/edge/blocklist/cloudflare', fetcher);
+    await renderPanel('/edge/blocklist/cloudflare', fetcher);
     await table();
 
     await user.click(screen.getByRole('button', { name: 'Remove 198.51.100.7' }));
@@ -324,7 +324,7 @@ describe('EdgeBlocklistPage', () => {
       { body: pages.held },
     ];
     const { fetcher } = fakeFetch({ 'GET /shieldon/api/edge/blocklist/cloudflare': () => answers.shift() });
-    renderPanel('/edge/blocklist/cloudflare', fetcher);
+    await renderPanel('/edge/blocklist/cloudflare', fetcher);
 
     expect(await screen.findByText('Search by an address or a part of one.')).toBeInTheDocument();
     // The heading names the provider as the address does until its list comes.
@@ -340,8 +340,19 @@ describe('EdgeBlocklistPage', () => {
     const { fetcher } = fakeFetch({
       'GET /shieldon/api/edge/blocklist/cloudflare': { body: { data: [held[2]], meta: meta({ total: 1 }) } },
     });
-    renderPanel('/edge/blocklist/cloudflare', fetcher);
+    await renderPanel('/edge/blocklist/cloudflare', fetcher);
 
     expect(await screen.findByRole('checkbox', { name: 'Select all on this page' })).toBeDisabled();
+  });
+
+  it('shows a Viewer the list without a way to ban or remove', async () => {
+    const { fetcher } = api({ 'GET /shieldon/api/auth/session': { body: viewer() } });
+    await renderPanel('/edge/blocklist/cloudflare', fetcher);
+
+    expect(await table()).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Add an address' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Remove/ })).toBeNull();
+    expect(screen.queryByRole('checkbox', { name: /^Select [0-9]/ })).toBeNull();
+    expect(screen.getByRole('checkbox', { name: 'Select all on this page' })).toBeDisabled();
   });
 });

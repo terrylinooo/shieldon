@@ -1,4 +1,7 @@
 import type {
+  Account,
+  AccountDetails,
+  AccountInput,
   BlocklistPage,
   BlocklistRemoved,
   BlocklistView,
@@ -16,9 +19,13 @@ import type {
   Page,
   Rule,
   RuleInput,
+  Role,
   RuleType,
+  Session,
   Setting,
   SettingValue,
+  TwoFactorSecret,
+  UsersOverview,
 } from './types';
 
 /**
@@ -46,13 +53,112 @@ type Query = Record<string, string | number | undefined>;
 /**
  * Calls the panel's JSON API with the session cookie and the CSRF token,
  * as Laravel's "web" middleware expects.
+ *
+ * A 401 tells onSignedOut (the panel goes to its login page). A 423 asks
+ * onConfirm for the password again (sudo mode) and, once confirmed, sends
+ * the request once more.
  */
 export class ApiClient {
+  private onSignedOut: (() => void) | null = null;
+
+  private onConfirm: (() => Promise<boolean>) | null = null;
+
   constructor(
     private readonly basePath: string,
-    private readonly csrfToken: string | null,
+    private csrfToken: string | null,
     private readonly fetcher: typeof fetch = (...args) => fetch(...args),
   ) {}
+
+  /** Called when the server says no one is signed in. */
+  whenSignedOut(listener: (() => void) | null): void {
+    this.onSignedOut = listener;
+  }
+
+  /** Asks for the password or a code; resolves true once the server took it. */
+  whenConfirming(listener: (() => Promise<boolean>) | null): void {
+    this.onConfirm = listener;
+  }
+
+  /** Signing in or out gives the session a new token. */
+  setCsrfToken(token: string | null): void {
+    this.csrfToken = token;
+  }
+
+  session(): Promise<Session> {
+    return this.request('GET', '/auth/session');
+  }
+
+  login(username: string, password: string): Promise<Session> {
+    return this.request('POST', '/auth/login', { body: { username, password } });
+  }
+
+  /** The second step: a code from the app or a recovery code. */
+  twoFactorChallenge(code: string): Promise<Session> {
+    return this.request('POST', '/auth/two-factor', { body: { code } });
+  }
+
+  logout(): Promise<Session> {
+    return this.request('POST', '/auth/logout');
+  }
+
+  /** Sudo mode: the password or a code again. */
+  confirm(proof: { password: string } | { code: string }): Promise<{ confirmed: boolean }> {
+    return this.request('POST', '/auth/confirm', { body: proof });
+  }
+
+  account(): Promise<AccountDetails> {
+    return this.request('GET', '/account');
+  }
+
+  changePassword(current: string, password: string, confirmation: string): Promise<{ csrf_token: string }> {
+    return this.request('PUT', '/account/password', {
+      body: { current_password: current, password, password_confirmation: confirmation },
+    });
+  }
+
+  beginTwoFactor(): Promise<TwoFactorSecret> {
+    return this.request('POST', '/account/two-factor');
+  }
+
+  confirmTwoFactor(code: string): Promise<{ recovery_codes: string[] }> {
+    return this.request('POST', '/account/two-factor/confirm', { body: { code } });
+  }
+
+  regenerateRecoveryCodes(): Promise<{ recovery_codes: string[] }> {
+    return this.request('POST', '/account/two-factor/recovery-codes');
+  }
+
+  disableTwoFactor(): Promise<null> {
+    return this.request('DELETE', '/account/two-factor');
+  }
+
+  users(): Promise<UsersOverview> {
+    return this.request('GET', '/users');
+  }
+
+  createUser(input: AccountInput & { username: string; password: string }): Promise<{ data: Account }> {
+    return this.request('POST', '/users', { body: input });
+  }
+
+  updateUser(id: number, input: AccountInput): Promise<{ data: Account }> {
+    return this.request('PUT', `/users/${id}`, { body: input });
+  }
+
+  setUserPassword(id: number, password: string): Promise<null> {
+    return this.request('PUT', `/users/${id}/password`, { body: { password } });
+  }
+
+  resetUserTwoFactor(id: number): Promise<null> {
+    return this.request('DELETE', `/users/${id}/two-factor`);
+  }
+
+  deleteUser(id: number): Promise<null> {
+    return this.request('DELETE', `/users/${id}`);
+  }
+
+  updateTwoFactorPolicy(roles: Role[]): Promise<{ policy: { roles: Role[] } }> {
+    return this.request('PUT', '/users/two-factor-policy', { body: { roles } });
+  }
 
   dashboard(): Promise<Dashboard> {
     return this.request('GET', '/dashboard');
@@ -160,7 +266,7 @@ export class ApiClient {
     return this.request('DELETE', '/logo');
   }
 
-  private async request<T>(method: string, path: string, options: { query?: Query; body?: unknown } = {}): Promise<T> {
+  private async request<T>(method: string, path: string, options: { query?: Query; body?: unknown } = {}, confirmed = false): Promise<T> {
     const params = new URLSearchParams();
 
     for (const [key, value] of Object.entries(options.query ?? {})) {
@@ -198,6 +304,14 @@ export class ApiClient {
     }
 
     const payload: unknown = await response.json().catch(() => null);
+
+    if (response.status === 401) {
+      this.onSignedOut?.();
+    }
+
+    if (response.status === 423 && !confirmed && this.onConfirm !== null && (await this.onConfirm())) {
+      return this.request(method, path, options, true);
+    }
 
     if (!response.ok) {
       const body = (typeof payload === 'object' && payload !== null ? payload : {}) as {

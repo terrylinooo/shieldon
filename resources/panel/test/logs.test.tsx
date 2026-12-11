@@ -21,7 +21,7 @@ describe('LogsPage', () => {
     const { fetcher } = fakeFetch({
       'GET /shieldon/api/logs': { body: { data: [entry], meta: { total: 1, page: 1, per_page: 25, last_page: 1 } } },
     });
-    renderPanel('/logs', fetcher);
+    await renderPanel('/logs', fetcher);
 
     const row = within(await screen.findByRole('table', { name: 'Log entries' })).getAllByRole('row')[1] as HTMLElement;
 
@@ -40,7 +40,7 @@ describe('LogsPage', () => {
         return { body: { data, meta: { total: data.length, page: 1, per_page: 25, last_page: 1 } } };
       },
     });
-    renderPanel('/logs', fetcher);
+    await renderPanel('/logs', fetcher);
 
     await screen.findByRole('cell', { name: 'curl/8' });
     await userEvent.type(screen.getByRole('textbox', { name: 'IP address' }), '2001:db8::1');
@@ -73,7 +73,7 @@ describe('LogsPage', () => {
           ? { status: 422, body: { message: 'Invalid.', errors: { ip: ['The ip field must be a valid IP address.'] } } }
           : { body: { data: [], meta: { total: 0, page: 1, per_page: 25, last_page: 1 } } },
     });
-    renderPanel('/logs', fetcher);
+    await renderPanel('/logs', fetcher);
 
     await screen.findByText('Nothing logged.');
     await userEvent.type(screen.getByRole('textbox', { name: 'IP address' }), 'nope');
@@ -87,7 +87,7 @@ describe('LogsPage', () => {
     const { fetcher } = fakeFetch({
       'GET /shieldon/api/logs': { body: { data: [bare, { ...bare, ip: '192.0.2.2' }], meta: { total: 2, page: 1, per_page: 25, last_page: 1 } } },
     });
-    renderPanel('/logs', fetcher);
+    await renderPanel('/logs', fetcher);
 
     const rows = within(await screen.findByRole('table', { name: 'Log entries' })).getAllByRole('row');
 
@@ -100,7 +100,7 @@ describe('LogsPage', () => {
     const { fetcher, calls } = fakeFetch({
       'GET /shieldon/api/logs': { body: { data: [], meta: { total: 0, page: 1, per_page: 25, last_page: 1 } } },
     });
-    renderPanel('/logs', fetcher);
+    await renderPanel('/logs', fetcher);
 
     await screen.findByText('Nothing logged.');
     await userEvent.type(screen.getByRole('textbox', { name: 'IP address' }), '   ');
@@ -115,9 +115,9 @@ describe('LogsPage', () => {
   it('says what went wrong and loads again when asked', async () => {
     let answer: { status: number; body: unknown } = { status: 403, body: { message: 'Forbidden' } };
     const { fetcher } = fakeFetch({ 'GET /shieldon/api/logs': () => answer });
-    renderPanel('/logs', fetcher);
+    await renderPanel('/logs', fetcher);
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('You are not allowed to use the Shieldon panel.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('You do not have permission to do this.');
 
     answer = { status: 200, body: { data: [entry], meta: { total: 1, page: 1, per_page: 25, last_page: 1 } } };
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));

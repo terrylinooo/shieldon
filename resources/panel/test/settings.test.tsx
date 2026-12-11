@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { Setting } from '../src/api/types';
-import { fakeFetch, renderPanel, setting } from './helpers';
+import { fakeFetch, renderPanel, setting, viewer } from './helpers';
 
 const settings: Setting[] = [
   setting({ key: 'rules.ip.allow', type: 'ip_ranges', value: ['192.0.2.0/24'], default: [], stored: true }),
@@ -31,7 +31,7 @@ describe('SettingsPage', () => {
     );
     const flags = ['one', 'two', 'three', 'four'].map((name) => setting({ key: `app.${name}`, type: 'bool', value: false, default: false }));
     const { fetcher } = fakeFetch({ 'GET /shieldon/api/settings': { body: { settings: [...limits, ...flags] } } });
-    renderPanel('/settings', fetcher);
+    await renderPanel('/settings', fetcher);
 
     const frequency = (await screen.findByRole('heading', { name: 'Request frequency' })).closest('section') as HTMLElement;
     expect(frequency).toHaveClass('lg:col-span-2');
@@ -43,7 +43,7 @@ describe('SettingsPage', () => {
 
   it('shows each setting with the input its type needs, grouped', async () => {
     const { fetcher } = api();
-    renderPanel('/settings', fetcher);
+    await renderPanel('/settings', fetcher);
 
     const ip = await screen.findByRole('heading', { name: 'IP addresses' });
     const group = ip.closest('section') as HTMLElement;
@@ -64,7 +64,7 @@ describe('SettingsPage', () => {
 
   it('saves only what changed, typed', async () => {
     const { fetcher, calls } = api();
-    renderPanel('/settings', fetcher);
+    await renderPanel('/settings', fetcher);
 
     const perMinute = await screen.findByRole('spinbutton', { name: 'Requests per minute' });
     await userEvent.clear(perMinute);
@@ -87,7 +87,7 @@ describe('SettingsPage', () => {
 
   it('brings back the config value of a stored setting', async () => {
     const { fetcher, calls } = api();
-    renderPanel('/settings', fetcher);
+    await renderPanel('/settings', fetcher);
 
     const field = await screen.findByRole('textbox', { name: 'Allowed addresses and ranges' });
     await userEvent.click(screen.getByRole('button', { name: 'Use config value' }));
@@ -105,7 +105,7 @@ describe('SettingsPage', () => {
 
   it('says when there is nothing to save', async () => {
     const { fetcher, calls } = api();
-    renderPanel('/settings', fetcher);
+    await renderPanel('/settings', fetcher);
 
     await userEvent.click(await screen.findByRole('button', { name: 'Save changes' }));
 
@@ -121,7 +121,7 @@ describe('SettingsPage', () => {
         errors: { 'filters.cookie.limit': ['Setting "filters.cookie.limit" must be at least 1, 0 given.'] },
       },
     });
-    renderPanel('/settings', fetcher);
+    await renderPanel('/settings', fetcher);
 
     const limit = await screen.findByRole('spinbutton', { name: 'Requests without the cookie' });
     await userEvent.clear(limit);
@@ -138,7 +138,7 @@ describe('SettingsPage', () => {
       status: 422,
       body: { message: 'Invalid.', errors: { values: ['The CAPTCHA driver "hcaptcha" cannot be used.'] } },
     });
-    renderPanel('/settings', fetcher);
+    await renderPanel('/settings', fetcher);
 
     const driver = await screen.findByRole('combobox', { name: 'Driver' });
     await userEvent.clear(driver);
@@ -150,7 +150,7 @@ describe('SettingsPage', () => {
 
   it('says why the settings did not save', async () => {
     const { fetcher } = api({ status: 500, body: { message: 'Server Error' } });
-    renderPanel('/settings', fetcher);
+    await renderPanel('/settings', fetcher);
 
     await userEvent.click(await screen.findByRole('checkbox', { name: 'Deny every address not allowed' }));
     await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
@@ -162,9 +162,9 @@ describe('SettingsPage', () => {
   it('says why the settings did not load and loads them again when asked', async () => {
     let answer: { status: number; body: unknown } = { status: 403, body: { message: 'Forbidden' } };
     const { fetcher } = fakeFetch({ 'GET /shieldon/api/settings': () => answer });
-    renderPanel('/settings', fetcher);
+    await renderPanel('/settings', fetcher);
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('You are not allowed to use the Shieldon panel.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('You do not have permission to do this.');
 
     answer = { status: 200, body: { settings } };
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
@@ -174,7 +174,7 @@ describe('SettingsPage', () => {
 
   it('keeps a stored value after all when asked to', async () => {
     const { fetcher, calls } = api();
-    renderPanel('/settings', fetcher);
+    await renderPanel('/settings', fetcher);
 
     const field = await screen.findByRole('textbox', { name: 'Allowed addresses and ranges' });
     await userEvent.click(screen.getByRole('button', { name: 'Use config value' }));
@@ -216,7 +216,7 @@ describe('SettingsPage with settings an app added', () => {
 
   it('describes each one from its type, with untranslated names as they are', async () => {
     const { fetcher } = customApi();
-    renderPanel('/settings', fetcher);
+    await renderPanel('/settings', fetcher);
 
     expect(await screen.findByRole('heading', { name: 'app' })).toBeInTheDocument();
 
@@ -239,7 +239,7 @@ describe('SettingsPage with settings an app added', () => {
 
   it('sends each value in the type the server expects', async () => {
     const { fetcher, calls } = customApi();
-    renderPanel('/settings', fetcher);
+    await renderPanel('/settings', fetcher);
 
     await userEvent.type(await screen.findByRole('spinbutton', { name: 'app.timeout' }), '1.5');
     await userEvent.clear(screen.getByRole('spinbutton', { name: 'app.retries' }));
@@ -263,5 +263,17 @@ describe('SettingsPage with settings an app added', () => {
       },
       forget: [],
     });
+  });
+
+  it('shows a Viewer the settings without a way to change them or the logo', async () => {
+    const { fetcher } = fakeFetch({ 'GET /shieldon/api/auth/session': { body: viewer() }, 'GET /shieldon/api/settings': { body: { settings } } });
+    await renderPanel('/settings', fetcher);
+
+    expect(await screen.findByText('You can see the settings, but not change them.')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Logo' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull();
+    for (const field of screen.getAllByRole('checkbox')) {
+      expect(field).toBeDisabled();
+    }
   });
 });

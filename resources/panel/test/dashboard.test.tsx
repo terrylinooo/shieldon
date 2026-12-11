@@ -2,12 +2,12 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { Dashboard } from '../src/api/types';
-import { dashboard, fakeFetch, renderPanel } from './helpers';
+import { dashboard, fakeFetch, renderPanel, session, account } from './helpers';
 
 describe('DashboardPage', () => {
   it('shows the rule counts, the blocked requests and the setup', async () => {
     const { fetcher } = fakeFetch({ 'GET /shieldon/api/dashboard': { body: dashboard } });
-    renderPanel('/', fetcher);
+    await renderPanel('/', fetcher);
 
     const rules = (await screen.findByRole('heading', { name: 'Active rules' })).closest('section') as HTMLElement;
     expect(within(rules).getByText('Banned').closest('dt')?.nextElementSibling).toHaveTextContent('5');
@@ -29,7 +29,7 @@ describe('DashboardPage', () => {
 
   it('names each daily bar after the day its 24 hours end', async () => {
     const { fetcher } = fakeFetch({ 'GET /shieldon/api/dashboard': { body: dashboard } });
-    renderPanel('/', fetcher);
+    await renderPanel('/', fetcher);
 
     const chart = (await screen.findByRole('heading', { name: 'Blocked requests per day' })).closest('section') as HTMLElement;
     const bars = within(chart).getAllByRole('listitem');
@@ -42,10 +42,10 @@ describe('DashboardPage', () => {
 
   it('says what went wrong and offers to try again', async () => {
     const { fetcher } = fakeFetch({ 'GET /shieldon/api/dashboard': { status: 403, body: { message: 'Forbidden' } } });
-    renderPanel('/', fetcher);
+    await renderPanel('/', fetcher);
 
     expect(await screen.findByRole('alert', {}, { timeout: 3000 })).toHaveTextContent(
-      'You are not allowed to use the Shieldon panel.',
+      'You do not have permission to do this.',
     );
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
@@ -53,7 +53,7 @@ describe('DashboardPage', () => {
   it('loads again when asked to try again', async () => {
     let answer: { status: number; body: unknown } = { status: 419, body: { message: 'CSRF token mismatch.' } };
     const { fetcher } = fakeFetch({ 'GET /shieldon/api/dashboard': () => answer });
-    renderPanel('/', fetcher);
+    await renderPanel('/', fetcher);
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Your session has expired.');
 
@@ -77,7 +77,7 @@ describe('DashboardPage', () => {
       },
     };
     const { fetcher } = fakeFetch({ 'GET /shieldon/api/dashboard': { body: quiet } });
-    renderPanel('/', fetcher);
+    await renderPanel('/', fetcher);
 
     const chart = (await screen.findByRole('heading', { name: 'Blocked requests per day' })).closest('section') as HTMLElement;
     expect(chart).toHaveTextContent('Nothing was blocked in this period.');
@@ -90,5 +90,16 @@ describe('DashboardPage', () => {
     expect(value('Temporary ban')).toHaveTextContent('Off');
     expect(value('Escalation to permanent bans')).toHaveTextContent('On');
     expect(value('CAPTCHA driver')).toHaveTextContent('—');
+  });
+
+  it('leaves the edge firewalls out for someone who may not see them', async () => {
+    const { fetcher } = fakeFetch({
+      'GET /shieldon/api/auth/session': { body: session({ user: account({ role: 'viewer', permissions: ['dashboard:view', 'rules:view'] }) }) },
+      'GET /shieldon/api/dashboard': { body: dashboard },
+    });
+    await renderPanel('/', fetcher);
+
+    expect(await screen.findByRole('heading', { name: 'Active rules' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Edge firewalls' })).toBeNull();
   });
 });

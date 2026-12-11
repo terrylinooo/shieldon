@@ -9,7 +9,7 @@ describe('Layout', () => {
       'GET /shieldon/api/dashboard': { body: dashboard },
       'GET /shieldon/api/rules': { body: { data: [], meta: { total: 0, page: 1, per_page: 25, last_page: 1 } } },
     });
-    renderPanel('/', fetcher);
+    await renderPanel('/', fetcher);
 
     const nav = screen.getByRole('navigation', { name: 'Main' });
     expect(within(nav).getByRole('link', { name: 'Dashboard' })).toHaveAttribute('aria-current', 'page');
@@ -23,9 +23,9 @@ describe('Layout', () => {
     expect(window.location.pathname).toBe('/shieldon/rules');
   });
 
-  it('offers no theme switcher: the panel is light only', () => {
+  it('offers no theme switcher: the panel is light only', async () => {
     const { fetcher } = fakeFetch({ 'GET /shieldon/api/dashboard': { body: dashboard } });
-    renderPanel('/', fetcher);
+    await renderPanel('/', fetcher);
 
     expect(screen.queryByRole('combobox', { name: 'Theme' })).toBeNull();
     expect(document.documentElement).not.toHaveClass('dark');
@@ -36,7 +36,7 @@ describe('Layout', () => {
       'GET /shieldon/api/dashboard': { body: dashboard },
       'GET /shieldon/api/logs': { body: { data: [], meta: { total: 0, page: 1, per_page: 25, last_page: 1 } } },
     });
-    renderPanel('/logs', fetcher);
+    await renderPanel('/logs', fetcher);
 
     const logo = screen.getByRole('link', { name: 'Shieldon' });
     expect(logo.closest('aside')).not.toBeNull();
@@ -67,22 +67,22 @@ describe('Layout', () => {
 
   it('sends an unknown page to the dashboard', async () => {
     const { fetcher } = fakeFetch({ 'GET /shieldon/api/dashboard': { body: dashboard } });
-    renderPanel('/nowhere', fetcher);
+    await renderPanel('/nowhere', fetcher);
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Dashboard' })).toBeInTheDocument();
     expect(window.location.pathname).toBe('/shieldon');
   });
 
-  it('offers a link that skips to the content', () => {
+  it('offers a link that skips to the content', async () => {
     const { fetcher } = fakeFetch({ 'GET /shieldon/api/dashboard': { body: dashboard } });
-    renderPanel('/', fetcher);
+    await renderPanel('/', fetcher);
 
     expect(screen.getByRole('link', { name: 'Skip to content' })).toHaveAttribute('href', '#shieldon-main');
   });
 
   it('speaks the app locale', async () => {
     const { fetcher } = fakeFetch({ 'GET /shieldon/api/dashboard': { body: dashboard } });
-    renderPanel('/', fetcher, 'zh_TW');
+    await renderPanel('/', fetcher, 'zh_TW');
 
     expect(await screen.findByRole('heading', { level: 1, name: '總覽' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: '規則' })).toBeInTheDocument();

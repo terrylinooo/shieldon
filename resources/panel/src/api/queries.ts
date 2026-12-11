@@ -3,6 +3,9 @@ import { useApi } from './context';
 import type { BlocklistView, LogFilters, RuleType } from './types';
 
 export const keys = {
+  session: ['session'] as const,
+  account: ['account'] as const,
+  users: ['users'] as const,
   dashboard: ['dashboard'] as const,
   edge: ['edge'] as const,
   rules: (filters: { type?: RuleType | undefined; ip?: string | undefined; page: number }) => ['rules', filters] as const,
@@ -78,4 +81,16 @@ export function useEdgeRangeList(edge: string, filters: { search?: string | unde
     queryFn: () => api.edgeRangeList(edge, filters),
     placeholderData: keepPreviousData,
   });
+}
+
+export function useAccount() {
+  const api = useApi();
+
+  return useQuery({ queryKey: keys.account, queryFn: () => api.account() });
+}
+
+export function useUsers() {
+  const api = useApi();
+
+  return useQuery({ queryKey: keys.users, queryFn: () => api.users() });
 }

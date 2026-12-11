@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { EdgeOverview, Setting } from '../src/api/types';
 import { EDGE_DOCS } from '../src/pages/EdgePage';
-import { fakeFetch, renderPanel, setting } from './helpers';
+import { fakeFetch, renderPanel, setting, viewer, session, account } from './helpers';
 
 const text = (key: string, value: string | null = null, extra: Partial<Setting> = {}) =>
   setting({ key, type: 'nullable_string', value, default: value, ...extra });
@@ -79,7 +79,7 @@ async function card(name: string): Promise<HTMLElement> {
 describe('EdgePage', () => {
   it('is in the menu and shows the options, one card per provider with its guide, and the status', async () => {
     const { fetcher } = api();
-    renderPanel('/', fetcher);
+    await renderPanel('/', fetcher);
 
     await userEvent.click(screen.getByRole('link', { name: 'Edge firewalls' }));
 
@@ -117,7 +117,7 @@ describe('EdgePage', () => {
 
   it('switches providers on and off and saves the fields and credentials typed', async () => {
     const { fetcher, calls } = api();
-    renderPanel('/edge', fetcher);
+    await renderPanel('/edge', fetcher);
 
     const aws = await card('AWS WAF');
     await userEvent.click(within(aws).getByRole('checkbox', { name: 'Push bans to AWS WAF' }));
@@ -152,7 +152,7 @@ describe('EdgePage', () => {
 
   it('clears a credential, or puts the configured one back', async () => {
     const { fetcher, calls } = api();
-    renderPanel('/edge', fetcher);
+    await renderPanel('/edge', fetcher);
 
     const cloudflare = await card('Cloudflare');
     await userEvent.click(within(cloudflare).getByRole('button', { name: 'Clear' }));
@@ -183,7 +183,7 @@ describe('EdgePage', () => {
 
   it('cancels a replacement', async () => {
     const { fetcher } = api();
-    renderPanel('/edge', fetcher);
+    await renderPanel('/edge', fetcher);
 
     const cloudflare = await card('Cloudflare');
     await userEvent.click(within(cloudflare).getByRole('button', { name: 'Replace' }));
@@ -196,7 +196,7 @@ describe('EdgePage', () => {
 
   it('takes the Google key typed or from its file', async () => {
     const { fetcher, calls } = api();
-    renderPanel('/edge', fetcher);
+    await renderPanel('/edge', fetcher);
 
     const google = await card('Google Cloud Armor');
     await userEvent.click(within(google).getByRole('button', { name: 'Enter' }));
@@ -223,7 +223,7 @@ describe('EdgePage', () => {
 
   it('brings the configured providers back', async () => {
     const { fetcher, calls } = api();
-    renderPanel('/edge', fetcher);
+    await renderPanel('/edge', fetcher);
 
     const general = await card('All providers');
     await userEvent.click(within(general).getByRole('button', { name: 'Use config value' }));
@@ -260,7 +260,7 @@ describe('EdgePage', () => {
       edgeSettings({ 'edge.drivers': { value: [], default: null, stored: false } }),
       overview({ trusted_proxy: 'cloudflare', problems: { cloudflare: 'Not used.' } }),
     );
-    renderPanel('/edge', fetcher);
+    await renderPanel('/edge', fetcher);
 
     const general = await card('All providers');
     expect(within(general).getByText('None: nothing is pushed.')).toBeInTheDocument();
@@ -285,7 +285,7 @@ describe('EdgePage', () => {
 
   it('names a provider it does not know as it is listed', async () => {
     const { fetcher } = api({}, edgeSettings({ 'edge.drivers': { value: ['akamai', 'aws'] } }));
-    renderPanel('/edge', fetcher);
+    await renderPanel('/edge', fetcher);
 
     const general = await card('All providers');
     expect(within(general).getByText('akamai, AWS WAF', { selector: 'p' })).toBeInTheDocument();
@@ -297,7 +297,7 @@ describe('EdgePage', () => {
       body: { message: 'Invalid.', errors: { 'edge.max_entries': ['Too many.'] } },
     };
     const { fetcher } = api({ 'PUT /shieldon/api/settings': () => answer });
-    renderPanel('/edge', fetcher);
+    await renderPanel('/edge', fetcher);
 
     const general = await card('All providers');
     await userEvent.click(within(general).getByRole('checkbox', { name: 'Dry run: only report what a sync would change' }));
@@ -316,7 +316,7 @@ describe('EdgePage', () => {
       { status: 429, body: { message: 'Too Many Attempts.' } },
     ];
     const { fetcher, calls } = api({ 'POST /shieldon/api/edge/test/cloudflare': () => results.shift() });
-    renderPanel('/edge', fetcher);
+    await renderPanel('/edge', fetcher);
 
     const cloudflare = await card('Cloudflare');
     expect(within(cloudflare).getByText(/Reads the list with the saved settings/)).toBeInTheDocument();
@@ -342,7 +342,7 @@ describe('EdgePage', () => {
       { status: 500, body: { message: 'Server Error' } },
     ];
     const { fetcher } = api({ 'POST /shieldon/api/edge/sync': () => answers.shift() });
-    renderPanel('/edge', fetcher);
+    await renderPanel('/edge', fetcher);
 
     const button = await screen.findByRole('button', { name: 'Sync now' });
 
@@ -361,7 +361,7 @@ describe('EdgePage', () => {
   it('says why the settings did not load, and shows the providers a server without the settings has', async () => {
     let answer: { status: number; body: unknown } = { status: 500, body: { message: 'Server Error' } };
     const { fetcher } = api({ 'GET /shieldon/api/settings': () => answer });
-    renderPanel('/edge', fetcher);
+    await renderPanel('/edge', fetcher);
 
     expect(await screen.findByText('Something went wrong: Server Error', {}, { timeout: 3000 })).toBeInTheDocument();
 
@@ -375,7 +375,7 @@ describe('EdgePage', () => {
 
   it('names the edge in front in every language', async () => {
     const { fetcher } = api({}, edgeSettings(), overview({ trusted_proxy: 'akamai' }));
-    renderPanel('/edge', fetcher, 'ja');
+    await renderPanel('/edge', fetcher, 'ja');
 
     expect(await screen.findByRole('heading', { level: 1, name: 'エッジファイアウォール' })).toBeInTheDocument();
     expect(await screen.findByText('akamai')).toBeInTheDocument();
@@ -396,7 +396,7 @@ describe('credentials and names on the Settings page', () => {
       },
       'PUT /shieldon/api/settings': { body: { settings: [] } },
     });
-    renderPanel('/settings', fetcher);
+    await renderPanel('/settings', fetcher);
 
     expect(await screen.findByText('Not set')).toBeInTheDocument();
     // The edge settings have a page of their own.
@@ -412,5 +412,30 @@ describe('credentials and names on the Settings page', () => {
         forget: [],
       });
     });
+  });
+
+  it('shows a Viewer the options without a way to change them, sync or test', async () => {
+    const { fetcher } = api({ 'GET /shieldon/api/auth/session': { body: viewer() } });
+    await renderPanel('/edge', fetcher);
+
+    const cloudflare = await card('Cloudflare');
+    expect(screen.getByText('You can see the settings, but not change them.')).toBeInTheDocument();
+    expect(within(cloudflare).getByLabelText('Account ID')).toBeDisabled();
+    expect(within(cloudflare).getByRole('checkbox', { name: 'Push bans to Cloudflare' })).toBeDisabled();
+    expect(within(cloudflare).queryByRole('button', { name: 'Test connection' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Sync now' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull();
+  });
+
+  it('keeps the credentials closed to someone who may change settings but not credentials', async () => {
+    const permissions = ['dashboard:view', 'edge:view', 'settings:view', 'settings:update', 'edge_credentials:view'];
+    const { fetcher } = api({ 'GET /shieldon/api/auth/session': { body: session({ user: account({ role: 'operator', permissions }) }) } });
+    await renderPanel('/edge', fetcher);
+
+    const cloudflare = await card('Cloudflare');
+    expect(within(cloudflare).getByLabelText('Account ID')).toBeEnabled();
+    expect(screen.queryByText('You can see the settings, but not change them.')).toBeNull();
+    expect(within(cloudflare).getByRole('button', { name: 'Replace' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeInTheDocument();
   });
 });

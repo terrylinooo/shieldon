@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useId, useState, type SyntheticEvent } from 'react';
 import { ApiError } from '../api/client';
 import { useApi } from '../api/context';
+import { useCan } from '../auth';
 import { keys, useEdge, useSettings } from '../api/queries';
 import type { EdgeTestResult, Setting, SettingValue } from '../api/types';
 import { EdgeCard } from '../components/Edge';
@@ -123,6 +124,8 @@ function TestConnection({ provider }: { provider: Provider }) {
 export function EdgePage() {
   const i18n = useI18n();
   const { t } = i18n;
+  const can = useCan();
+  const canSave = can('settings:update');
   const api = useApi();
   const queries = useQueryClient();
   const errorMessage = useErrorMessage();
@@ -207,9 +210,12 @@ export function EdgePage() {
 
     const shown: Setting = key in SUGGESTIONS ? { ...setting, suggestions: SUGGESTIONS[key] as string[] } : setting;
 
+    // Credentials need their own permission, on top of changing settings.
+    const locked = !canSave || (setting.type === 'secret' && !can('edge_credentials:update'));
+
     return (
+      <fieldset key={key} disabled={locked} className="min-w-0">
       <SettingField
-        key={key}
         setting={shown}
         raw={drafts[key]}
         forgotten={forget.includes(key)}
@@ -221,6 +227,7 @@ export function EdgePage() {
           toggleForget(key, yes);
         }}
       />
+      </fieldset>
     );
   };
 
@@ -232,21 +239,28 @@ export function EdgePage() {
         title={t('edgePage.title')}
         intro={t('edgePage.intro')}
         aside={
-          <Button
-            variant="primary"
-            disabled={sync.isPending}
-            onClick={() => {
-              sync.mutate();
-            }}
-          >
-            {t('edgePage.sync')}
-          </Button>
+          can('edge:sync') && (
+            <Button
+              variant="primary"
+              disabled={sync.isPending}
+              onClick={() => {
+                sync.mutate();
+              }}
+            >
+              {t('edgePage.sync')}
+            </Button>
+          )
         }
       />
       <div className="mb-5 empty:mb-0" aria-live="polite">
         {syncMessage !== null && <Notice tone={syncMessage.tone}>{syncMessage.text}</Notice>}
       </div>
       <EdgeCard className="mb-5" title={t('edgePage.status')} />
+      {!canSave && (
+        <div className="mb-5">
+          <Notice tone="success">{t('settings.readOnly')}</Notice>
+        </div>
+      )}
       {settings.isPending && <Loading />}
       {settings.isError && (
         <ErrorNotice
@@ -277,13 +291,15 @@ export function EdgePage() {
                         : switchedOn.map((name) => PROVIDERS.find((provider) => provider.name === name)?.title ?? name).join(', ')}
                     </p>
                     <p className="mt-1.5 text-xs text-muted">{t('edgePage.driversHint')}</p>
-                    <SourceActions
-                      stored={drivers.stored}
-                      forgotten={driversForgotten}
-                      onForget={(yes) => {
-                        toggleForget(DRIVERS, yes);
-                      }}
-                    />
+                    <fieldset disabled={!canSave}>
+                      <SourceActions
+                        stored={drivers.stored}
+                        forgotten={driversForgotten}
+                        onForget={(yes) => {
+                          toggleForget(DRIVERS, yes);
+                        }}
+                      />
+                    </fieldset>
                     {invalid?.field(DRIVERS) !== undefined && (
                       <p className="mt-1.5 text-sm font-medium text-bad">{invalid.field(DRIVERS)}</p>
                     )}
@@ -325,7 +341,7 @@ export function EdgePage() {
                         className={switchClass}
                         checked={on}
                         aria-label={t('edgePage.switch', { provider: provider.title })}
-                        disabled={drivers === undefined || driversForgotten}
+                        disabled={drivers === undefined || driversForgotten || !canSave}
                         onChange={(event) => {
                           const next = event.target.checked
                             ? [...switchedOn, provider.name]
@@ -343,16 +359,18 @@ export function EdgePage() {
                   <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
                     {provider.fields.map((name) => field(`edge.providers.${provider.name}.${name}`))}
                   </div>
-                  <TestConnection provider={provider} />
+                  {can('edge:test') && <TestConnection provider={provider} />}
                 </Card>
               );
             })}
           </div>
-          <div className="sticky bottom-4 z-10 mt-6 flex justify-end rounded-2xl border border-line bg-surface/95 px-4 py-3 shadow-card backdrop-blur">
-            <Button type="submit" variant="primary" disabled={save.isPending}>
-              {t('settings.save')}
-            </Button>
-          </div>
+          {canSave && (
+            <div className="sticky bottom-4 z-10 mt-6 flex justify-end rounded-2xl border border-line bg-surface/95 px-4 py-3 shadow-card backdrop-blur">
+              <Button type="submit" variant="primary" disabled={save.isPending}>
+                {t('settings.save')}
+              </Button>
+            </div>
+          )}
         </form>
       )}
       <EdgeRangesCard className="mt-6" />

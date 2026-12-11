@@ -1,8 +1,9 @@
-import { render } from '@testing-library/react';
+import { render, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { vi } from 'vitest';
 import { App } from '../src/App';
 import { ApiClient } from '../src/api/client';
-import type { Dashboard, Setting } from '../src/api/types';
+import type { Account, Dashboard, Session, Setting } from '../src/api/types';
 import { DEFAULT_LOGO, type PanelConfig } from '../src/config';
 
 export interface Call {
@@ -18,8 +19,10 @@ type Handler = (call: Call) => { status?: number; body?: unknown } | undefined;
  * A fetch that answers from $handlers by "METHOD /path" (without the
  * query) and records every call.
  */
-export function fakeFetch(handlers: Record<string, Handler | { status?: number; body?: unknown }>) {
+export function fakeFetch(given: Record<string, Handler | { status?: number; body?: unknown }>) {
   const calls: Call[] = [];
+  // Someone signed in to an Owner account, unless the test says otherwise.
+  const handlers: Record<string, Handler | { status?: number; body?: unknown }> = { 'GET /shieldon/api/auth/session': { body: session() }, ...given };
 
   const fetcher = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url, 'http://localhost');
@@ -46,7 +49,8 @@ export function fakeFetch(handlers: Record<string, Handler | { status?: number; 
   return { fetcher: fetcher as unknown as typeof fetch, calls };
 }
 
-export function renderPanel(path: string, fetcher: typeof fetch, locale = 'en', config: Partial<PanelConfig> = {}) {
+/** Renders the panel, without waiting for the session. */
+export function mountPanel(path: string, fetcher: typeof fetch, locale = 'en', config: Partial<PanelConfig> = {}) {
   window.history.pushState({}, '', `/shieldon${path}`);
 
   return render(
@@ -63,6 +67,94 @@ export function renderPanel(path: string, fetcher: typeof fetch, locale = 'en', 
       client={new ApiClient('/shieldon/api', 'csrf-token', fetcher)}
     />,
   );
+}
+
+/** Every permission in the matrix, as an Owner holds them. */
+export const ALL_PERMISSIONS = [
+  'dashboard:view',
+  'rules:view',
+  'rules:create',
+  'rules:update',
+  'rules:delete',
+  'logs:view',
+  'logs:export',
+  'edge:view',
+  'edge:create',
+  'edge:update',
+  'edge:delete',
+  'edge:sync',
+  'edge:test',
+  'edge_credentials:view',
+  'edge_credentials:update',
+  'settings:view',
+  'settings:update',
+  'users:view',
+  'users:create',
+  'users:update',
+  'users:delete',
+  'api_keys:view',
+  'api_keys:create',
+  'api_keys:update',
+  'api_keys:delete',
+  'audit:view',
+];
+
+export const VIEWER_PERMISSIONS = ['dashboard:view', 'rules:view', 'logs:view', 'edge:view', 'edge_credentials:view', 'settings:view'];
+
+export function account(overrides: Partial<Account> = {}): Account {
+  return {
+    id: 1,
+    username: 'admin',
+    name: 'Ada Admin',
+    role: 'owner',
+    permissions: ALL_PERMISSIONS,
+    custom: false,
+    two_factor: false,
+    last_login_at: '2026-12-11T09:00:00+00:00',
+    last_login_ip: '203.0.113.9',
+    created_at: '2026-12-01T09:00:00+00:00',
+    ...overrides,
+  };
+}
+
+/** A session; signed in to the Owner "admin" unless overridden. */
+export function session(overrides: Partial<Session> = {}): Session {
+  const user = 'user' in overrides ? (overrides.user ?? null) : account();
+
+  return {
+    mode: 'shieldon',
+    state: 'signed_in',
+    user,
+    permissions: user?.permissions ?? ALL_PERMISSIONS,
+    setup_required: false,
+    session_minutes: 30,
+    csrf_token: 'fresh-token',
+    ...overrides,
+  };
+}
+
+export const guest = (overrides: Partial<Session> = {}): Session => session({ state: 'guest', user: null, permissions: [], ...overrides });
+
+export const viewer = (): Session =>
+  session({ user: account({ id: 2, username: 'viewer', name: 'Vic Viewer', role: 'viewer', permissions: VIEWER_PERMISSIONS }) });
+
+/** Puts text in a field at once: typing it key by key is slow on a busy machine. */
+export async function fill(field: HTMLElement, text: string): Promise<void> {
+  await userEvent.click(field);
+  await userEvent.paste(text);
+}
+
+/** Renders the panel once it knows who is signed in. */
+export async function renderPanel(path: string, fetcher: typeof fetch, locale = 'en', config: Partial<PanelConfig> = {}) {
+  const rendered = mountPanel(path, fetcher, locale, config);
+
+  await waitFor(() => {
+    if (rendered.container.querySelector('[aria-busy="true"]') !== null) {
+      throw new Error('Still asking who is signed in.');
+    }
+  });
+
+  return rendered;
 }
 
 export const dashboard: Dashboard = {

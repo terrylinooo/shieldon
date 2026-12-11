@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { EdgeRangesSummary } from '../src/api/types';
-import { fakeFetch, renderPanel, type Call } from './helpers';
+import { fakeFetch, renderPanel, type Call, viewer } from './helpers';
 
 const summary = (extra: Partial<EdgeRangesSummary> = {}): EdgeRangesSummary => ({
   edge: 'cloudflare',
@@ -46,7 +46,7 @@ describe('the edge network ranges on the Edge firewalls page', () => {
         },
       },
     });
-    renderPanel('/edge', fetcher);
+    await renderPanel('/edge', fetcher);
 
     const table = await screen.findByRole('table', { name: 'Edge network ranges' });
     const rows = within(table).getAllByRole('row').slice(1);
@@ -69,9 +69,9 @@ describe('the edge network ranges on the Edge firewalls page', () => {
       'GET /shieldon/api/edge': { body: { drivers: [], dry_run: false, max_entries: 1000, problems: {}, syncs: [] } },
       'GET /shieldon/api/edge/ranges': { status: 403, body: { message: 'Forbidden' } },
     });
-    renderPanel('/edge', fetcher);
+    await renderPanel('/edge', fetcher);
 
-    expect(await screen.findByText('The edge ranges could not be loaded: You are not allowed to use the Shieldon panel.')).toBeInTheDocument();
+    expect(await screen.findByText('The edge ranges could not be loaded: You do not have permission to do this.')).toBeInTheDocument();
   });
 });
 
@@ -82,7 +82,7 @@ describe('EdgeRangesPage', () => {
       'GET /shieldon/api/edge/ranges/cloudflare': (call: Call) =>
         call.url.searchParams.get('search') === null ? list(RANGES, summary(), { total: 60, last_page: 2 }) : list([]),
     });
-    renderPanel('/edge/ranges/cloudflare', fetcher);
+    await renderPanel('/edge/ranges/cloudflare', fetcher);
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Cloudflare ranges' })).toBeInTheDocument();
     expect(await rangeTable()).toBeInTheDocument();
@@ -90,7 +90,7 @@ describe('EdgeRangesPage', () => {
     expect(screen.getByRole('link', { name: 'https://api.cloudflare.com/client/v4/ips' })).toHaveAttribute('target', '_blank');
     expect(screen.getByRole('button', { name: 'Refresh from the Cloudflare list' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Reset to the ranges Shieldon ships' })).not.toBeInTheDocument();
-    expect(calls[0]?.url.search).toBe('?page=1&per_page=50');
+    expect(calls[1]?.url.search).toBe('?page=1&per_page=50');
 
     await user.click(screen.getByRole('checkbox', { name: 'Select 104.16.0.0/13' }));
     await user.click(screen.getByRole('button', { name: 'Next' }));
@@ -112,7 +112,7 @@ describe('EdgeRangesPage', () => {
     const user = userEvent.setup();
     const answers = [{ status: 500, body: { message: 'Server Error' } }, { status: 500, body: { message: 'Server Error' } }, list(RANGES)];
     const { fetcher } = fakeFetch({ 'GET /shieldon/api/edge/ranges/aws': () => answers.shift() });
-    renderPanel('/edge/ranges/aws', fetcher);
+    await renderPanel('/edge/ranges/aws', fetcher);
 
     expect(screen.getByRole('heading', { level: 1, name: 'Amazon CloudFront ranges' })).toBeInTheDocument();
     await user.click(await screen.findByRole('button', { name: 'Try again' }, { timeout: 3000 }));
@@ -121,7 +121,7 @@ describe('EdgeRangesPage', () => {
 
   it('names an edge it does not know by its address', async () => {
     const { fetcher } = fakeFetch({});
-    renderPanel('/edge/ranges/akamai', fetcher);
+    await renderPanel('/edge/ranges/akamai', fetcher);
 
     expect(screen.getByRole('heading', { level: 1, name: 'akamai ranges' })).toBeInTheDocument();
     expect(await screen.findByText('Something went wrong: Not Found')).toBeInTheDocument();
@@ -144,7 +144,7 @@ describe('EdgeRangesPage', () => {
       ),
       'GET /shieldon/api/edge/ranges/google': list(RANGES, summary({ edge: 'google', label: 'Google', refreshable: false, published: null })),
     });
-    renderPanel('/edge/ranges/azure', fetcher);
+    await renderPanel('/edge/ranges/azure', fetcher);
 
     expect(await screen.findByText('Not the preset in use')).toBeInTheDocument();
     expect(screen.getByText('Edited by an administrator on 2026-12-10')).toBeInTheDocument();
@@ -157,7 +157,7 @@ describe('EdgeRangesPage', () => {
     const { fetcher } = fakeFetch({
       'GET /shieldon/api/edge/ranges/google': list(RANGES, summary({ edge: 'google', label: 'Google', refreshable: false, published: null, problem: 'not JSON' })),
     });
-    renderPanel('/edge/ranges/google', fetcher);
+    await renderPanel('/edge/ranges/google', fetcher);
 
     expect(await screen.findByText('The stored copy cannot be used, so the shipped ranges apply: not JSON')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Reset to the ranges Shieldon ships' })).toBeInTheDocument();
@@ -165,7 +165,7 @@ describe('EdgeRangesPage', () => {
 
   it('offers no reset while the shipped ranges apply', async () => {
     const { fetcher } = fakeFetch({ 'GET /shieldon/api/edge/ranges/cloudflare': list(RANGES) });
-    renderPanel('/edge/ranges/cloudflare', fetcher);
+    await renderPanel('/edge/ranges/cloudflare', fetcher);
     await rangeTable();
 
     expect(screen.queryByRole('button', { name: 'Reset to the ranges Shieldon ships' })).not.toBeInTheDocument();
@@ -175,7 +175,7 @@ describe('EdgeRangesPage', () => {
     const { fetcher } = fakeFetch({
       'GET /shieldon/api/edge/ranges/google': list(RANGES, summary({ edge: 'google', label: 'Google', refreshable: false, published: null })),
     });
-    renderPanel('/edge/ranges/google', fetcher);
+    await renderPanel('/edge/ranges/google', fetcher);
 
     expect(await screen.findByText(/Google publishes no list/)).toBeInTheDocument();
   });
@@ -191,7 +191,7 @@ describe('EdgeRangesPage', () => {
       'GET /shieldon/api/edge/ranges/cloudflare': list(RANGES),
       'GET /shieldon/api/edge/ranges/cloudflare/check': () => answers.shift(),
     });
-    renderPanel('/edge/ranges/cloudflare', fetcher);
+    await renderPanel('/edge/ranges/cloudflare', fetcher);
     await rangeTable();
     const field = screen.getByLabelText('IP address');
 
@@ -218,7 +218,7 @@ describe('EdgeRangesPage', () => {
       'GET /shieldon/api/edge/ranges/cloudflare': list(RANGES),
       'POST /shieldon/api/edge/ranges/cloudflare': () => answers.shift(),
     });
-    renderPanel('/edge/ranges/cloudflare', fetcher);
+    await renderPanel('/edge/ranges/cloudflare', fetcher);
     await rangeTable();
     const add = screen.getByRole('button', { name: 'Add' });
 
@@ -247,7 +247,7 @@ describe('EdgeRangesPage', () => {
       'GET /shieldon/api/edge/ranges/cloudflare': list(RANGES),
       'DELETE /shieldon/api/edge/ranges/cloudflare': () => answers.shift(),
     });
-    renderPanel('/edge/ranges/cloudflare', fetcher);
+    await renderPanel('/edge/ranges/cloudflare', fetcher);
     await rangeTable();
 
     await user.click(screen.getByRole('checkbox', { name: 'Select all on this page' }));
@@ -281,7 +281,7 @@ describe('EdgeRangesPage', () => {
       'POST /shieldon/api/edge/ranges/cloudflare/refresh': { body: { edge: summary({ refreshed: true }) } },
       'POST /shieldon/api/edge/ranges/cloudflare/reset': { status: 502, body: { message: 'The ranges could not be deleted from the files table.' } },
     });
-    renderPanel('/edge/ranges/cloudflare', fetcher);
+    await renderPanel('/edge/ranges/cloudflare', fetcher);
     await rangeTable();
 
     await user.click(screen.getByRole('button', { name: 'Refresh from the Cloudflare list' }));
@@ -305,7 +305,7 @@ describe('EdgeRangesPage', () => {
       'GET /shieldon/api/edge/ranges/cloudflare': list(RANGES, summary({ refreshed: true })),
       'POST /shieldon/api/edge/ranges/cloudflare/reset': () => answers.shift(),
     });
-    renderPanel('/edge/ranges/cloudflare', fetcher);
+    await renderPanel('/edge/ranges/cloudflare', fetcher);
     await rangeTable();
 
     await user.click(screen.getByRole('button', { name: 'Reset to the ranges Shieldon ships' }));
@@ -315,5 +315,22 @@ describe('EdgeRangesPage', () => {
     await user.click(screen.getByRole('button', { name: 'Reset to the ranges Shieldon ships' }));
     await user.click(screen.getByRole('button', { name: 'Confirm' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Something went wrong: Server Error');
+  });
+
+  it('shows a Viewer the ranges without a way to change them', async () => {
+    const { fetcher } = fakeFetch({
+      'GET /shieldon/api/auth/session': { body: viewer() },
+      'GET /shieldon/api/edge/ranges/cloudflare': list(RANGES, summary({ refreshed: true })),
+    });
+    await renderPanel('/edge/ranges/cloudflare', fetcher);
+
+    expect(await rangeTable()).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Refresh from the Cloudflare list' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Reset to the ranges Shieldon ships' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Add ranges' })).toBeNull();
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Remove/ })).toBeNull();
+    // Checking an address changes nothing, so a Viewer may.
+    expect(screen.getByRole('heading', { name: 'Check an address' })).toBeInTheDocument();
   });
 });

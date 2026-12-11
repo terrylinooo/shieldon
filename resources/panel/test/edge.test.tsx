@@ -30,7 +30,7 @@ const overview = (extra: Partial<EdgeOverview> = {}): EdgeOverview => ({
 
 async function edgeCard(edge: { status?: number; body?: unknown }, locale = 'en') {
   const { fetcher } = fakeFetch({ 'GET /shieldon/api/dashboard': { body: dashboard }, 'GET /shieldon/api/edge': edge });
-  renderPanel('/', fetcher, locale);
+  await renderPanel('/', fetcher, locale);
 
   return (await screen.findByRole('heading', { name: locale === 'en' ? 'Edge firewalls' : '邊緣防火牆' })).closest('section') as HTMLElement;
 }
@@ -152,7 +152,7 @@ describe('the edge state of each rule', () => {
     const { fetcher } = fakeFetch({
       'GET /shieldon/api/rules': { body: { data: rules, meta: { total: 5, page: 1, per_page: 25, last_page: 1 } } },
     });
-    renderPanel('/rules', fetcher);
+    await renderPanel('/rules', fetcher);
 
     const row = async (ip: string) => (await screen.findByRole('rowheader', { name: ip })).closest('tr') as HTMLElement;
 

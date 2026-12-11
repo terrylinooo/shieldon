@@ -1,6 +1,6 @@
 import { screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { dashboard, fakeFetch } from './helpers';
+import { dashboard, fakeFetch, session } from './helpers';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -10,7 +10,7 @@ afterEach(() => {
 
 describe('main', () => {
   it('mounts the panel the shell asks for, with its config', async () => {
-    const { fetcher, calls } = fakeFetch({ 'GET /admin/fw/api/dashboard': { body: dashboard } });
+    const { fetcher, calls } = fakeFetch({ 'GET /admin/fw/api/dashboard': { body: dashboard }, 'GET /admin/fw/api/auth/session': { body: session() } });
     vi.stubGlobal('fetch', fetcher);
     window.history.pushState({}, '', '/admin/fw');
     document.body.innerHTML =
@@ -25,7 +25,8 @@ describe('main', () => {
     await waitFor(() => {
       expect(calls[0]?.headers).toMatchObject({ 'X-CSRF-TOKEN': 't0k3n' });
     });
-    expect(calls[0]?.url.pathname).toBe('/admin/fw/api/dashboard');
+    expect(calls[0]?.url.pathname).toBe('/admin/fw/api/auth/session');
+    expect(calls[1]?.url.pathname).toBe('/admin/fw/api/dashboard');
   });
 
   it('does nothing on a page without the panel', async () => {

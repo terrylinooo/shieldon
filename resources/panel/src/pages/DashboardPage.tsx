@@ -2,6 +2,7 @@ import { useId, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useDashboard } from '../api/queries';
 import type { Dashboard, LogAction } from '../api/types';
+import { useCan } from '../auth';
 import { EdgeCard } from '../components/Edge';
 import { Glyph, type IconName } from '../components/icons';
 import { PageHeading } from '../components/Layout';
@@ -174,6 +175,7 @@ function Row({ term, children }: { term: string; children: ReactNode }) {
 
 export function DashboardPage() {
   const { t, tag } = useI18n();
+  const can = useCan();
   const dashboard = useDashboard();
   const data = dashboard.data;
 
@@ -276,7 +278,7 @@ export function DashboardPage() {
               </dl>
             </div>
           </Card>
-          <EdgeCard className="lg:col-span-3" action={<More to="/edge">{t('dashboard.viewEdge')}</More>} />
+          {can('edge:view') && <EdgeCard className="lg:col-span-3" action={<More to="/edge">{t('dashboard.viewEdge')}</More>} />}
           <p className="text-right text-xs text-muted lg:col-span-3">
             {t('dashboard.updated', { time: formatDateTime(data.stats.generated_at, tag) })}
           </p>

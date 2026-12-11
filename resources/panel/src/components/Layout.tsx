@@ -1,21 +1,48 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { NavLink, useLocation } from 'react-router';
+import { useApi } from '../api/context';
+import { useAuth } from '../auth';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/en';
 import { Glyph, type IconName } from './icons';
 import { Logo } from './Logo';
 
-const links: { to: string; label: MessageKey; icon: IconName; end?: boolean }[] = [
-  { to: '/', label: 'nav.dashboard', icon: 'dashboard', end: true },
-  { to: '/rules', label: 'nav.rules', icon: 'rules' },
-  { to: '/logs', label: 'nav.logs', icon: 'logs' },
-  { to: '/edge', label: 'nav.edge', icon: 'edge' },
-  { to: '/settings', label: 'nav.settings', icon: 'settings' },
+/** Each page, and the permission that shows it (null: everyone signed in to an account). */
+export const PAGES: { to: string; label: MessageKey; icon: IconName; permission: string | null; end?: boolean }[] = [
+  { to: '/', label: 'nav.dashboard', icon: 'dashboard', permission: 'dashboard:view', end: true },
+  { to: '/rules', label: 'nav.rules', icon: 'rules', permission: 'rules:view' },
+  { to: '/logs', label: 'nav.logs', icon: 'logs', permission: 'logs:view' },
+  { to: '/edge', label: 'nav.edge', icon: 'edge', permission: 'edge:view' },
+  { to: '/settings', label: 'nav.settings', icon: 'settings', permission: 'settings:view' },
+  { to: '/users', label: 'nav.users', icon: 'users', permission: 'users:view' },
+  { to: '/account', label: 'nav.account', icon: 'account', permission: null },
 ];
+
+function SignOut() {
+  const { t } = useI18n();
+  const api = useApi();
+  const { replace } = useAuth();
+
+  return (
+    <button
+      type="button"
+      className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-semibold text-muted hover:bg-hover hover:text-ink"
+      onClick={() => {
+        void api.logout().then(replace);
+      }}
+    >
+      <Glyph name="logout" className="size-4" />
+      {t('auth.signOut')}
+    </button>
+  );
+}
 
 export function Layout({ children }: { children: ReactNode }) {
   const { t } = useI18n();
+  const { session, can } = useAuth();
   const location = useLocation();
+  // The Account page is for the panel's own accounts, not the app's users in gate mode.
+  const links = PAGES.filter((page) => (page.permission === null ? session.user !== null : can(page.permission)));
   const main = useRef<HTMLElement>(null);
   const first = useRef(true);
   const current = links.find((link) =>
@@ -92,6 +119,14 @@ export function Layout({ children }: { children: ReactNode }) {
                 </>
               )}
             </p>
+            {session.user !== null && (
+              <div className="flex min-w-0 items-center gap-2 text-sm">
+                <NavLink to="/account" className="hidden truncate font-semibold text-ink hover:underline sm:inline">
+                  {session.user.name}
+                </NavLink>
+                <SignOut />
+              </div>
+            )}
           </div>
         </header>
         <main id="shieldon-main" ref={main} tabIndex={-1} className="mx-auto max-w-7xl px-4 py-8 focus:outline-none sm:px-6 lg:px-10">

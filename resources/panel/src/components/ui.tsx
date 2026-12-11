@@ -127,8 +127,16 @@ export function useErrorMessage(): (error: unknown) => string {
 
   return (error) => {
     if (error instanceof ApiError) {
-      if (error.status === 401 || error.status === 403) {
+      if (error.status === 401) {
+        return t('errors.signedOut');
+      }
+
+      if (error.status === 403) {
         return t('errors.forbidden');
+      }
+
+      if (error.status === 423) {
+        return t('errors.confirm');
       }
 
       if (error.status === 419) {

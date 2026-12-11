@@ -5,6 +5,7 @@ import { ApiError } from '../api/client';
 import { useApi } from '../api/context';
 import { keys, useRules } from '../api/queries';
 import type { Rule, RuleInput, RuleType } from '../api/types';
+import { useCan } from '../auth';
 import { EdgeBadge } from '../components/Edge';
 import { PageHeading } from '../components/Layout';
 import { Glyph } from '../components/icons';
@@ -315,6 +316,7 @@ function DeleteButton({
 
 export function RulesPage() {
   const { t, tag } = useI18n();
+  const can = useCan();
   const [type, setType] = useState<RuleType | undefined>(undefined);
   // A link from another page (an edge provider's blocklist) can name the address: ?ip=
   const [params] = useSearchParams();
@@ -357,18 +359,20 @@ export function RulesPage() {
       <div ref={notice} tabIndex={-1} className="mb-5 empty:mb-0 focus:outline-none" aria-live="polite">
         {message !== null && <Notice tone={message.tone}>{message.text}</Notice>}
       </div>
-      <RuleForm
-        key={editing?.ip ?? 'new'}
-        editing={editing}
-        onDone={done}
-        onCancel={() => {
-          setEditing(null);
-        }}
-      />
+      {(editing !== null || can('rules:create')) && (
+        <RuleForm
+          key={editing?.ip ?? 'new'}
+          editing={editing}
+          onDone={done}
+          onCancel={() => {
+            setEditing(null);
+          }}
+        />
+      )}
       <Card
         flush
         title={t('rules.caption')}
-        className="mt-6"
+        className={can('rules:create') ? 'mt-6' : ''}
         action={rules.data !== undefined && <Badge tone="info">{t('common.total', { count: rules.data.meta.total })}</Badge>}
       >
         <form
@@ -484,17 +488,19 @@ export function RulesPage() {
                       <td className={`${tdClass} hidden tabular-nums xl:table-cell`}>{rule.attempts}</td>
                       <td className={tdClass}>
                         <span className="inline-flex flex-wrap gap-2">
-                          <Button
-                            small
-                            onClick={() => {
-                              setEditing(rule);
-                              setMessage(null);
-                            }}
-                            aria-label={`${t('common.edit')} ${rule.ip}`}
-                          >
-                            {t('common.edit')}
-                          </Button>
-                          <DeleteButton rule={rule} onDone={done} onRemoved={removed} />
+                          {can('rules:update') && (
+                            <Button
+                              small
+                              onClick={() => {
+                                setEditing(rule);
+                                setMessage(null);
+                              }}
+                              aria-label={`${t('common.edit')} ${rule.ip}`}
+                            >
+                              {t('common.edit')}
+                            </Button>
+                          )}
+                          {can('rules:delete') && <DeleteButton rule={rule} onDone={done} onRemoved={removed} />}
                         </span>
                       </td>
                     </tr>
