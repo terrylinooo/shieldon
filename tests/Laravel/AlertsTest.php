@@ -98,6 +98,7 @@ function sentAlerts(): array
 it('sends one alert per kind and window, then queues the summary for the end of the window', function () {
     Notification::fake();
     Queue::fake();
+    config()->set('queue.default', 'database');
 
     Shieldon::ban('192.0.2.1');
     Shieldon::ban('192.0.2.2');
@@ -106,10 +107,10 @@ it('sends one alert per kind and window, then queues the summary for the end of 
     Notification::assertSentOnDemandTimes(FirewallAlert::class, 1);
     // The window of 600 seconds ends at 1_700_000_400; one job for it, however many bans.
     Queue::assertPushed(SendAlertSummaries::class, 1);
-    Queue::assertPushed(SendAlertSummaries::class, fn (SendAlertSummaries $job) => $job->delay === 401);
+    Queue::assertPushed(SendAlertSummaries::class, fn (SendAlertSummaries $job) => $job->delay === 400 + AlertNotifier::SUMMARY_DELAY);
 
     Carbon::setTestNow(Carbon::createFromTimestamp(1_700_000_401));
-    $job = new SendAlertSummaries(401);
+    $job = new SendAlertSummaries(405);
     $job->handle(app(AlertNotifier::class));
     $job->handle(app(AlertNotifier::class)); // claimed once
 
@@ -132,6 +133,24 @@ it('sends the summary before the first alert of a later window when no job did',
 
     Shieldon::ban('192.0.2.1');
     Shieldon::ban('192.0.2.2');
+    Carbon::setTestNow(Carbon::createFromTimestamp(1_700_000_600));
+    Shieldon::ban('192.0.2.3');
+
+    expect(array_map(fn (FirewallAlert $alert) => $alert->kind.' '.$alert->ip, sentAlerts()))
+        ->toBe(['manual_ban 192.0.2.1', 'summary.manual_ban ', 'manual_ban 192.0.2.3']);
+});
+
+it('queues no summary job on a sync connection, which would run it before the window ends', function () {
+    Notification::fake();
+    Queue::fake();
+    config()->set('queue.default', 'database');
+    config()->set('shieldon.notifications.queue.connection', 'sync');
+
+    Shieldon::ban('192.0.2.1');
+    Shieldon::ban('192.0.2.2');
+    Queue::assertNothingPushed();
+
+    // The next ban of the kind brings the summary.
     Carbon::setTestNow(Carbon::createFromTimestamp(1_700_000_600));
     Shieldon::ban('192.0.2.3');
 

@@ -232,7 +232,11 @@ final class DoctorCommand extends Command
             $driver = is_string($connection) ? $config->get(sprintf('queue.connections.%s.driver', $connection)) : null;
 
             if ($driver === 'sync') {
-                $this->report($label, 'WARN', sprintf('"%s" runs jobs during the request; use a queued connection in production', $connection));
+                $this->report($label, 'WARN', sprintf(
+                    '"%s" runs jobs during the request; use a queued connection in production%s',
+                    $connection,
+                    $section === 'notifications' ? ' (alert summaries then wait for the next ban of their kind)' : '',
+                ));
             } else {
                 $this->report($label, 'OK', is_string($connection) ? $connection : 'default');
             }

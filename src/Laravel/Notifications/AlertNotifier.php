@@ -34,7 +34,9 @@ use Throwable;
  * window, then one summary of the rest. When the first alert of a window
  * is held back, a SendAlertSummaries job is queued for the end of the
  * window, so the summary goes out even when no ban follows; a later ban
- * also brings it, whichever comes first. The throttle's scope is
+ * also brings it, whichever comes first. On a sync queue connection, which
+ * would run that job at once, none is queued: the summary waits for the
+ * next ban of its kind (within the lookback). The throttle's scope is
  * "laravel", so its counts are never shared with a Core listener of your
  * own on the same store.
  *
@@ -46,6 +48,12 @@ use Throwable;
 final readonly class AlertNotifier
 {
     public const SCOPE = 'laravel';
+
+    /**
+     * Seconds into the next window that SendAlertSummaries runs, so the
+     * window is over on a worker whose clock is a little behind.
+     */
+    public const SUMMARY_DELAY = 5;
 
     public function __construct(
         private Config $config,
@@ -170,10 +178,18 @@ final readonly class AlertNotifier
 
     /**
      * Queue a SendAlertSummaries job for the end of the window, once per
-     * window across every worker.
+     * window across every worker. Not on a sync connection: it would run
+     * now, find the window still open and send nothing, yet the window's
+     * job would count as queued.
      */
     private function summariseLater(AlertThrottle $throttle, ?string $connection, ?string $queue): void
     {
+        $resolved = $connection ?? $this->config->get('queue.default');
+
+        if (is_string($resolved) && $this->config->get(sprintf('queue.connections.%s.driver', $resolved)) === 'sync') {
+            return;
+        }
+
         $now = $this->clock->now()->getTimestamp();
         $index = intdiv($now, $throttle->window);
         $key = sprintf('shieldon:alert:%s:flush:%d:%d', self::SCOPE, $throttle->window, $index);
@@ -182,8 +198,8 @@ final readonly class AlertNotifier
             return;
         }
 
-        // A second into the next window, when this one's count is final.
-        $this->bus->dispatch(new SendAlertSummaries(($index + 1) * $throttle->window - $now + 1, $connection, $queue));
+        // Into the next window, when this one's count is final.
+        $this->bus->dispatch(new SendAlertSummaries(($index + 1) * $throttle->window - $now + self::SUMMARY_DELAY, $connection, $queue));
     }
 
     /**
