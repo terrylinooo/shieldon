@@ -123,17 +123,49 @@ describe('signing in and out', function () {
         $this->postJson('/shieldon/api/auth/logout')->assertOk();
 
         expect(auditEvents())->toBe(['session.two_factor_failed', 'session.login', 'session.logout'])
-            ->and(auditEntries()[1]->after)->toBe(['two_factor' => true])
+            ->and(auditEntries()[1]->after)->toBe(['two_factor' => true, 'with' => 'totp'])
             ->and(json_encode(DB::table('shieldon_audit')->get()))->not->toContain($secret);
     });
 
-    it('records a wrong password or code given to confirm a change', function () {
+    it('records a sign-in with a recovery code and how many are left, never the code', function () {
+        $twoFactor = app(TwoFactor::class);
+        $secret = $twoFactor->begin($this->owner)['secret'];
+        $codes = $twoFactor->confirm($this->owner, Totp::code($secret, Carbon::now()->getTimestamp()));
+
         auditSignIn($this);
+        $this->postJson('/shieldon/api/auth/two-factor', ['code' => $codes[0]])->assertOk();
+
+        expect(lastAudit()->event)->toBe('session.login')
+            ->and(lastAudit()->after)->toBe(['two_factor' => true, 'with' => 'recovery_code', 'codes_left' => 9])
+            ->and(json_encode(DB::table('shieldon_audit')->get()))->not->toContain($codes[0]);
+    });
+
+    it('records each confirmation of a change and the factor used, right or wrong', function () {
+        $twoFactor = app(TwoFactor::class);
+        $secret = $twoFactor->begin($this->owner)['secret'];
+        $codes = $twoFactor->confirm($this->owner, Totp::code($secret, Carbon::now()->getTimestamp()));
+        Carbon::setTestNow(Carbon::now()->addSeconds(60));
+
+        auditSignIn($this);
+        $this->postJson('/shieldon/api/auth/two-factor', ['code' => $codes[0]])->assertOk();
         $this->postJson('/shieldon/api/auth/confirm', ['password' => 'wrong password!!'])->assertUnprocessable();
         $this->postJson('/shieldon/api/auth/confirm', ['password' => 'correct horse battery'])->assertOk();
+        $this->postJson('/shieldon/api/auth/confirm', ['code' => '000000'])->assertUnprocessable();
+        $this->postJson('/shieldon/api/auth/confirm', ['code' => Totp::code($secret, Carbon::now()->getTimestamp())])->assertOk();
+        $this->postJson('/shieldon/api/auth/confirm', ['code' => $codes[1]])->assertOk();
 
-        expect(lastAudit()->event)->toBe('session.confirm_failed')
-            ->and(lastAudit()->after)->toBe(['with' => 'password']);
+        $entries = array_slice(auditEntries(), 1);
+
+        expect(array_map(static fn (AuditEntry $entry): string => $entry->event, $entries))
+            ->toBe(['session.confirm_failed', 'session.confirm', 'session.confirm_failed', 'session.confirm', 'session.confirm'])
+            ->and(array_map(static fn (AuditEntry $entry): ?array => $entry->after, $entries))->toBe([
+                ['with' => 'password'],
+                ['with' => 'password'],
+                ['with' => 'code'],
+                ['with' => 'totp'],
+                ['with' => 'recovery_code', 'codes_left' => 8],
+            ])
+            ->and(json_encode(DB::table('shieldon_audit')->get()))->not->toContain($codes[1])->not->toContain('correct horse');
     });
 });
 
@@ -154,8 +186,9 @@ describe('the account\'s own changes', function () {
             ->and(json_encode(DB::table('shieldon_audit')->get()))->not->toContain('a brand new password')->not->toContain('correct horse');
     });
 
-    it('records the second factor turned on, new recovery codes and the second factor turned off, never a secret or a code', function () {
+    it('records a wrong code while setting up the second factor, then the second factor turned on, new recovery codes and the second factor turned off, never a secret or a code', function () {
         $secret = $this->postJson('/shieldon/api/account/two-factor')->assertOk()->json('secret');
+        $this->postJson('/shieldon/api/account/two-factor/confirm', ['code' => '000000'])->assertUnprocessable();
         $codes = $this->postJson('/shieldon/api/account/two-factor/confirm', ['code' => Totp::code($secret, Carbon::now()->getTimestamp())])
             ->assertOk()
             ->json('recovery_codes');
@@ -164,7 +197,7 @@ describe('the account\'s own changes', function () {
 
         $log = json_encode(DB::table('shieldon_audit')->get());
 
-        expect(auditEvents())->toBe(['session.login', 'account.two_factor_enabled', 'account.recovery_codes', 'account.two_factor_disabled'])
+        expect(auditEvents())->toBe(['session.login', 'account.two_factor_setup_failed', 'account.two_factor_enabled', 'account.recovery_codes', 'account.two_factor_disabled'])
             ->and($log)->not->toContain($secret)
             ->and($log)->not->toContain($codes[0])
             ->and($log)->not->toContain($fresh[0]);

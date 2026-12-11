@@ -10,12 +10,14 @@ use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use Shieldon\Laravel\Audit\AuditActor;
 use Shieldon\Laravel\Audit\AuditTrail;
+use Shieldon\Laravel\Auth\Account;
 use Shieldon\Laravel\Auth\Accounts;
 use Shieldon\Laravel\Auth\LoginThrottle;
 use Shieldon\Laravel\Auth\PanelAuth;
 use Shieldon\Laravel\Auth\TwoFactor;
 use Shieldon\Laravel\Enums\AuditEvent;
 use Shieldon\Laravel\Enums\PanelAuthMode;
+use Shieldon\Laravel\Enums\TwoFactorMethod;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Throwable;
 
@@ -26,8 +28,10 @@ use Throwable;
  * same work, and count alike towards the throttle, so nothing says
  * whether an account exists. Passwords and codes are never logged.
  *
- * The audit log records every sign-in, every failed password or code
- * (with the username tried, for a password) and every sign-out.
+ * The audit log records every sign-in and sudo confirmation (with the
+ * second factor used, and the recovery codes left after one of those),
+ * every failed password or code (with the username tried, for a
+ * password) and every sign-out.
  */
 final readonly class AuthController
 {
@@ -106,7 +110,9 @@ final readonly class AuthController
             return Json::tooMany($wait);
         }
 
-        if (! $this->twoFactor->verify($account, (string) $input['code'])) {
+        $method = $this->twoFactor->verify($account, (string) $input['code']);
+
+        if ($method === null) {
             $this->throttle->failedCode($request, $account);
             $this->audit->recordAs(AuditActor::account($account), $request, AuditEvent::TwoFactorFailed, $account->username);
 
@@ -115,7 +121,7 @@ final readonly class AuthController
 
         $this->throttle->passedCode($request, $account);
         $this->auth->login($request, $account);
-        $this->audit->recordAs(AuditActor::account($account), $request, AuditEvent::Login, $account->username, after: ['two_factor' => true]);
+        $this->audit->recordAs(AuditActor::account($account), $request, AuditEvent::Login, $account->username, after: ['two_factor' => true] + $this->used($account, $method));
 
         return new JsonResponse($this->state($request));
     }
@@ -152,11 +158,14 @@ final readonly class AuthController
         }
 
         $field = isset($input['password']) ? 'password' : 'code';
-        $ok = $field === 'password'
-            ? $this->accounts->checkPassword($account, (string) $input['password'])
-            : $this->twoFactor->verify($account, (string) $input['code']);
+        $method = $field === 'code' ? $this->twoFactor->verify($account, (string) $input['code']) : null;
+        $used = match (true) {
+            $method !== null => $this->used($account, $method),
+            $field === 'password' && $this->accounts->checkPassword($account, (string) $input['password']) => ['with' => 'password'],
+            default => null,
+        };
 
-        if (! $ok) {
+        if ($used === null) {
             $this->throttle->failedCode($request, $account);
             $this->audit->recordAs(AuditActor::account($account), $request, AuditEvent::ConfirmFailed, $account->username, after: ['with' => $field]);
 
@@ -165,8 +174,22 @@ final readonly class AuthController
 
         $this->throttle->passedCode($request, $account);
         $this->auth->confirm($request);
+        $this->audit->recordAs(AuditActor::account($account), $request, AuditEvent::Confirmed, $account->username, after: $used);
 
         return new JsonResponse(['confirmed' => true]);
+    }
+
+    /**
+     * What the audit log keeps of a second factor that passed: which kind,
+     * and after a recovery code how many are left, never the code itself.
+     *
+     * @return array{with: string, codes_left?: int}
+     */
+    private function used(Account $account, TwoFactorMethod $method): array
+    {
+        return $method === TwoFactorMethod::RecoveryCode
+            ? ['with' => $method->value, 'codes_left' => $this->twoFactor->recoveryLeft($account)]
+            : ['with' => $method->value];
     }
 
     /**

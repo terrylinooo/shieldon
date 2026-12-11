@@ -15,11 +15,13 @@ enum AuditEvent: string
     case Login = 'session.login';
     case LoginFailed = 'session.login_failed';
     case TwoFactorFailed = 'session.two_factor_failed';
+    case Confirmed = 'session.confirm';
     case ConfirmFailed = 'session.confirm_failed';
     case Logout = 'session.logout';
 
     case PasswordChanged = 'account.password';
     case TwoFactorEnabled = 'account.two_factor_enabled';
+    case TwoFactorSetupFailed = 'account.two_factor_setup_failed';
     case TwoFactorDisabled = 'account.two_factor_disabled';
     case RecoveryCodesRegenerated = 'account.recovery_codes';
 

@@ -11,6 +11,7 @@ use Shieldon\Core\Auth\Totp;
 use Shieldon\Core\Contracts\Clock;
 use Shieldon\Core\Contracts\SecretBox;
 use Shieldon\Core\Settings\UnreadableSecret;
+use Shieldon\Laravel\Enums\TwoFactorMethod;
 use Shieldon\Laravel\Storage\AccountStore;
 
 /**
@@ -123,26 +124,27 @@ final readonly class TwoFactor
 
     /**
      * Whether $code is the app's current code, never used before, or one
-     * of the recovery codes, which is then used up.
+     * of the recovery codes, which is then used up: which of the two it
+     * matched, or null when it matched neither.
      */
-    public function verify(Account $account, #[SensitiveParameter] string $code): bool
+    public function verify(Account $account, #[SensitiveParameter] string $code): ?TwoFactorMethod
     {
         $stored = $this->store->twoFactor($account->id);
         $secret = $this->open($stored['secret']);
 
         if (! $stored['confirmed'] || $secret === null) {
-            return false;
+            return null;
         }
 
         $step = Totp::verify($secret, $code, $this->now(), $stored['last_step']);
 
         if ($step !== null) {
-            return $this->store->useStep($account->id, $step);
+            return $this->store->useStep($account->id, $step) ? TwoFactorMethod::Totp : null;
         }
 
         $left = RecoveryCodes::redeem($stored['recovery'], $code);
 
-        return $left !== null && $this->store->swapRecovery($account->id, $stored['recovery'], $left);
+        return $left !== null && $this->store->swapRecovery($account->id, $stored['recovery'], $left) ? TwoFactorMethod::RecoveryCode : null;
     }
 
     /**

@@ -115,6 +115,7 @@ final readonly class AccountController
 
         if ($codes === null) {
             $this->throttle->failedCode($request, $account);
+            $this->audit->record($request, AuditEvent::TwoFactorSetupFailed, $account->username);
 
             throw ValidationException::withMessages(['code' => 'This code is not valid. Check the time on your phone, and scan the QR code again if it still fails.']);
         }

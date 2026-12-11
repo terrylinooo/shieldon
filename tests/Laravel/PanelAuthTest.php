@@ -288,7 +288,7 @@ describe('two-factor authentication', function () {
     it('treats a secret sealed with another key as no second factor', function () {
         app(AccountStore::class)->setTwoFactor($this->owner->id, ['secret' => 'not sealed'], Carbon::now()->getTimestamp());
 
-        expect($this->twoFactor->verify($this->owner, Totp::code($this->secret, Carbon::now()->getTimestamp())))->toBeFalse()
+        expect($this->twoFactor->verify($this->owner, Totp::code($this->secret, Carbon::now()->getTimestamp())))->toBeNull()
             ->and($this->twoFactor->confirm($this->accounts->find($this->owner->id)->twoFactor ? $this->owner : $this->owner, '000000'))->toBeNull();
     });
 });
