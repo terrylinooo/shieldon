@@ -343,28 +343,22 @@ it('logs a setup failure whose report closure throws', function () {
         ->and($log)->not->toContain('secret');
 });
 
-it('names a channel keyed by an integer with a string, and reports its failure without throwing', function (array $senders, string $name) {
-    $alerts = SendBanAlerts::unthrottled(new AlertChannels($senders), report: $this->report);
-
-    $alerts(escalated());
-
-    expect((new AlertChannels($senders))->names())->toBe([$name])
-        ->and($this->failures)->toBe([[$name, 'Slack answered with HTTP 500.']]);
+it('refuses a channel name that is empty, a number or reserved', function (array $senders) {
+    new AlertChannels($senders);
 })->with([
-    'a list' => fn () => [[new RecordingSender(AlertFailed::status('Slack', 500))], '0'],
-    'a numeric name' => fn () => [['123' => new RecordingSender(AlertFailed::status('Slack', 500))], '123'],
-]);
+    'empty' => fn () => [['' => new RecordingSender]],
+    'reserved' => fn () => [['@throttle' => new RecordingSender]],
+    'a list' => fn () => [[new RecordingSender]],
+    'a numeric name' => fn () => [['123' => new RecordingSender]],
+])->throws(InvalidAlertSetting::class, 'An alert channel\'s name must not be empty, a number or start with "@"');
 
-it('reports a channel keyed by an integer that cannot be built, without throwing', function () {
-    $channels = AlertChannels::build(['5' => fn () => throw new InvalidAlertSetting('bad')], $this->report);
+it('leaves out a channel with a numeric name when it builds them, and reports it', function () {
+    $channels = AlertChannels::build(['5' => fn () => new RecordingSender], $this->report);
 
     expect($channels->isEmpty())->toBeTrue()
-        ->and($this->failures)->toBe([['5', 'bad']]);
+        ->and($this->failures[0][0])->toBe('5')
+        ->and($this->failures[0][1])->toStartWith('An alert channel\'s name must not be empty, a number or start with "@"');
 });
-
-it('refuses a channel name that is empty or reserved', function (string $name) {
-    new AlertChannels([$name => new RecordingSender]);
-})->with(['empty' => '', 'reserved' => '@throttle'])->throws(InvalidAlertSetting::class, 'An alert channel\'s name must not be empty or start with "@"');
 
 it('leaves out a channel with a reserved name when it builds them, and reports it', function () {
     $built = false;
@@ -381,5 +375,83 @@ it('leaves out a channel with a reserved name when it builds them, and reports i
     expect($channels->names())->toBe(['test'])
         ->and($built)->toBeFalse()
         ->and($this->failures[0][0])->toBe('@writer')
-        ->and($this->failures[0][1])->toStartWith('An alert channel\'s name must not be empty or start with "@"');
+        ->and($this->failures[0][1])->toStartWith('An alert channel\'s name must not be empty, a number or start with "@"');
+});
+
+it('builds the configured channels from settings, leaving out the empty ones quietly and reporting the bad ones', function (array $settings, array $names, array $failures) {
+    $poster = new class implements WebhookPoster
+    {
+        /** @var list<array{string, string}> */
+        public array $posts = [];
+
+        public function post(string $channel, string $url, array $payload): void
+        {
+            $this->posts[] = [$channel, $url];
+        }
+    };
+
+    $channels = AlertChannels::fromSettings($poster, $settings, $this->report);
+    $channels->send((new AlertComposer)->test(Timestamp::at(0)));
+
+    expect($channels->names())->toBe($names)
+        ->and(array_column($poster->posts, 0))->toBe(array_map(ucfirst(...), $names))
+        ->and($this->failures)->toBe($failures);
+
+    foreach ($this->failures as [, $message]) {
+        expect($message)->not->toContain('secret');
+    }
+})->with([
+    'nothing' => [[], [], []],
+    'empty and null values' => [['slack_webhook_url' => '', 'discord_webhook_url' => null, 'telegram_bot_token' => ' ', 'telegram_chat_id' => ''], [], []],
+    'every channel' => [
+        [
+            'slack_webhook_url' => 'https://hooks.slack.com/services/T0/B0/secret',
+            'discord_webhook_url' => ' https://discord.com/api/webhooks/1/secret ',
+            'telegram_bot_token' => '123456:secret',
+            'telegram_chat_id' => '-1001',
+            'mail_to' => 'ignored@example.com',
+        ],
+        ['slack', 'discord', 'telegram'],
+        [],
+    ],
+    'a malformed URL' => [
+        ['slack_webhook_url' => 'http://hooks.slack.com/secret', 'discord_webhook_url' => 'https://discord.com/api/webhooks/1/secret'],
+        ['discord'],
+        [['slack', 'The Slack webhook URL must be an https URL.']],
+    ],
+    'telegram without its chat' => [
+        ['telegram_bot_token' => '123456:secret'],
+        [],
+        [['telegram', 'The Telegram channel needs both telegram_bot_token and telegram_chat_id.']],
+    ],
+    'telegram without its token' => [
+        ['telegram_chat_id' => '-1001', 'telegram_api_base' => 'https://tg.example.com'],
+        [],
+        [['telegram', 'The Telegram channel needs both telegram_bot_token and telegram_chat_id.']],
+    ],
+    'telegram with a malformed token' => [
+        ['telegram_bot_token' => 'secret', 'telegram_chat_id' => '-1001'],
+        [],
+        [['telegram', 'The Telegram bot token must look like "123456:ABC-DEF...".']],
+    ],
+]);
+
+it('posts to the Telegram Bot API server the settings name', function () {
+    $poster = new class implements WebhookPoster
+    {
+        public string $url = '';
+
+        public function post(string $channel, string $url, array $payload): void
+        {
+            $this->url = $url;
+        }
+    };
+
+    AlertChannels::fromSettings($poster, [
+        'telegram_bot_token' => '123456:ABC',
+        'telegram_chat_id' => '-1001',
+        'telegram_api_base' => 'https://tg.example.com/',
+    ])->send((new AlertComposer)->test(Timestamp::at(0)));
+
+    expect($poster->url)->toBe('https://tg.example.com/bot123456:ABC/sendMessage');
 });

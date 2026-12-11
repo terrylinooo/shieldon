@@ -9,7 +9,6 @@ use Shieldon\Core\Alerts\AlertComposer;
 use Shieldon\Core\Alerts\AlertThrottle;
 use Shieldon\Core\Alerts\Psr18WebhookPoster;
 use Shieldon\Core\Alerts\SendBanAlerts;
-use Shieldon\Core\Alerts\TelegramBotSender;
 use Shieldon\Core\Clock\FrozenClock;
 use Shieldon\Core\Dispatch\EventDispatcher;
 use Shieldon\Core\Enums\AlertKind;
@@ -43,8 +42,11 @@ beforeEach(function () {
     $webhooks = new Psr18WebhookPoster($this->http, $factory, $factory);
 
     $this->alerts = SendBanAlerts::throttled(
-        AlertChannels::build([
-            'telegram' => fn () => new TelegramBotSender($webhooks, '123456:ABC-DEF', '-1001234567890'),
+        AlertChannels::fromSettings($webhooks, [
+            'slack_webhook_url' => null,
+            'discord_webhook_url' => '',
+            'telegram_bot_token' => '123456:ABC-DEF',
+            'telegram_chat_id' => '-1001234567890',
         ]),
         new AlertThrottle($counters, $this->clock, window: 600),
         new AlertComposer('example.com', 'UTC'),
