@@ -314,3 +314,13 @@ it('hides the secrets from var_dump and print_r', function () {
         ->and($dump)->toContain('[redacted]')
         ->and($dump)->toContain('-1001');
 });
+
+it('refuses to be serialized, which would write the secret out', function (Closure $sender, string $name) {
+    $built = $sender(webhookClient(new FakeHttpClient));
+
+    expect(fn () => serialize($built))->toThrow(LogicException::class, "The {$name} sender holds a secret and is not serialized.");
+})->with([
+    'slack' => [fn (WebhookPoster $poster) => new SlackWebhookSender($poster, SLACK_URL), 'Slack'],
+    'discord' => [fn (WebhookPoster $poster) => new DiscordWebhookSender($poster, DISCORD_URL), 'Discord'],
+    'telegram' => [fn (WebhookPoster $poster) => new TelegramBotSender($poster, TELEGRAM_TOKEN, '-1001'), 'Telegram'],
+]);

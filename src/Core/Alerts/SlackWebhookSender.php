@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Shieldon\Core\Alerts;
 
+use LogicException;
 use SensitiveParameter;
 use Shieldon\Core\Contracts\AlertSender;
 use Shieldon\Core\Contracts\WebhookPoster;
@@ -76,6 +77,21 @@ final readonly class SlackWebhookSender implements AlertSender
             'unfurl_links' => false,
             'unfurl_media' => false,
         ];
+    }
+
+    /**
+     * Refused, since the serialized sender would hold its webhook URL in
+     * clear, for a cache or a debugging tool to keep. Build it again from
+     * the configuration instead. var_export() and an (array) cast cannot be
+     * refused; keep the sender out of them.
+     *
+     * @return array<string, mixed>
+     *
+     * @throws LogicException always.
+     */
+    public function __serialize(): array
+    {
+        throw new LogicException('The Slack sender holds a secret and is not serialized.');
     }
 
     /**

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Shieldon\Core\Alerts;
 
+use LogicException;
 use SensitiveParameter;
 use Shieldon\Core\Contracts\AlertSender;
 use Shieldon\Core\Contracts\WebhookPoster;
@@ -74,6 +75,21 @@ final readonly class TelegramBotSender implements AlertSender
             'text' => Truncate::to($alert->text(), self::MAX_LENGTH, utf16: true),
             'link_preview_options' => ['is_disabled' => true],
         ];
+    }
+
+    /**
+     * Refused, since the serialized sender would hold its bot token in
+     * clear, for a cache or a debugging tool to keep. Build it again from
+     * the configuration instead. var_export() and an (array) cast cannot be
+     * refused; keep the sender out of them.
+     *
+     * @return array<string, mixed>
+     *
+     * @throws LogicException always.
+     */
+    public function __serialize(): array
+    {
+        throw new LogicException('The Telegram sender holds a secret and is not serialized.');
     }
 
     /**
