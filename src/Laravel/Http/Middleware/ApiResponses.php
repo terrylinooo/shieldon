@@ -17,7 +17,9 @@ use Symfony\Component\HttpFoundation\Response;
  *     {"error": {"code": "invalid", "message": "...", "fields": {...}}}
  *
  * "code" is a word per status (CODES); "fields" comes with 422, the
- * messages by input; "permission" with 403, the one missing;
+ * messages by input; "permission" with 403, the one missing, and
+ * "approval_required" when the key holds it but its writes need a
+ * person's approval (so it only reads here);
  * "refusal" when a hard limit refused a key's ban (BanRefusal);
  * "retry_after" with 429. A server error never shows its exception.
  */
@@ -72,6 +74,10 @@ final readonly class ApiResponses
 
         if (is_string($body['permission'] ?? null)) {
             $error['permission'] = $body['permission'];
+        }
+
+        if (($body['approval_required'] ?? false) === true) {
+            $error['approval_required'] = true;
         }
 
         if (is_string($body['refusal'] ?? null)) {

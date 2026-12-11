@@ -21,6 +21,8 @@ final readonly class PanelActor
         public bool $mustSetUpTwoFactor = false,
         /** The API key the request came with; null in the panel. */
         public ?ApiKey $apiKey = null,
+        /** What the key holds but, its writes needing approval, may not do on the REST API. */
+        public ?Permissions $heldForApproval = null,
     ) {}
 
     public function can(string $permission): bool
@@ -34,7 +36,7 @@ final readonly class PanelActor
     public function authorize(string $permission): void
     {
         if (! $this->can($permission)) {
-            throw new PermissionDenied($permission);
+            throw new PermissionDenied($permission, ! $this->mustSetUpTwoFactor && ($this->heldForApproval?->has($permission) ?? false));
         }
     }
 }

@@ -50,7 +50,8 @@ the hard limits below still hold.
 
 A key whose writes need approval only reads on the REST API: the
 approval queue belongs to the MCP server, so the same key cannot write
-around it with `curl`.
+around it with `curl`. A write it tries there is refused with 403,
+`error.approval_required: true` and a message saying so.
 
 ## Tools
 

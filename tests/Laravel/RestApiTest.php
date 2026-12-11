@@ -177,6 +177,25 @@ describe('what a key may do', function () {
             ->assertExactJson(['error' => ['code' => 'forbidden', 'message' => 'You do not have permission to do this.', 'permission' => 'audit:view']]);
     });
 
+    it('only reads with a key whose writes need approval, and says so when it writes', function () {
+        [, $token] = $this->keys->create($this->owner, 'careful', Permissions::of(['rules:view', 'rules:create']), 30, requiresApproval: true);
+
+        $this->getJson('/shieldon/api/v1/rules', api($token))->assertOk();
+        $this->postJson('/shieldon/api/v1/rules', ['ip' => '1.2.3.4', 'type' => 'deny'], api($token))
+            ->assertForbidden()
+            ->assertExactJson(['error' => [
+                'code' => 'forbidden',
+                'message' => "This key's writes need a person's approval, so on the REST API it only reads: make the change through the MCP server, or use a key without approval.",
+                'permission' => 'rules:create',
+                'approval_required' => true,
+            ]]);
+        $this->getJson('/shieldon/api/v1/audit', api($token))
+            ->assertForbidden()
+            ->assertExactJson(['error' => ['code' => 'forbidden', 'message' => 'You do not have permission to do this.', 'permission' => 'audit:view']]);
+
+        expect(app(RuleRepository::class)->find('1.2.3.4'))->toBeNull();
+    });
+
     it('loses a scope as soon as its account does', function () {
         $this->accounts->update($this->owner, 'Ada', Role::Owner);
         $viewer = $this->accounts->create('viewer', '', 'viewer long password', Role::Owner);

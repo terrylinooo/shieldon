@@ -83,7 +83,7 @@ final class OpenApi
                 ],
                 'responses' => [
                     'Unauthenticated' => self::errorResponse('No key, or a key that is unknown, revoked, expired, used from an address it does not allow, or whose account is gone.'),
-                    'Forbidden' => self::errorResponse('The key lacks the permission (error.permission), or its account does.'),
+                    'Forbidden' => self::errorResponse('The key lacks the permission (error.permission), or its account does. A key whose writes need a person\'s approval only reads here: a write it holds answers with error.approval_required true; make it through the MCP server, or with a key without approval.'),
                     'NotFound' => self::errorResponse('Not found.'),
                     'Conflict' => self::errorResponse('The address has a rule already.'),
                     'Invalid' => self::errorResponse('The input is refused; error.fields has the messages by input, error.refusal why a ban may not be made with a key.'),
@@ -254,6 +254,7 @@ final class OpenApi
                             'message' => ['type' => 'string'],
                             'fields' => ['type' => 'object', 'additionalProperties' => ['type' => 'array', 'items' => ['type' => 'string']]],
                             'permission' => ['type' => 'string'],
+                            'approval_required' => ['type' => 'boolean', 'description' => 'The key holds the permission, but its writes need a person\'s approval: on the REST API it only reads.'],
                             'refusal' => ['type' => 'string', 'enum' => array_map(static fn (BanRefusal $refusal): string => $refusal->value, BanRefusal::cases()), 'description' => 'Why a hard limit refused a ban.'],
                             'retry_after' => ['type' => 'integer'],
                         ],

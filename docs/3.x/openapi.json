@@ -1145,7 +1145,7 @@
                 }
             },
             "Forbidden": {
-                "description": "The key lacks the permission (error.permission), or its account does.",
+                "description": "The key lacks the permission (error.permission), or its account does. A key whose writes need a person's approval only reads here: a write it holds answers with error.approval_required true; make it through the MCP server, or with a key without approval.",
                 "content": {
                     "application/json": {
                         "schema": {
@@ -1240,6 +1240,10 @@
                             },
                             "permission": {
                                 "type": "string"
+                            },
+                            "approval_required": {
+                                "type": "boolean",
+                                "description": "The key holds the permission, but its writes need a person's approval: on the REST API it only reads."
                             },
                             "refusal": {
                                 "type": "string",

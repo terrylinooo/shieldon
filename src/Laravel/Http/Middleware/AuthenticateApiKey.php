@@ -34,7 +34,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  * key as the actor.
  *
  * On the REST API a key whose writes need a person's approval only
- * reads (ApiKeys::forRest()); on the MCP server ("mcp") it holds all its
+ * reads (ApiKeys::forRest()), and its 403 for a write says why; on the MCP server ("mcp") it holds all its
  * scopes, and the tools turn its writes into requests for approval.
  *
  * Keys belong to the panel's accounts, so in gate mode the API is not
@@ -97,7 +97,7 @@ final readonly class AuthenticateApiKey
         $this->limiter->hit($counter, 60);
         $this->keys->touch($key, $request->ip());
         $permissions = $surface === self::MCP ? $check->permissions : $this->keys->forRest($key, $check->permissions);
-        $this->auth->actAs($request, new PanelActor($permissions, $check->account, $check->mustSetUpTwoFactor, $key));
+        $this->auth->actAs($request, new PanelActor($permissions, $check->account, $check->mustSetUpTwoFactor, $key, $check->permissions));
 
         $response = $next($request);
         $response->headers->set('X-RateLimit-Limit', (string) $limit);

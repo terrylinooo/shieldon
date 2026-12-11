@@ -602,7 +602,9 @@ the rest of it. A ban made with a key is held to the hard limits of
 [AI agents and MCP](#ai-agents-and-mcp): refused with `invalid` and a
 `refusal` saying why (`reserved`, `never_block`, `allowed`,
 `trusted_bot`, `unchecked`), or `throttled` with `refusal: "limit"` past
-the key's bans an hour.
+the key's bans an hour. A key whose writes need a person's approval only
+reads here: a write it holds is `forbidden` with `approval_required:
+true` (make it through the MCP server, or use a key without approval).
 
 The OpenAPI 3.1 document is served at `/shieldon/api/v1/openapi.json`
 (with a key) and kept in [docs/3.x/openapi.json](docs/3.x/openapi.json);
@@ -635,7 +637,8 @@ Guardrails for agents:
   (`approvals:view`, `approvals:update`); a person approves it (the
   change is made then, under their name) or rejects it, and one left
   undecided expires after `shieldon.mcp.approval_minutes` (a day). Such
-  a key only reads on the REST API.
+  a key only reads on the REST API: a write there gets 403 with
+  `approval_required: true`.
 - Hard limits no key can get past, on the MCP server and the REST API
   alike: a key never bans a private or reserved range, an address in
   `shieldon.edge.never_block`, an allowed address or a verified search
