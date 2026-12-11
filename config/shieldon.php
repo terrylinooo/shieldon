@@ -435,9 +435,10 @@ return [
     | if your other jobs must not wait behind it.
     |
     | "retention_days" is how long shieldon:prune keeps entries (null keeps
-    | them forever). Schedule it in routes/console.php:
+    | them forever). Schedule it in routes/console.php, on one server when
+    | there are several (docs/3.x/SCALING.md):
     |
-    |     Schedule::command('shieldon:prune')->daily();
+    |     Schedule::command('shieldon:prune')->daily()->onOneServer();
     |
     */
 
@@ -548,9 +549,11 @@ return [
     | provider holds and applies the difference, so a failed run, an
     | outage, an unban, an expired ban or a hand edit at the provider is
     | put right by the next one. Shieldon owns the list it is given and
-    | removes anything it did not put there. Schedule it:
+    | removes anything it did not put there. Schedule it, once for all your
+    | servers (onOneServer() needs a default cache store every server
+    | shares, such as redis, memcached or database; docs/3.x/SCALING.md):
     |
-    |     Schedule::command('shieldon:edge-sync')->everyFiveMinutes()->withoutOverlapping();
+    |     Schedule::command('shieldon:edge-sync')->everyFiveMinutes()->withoutOverlapping()->onOneServer();
     |
     | and, with "sync_on_change", a ban, an unban or a change to the allow
     | list also queues a sync after "delay" seconds (one job for a burst

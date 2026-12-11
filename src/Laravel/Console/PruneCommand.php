@@ -12,9 +12,9 @@ use Shieldon\Core\Storage\Pdo\PdoCounterStore;
 use Shieldon\Laravel\Shieldon;
 
 /**
- * Schedule it in routes/console.php:
+ * Schedule it in routes/console.php, on one server when there are several:
  *
- *     Schedule::command('shieldon:prune')->daily();
+ *     Schedule::command('shieldon:prune')->daily()->onOneServer();
  */
 final class PruneCommand extends Command
 {
@@ -24,6 +24,14 @@ final class PruneCommand extends Command
 
     /** @var string */
     protected $description = 'Delete expired rules and old log entries (schedule it daily)';
+
+    /** @var string */
+    protected $help = <<<'HELP'
+        Schedule it in routes/console.php. The rules and logs are in the database, so with
+        several servers run it on one of them only (see docs/3.x/SCALING.md):
+
+            Schedule::command('shieldon:prune')->daily()->onOneServer();
+        HELP;
 
     public function handle(Shieldon $shieldon, Settings $settings, CounterStore $counters): int
     {

@@ -12,9 +12,9 @@ use Throwable;
 /**
  * Push the permanent bans to the edge firewalls in shieldon.edge.drivers.
  * Schedule it in routes/console.php, so failures, unbans, expired bans and
- * edits made at the provider converge:
+ * edits made at the provider converge, once for all your servers:
  *
- *     Schedule::command('shieldon:edge-sync')->everyFiveMinutes()->withoutOverlapping();
+ *     Schedule::command('shieldon:edge-sync')->everyFiveMinutes()->withoutOverlapping()->onOneServer();
  *
  * Exits with 1 when a provider failed, so the scheduler can say so.
  */
@@ -26,6 +26,15 @@ final class EdgeSyncCommand extends Command
 
     /** @var string */
     protected $description = 'Push the permanent bans to the edge firewalls (Cloudflare, AWS WAF, Google Cloud Armor, Azure WAF)';
+
+    /** @var string */
+    protected $help = <<<'HELP'
+        Schedule it in routes/console.php. With several servers, run it on one of them only
+        (onOneServer() needs a default cache store every server shares, such as redis,
+        memcached or database; see docs/3.x/SCALING.md):
+
+            Schedule::command('shieldon:edge-sync')->everyFiveMinutes()->withoutOverlapping()->onOneServer();
+        HELP;
 
     public function handle(EdgeSetup $setup, EdgeRunner $runner): int
     {
