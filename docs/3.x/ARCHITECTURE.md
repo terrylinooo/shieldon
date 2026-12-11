@@ -60,7 +60,7 @@ The core never reads superglobals, never sends headers, never exits.
 | Persistence | Repository interfaces in `Shieldon\Core\Contracts` | Core ships PDO implementations of every contract and a PSR-16 `CounterStore`; rules, logs and settings have no PSR-16 store because a cache may evict them. Laravel ships Eloquent repositories and a cache `CounterStore`. Repositories return Core DTOs, never Eloquent models. |
 | State-changing use cases | Action classes in `Shieldon\Core\Actions` | One class per use case (`BanIp`, `UnbanIp`, `UpdateSettings`, ...), invokable. Laravel controllers, Artisan commands and a WordPress admin all call the same Action. Actions depend only on Core contracts and PSR interfaces. |
 | Reads for the panel | Query objects or repository read methods | No Action needed for reads. |
-| Side effects | Domain events (PSR-14) | Actions and the Firewall dispatch events; logging, notifications and cache busting are listeners. In Laravel the logging and notification listeners run synchronously but only queue the work (a job, a queued notification) on the connection and queue named in config, and they never throw into the request; the settings cache refresh runs synchronously on purpose. |
+| Side effects | Domain events (PSR-14) | Actions and the Firewall dispatch events; logging, notifications and cache busting are listeners. In Laravel the logging and notification listeners run synchronously but only queue the work (a job, a queued notification) on the connection and queue named in config, and they never throw into the request; the settings cache refresh runs synchronously on purpose. Core's alert listener (`SendBanAlerts`) posts synchronously, inside the request, unless it is wrapped in `DeferredAlerts` and sent after the response. |
 | Settings | Layered resolution | Laravel: `config/shieldon.php` for static settings, a `SettingsRepository` for values edited in the panel, merged into a typed, validated `Settings` object. |
 | Responses | Responder per platform | Laravel: publishable Blade views for HTML, JSON for `expectsJson()` requests. |
 | Alerts outside Laravel | Listener + senders in `Shieldon\Core\Alerts` | Throttled through `CounterStore`; see [Alerts](#alerts) below. |
@@ -98,10 +98,14 @@ the roadmap moves it onto the same pieces.
   summary of the rest, late windows summed into one and kept for
   `lookback` windows. A ban therefore sends at most two messages per
   channel, and the request waits at worst about 2 × channels × timeout;
-  a plain PHP site can collect the events and send them from a shutdown
-  function after `fastcgi_finish_request()` (README), Laravel from a
-  queue. The counts are keyed by the window's length, so changing it
-  drops the summaries still waiting.
+  `DeferredAlerts` holds the events so a plain PHP site sends them from a
+  shutdown function after `fastcgi_finish_request()` (README; the call
+  that ends the response is the platform's, so it stays in user code),
+  Laravel from a queue. The counts are keyed by the window's length and
+  the scope, so changing either drops the summaries still waiting, and a
+  scheduled `flush()` must be built with the same ones. `lookback` is at
+  most 1000 windows and `window × (lookback + 1)` at most 366 days, which
+  bounds the store reads per hit and keeps the TTL an integer.
   The one-first-alert, one-summary guarantee holds on stores that
   increment atomically (PDO, Laravel cache), not on the read-then-write
   PSR-16 store. Listeners that must count apart take their own `scope`.
@@ -110,7 +114,14 @@ the roadmap moves it onto the same pieces.
   `error_log()` without one: that fallback is deliberate, so a plain PHP
   site with no logger still hears of a dead channel. With no channel, the
   listener does nothing and writes no counter.
-- **Settings.** Every bad setting throws `InvalidAlertSetting`.
+- **Settings.** Every bad setting throws `InvalidAlertSetting`, whose
+  `key` names it as `Settings\InvalidSetting::$key` does: the
+  `fromSettings()` key for a sender's setting (`telegram_bot_token`), the
+  constructor's argument otherwise (`window`, `kinds`), so checks such as
+  `shieldon:doctor` need not parse messages. It stays a separate class
+  because alert settings come from configuration, not the panel's
+  settings store. `kinds` takes `AlertKind` cases or their values and
+  refuses anything else, so a typo cannot silence the alerts.
   `AlertChannels::build()` takes each sender as a closure, and
   `fromSettings()` goes through it, so a malformed URL, token or channel
   name drops only its channel (reported). The
@@ -120,11 +131,15 @@ the roadmap moves it onto the same pieces.
   report it; values from a user's settings are validated, or built in a
   `try`, by the caller.
 - **Secrets.** Webhook URLs and bot tokens stay in the caller's
-  configuration. They never reach exceptions, logs, `var_dump()` or
-  `serialize()` (refused); URLs with a user name or password are refused,
+  configuration. The senders keep them in a `Secret`, so they never reach
+  exceptions, logs, `var_dump()` or `serialize()` (refused), and a new
+  sender gets the same protection by holding one; URLs with a user name or password are refused,
   since those would not be redacted; the error log quotes only Core's own exceptions
   (`AlertFailed`, `InvalidAlertSetting`) and names the class of any other,
-  since a third-party HTTP client's message may quote a URL.
+  since a third-party HTTP client's message may quote a URL;
+  `AlertLog::describe()` gives a report closure (a PSR-3 logger, say) the
+  same safe text. `AlertFailed::$channel` is the service ("Slack"); the
+  report and the log add the channel's own name ("ops").
 
 Anti-patterns that must not appear in new code: service locators or static
 containers, global helper functions holding state, traits used to compose
@@ -148,7 +163,7 @@ src/Core/
   Storage/      in-memory fakes; Pdo/ (MySQL, PostgreSQL, SQLite), SimpleCache/ (PSR-16)
   Actions/      BanIp, UnbanIp, UpdateSettings, ...
   Enums/        every enum: Action, Reason, RuleType, SettingType, ChallengeOutcome, Dialect, AlertKind
-  Alerts/       Alert, AlertChannels, AlertComposer, AlertThrottle, SendBanAlerts, Slack/Discord/Telegram senders, Psr18WebhookPoster
+  Alerts/       Alert, AlertChannels, AlertComposer, AlertThrottle, SendBanAlerts, DeferredAlerts, Secret, Slack/Discord/Telegram senders, Psr18WebhookPoster
   Dispatch/     EventDispatcher, a minimal PSR-14 dispatcher for setups without one
   Queries/      read models for the panel: Dashboard (DashboardStats, DailyCount)
   Events/       VisitorBlocked, IpBanned, CaptchaPassed, ...

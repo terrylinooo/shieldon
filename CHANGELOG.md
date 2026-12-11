@@ -60,6 +60,16 @@ permanent; an admin panel; notifications) on a new code base. See
 - `AlertChannels::fromSettings()` builds the Slack, Discord and Telegram
   channels from flat settings (`slack_webhook_url`, `telegram_bot_token`,
   ...), leaving out the empty ones.
+- `DeferredAlerts` holds a request's ban events and sends their alerts
+  when you call `send()`, from a shutdown function after the response.
+- `SendBanAlerts` takes its kinds as `AlertKind` cases or their values
+  (`'manual_ban'`) and refuses an unknown one. `InvalidAlertSetting::$key`
+  names the setting at fault. `AlertThrottle` refuses a `lookback` above
+  1000 windows and a `window × (lookback + 1)` above 366 days.
+- The senders keep their webhook URL or bot token in a `Secret`, which
+  hides it from `var_dump()` and refuses `serialize()`; senders of your
+  own can use it too. `AlertLog::describe()` gives a logger of your own
+  the same safe failure text as the error log.
 - Alert failures never reach the request: `AlertChannels::fromSettings()`
   and `build()` leave out a channel whose setting is malformed, and a channel that fails is
   reported, by name, with the kind of error but never the URL or token.

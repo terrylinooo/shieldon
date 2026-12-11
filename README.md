@@ -406,9 +406,12 @@ $ban = new BanIp($rules, $clock, $events); // manual bans alert too
 - Keep the webhook URLs and the bot token in your configuration, outside
   the web root: they are secrets. They never appear in what the senders
   throw or log, nor in `var_dump()` or `print_r()` of them, and
-  `serialize()` refuses the senders.
+  `serialize()` refuses the senders. The senders keep them in a
+  `Shieldon\Core\Alerts\Secret`, which does this; a sender of your own
+  can keep its secret in one too.
 - A sender's constructor throws `InvalidAlertSetting` (an
-  `InvalidArgumentException`) when its URL, token or chat id is malformed
+  `InvalidArgumentException`, whose `key` names the setting, such as
+  `telegram_bot_token`) when its URL, token or chat id is malformed
   (an `http://` URL, a URL with a user name or password, a token with a
   typo). `AlertChannels::fromSettings()` catches that: the channel is left
   out, the error goes to PHP's error log (or to its third argument, a
@@ -421,14 +424,19 @@ $ban = new BanIp($rules, $clock, $events); // manual bans alert too
   closure per channel, by name, and catches the same way. A channel's
   name must not be empty, a number or start with `@`; `build()` leaves
   out such a channel the same way.
-- `AlertComposer` (an unknown time zone) and `AlertThrottle` (a `window`
-  or `lookback` below one, a malformed `scope`) throw `InvalidAlertSetting`
+- `AlertComposer` (an unknown time zone), `AlertThrottle` (a `window`
+  or `lookback` below one, a `lookback` above 1000, a `window` times
+  `lookback + 1` longer than 366 days, a malformed `scope`) and
+  `SendBanAlerts` (an unknown kind) throw `InvalidAlertSetting`
   too, on purpose, so a typo is never quietly replaced. You build them on
   every request, so a bad value there fails every request: pass
   constants, as above, and when the values come from your users'
-  settings, validate them first, or build these two in a `try` and fall
+  settings, validate them first, or build them in a `try` and fall
   back to the defaults.
-- `kinds` defaults to permanent bans only (`BanEscalated`), as in 2.x.
+- `kinds` defaults to permanent bans only (`BanEscalated`), as in 2.x. It
+  takes `AlertKind` cases or their values, the names `config/shieldon.php`
+  uses (`'ban_escalated'`, `'temporary_ban'`, `'manual_ban'`), so a
+  configuration file can list them as strings.
 - `SendBanAlerts::unthrottled($channels, kinds: [AlertKind::ManualBan])`
   sends every ban's alert while the request waits, so a flood of bans
   would slow the site down and flood the channels. Use it only for kinds
@@ -448,7 +456,11 @@ $ban = new BanIp($rules, $clock, $events); // manual bans alert too
   `AlertThrottle` its own `scope`, such as `scope: 'security'`. A
   window's summary goes out with the first alert of a later window; to
   send it even when no ban follows, call `$alerts->flush()` from a
-  scheduled job at least once per window. A
+  scheduled job at least once per window. Build the job's `SendBanAlerts`
+  as the requests do, with the same store, the same `window`, `scope` and
+  `kinds`, for example from one shared bootstrap file: the counts are
+  keyed by scope and window, so a job built otherwise finds nothing and
+  the summaries are dropped without a word. A
   summary waits six windows (an hour) for that; set `lookback` on
   `AlertThrottle` to keep it longer. With `PdoCounterStore` only one worker
   sends the first alert of a window and each summary; with
@@ -465,10 +477,14 @@ $ban = new BanIp($rules, $clock, $events); // manual bans alert too
   closure you pass (`fn (Throwable $e, string $channel) => ...`; the
   throttle's store and the writer report as `@throttle` and `@writer`,
   which is why a channel's name cannot start with `@`). A failure names
-  the channel and what the service answered ("Telegram answered with
-  HTTP 400: Bad Request: chat not found"). The error log only quotes Core's own
+  the channel and what the service answered ("Shieldon could not send an
+  alert through ops: Telegram answered with HTTP 400: Bad Request: chat
+  not found"). The error log only quotes Core's own
   messages; for anything else, such as an HTTP client's exception from
   your own sender, which may quote a URL, it names the class alone.
+  With a PSR-3 logger, pass a closure that logs the same safe text,
+  `Shieldon\Core\Alerts\AlertLog::describe($e)`, rather than `$e->getMessage()`:
+  `fn (Throwable $e, string $channel) => $logger->warning('Shieldon alert failed through {channel}: {error}', ['channel' => $channel, 'error' => AlertLog::describe($e)])`.
 - To check the channels, send a test message:
   `$channels->send((new AlertComposer)->test(new DateTimeImmutable))`
   returns each channel's failure, or null when it was delivered.
@@ -490,33 +506,25 @@ $ban = new BanIp($rules, $clock, $events); // manual bans alert too
   switch: an `@username` in your site's name or your own messages
   notifies that member of the chat.
 
-To keep the visitor from waiting for the channels at all, collect the
-events and send their alerts once the response is out. Under PHP-FPM,
-`fastcgi_finish_request()` ends the response first; the worker stays
-busy until the alerts are sent, so the client's timeout still matters:
+To keep the visitor from waiting for the channels at all, hold the ban
+events with `DeferredAlerts` and send their alerts once the response is
+out. Under PHP-FPM, `fastcgi_finish_request()` ends the response first;
+the worker stays busy until the alerts are sent, so the client's timeout
+still matters:
 
 ```php
-use Shieldon\Core\Events\BanEscalated;
-use Shieldon\Core\Events\IpBanned;
+use Shieldon\Core\Alerts\DeferredAlerts;
 
-$pending = [];
-$later = function (object $event) use (&$pending, $alerts): void {
-    if ($pending === []) {
-        register_shutdown_function(function () use (&$pending, $alerts): void {
-            if (function_exists('fastcgi_finish_request')) {
-                fastcgi_finish_request();
-            }
+$deferred = new DeferredAlerts($alerts);
+$events = new EventDispatcher($deferred->listeners(), [VisitorBlocked::class => [$logBlocked]]);
 
-            foreach ($pending as $event) {
-                $alerts($event);
-            }
-        });
+register_shutdown_function(function () use ($deferred): void {
+    if (function_exists('fastcgi_finish_request')) {
+        fastcgi_finish_request();
     }
 
-    $pending[] = $event;
-};
-
-$events = new EventDispatcher([IpBanned::class => [$later], BanEscalated::class => [$later]]);
+    $deferred->send();
+});
 ```
 
 The shutdown function runs after `exit` too, so the firewall's block
@@ -553,7 +561,8 @@ so their alerts are in English; manual bans from your admin screens and
 the summaries sent from WP-Cron are translated.
 
 Call `$alerts->flush()` from a WP-Cron event on a custom interval no
-longer than the throttle window. WP-Cron runs on page views, so on a quiet
+longer than the throttle window, with `$alerts` built by the same code as
+on page views (the same store, `window`, `scope` and `kinds`). WP-Cron runs on page views, so on a quiet
 site a summary can come late; one that waits longer than the throttle's
 `lookback` (an hour by default) is dropped, so raise it, or run
 `wp-cron.php` from the system's cron, if your site can go that long
