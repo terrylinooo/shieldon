@@ -32,6 +32,44 @@ export interface Rule {
   seconds_left: number | null;
   attempts: number;
   last_attempt_at: string | null;
+  /** Where a permanent ban stands at the edge; null when it is not pushed or no edge is configured. */
+  edge?: RuleEdge | null;
+}
+
+export type EdgeExclusion = 'reserved' | 'never_block' | 'allowed' | 'trusted_bot' | 'unsupported';
+
+export interface RuleEdge {
+  state: 'synced' | 'partial' | 'pending' | 'excluded';
+  reason: EdgeExclusion | null;
+  /** Each configured provider by name, in the configured order. */
+  providers: Record<string, 'synced' | 'pending' | 'excluded'>;
+}
+
+/** The last recorded sync of one edge provider. */
+export interface EdgeSync {
+  name: string;
+  provider: string;
+  synced_at: string;
+  succeeded: boolean;
+  added: number;
+  removed: number;
+  unchanged: number;
+  duplicates: number;
+  excluded: Partial<Record<EdgeExclusion, number>>;
+  over_cap: number;
+  /** The entries the provider held after the sync; null when it could not be read. */
+  held: number | null;
+  error: string | null;
+}
+
+export interface EdgeOverview {
+  drivers: string[];
+  dry_run: boolean;
+  max_entries: number;
+  /** Why a driver (or the whole section, as "edge") cannot be built, by name. */
+  problems: Record<string, string>;
+  /** Null when the sync state cannot be read. */
+  syncs: EdgeSync[] | null;
 }
 
 export interface LogEntry {

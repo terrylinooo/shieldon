@@ -2,6 +2,7 @@ import { useId, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useDashboard } from '../api/queries';
 import type { Dashboard, LogAction } from '../api/types';
+import { EdgeCard } from '../components/Edge';
 import { Glyph, type IconName } from '../components/icons';
 import { PageHeading } from '../components/Layout';
 import { Badge, Card, cardClass, Empty, ErrorNotice, Loading, toneClass, type Tone } from '../components/ui';
@@ -275,6 +276,7 @@ export function DashboardPage() {
               </dl>
             </div>
           </Card>
+          <EdgeCard className="lg:col-span-3" />
           <p className="text-right text-xs text-muted lg:col-span-3">
             {t('dashboard.updated', { time: formatDateTime(data.stats.generated_at, tag) })}
           </p>

@@ -4,6 +4,7 @@ import { ApiError } from '../api/client';
 import { useApi } from '../api/context';
 import { keys, useRules } from '../api/queries';
 import type { Rule, RuleInput, RuleType } from '../api/types';
+import { EdgeBadge } from '../components/Edge';
 import { PageHeading } from '../components/Layout';
 import { Glyph } from '../components/icons';
 import {
@@ -90,6 +91,7 @@ function RuleForm({
     onSuccess: async (result) => {
       await queries.invalidateQueries({ queryKey: keys.allRules });
       await queries.invalidateQueries({ queryKey: keys.dashboard });
+      await queries.invalidateQueries({ queryKey: keys.edge });
       setIp('');
       setDuration('');
       setErrors({});
@@ -254,6 +256,7 @@ function DeleteButton({
     onSettled: async () => {
       await queries.invalidateQueries({ queryKey: keys.allRules });
       await queries.invalidateQueries({ queryKey: keys.dashboard });
+      await queries.invalidateQueries({ queryKey: keys.edge });
     },
     onSuccess: () => {
       onRemoved({ tone: 'success', text: t('rules.deleted', { ip: rule.ip }) });
@@ -465,7 +468,10 @@ export function RulesPage() {
                         {rule.ip}
                       </th>
                       <td className={tdClass}>
-                        <Badge tone={TYPE_TONE[rule.type]}>{t(`ruleType.${rule.type}`)}</Badge>
+                        <span className="inline-flex flex-col items-start gap-1.5">
+                          <Badge tone={TYPE_TONE[rule.type]}>{t(`ruleType.${rule.type}`)}</Badge>
+                          {rule.edge != null && <EdgeBadge edge={rule.edge} />}
+                        </span>
                       </td>
                       <td className={tdClass}>{t(`reason.${rule.reason}`)}</td>
                       <td className={`${tdClass} hidden whitespace-nowrap text-muted xl:table-cell`}>{formatDateTime(rule.created_at, tag)}</td>

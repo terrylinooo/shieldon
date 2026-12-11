@@ -1,4 +1,4 @@
-import type { Dashboard, LogEntry, LogFilters, LogoState, Page, Rule, RuleInput, RuleType, Setting, SettingValue } from './types';
+import type { Dashboard, EdgeOverview, LogEntry, LogFilters, LogoState, Page, Rule, RuleInput, RuleType, Setting, SettingValue } from './types';
 
 /**
  * A failed API call: the HTTP status, Laravel's message and, for a
@@ -35,6 +35,10 @@ export class ApiClient {
 
   dashboard(): Promise<Dashboard> {
     return this.request('GET', '/dashboard');
+  }
+
+  edge(): Promise<EdgeOverview> {
+    return this.request('GET', '/edge');
   }
 
   rules(filters: { type?: RuleType | undefined; ip?: string | undefined; page?: number }): Promise<Page<Rule>> {
