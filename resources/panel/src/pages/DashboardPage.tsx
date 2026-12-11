@@ -276,7 +276,7 @@ export function DashboardPage() {
               </dl>
             </div>
           </Card>
-          <EdgeCard className="lg:col-span-3" />
+          <EdgeCard className="lg:col-span-3" action={<More to="/edge">{t('dashboard.viewEdge')}</More>} />
           <p className="text-right text-xs text-muted lg:col-span-3">
             {t('dashboard.updated', { time: formatDateTime(data.stats.generated_at, tag) })}
           </p>

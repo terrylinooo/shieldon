@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { useEdge } from '../api/queries';
 import type { EdgeOverview, EdgeSync, RuleEdge } from '../api/types';
 import { formatDateTime, formatNumber } from '../format';
@@ -123,7 +124,7 @@ function Overview({ edge }: { edge: EdgeOverview }) {
 }
 
 /** The edge firewalls on the dashboard: how they are set up and the last sync of each. */
-export function EdgeCard({ className = '' }: { className?: string }) {
+export function EdgeCard({ className = '', title, action }: { className?: string; title?: string; action?: ReactNode }) {
   const { t } = useI18n();
   const message = useErrorMessage();
   const edge = useEdge();
@@ -131,7 +132,7 @@ export function EdgeCard({ className = '' }: { className?: string }) {
   const configured = data !== undefined && (data.drivers.length > 0 || (data.syncs ?? []).length > 0);
 
   return (
-    <Card title={t('edge.title')} intro={t('edge.intro')} className={className} flush>
+    <Card title={title ?? t('edge.title')} intro={t('edge.intro')} action={action} className={className} flush>
       {edge.isPending && <Loading />}
       {edge.isError && (
         <p className="px-5 pb-5 text-sm font-medium text-bad sm:px-6">{t('edge.loadError', { message: message(edge.error) })}</p>

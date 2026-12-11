@@ -4,12 +4,12 @@
     "src": "src/assets/shieldon-logo.svg"
   },
   "src/main.tsx": {
-    "file": "assets/main-z3VcNYyT.js",
+    "file": "assets/main-GZX0lmel.js",
     "name": "main",
     "src": "src/main.tsx",
     "isEntry": true,
     "css": [
-      "assets/main-DNa6NSNP.css"
+      "assets/main-_esWn3va.css"
     ],
     "assets": [
       "assets/shieldon-logo-nL8JFz3E.svg"

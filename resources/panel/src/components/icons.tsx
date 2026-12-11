@@ -10,6 +10,7 @@ export type IconName =
   | 'rules'
   | 'logs'
   | 'settings'
+  | 'edge'
   | 'deny'
   | 'challenge'
   | 'queue'
@@ -48,6 +49,12 @@ const paths: Record<IconName, ReactNode> = {
     <>
       <circle cx="12" cy="12" r="3" />
       <path d="M12 3.5v2.2M12 18.3v2.2M20.5 12h-2.2M5.7 12H3.5M18 6l-1.6 1.6M7.6 16.4 6 18M18 18l-1.6-1.6M7.6 7.6 6 6" />
+    </>
+  ),
+  edge: (
+    <>
+      <path d="M7 18.5h10.2a3.8 3.8 0 0 0 .6-7.56A6 6 0 0 0 6.3 9.6 4.5 4.5 0 0 0 7 18.5Z" />
+      <path d="m9.5 13.5 2 2 3.5-3.5" />
     </>
   ),
   deny: (

@@ -9,6 +9,7 @@ const links: { to: string; label: MessageKey; icon: IconName; end?: boolean }[] 
   { to: '/', label: 'nav.dashboard', icon: 'dashboard', end: true },
   { to: '/rules', label: 'nav.rules', icon: 'rules' },
   { to: '/logs', label: 'nav.logs', icon: 'logs' },
+  { to: '/edge', label: 'nav.edge', icon: 'edge' },
   { to: '/settings', label: 'nav.settings', icon: 'settings' },
 ];
 

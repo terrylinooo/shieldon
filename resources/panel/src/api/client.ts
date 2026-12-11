@@ -1,4 +1,4 @@
-import type { Dashboard, EdgeOverview, LogEntry, LogFilters, LogoState, Page, Rule, RuleInput, RuleType, Setting, SettingValue } from './types';
+import type { Dashboard, EdgeOverview, EdgeSyncQueued, EdgeTestResult, LogEntry, LogFilters, LogoState, Page, Rule, RuleInput, RuleType, Setting, SettingValue } from './types';
 
 /**
  * A failed API call: the HTTP status, Laravel's message and, for a
@@ -39,6 +39,16 @@ export class ApiClient {
 
   edge(): Promise<EdgeOverview> {
     return this.request('GET', '/edge');
+  }
+
+  /** Read a provider's list with the saved settings; nothing is changed. */
+  testEdge(provider: string): Promise<EdgeTestResult> {
+    return this.request('POST', `/edge/test/${encodeURIComponent(provider)}`);
+  }
+
+  /** Queue a sync of the edge firewalls now. */
+  syncEdge(): Promise<EdgeSyncQueued> {
+    return this.request('POST', '/edge/sync');
   }
 
   rules(filters: { type?: RuleType | undefined; ip?: string | undefined; page?: number }): Promise<Page<Rule>> {

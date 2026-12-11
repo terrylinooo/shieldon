@@ -8,6 +8,7 @@ import { Layout } from './components/Layout';
 import type { PanelConfig } from './config';
 import { I18nProvider } from './i18n';
 import { DashboardPage } from './pages/DashboardPage';
+import { EdgePage } from './pages/EdgePage';
 import { LogsPage } from './pages/LogsPage';
 import { RulesPage } from './pages/RulesPage';
 import { SettingsPage } from './pages/SettingsPage';
@@ -32,6 +33,7 @@ export function Pages() {
         <Route index element={<DashboardPage />} />
         <Route path="rules" element={<RulesPage />} />
         <Route path="logs" element={<LogsPage />} />
+        <Route path="edge" element={<EdgePage />} />
         <Route path="settings" element={<SettingsPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

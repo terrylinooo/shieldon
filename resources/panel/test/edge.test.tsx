@@ -81,7 +81,7 @@ describe('the edge firewalls on the dashboard', () => {
   it('says how to configure one when none is', async () => {
     const card = await edgeCard({ body: overview({ syncs: null }) });
 
-    expect(await within(card).findByText(/No edge firewall is configured/)).toBeInTheDocument();
+    expect(await within(card).findByText(/No edge firewall is switched on/)).toBeInTheDocument();
     expect(within(card).queryByRole('table')).not.toBeInTheDocument();
   });
 
@@ -89,7 +89,7 @@ describe('the edge firewalls on the dashboard', () => {
     const card = await edgeCard({ body: overview({ syncs: [sync('google', 'Google Cloud Armor', { held: 5 })] }) });
 
     expect(await within(card).findByRole('rowheader', { name: 'Google Cloud Armorgoogle' })).toBeInTheDocument();
-    expect(within(card).queryByText(/No edge firewall is configured/)).not.toBeInTheDocument();
+    expect(within(card).queryByText(/No edge firewall is switched on/)).not.toBeInTheDocument();
   });
 
   it('says when the sync state or the section cannot be read', async () => {

@@ -70,6 +70,17 @@ export interface EdgeOverview {
   problems: Record<string, string>;
   /** Null when the sync state cannot be read. */
   syncs: EdgeSync[] | null;
+  /** The edge the client IP is read behind (shieldon.trusted_proxies.preset); config only. */
+  trusted_proxy?: string | null;
+}
+
+/** A connection test: the provider's list read, nothing changed. */
+export type EdgeTestResult = { ok: true; provider: string; held: number } | { ok: false; provider: string; message: string };
+
+export interface EdgeSyncQueued {
+  /** False when a sync was queued already and has not started. */
+  queued: boolean;
+  dry_run: boolean;
 }
 
 export interface LogEntry {
@@ -117,7 +128,7 @@ export interface Dashboard {
   };
 }
 
-export type SettingType = 'bool' | 'int' | 'nullable_int' | 'string' | 'nullable_string' | 'strings' | 'ip_ranges';
+export type SettingType = 'bool' | 'int' | 'nullable_int' | 'string' | 'nullable_string' | 'strings' | 'ip_ranges' | 'names' | 'secret';
 
 export type SettingValue = boolean | number | string | string[] | null;
 
@@ -131,6 +142,10 @@ export interface Setting {
   value: SettingValue;
   default: SettingValue;
   stored: boolean;
+  /** A credential only (value and default are then null): whether the value in force holds one. */
+  set?: boolean;
+  /** A credential only: whether the configuration's value holds one. */
+  default_set?: boolean;
 }
 
 export interface RuleInput {
