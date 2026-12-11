@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Shieldon\Core\Alerts;
 
-use LogicException;
 use SensitiveParameter;
 use Shieldon\Core\Contracts\AlertSender;
 use Shieldon\Core\Contracts\WebhookPoster;
@@ -35,6 +34,8 @@ final readonly class SlackWebhookSender implements AlertSender
      */
     public const SECTION_LENGTH = 3000;
 
+    private Secret $url;
+
     /**
      * @param  string  $url  The webhook URL, https://hooks.slack.com/services/...; keep it in your configuration, it is a secret.
      *
@@ -42,14 +43,15 @@ final readonly class SlackWebhookSender implements AlertSender
      */
     public function __construct(
         private WebhookPoster $poster,
-        #[SensitiveParameter] private string $url,
+        #[SensitiveParameter] string $url,
     ) {
         WebhookUrl::assertHttps('The Slack webhook URL', 'slack_webhook_url', $url);
+        $this->url = new Secret($url);
     }
 
     public function send(Alert $alert): void
     {
-        $this->poster->post('Slack', $this->url, self::payload($alert));
+        $this->poster->post('Slack', $this->url->reveal(), self::payload($alert));
     }
 
     /**
@@ -78,31 +80,6 @@ final readonly class SlackWebhookSender implements AlertSender
             'unfurl_links' => false,
             'unfurl_media' => false,
         ];
-    }
-
-    /**
-     * Refused, since the serialized sender would hold its webhook URL in
-     * clear, for a cache or a debugging tool to keep. Build it again from
-     * the configuration instead. var_export() and an (array) cast cannot be
-     * refused; keep the sender out of them.
-     *
-     * @return array<string, mixed>
-     *
-     * @throws LogicException always.
-     */
-    public function __serialize(): array
-    {
-        throw new LogicException('The Slack sender holds a secret and is not serialized.');
-    }
-
-    /**
-     * What var_dump() and print_r() show, without the secret URL.
-     *
-     * @return array<string, mixed>
-     */
-    public function __debugInfo(): array
-    {
-        return ['poster' => $this->poster, 'url' => '[redacted]'];
     }
 
     /**

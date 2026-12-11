@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Shieldon\Core\Alerts;
 
-use LogicException;
 use SensitiveParameter;
 use Shieldon\Core\Contracts\AlertSender;
 use Shieldon\Core\Contracts\WebhookPoster;
@@ -29,6 +28,8 @@ final readonly class TelegramBotSender implements AlertSender
 
     public const API = 'https://api.telegram.org';
 
+    private Secret $token;
+
     private string $apiBase;
 
     /**
@@ -40,7 +41,7 @@ final readonly class TelegramBotSender implements AlertSender
      */
     public function __construct(
         private WebhookPoster $poster,
-        #[SensitiveParameter] private string $token,
+        #[SensitiveParameter] string $token,
         private string $chatId,
         string $apiBase = self::API,
     ) {
@@ -55,11 +56,12 @@ final readonly class TelegramBotSender implements AlertSender
 
         WebhookUrl::assertHttps('The Telegram Bot API URL', 'telegram_api_base', $apiBase);
         $this->apiBase = rtrim($apiBase, '/');
+        $this->token = new Secret($token);
     }
 
     public function send(Alert $alert): void
     {
-        $this->poster->post('Telegram', $this->apiBase.'/bot'.$this->token.'/sendMessage', self::payload($alert, $this->chatId));
+        $this->poster->post('Telegram', $this->apiBase.'/bot'.$this->token->reveal().'/sendMessage', self::payload($alert, $this->chatId));
     }
 
     /**
@@ -80,30 +82,5 @@ final readonly class TelegramBotSender implements AlertSender
             'text' => Truncate::to($alert->text(), self::MAX_LENGTH, utf16: true),
             'link_preview_options' => ['is_disabled' => true],
         ];
-    }
-
-    /**
-     * Refused, since the serialized sender would hold its bot token in
-     * clear, for a cache or a debugging tool to keep. Build it again from
-     * the configuration instead. var_export() and an (array) cast cannot be
-     * refused; keep the sender out of them.
-     *
-     * @return array<string, mixed>
-     *
-     * @throws LogicException always.
-     */
-    public function __serialize(): array
-    {
-        throw new LogicException('The Telegram sender holds a secret and is not serialized.');
-    }
-
-    /**
-     * What var_dump() and print_r() show, without the secret token.
-     *
-     * @return array<string, mixed>
-     */
-    public function __debugInfo(): array
-    {
-        return ['poster' => $this->poster, 'token' => '[redacted]', 'chatId' => $this->chatId, 'apiBase' => $this->apiBase];
     }
 }

@@ -15,6 +15,7 @@ use Shieldon\Core\Alerts\AlertFailed;
 use Shieldon\Core\Alerts\DiscordWebhookSender;
 use Shieldon\Core\Alerts\InvalidAlertSetting;
 use Shieldon\Core\Alerts\Psr18WebhookPoster;
+use Shieldon\Core\Alerts\Secret;
 use Shieldon\Core\Alerts\SlackWebhookSender;
 use Shieldon\Core\Alerts\TelegramBotSender;
 use Shieldon\Core\Contracts\WebhookPoster;
@@ -361,12 +362,23 @@ it('hides the secrets from var_dump and print_r', function () {
         ->and($dump)->toContain('-1001');
 });
 
-it('refuses to be serialized, which would write the secret out', function (Closure $sender, string $name) {
+it('refuses to be serialized, which would write the secret out', function (Closure $sender) {
     $built = $sender(webhookClient(new FakeHttpClient));
 
-    expect(fn () => serialize($built))->toThrow(LogicException::class, "The {$name} sender holds a secret and is not serialized.");
+    expect(fn () => serialize($built))->toThrow(LogicException::class, 'An alert secret (a webhook URL or bot token) is not serialized; build the sender again from the configuration.');
 })->with([
-    'slack' => [fn (WebhookPoster $poster) => new SlackWebhookSender($poster, SLACK_URL), 'Slack'],
-    'discord' => [fn (WebhookPoster $poster) => new DiscordWebhookSender($poster, DISCORD_URL), 'Discord'],
-    'telegram' => [fn (WebhookPoster $poster) => new TelegramBotSender($poster, TELEGRAM_TOKEN, '-1001'), 'Telegram'],
+    'slack' => [fn (WebhookPoster $poster) => new SlackWebhookSender($poster, SLACK_URL)],
+    'discord' => [fn (WebhookPoster $poster) => new DiscordWebhookSender($poster, DISCORD_URL)],
+    'telegram' => [fn (WebhookPoster $poster) => new TelegramBotSender($poster, TELEGRAM_TOKEN, '-1001')],
 ]);
+
+it('keeps a secret out of print_r and serialize, and hands it over when asked', function () {
+    $secret = new Secret(SLACK_URL);
+
+    $dump = print_r($secret, true);
+
+    expect($secret->reveal())->toBe(SLACK_URL)
+        ->and($dump)->toContain('[redacted]')
+        ->and($dump)->not->toContain('secret')
+        ->and(fn () => serialize($secret))->toThrow(LogicException::class);
+});
