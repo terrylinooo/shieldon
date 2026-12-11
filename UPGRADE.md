@@ -101,7 +101,9 @@ code, configuration and the database together.
 - The iptables / ip6tables bridge.
 - Messenger modules without a Laravel channel (Telegram, LINE Notify,
   Rocket.Chat): send them through a community notification channel and a
-  `FirewallAlert` subclass.
+  `FirewallAlert` subclass. Outside Laravel, `Shieldon\Core\Alerts` sends
+  to Slack, Discord and Telegram itself (see "Without Laravel" in the
+  README).
 - Integrations for other frameworks. Outside Laravel, use `Shieldon\Core`
   directly (see "Without Laravel" in the README).
 - 2.x data: the rule table, logs and counters are not imported. Bans start

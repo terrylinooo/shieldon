@@ -345,11 +345,72 @@ if (! $verdict->isAllowed()) {
   PSR-7 request, and `Psr18FormPoster` lets reCAPTCHA and Turnstile verify
   through any PSR-18 client.
 - Pass a PSR-14 event dispatcher to `Firewall` and the actions to log
-  blocked visitors or send alerts. The stores in `Shieldon\Core\Storage`
-  include `PdoLogRepository` for the logs.
+  blocked visitors or send alerts (see below). `Shieldon\Core\Dispatch\EventDispatcher`
+  is a minimal one if your platform has none. The stores in
+  `Shieldon\Core\Storage` include `PdoLogRepository` for the logs.
 - Schedule `PruneExpired` (expired rules and old logs) and
   `PdoCounterStore::prune()` (expired counters) instead of running them
   on requests.
+
+**Alerts.** Core sends ban alerts to a Slack or Discord webhook and to a
+Telegram chat through any PSR-18 HTTP client, for example
+`composer require guzzlehttp/guzzle` (Guzzle ships the PSR-17 factories
+too) or `symfony/http-client` with `nyholm/psr7`. Wire it into the
+firewall's events:
+
+```php
+use GuzzleHttp\Client;
+use GuzzleHttp\Psr7\HttpFactory;
+use Shieldon\Core\Actions\BanIp;
+use Shieldon\Core\Alerts\AlertChannels;
+use Shieldon\Core\Alerts\AlertComposer;
+use Shieldon\Core\Alerts\AlertThrottle;
+use Shieldon\Core\Alerts\DiscordWebhookSender;
+use Shieldon\Core\Alerts\SendBanAlerts;
+use Shieldon\Core\Alerts\SlackWebhookSender;
+use Shieldon\Core\Alerts\TelegramBotSender;
+use Shieldon\Core\Alerts\WebhookClient;
+use Shieldon\Core\Dispatch\EventDispatcher;
+use Shieldon\Core\Enums\AlertKind;
+
+// A short timeout: the request that caused the ban waits for the channels.
+$factory = new HttpFactory;
+$webhooks = new WebhookClient(new Client(['timeout' => 3]), $factory, $factory);
+
+$alerts = new SendBanAlerts(
+    new AlertChannels([
+        'slack' => new SlackWebhookSender($webhooks, $config['slack_webhook_url']),
+        'discord' => new DiscordWebhookSender($webhooks, $config['discord_webhook_url']),
+        'telegram' => new TelegramBotSender($webhooks, $config['telegram_bot_token'], $config['telegram_chat_id']),
+    ]),
+    new AlertComposer(site: 'example.com', timezone: 'Asia/Taipei'),
+    // One alert per kind every 10 minutes, then "N more bans during this period".
+    new AlertThrottle($counters, $clock, window: 600),
+    kinds: [AlertKind::BanEscalated, AlertKind::TemporaryBan, AlertKind::ManualBan],
+);
+
+$events = new EventDispatcher($alerts->listeners());
+
+$firewall = new Firewall($pipeline, $events, new TemporaryBans($rules, $clock, seconds: 3600));
+$ban = new BanIp($rules, $clock, $events); // manual bans alert too
+```
+
+- Keep the webhook URLs and the bot token in your configuration, outside
+  the web root: they are secrets. They never appear in what the senders
+  throw or log.
+- `kinds` defaults to permanent bans only (`BanEscalated`), as in 2.x.
+- The throttle counts in the `CounterStore`, so every PHP worker sharing
+  it shares the limit. A window's summary goes out with the first alert
+  of the next window; to send it even when no ban follows, call
+  `$alerts->flush()` from a scheduled job at least once per window.
+- A channel that fails does not stop the others, and nothing is thrown
+  into the request: failures go to PHP's error log, or to the `report`
+  closure you pass (`fn (Throwable $e, string $channel) => ...`).
+- To check the channels, send a test message:
+  `$channels->send((new AlertComposer)->test(new DateTimeImmutable))`
+  returns each channel's failure, or null when it was delivered.
+- For another service, implement `Shieldon\Core\Contracts\AlertSender`
+  and add it to `AlertChannels`.
 
 **WordPress.** Run the same code from a must-use plugin
 (`wp-content/mu-plugins/shieldon.php`), so it runs before other plugins and
@@ -357,7 +418,11 @@ themes. Build the `PDO` connection from `DB_HOST`, `DB_NAME`, `DB_USER` and
 `DB_PASSWORD`, pass `$wpdb->prefix.'shieldon_'` as the table prefix, create
 the tables on plugin activation, and leave `wp-admin` and `wp-cron.php` out
 if your own logins must never be challenged. Use `wp_die()` with a status
-code instead of `exit` to show the pages in the site's style.
+code instead of `exit` to show the pages in the site's style. For alerts,
+pass `get_bloginfo('name')` and `wp_timezone()` to `AlertComposer`, and
+call `$alerts->flush()` from a WP-Cron event on a custom interval no
+longer than the throttle window (WP-Cron runs on page views, so a summary
+can come a little late on a quiet site).
 
 ## Known limitations
 

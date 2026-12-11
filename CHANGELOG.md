@@ -45,6 +45,13 @@ permanent; an admin panel; notifications) on a new code base. See
   dark mode, accessible), JSON answers with `Retry-After`, queued logging,
   Laravel Notifications (mail, Slack), the `Shieldon` facade, a
   `CaptchaManager` apps can extend, and `php artisan about` support.
+- Alerts without Laravel: `Shieldon\Core\Alerts` sends ban alerts to Slack
+  and Discord webhooks and Telegram bots through any PSR-18 client, with
+  `AlertThrottle` sending at most one alert per kind every 10 minutes
+  (shared by every worker through the `CounterStore`) and then one
+  "N more bans during this period" summary. `SendBanAlerts` listens to
+  `IpBanned` and `BanEscalated`; `Shieldon\Core\Dispatch\EventDispatcher`
+  is a minimal PSR-14 dispatcher to register it with.
 - Artisan: `shieldon:install`, `shieldon:doctor`, `shieldon:ban`,
   `shieldon:unban`, `shieldon:list`, `shieldon:prune`, and
   `shieldon:migrate-config` to convert a 2.x `config.json`.
@@ -62,8 +69,8 @@ permanent; an admin panel; notifications) on a new code base. See
 - The pages are Blade views that show no internal reason code unless
   `pages.show_reason` is on.
 - `psr/http-message`, `psr/http-factory` and `psr/http-client` are only
-  suggested: Core names them in `VisitorFactory::fromServerRequest()` and
-  `Psr18FormPoster`, whose callers have them already.
+  suggested: Core names them in `VisitorFactory::fromServerRequest()`,
+  `Psr18FormPoster` and the alert senders, whose callers have them already.
 - Reasons are named codes (`Shieldon\Core\Inspection\Reason`) instead of
   numbers; a stage of your own reports `Reason::CustomRule` with its own
   detail.
@@ -82,7 +89,8 @@ permanent; an admin panel; notifications) on a new code base. See
   SQLite) with their data formats: 3.x stores through PDO, Eloquent and
   caches, and 2.x data is not imported.
 - The messenger modules (Telegram, LINE Notify, Rocket.Chat, SendGrid,
-  Mailgun and others): use Laravel notification channels.
+  Mailgun and others): use Laravel notification channels, or the Slack,
+  Discord and Telegram senders of `Shieldon\Core\Alerts` outside Laravel.
 
 ### Known limitations
 
