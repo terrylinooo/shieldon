@@ -8,6 +8,7 @@ use Shieldon\Core\Alerts\AlertComposer;
 use Shieldon\Core\Alerts\AlertFailed;
 use Shieldon\Core\Alerts\AlertThrottle;
 use Shieldon\Core\Alerts\DiscordWebhookSender;
+use Shieldon\Core\Alerts\InvalidAlertSetting;
 use Shieldon\Core\Alerts\SendBanAlerts;
 use Shieldon\Core\Alerts\SlackWebhookSender;
 use Shieldon\Core\Alerts\Suppressed;
@@ -324,7 +325,7 @@ it('builds the channels it can and leaves out a malformed one, without throwing'
 
     expect($this->channels->names())->toBe(['slack', 'discord'])
         ->and($poster->channels)->toBe(['Slack', 'Discord'])
-        ->and($log)->toContain('Shieldon could not set up the alert channel telegram: The Telegram bot token must look like "123456:ABC-DEF...".')
+        ->and($log)->toContain('Shieldon could not set up the alert channel "telegram": The Telegram bot token must look like "123456:ABC-DEF...".')
         ->and($log)->not->toContain('secret');
 
     AlertChannels::build($factories, $this->report);
@@ -338,6 +339,47 @@ it('logs a setup failure whose report closure throws', function () {
         fn () => throw new RuntimeException('secret'),
     ));
 
-    expect($log)->toContain('Shieldon could not set up the alert channel custom, and the report closure failed too.')
+    expect($log)->toContain('Shieldon could not set up the alert channel "custom", and the report closure failed too.')
         ->and($log)->not->toContain('secret');
+});
+
+it('names a channel keyed by an integer with a string, and reports its failure without throwing', function (array $senders, string $name) {
+    $alerts = SendBanAlerts::unthrottled(new AlertChannels($senders), report: $this->report);
+
+    $alerts(escalated());
+
+    expect((new AlertChannels($senders))->names())->toBe([$name])
+        ->and($this->failures)->toBe([[$name, 'Slack answered with HTTP 500.']]);
+})->with([
+    'a list' => fn () => [[new RecordingSender(AlertFailed::status('Slack', 500))], '0'],
+    'a numeric name' => fn () => [['123' => new RecordingSender(AlertFailed::status('Slack', 500))], '123'],
+]);
+
+it('reports a channel keyed by an integer that cannot be built, without throwing', function () {
+    $channels = AlertChannels::build(['5' => fn () => throw new InvalidAlertSetting('bad')], $this->report);
+
+    expect($channels->isEmpty())->toBeTrue()
+        ->and($this->failures)->toBe([['5', 'bad']]);
+});
+
+it('refuses a channel name that is empty or reserved', function (string $name) {
+    new AlertChannels([$name => new RecordingSender]);
+})->with(['empty' => '', 'reserved' => '@throttle'])->throws(InvalidAlertSetting::class, 'An alert channel\'s name must not be empty or start with "@"');
+
+it('leaves out a channel with a reserved name when it builds them, and reports it', function () {
+    $built = false;
+
+    $channels = AlertChannels::build([
+        '@writer' => function () use (&$built): RecordingSender {
+            $built = true;
+
+            return new RecordingSender;
+        },
+        'test' => fn () => $this->sender,
+    ], $this->report);
+
+    expect($channels->names())->toBe(['test'])
+        ->and($built)->toBeFalse()
+        ->and($this->failures[0][0])->toBe('@writer')
+        ->and($this->failures[0][1])->toStartWith('An alert channel\'s name must not be empty or start with "@"');
 });

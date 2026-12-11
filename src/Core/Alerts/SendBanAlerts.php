@@ -158,7 +158,8 @@ final readonly class SendBanAlerts
 
         foreach ($this->channels->send($alert) as $channel => $failure) {
             if ($failure !== null) {
-                $this->report($failure, $channel);
+                // PHP keys a numeric name such as "123" by the integer.
+                $this->report($failure, (string) $channel);
             }
         }
     }
