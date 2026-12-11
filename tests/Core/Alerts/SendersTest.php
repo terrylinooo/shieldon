@@ -212,12 +212,42 @@ it('reports a refusal whose answer cannot be read', function (StreamInterface $s
 })->with([
     'not readable' => fn () => Mockery::mock(StreamInterface::class, ['isReadable' => false]),
     'failing' => function () {
-        $stream = Mockery::mock(StreamInterface::class, ['isReadable' => true]);
+        $stream = Mockery::mock(StreamInterface::class, ['isReadable' => true, 'eof' => false]);
         $stream->allows('read')->andThrow(new RuntimeException('Stream is detached'));
 
         return $stream;
     },
 ]);
+
+it('reads an error answer that arrives in pieces', function (array $chunks, bool $endsWithEof, string $message) {
+    $stream = Mockery::mock(StreamInterface::class, ['isReadable' => true]);
+    $eof = array_fill(0, count($chunks), false);
+    $stream->allows('eof')->andReturn(...($endsWithEof ? [...$eof, true] : [...$eof, false]));
+    $stream->allows('read')->andReturn(...($endsWithEof ? $chunks : [...$chunks, '']));
+
+    try {
+        webhookClient(new FakeHttpClient((new Response(400))->withBody($stream)))->post('Telegram', SLACK_URL, []);
+        $this->fail('No exception thrown.');
+    } catch (AlertFailed $e) {
+        expect($e->getMessage())->toBe($message);
+    }
+})->with([
+    'until the end' => [['{"description":"Bad ', 'Request: chat not found"}'], true, 'Telegram answered with HTTP 400: Bad Request: chat not found'],
+    'until an empty read' => [['invalid', '_token'], false, 'Telegram answered with HTTP 400: invalid_token'],
+]);
+
+it('stops reading an error answer at its limit', function () {
+    $stream = Mockery::mock(StreamInterface::class, ['isReadable' => true, 'eof' => false]);
+    $stream->expects('read')->with(Psr18WebhookPoster::MAX_ERROR_BODY)->andReturn(str_repeat('a', 4000));
+    $stream->expects('read')->with(Psr18WebhookPoster::MAX_ERROR_BODY - 4000)->andReturn(str_repeat('b', Psr18WebhookPoster::MAX_ERROR_BODY - 4000));
+
+    try {
+        webhookClient(new FakeHttpClient((new Response(500))->withBody($stream)))->post('Slack', SLACK_URL, []);
+        $this->fail('No exception thrown.');
+    } catch (AlertFailed $e) {
+        expect($e->getMessage())->toStartWith('Slack answered with HTTP 500: aaa');
+    }
+});
 
 it('names the channel of a failure', function () {
     $e = AlertFailed::status('Slack', 500);

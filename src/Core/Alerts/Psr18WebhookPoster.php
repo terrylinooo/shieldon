@@ -19,7 +19,10 @@ use Throwable;
  * A WebhookPoster on any PSR-18 HTTP client.
  *
  * Configure the client with a short timeout (a few seconds): the request
- * that caused the alert waits for the answer. Whatever goes wrong becomes
+ * that caused the alert waits for the answer. Turn off redirects too
+ * (Guzzle: 'allow_redirects' => false): a webhook never redirects, and a
+ * client that follows one would post the alert to another host. A
+ * redirect then fails as its 3xx status. Whatever goes wrong becomes
  * an AlertFailed without the URL in it; the client's own exception is
  * dropped, because clients often quote the URL they failed to reach. Only
  * its kind is kept: a network error, a refused request, or its class name.
@@ -84,8 +87,24 @@ final readonly class Psr18WebhookPoster implements WebhookPoster
     {
         try {
             $stream = $response->getBody();
+            $body = '';
 
-            return $stream->isReadable() ? $stream->read(self::MAX_ERROR_BODY) : '';
+            if (! $stream->isReadable()) {
+                return '';
+            }
+
+            // A stream that is not buffered may hand out a few bytes per read.
+            while (strlen($body) < self::MAX_ERROR_BODY && ! $stream->eof()) {
+                $chunk = $stream->read(self::MAX_ERROR_BODY - strlen($body));
+
+                if ($chunk === '') {
+                    break;
+                }
+
+                $body .= $chunk;
+            }
+
+            return $body;
         } catch (Throwable) {
             return '';
         }
