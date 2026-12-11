@@ -380,7 +380,9 @@ password changes. Signing out is a POST.
 panel: `dashboard`, `rules`, `logs`, `edge`, `edge_credentials`,
 `settings`, `users`, `api_keys` and `audit`, with `view`, `create`,
 `update`, `delete`, and `logs:export`, `edge:sync`, `edge:test`. A role
-ticks its preset; every box stays editable per account.
+ticks its preset; every box stays editable per account. `audit:view`
+shows every account's role, permissions and sign-in addresses (see
+[Audit log](#audit-log)), even to an account without `users:view`.
 
 | Role | Preset |
 |---|---|
@@ -416,8 +418,11 @@ Every change made in the panel goes into an audit log (the
 `shieldon_audit` table): rules, settings and edge credentials, the edge
 blocklists and ranges, a sync asked for, the logo, accounts, roles and
 permissions, the two-factor requirement, and each person's own password
-and second factor. So does every sign-in, failed password or code (with
-the username tried) and sign-out, and what `shieldon:admin`,
+and second factor. So does every sign-in and confirmation of a sensitive
+change (with the second factor used: an app code, or a recovery code and
+how many are left), every failed password or code (with the username
+tried, and a wrong code while setting up a second factor) and sign-out,
+and what `shieldon:admin`,
 `shieldon:ban` and `shieldon:unban` change, by "artisan" and the command's
 name. Each entry says who (the account, or in gate mode the app user's
 email, name or id), what, the address or account it was about, the values
@@ -430,7 +435,11 @@ account is deleted.
 
 The Audit log page (accounts with `audit:view`: Owners and Admins by
 default) lists the entries newest first, filtered by who, area, event and
-time; each opens to what changed. `shieldon:prune` deletes entries older
+time; each opens to what changed. The log names every account's role
+and permissions and the addresses people sign in from, including
+accounts' details the Users page would hide, so grant `audit:view` with
+that in mind. Saving an account or the two-factor requirement without a
+change adds no entry. `shieldon:prune` deletes entries older
 than `shieldon.audit.retention_days` (365 days; null keeps them all), or
 `--audit-days`.
 

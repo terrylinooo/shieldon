@@ -202,7 +202,9 @@ permanent; an admin panel; notifications) on a new code base. See
   Sensitive changes ask for the password again after 15 minutes.
 - An audit log (`shieldon_audit` table) of every change made in the
   panel or by `shieldon:admin`, `shieldon:ban` and `shieldon:unban`, and
-  of every sign-in, failed password or code, and sign-out: who, what, the
+  of every sign-in and sudo confirmation (with the second factor used,
+  so a recovery code in use stands out), failed password or code, and
+  sign-out: who, what, the
   target, the values before and after (secrets never recorded), the
   address and the user agent. The panel's Audit log page (`audit:view`)
   filters it by who, area, event and time; `shieldon:prune` deletes

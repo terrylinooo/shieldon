@@ -349,6 +349,15 @@ Decisions:
   cleared or forgotten, by key, and any value under a secret's key is
   redacted as a second line. A failed sign-in records the username tried,
   never the password.
+- A sign-in or sudo confirmation records the second factor used: an
+  app code, or a recovery code and how many are left (a recovery code
+  in use means a lost phone or a leaked code). Never the code itself.
+- Saving an account or the two-factor requirement without a change
+  writes no entry, as settings already do: the log holds changes, not
+  clicks on Save.
+- What the log keeps of a rule or an account is in one place
+  (`AuditedValues`), shared by the panel, the commands and later the
+  API and MCP, so every entry point records the same shape.
 - A sign-in throttled before the password is checked is not recorded
   (its earlier failures are); the throttle itself limits how many there
   can be.

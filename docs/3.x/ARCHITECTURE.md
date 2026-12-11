@@ -206,8 +206,8 @@ src/Laravel/
   ShieldonServiceProvider.php, Facades/
   Http/         Middleware (AuthorizePanel, RequirePermission, RequireConfirmation, RequireAccounts), VisitorFactory, VerdictResponder, Panel API controllers
   Auth/         PanelAuth (session or gate), Accounts, TwoFactor, TwoFactorPolicy, LoginThrottle, PanelActor, PermissionDenied, ClosedGate
-  Audit/        AuditTrail (writes the audit log, redacts secrets), AuditActor, AuditEntry, AuditQuery
-  Enums/        Laravel-only enums: PanelAuthMode, AuditEvent, AuditActorType
+  Audit/        AuditTrail (writes the audit log, redacts secrets), AuditActor, AuditEntry, AuditQuery, AuditedValues (what an entry keeps of a rule or an account)
+  Enums/        Laravel-only enums: PanelAuthMode, AuditEvent, AuditActorType, TwoFactorMethod
   Storage/      Eloquent models + repositories, DatabaseEdgeStateRepository, cache counter store, LogoStore, EdgeRangesStore, AccountStore, AuditStore
   Edge/         EdgeSetup (shieldon.edge to drivers), EdgeRunner (one locked run), HttpEdgeHttp, EdgeRangesEditor
   Console/      Artisan commands
