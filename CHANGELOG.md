@@ -133,8 +133,8 @@ permanent; an admin panel; notifications) on a new code base. See
   trusted-proxy preset is shown read-only. All four locales.
 - The addresses each edge provider blocks, in the panel: what it held
   after its last sync (`EdgeStateRepository::entries()` and
-  `countEntries()`, paged and searched on the server; the provider is
-  never asked), the bans waiting for the next sync and those kept off it,
+  `countEntries()`, paged and searched on the server, a whole address
+  searched in its canonical form; the provider is never asked), the bans waiting for the next sync and those kept off it,
   each with its ban and a link to it on the Rules page, and the entries
   the next sync removes. Changes go through the permanent bans, which
   stay the one source of what is pushed: adding an address bans it
@@ -145,7 +145,7 @@ permanent; an admin panel; notifications) on a new code base. See
   whether it is in use, where its ranges come from, their counts, an
   address check, and edits to the database copy every server reads (add,
   remove, refresh from Cloudflare's or AWS's list, reset to the shipped
-  ranges) through `EdgeRangesEditor`, which `shieldon:edge-ranges` now
+  ranges, which also clears a copy that cannot be read) through `EdgeRangesEditor`, which `shieldon:edge-ranges` now
   uses too. Ranges added by hand go through `EdgeRanges::manual()`, which
   also refuses private and special-purpose ranges. A refresh replaces
   hand edits.

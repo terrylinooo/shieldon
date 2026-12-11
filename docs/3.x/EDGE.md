@@ -252,7 +252,11 @@ for each provider switched on. It reads only what the sync recorded
 (`EdgeStateRepository::entries()` and `countEntries()`, paged and
 searched in the database, so a provider holding tens of thousands of
 entries is never sent at once) and the bans in force; it never calls the
-provider. Three lists:
+provider. Entries are listed in text order of their CIDR (fixed, so pages
+are stable, but IPv4 and IPv6 interleave and `45.x` follows `2a0b::`);
+the search matches a part of a CIDR, and a whole address is first
+written the canonical way (`2001:0DB8::1` finds `2001:db8::1/128`).
+Three lists:
 
 - **Held**: the entries the provider held after the sync whose time the
   page shows, each with the permanent ban it stands for (reason, since
@@ -283,7 +287,9 @@ page changes them, through the same actions as the Rules page:
   over, as on the Rules page), or keep the ban on the site and add the
   addresses to the `edge.never_block` run-time setting (`KeepOffEdge`,
   through `UpdateSettings`, so the list in force, the configuration's
-  included, is stored with them).
+  included, is stored with them; the dialog says so, since a later change
+  to `never_block` in `config/shieldon.php` then applies only after "Use
+  config value" on the Edge firewalls page).
 
 Both are stored in the database, announced by the usual events
 (`IpBanned`, `IpUnbanned`, `SettingsUpdated`), and so queue a sync when
@@ -315,7 +321,9 @@ edits the database copy through `EdgeRangesEditor`, which
 - **Refresh** fetches Cloudflare's or AWS's published list (Azure's file
   moves every week: use `shieldon:edge-ranges azure --file`; Google
   publishes none). **Reset** deletes the copy, so the shipped ranges
-  apply again.
+  apply again; it is offered whenever a copy is stored, a copy that
+  cannot be read included, so a broken copy can be cleared from the
+  panel.
 
 An edit is made to the ranges in force and stored whole, marked with
 its date. A refresh replaces the list with the provider's, edits
