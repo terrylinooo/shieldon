@@ -78,7 +78,8 @@ admin panel's built files.
 > down, requests through the middleware fail with an error instead of going
 > through unchecked: the firewall fails closed. `php artisan shieldon:doctor`
 > checks the tables, the settings, the stages, the counter store, the
-> CAPTCHA driver and the panel.
+> CAPTCHA driver and the panel; the panel's [System page](#system-page)
+> runs the same checks.
 
 Then protect your routes with the `shieldon` middleware. For the whole
 site, append it to the `web` group in `bootstrap/app.php`, after the
@@ -328,8 +329,10 @@ queue workers, scheduling, trusted proxies and the plain PHP equivalent.
 The panel lives at `/shieldon` (`shieldon.panel.path`): a dashboard of
 blocked requests, the stored rules, the logs with filters, the edge
 firewalls (with the addresses each provider holds and the edge
-networks' ranges, both editable), the run-time settings, the accounts, the
-[API](#api) keys and an audit log of who changed what. Its JSON API runs under the `web` middleware, so it uses your
+networks' ranges, both editable), the run-time settings, a
+[System page](#system-page) of how the install is set up and whether it
+is healthy, the accounts, the [API](#api) keys and an audit log of who
+changed what. Its JSON API runs under the `web` middleware, so it uses your
 session and checks the CSRF token. The panel has one light design; it stays
 light on a system set to dark.
 
@@ -380,7 +383,7 @@ password changes. Signing out is a POST.
 
 **Roles and permissions.** Each permission is an action on an area of the
 panel: `dashboard`, `rules`, `logs`, `edge`, `edge_credentials`,
-`settings`, `users`, `api_keys` and `audit`, with `view`, `create`,
+`settings`, `users`, `api_keys`, `approvals`, `audit` and `system`, with `view`, `create`,
 `update`, `delete`, and `logs:export`, `edge:sync`, `edge:test`. A role
 ticks its preset; every box stays editable per account. `audit:view`
 shows every account's role, permissions and sign-in addresses (see
@@ -389,7 +392,7 @@ shows every account's role, permissions and sign-in addresses (see
 | Role | Preset |
 |---|---|
 | Owner | Everything, and the only role that manages accounts. |
-| Admin | Everything but the accounts. |
+| Admin | Everything but the accounts (the System page included). |
 | Operator | The rules, logs, edge firewalls and API keys; sees the settings and whether credentials are set. |
 | Viewer | Sees the dashboard, rules, logs, edge firewalls and settings; changes nothing. |
 
@@ -448,6 +451,42 @@ than `shieldon.audit.retention_days` (365 days; null keeps them all), or
 `--audit-days`.
 
 ![The Audit log page filtered to the rules: bans added and changed by an account and by shieldon:ban on the command line, each opened to its type, reason and expiry, with the address and browser it came from.](docs/images/panel-audit.png)
+
+### System page
+
+The System page (`system:view`: Owners and Admins by default) shows how
+the install is set up and whether it is healthy, so you need not open
+`.env` or run artisan to find out:
+
+- **Install:** the Shieldon, PHP and Laravel versions, `APP_ENV`, debug
+  mode, whether `APP_KEY` is set, the panel's path, domain and sign-in
+  mode, and whether the configuration and the routes are cached. When
+  they are, a change to `.env` takes effect only after
+  `php artisan config:cache` (or `config:clear`), and turning the panel,
+  the REST API or the MCP server on or off only after
+  `php artisan route:cache` (or `optimize`); the page says so.
+- **Features:** each switch with its value now and the environment
+  variable that sets it: the firewall, the log and its retention, the
+  REST API, the MCP server (turned off with `SHIELDON_MCP_ENABLED=false`,
+  `laravel/mcp` installed or not, missing from cached routes, its URL),
+  the CAPTCHA driver, the trusted proxy preset, each edge firewall (not
+  used, ready or with settings missing) and its dry run, each alert
+  route, the two-factor requirement, the queue and the cache stores. A
+  value stored from the panel is marked so, with a link to the Settings,
+  Edge firewalls or Users page where it is changed.
+- **Environment variables:** every variable `config/shieldon.php` reads,
+  found in the file itself (your published copy, or the package's), with
+  its config key and the value in force.
+- **Health checks:** the checks of `shieldon:doctor`, run each time the
+  page opens, with OK, warning, failed or skipped and the detail line.
+  They make no network calls; **Run network checks** (with `edge:test`
+  too, three a minute) also asks each edge firewall for its list, as
+  `shieldon:doctor --edge` does.
+
+The page only reads. A credential, `APP_KEY`, a token, a webhook URL, an
+alert address or a URL with a password in it is only "set" or "not set",
+and every other line is scrubbed of the secret values the configuration
+holds, so a provider's error that quotes one shows `[hidden]`.
 
 ### Using your app's users instead
 
@@ -529,7 +568,9 @@ only `img-src 'self'` for it; the preview before saving uses a `blob:` URL.
 A REST API under `{panel.path}/api/v1` (`/shieldon/api/v1`) lets scripts
 and agents read and change what the panel does: the dashboard, the rules,
 the logs, the edge firewalls (status, a sync, a connection test, the
-blocklists), the settings in force (read only) and the audit log. It
+blocklists), the settings in force (read only), the audit log and the
+[System page](#system-page)'s report (`GET /system`, read only, without
+the network checks). It
 takes an API key, never a session: no cookie, no CSRF token.
 
 **Keys.** Make one on the panel's API keys page (`api_keys:create`;
@@ -580,6 +621,9 @@ curl -s -G "$API/logs" -H "Authorization: Bearer $KEY" \
 
 # Push the bans to the edge firewalls now.
 curl -s -X POST "$API/edge/sync" -H "Authorization: Bearer $KEY"
+
+# The doctor's checks that did not pass, for monitoring (system:view).
+curl -s "$API/system" -H "Authorization: Bearer $KEY" | jq '.health.checks[] | select(.status != "ok")'
 ```
 
 Lists take `page` and `per_page` (at most 100) and answer
@@ -626,7 +670,7 @@ its scopes.
 The panel's **API keys** page shows how to connect one, in its
 **Connect an AI agent (MCP)** card (the button at the top of the page
 jumps to it): this install's endpoint URL, whether the server is ready,
-turned off or waiting for `laravel/mcp`, the recommended key, the
+turned off, waiting for `laravel/mcp` or missing from cached routes, the recommended key, the
 tools with the scopes each needs, and the Claude Code command and an
 `mcpServers` block to copy. Right after a key is made, the same setup is
 shown with the new key filled in, that once.
@@ -659,7 +703,12 @@ Guardrails for agents:
 [docs/3.x/AGENTS.md](docs/3.x/AGENTS.md) covers the tools and their
 scopes, the recommended read-only plus approval setup, client
 configuration and the limits in full. Set `SHIELDON_MCP_ENABLED=false`
-to turn the endpoint off.
+to turn the endpoint off (with a cached configuration, run
+`php artisan config:clear` or `config:cache` again after the change).
+With cached routes, run `php artisan route:cache` (or `optimize`) again
+after installing `laravel/mcp` or turning the endpoint on or off; the
+API keys page and the System page say when the cached routes have no
+`/mcp`.
 
 ## Artisan commands and the facade
 
@@ -667,7 +716,7 @@ to turn the endpoint off.
 |---|---|
 | `shieldon:install` | Publish the config, migration and panel files; offers to migrate and create the first Owner. |
 | `shieldon:admin {task} [username]` | Manage the panel's accounts: `create`, `password`, `delete`, `list`, `reset-2fa`. |
-| `shieldon:doctor [--edge]` | Check the setup; `--edge` also asks each edge provider for its list. |
+| `shieldon:doctor [--edge]` | Check the setup; `--edge` also asks each edge provider for its list. The panel's System page runs the same checks. |
 | `shieldon:ban {ip} [--seconds=]` | Ban an address, for good or for a while. |
 | `shieldon:unban {ip} [--keep-counters]` | Lift a ban and start the address's counts over. |
 | `shieldon:list [--type=] [--limit=] [--page=]` | List the stored allows and bans. |

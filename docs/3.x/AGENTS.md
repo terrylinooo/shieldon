@@ -47,6 +47,15 @@ With the package installed the endpoint is there; without it, or with
 the requests waiting for approval live in `shieldon_approvals`, and keys
 gain two columns.
 
+The route is decided when the routes are registered. If the app caches
+them (`php artisan route:cache` or `optimize`, as most deployments do),
+run that again after installing `laravel/mcp` or changing
+`SHIELDON_MCP_ENABLED`; with a cached configuration, run
+`php artisan config:clear` (or `config:cache`) after changing `.env`
+first. The API keys page and the panel's System page report the
+endpoint from the cached routes then, so they never call it ready
+without a route ("not in the cached routes").
+
 Like the REST API, the endpoint is stateless: no session, cookie or CSRF
 token, a key on every request (`Authorization: Bearer shd_...`), the
 key's rate limit a minute, and nothing in gate mode, where keys do not

@@ -208,9 +208,10 @@ src/Laravel/
   Http/Api/     the REST API v1's own endpoints (KeyController) and its OpenAPI document (OpenApi); the rest are the panel's controllers
   Auth/         PanelAuth (session, gate or API key), Accounts, TwoFactor, TwoFactorPolicy, LoginThrottle, PanelActor, PermissionDenied, ClosedGate, ApiKeys, ApiKey, ApiKeyCheck
   Audit/        AuditTrail (writes the audit log, redacts secrets), AuditActor, AuditEntry, AuditQuery, AuditedValues (what an entry keeps of a rule or an account)
-  Enums/        Laravel-only enums: PanelAuthMode, AuditEvent, AuditActorType, TwoFactorMethod
+  Enums/        Laravel-only enums: PanelAuthMode, AuditEvent, AuditActorType, TwoFactorMethod, McpStatus, HealthStatus, ...
   Storage/      Eloquent models + repositories, DatabaseEdgeStateRepository, cache counter store, LogoStore, EdgeRangesStore, AccountStore, AuditStore, ApiKeyStore
   Edge/         EdgeSetup (shieldon.edge to drivers), EdgeRunner (one locked run), HttpEdgeHttp, EdgeRangesEditor
+  System/       Doctor (the checks of shieldon:doctor and the System page), HealthReport, HealthCheck, SystemReport (the System page: switches, variables, secrets only set or not), ConfigVariables (env() names read from config/shieldon.php)
   Console/      Artisan commands
   Listeners/    SendFirewallAlert, QueueLogEntry, RefreshCachedSettings, QueueEdgeSync
   Notifications/  FirewallAlert, AlertNotifier, AlertRoutes, HttpWebhookPoster, Slack/Discord/Telegram channels

@@ -476,6 +476,44 @@ Future work:
 - A tool for allows and for the edge blocklists, with their own limits.
 - Approval by more than one person for some changes.
 
+## System page (done)
+
+A read-only System page in the panel (`system:view`, ticked for Owners
+and Admins) and `GET /api/v1/system`: the versions, the environment, the
+switches of `config/shieldon.php` with the environment variable that
+sets each, cached configuration and routes, and the checks of
+`shieldon:doctor`.
+
+Decisions:
+
+- One source of truth for the checks: `System\Doctor` runs them and
+  returns lines (`HealthReport`); `shieldon:doctor` prints them as
+  before, and the page lists them. The checks that make network calls
+  (asking each edge firewall for its list) run only on request:
+  `--edge`, or the page's "Run network checks", which needs `edge:test`
+  as well and is throttled to three a minute.
+- The variables are read from the configuration file's text
+  (`ConfigVariables`: each `'key' => env('NAME')`), the app's published
+  copy first, so the list follows the file and is never a copy kept by
+  hand. The file is never included, and no environment variable is read.
+- Secrets never leave: a key that names a credential, the alert routes,
+  `APP_KEY` and any URL with a password are "set" or "not set", and every
+  string of the report is scrubbed of the secret values the
+  configuration holds (the database, Redis and cache passwords too), so a
+  check's detail that quotes one cannot leak it.
+- With cached routes, whether `/mcp` and the REST API are there is read
+  from the route collection, not the configuration, since the cache
+  decides.
+- On the REST API, read only and without the network checks, because it
+  fits the read endpoints and lets monitoring read the health checks with
+  a key. Not an MCP tool: an agent has no need for the install's
+  configuration, and a smaller surface is safer.
+
+Future work:
+
+- Queue workers' and the scheduler's last run, which need a heartbeat
+  the app does not keep yet.
+
 ## Several servers (done)
 
 Running behind a load balancer is documented in [SCALING.md](SCALING.md):
