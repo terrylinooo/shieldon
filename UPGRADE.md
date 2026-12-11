@@ -163,6 +163,12 @@ code, configuration and the database together.
   gate, set `SHIELDON_PANEL_AUTH=gate` to keep that; a published
   `config/shieldon.php` needs the new `panel.auth` and
   `panel.session_minutes` keys only to change their defaults.
+- If you added your app's `auth` middleware to `shieldon.panel.middleware`
+  (the earlier config comment suggested it), remove it and keep `web`:
+  in the default "shieldon" mode it sends everyone to your app's login
+  before the panel's own, and an app without a login route fails. Keep
+  it only with `SHIELDON_PANEL_AUTH=gate`, where it sends guests to your
+  app's login page. `shieldon:doctor` warns about it.
 - The panel no longer opens in the local environment without the gate:
   no environment or mode lets a visitor in unsigned. In gate mode an
   undefined `viewShieldon` refuses everyone, and `shieldon:doctor` says so.

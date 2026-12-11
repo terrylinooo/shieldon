@@ -371,13 +371,18 @@ return [
     |               the gate "shieldon:<resource>:<action>" for it, such as
     |               "shieldon:rules:delete". Until viewShieldon is defined,
     |               no one gets in. The Users and Account screens are off:
-    |               the app keeps its users and their second factor.
+    |               the app keeps its users and their second factor, and
+    |               sudo mode too: the panel does not ask for the password
+    |               again before a sensitive change. Guard those
+    |               permissions with "shieldon:<resource>:<action>" gates
+    |               if they need a recent confirmation (see the README).
     |
     | "middleware" must start a session and check the CSRF token, as "web"
     | does: the API is called with the session's cookie, so without the
     | token check another site could ban addresses in your name. In gate
-    | mode, add your authentication middleware ("auth") to send guests to
-    | the app's login page instead of a 403.
+    | mode only, add your authentication middleware ("auth") to send
+    | guests to the app's login page instead of a 403; in "shieldon" mode
+    | leave it out, or the app's login comes before the panel's own.
     |
     | "path" must not be empty (the panel would take the app's home page);
     | set "enabled" to false to turn it off. "dashboard_days" is how many

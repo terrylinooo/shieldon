@@ -376,6 +376,18 @@ describe('panel sign-in', function () {
             ->assertSuccessful();
     });
 
+    it('warns when the app\'s "auth" stands in front of Shieldon\'s own login', function () {
+        config()->set('shieldon.panel.middleware', ['web', 'auth:admin']);
+
+        $this->artisan('shieldon:doctor')
+            ->expectsOutputToContain('Admin panel middleware "auth:admin" is in shieldon.panel.middleware, so the app\'s login comes before the panel\'s own')
+            ->assertSuccessful();
+
+        config()->set('shieldon.panel.middleware', ['web']);
+
+        $this->artisan('shieldon:doctor')->doesntExpectOutputToContain('Admin panel middleware')->assertSuccessful();
+    });
+
     it('fails without the users table', function () {
         Schema::drop('shieldon_users');
 

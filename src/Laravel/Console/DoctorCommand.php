@@ -617,7 +617,8 @@ final class DoctorCommand extends Command
 
     /**
      * Who may sign in: Shieldon's accounts need their table and an Owner,
-     * gate mode needs the app's viewShieldon gate.
+     * and no "auth" of the app in front; gate mode needs the app's
+     * viewShieldon gate.
      */
     private function checkPanelAuth(Container $app, Config $config): void
     {
@@ -652,6 +653,14 @@ final class DoctorCommand extends Command
         $owner
             ? $this->report('Admin panel sign-in', 'OK', sprintf('Shieldon accounts, sessions end after %d idle minutes', PanelAuth::sessionMinutesOf($config)))
             : $this->report('Admin panel sign-in', 'WARN', 'no Owner yet, so no one can sign in: run "php artisan shieldon:admin create"');
+
+        // An app's "auth" in front of Shieldon's own login page sends
+        // everyone to the app's login first (the old advice for gate mode).
+        $auth = array_filter(Options::from($config, 'panel')->strings('middleware'), static fn (string $name): bool => $name === 'auth' || str_starts_with($name, 'auth:'));
+
+        if ($auth !== []) {
+            $this->report('Admin panel middleware', 'WARN', sprintf('"%s" is in shieldon.panel.middleware, so the app\'s login comes before the panel\'s own: remove it, or set shieldon.panel.auth to "gate" to use the app\'s users', implode('", "', $auth)));
+        }
     }
 
     /**

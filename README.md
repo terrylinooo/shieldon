@@ -406,7 +406,8 @@ and reset another account's.
 
 **Confirming sensitive changes.** Changing accounts or permissions, edge
 credentials and second factors asks for the password (or a code) again
-when it was last given more than 15 minutes earlier.
+when it was last given more than 15 minutes earlier (with Shieldon's own
+accounts; in gate mode it is up to your app, see below).
 
 ### Using your app's users instead
 
@@ -421,12 +422,23 @@ use Illuminate\Support\Facades\Gate;
 Gate::define('viewShieldon', fn (User $user) => $user->is_admin);
 ```
 
-Whoever the gate lets in holds every permission but those on accounts,
-unless you define gates named `shieldon:<area>:<action>`; then each
-permission follows its own gate:
+Whoever the gate lets in holds every permission but those on accounts.
+Each permission is granted unless you define a gate named
+`shieldon:<area>:<action>` for it; only the permissions with a gate
+follow it:
 
 ```php
 Gate::define('shieldon:rules:delete', fn (User $user) => $user->is_security_lead);
+```
+
+In gate mode the panel does not ask for the password again before a
+sensitive change (sudo mode is the app's, as the second factor is). To
+keep it, guard those permissions with a gate that wants a recent
+confirmation through your app's `password.confirm` route:
+
+```php
+Gate::define('shieldon:edge_credentials:update', fn (User $user) => $user->is_admin
+    && time() - session('auth.password_confirmed_at', 0) < config('auth.password_timeout', 10800));
 ```
 
 `php artisan shieldon:doctor` checks the mode, warns when no Owner exists
