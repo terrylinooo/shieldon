@@ -27,7 +27,9 @@ use Shieldon\Core\Contracts\EdgeHttp;
  *   so each is waited for before the next is sent.
  *
  * Cloudflare documents no limit of items per request, only 1,000,000 item
- * changes per 12 hours, so the batch size is this driver's own choice.
+ * changes and 30,000 item-changing requests per 12 hours
+ * (https://developers.cloudflare.com/waf/tools/lists/lists-api/), so the
+ * batch size is this driver's own choice; keep it large.
  * An IP list takes IPv4 ranges from /8 to /32 and IPv6 ranges from /12 to
  * /128 (https://developers.cloudflare.com/waf/tools/lists/custom-lists/);
  * normalize() refuses wider ones.

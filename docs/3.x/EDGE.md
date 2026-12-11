@@ -173,9 +173,22 @@ Limits ([custom lists](https://developers.cloudflare.com/waf/tools/lists/custom-
 - List items across all custom lists: 10,000 on Free, Pro and Business,
   500,000 on Enterprise; one custom list on Free. Set `maxEntries` below
   your plan's limit minus what other lists hold.
-- At most 1,000,000 item changes through the API in 12 hours.
+- At most 1,000,000 item changes, and at most 30,000 API requests that
+  change items, in 12 hours
+  ([Lists API](https://developers.cloudflare.com/waf/tools/lists/lists-api/)).
+  Every batch is one request, so keep the batch size large: with the
+  default of 1000 and a run every five minutes neither limit is near, but
+  a batch size of 1 could reach the request limit.
 - Cloudflare documents no maximum of items per request; the batch size
   (1000 by default, at most 10,000) is the driver's own choice.
+- A change sent while a bulk operation is in progress is, by the
+  [endpoints page](https://developers.cloudflare.com/waf/tools/lists/lists-api/endpoints/),
+  queued and processed in order; by the
+  [create items reference](https://developers.cloudflare.com/api/resources/rules/subresources/lists/subresources/items/methods/create/)
+  and the [Lists API overview](https://developers.cloudflare.com/waf/tools/lists/lists-api/)
+  (HTTP 429), refused. The driver waits for each operation before
+  sending the next, which is right either way; a 429 from another
+  client's change is reported, and the next run retries.
 
 ### AWS WAF (planned, P3)
 
