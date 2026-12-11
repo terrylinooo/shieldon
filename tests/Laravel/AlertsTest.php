@@ -173,10 +173,10 @@ it('throttles each kind on its own', function () {
     expect(array_map(fn (FirewallAlert $alert) => $alert->kind.' '.$alert->ip, sentAlerts()))->toBe(['temporary_ban 127.0.0.1', 'manual_ban 192.0.2.1']);
 });
 
-it('sends every alert with the throttle off', function () {
+it('sends every alert with the throttle off', function (?int $window) {
     Notification::fake();
     Queue::fake();
-    config()->set('shieldon.notifications.throttle.window', null);
+    config()->set('shieldon.notifications.throttle.window', $window);
 
     Shieldon::ban('192.0.2.1');
     Shieldon::ban('192.0.2.2');
@@ -184,6 +184,12 @@ it('sends every alert with the throttle off', function () {
 
     Notification::assertSentOnDemandTimes(FirewallAlert::class, 2);
     Queue::assertNothingPushed();
+})->with(['null' => [null], '0' => [0]]);
+
+it('takes an empty throttle window, as an environment variable set to nothing gives, as the default', function () {
+    config()->set('shieldon.notifications.throttle.window', '');
+
+    expect(app(AlertNotifier::class)->throttle()?->window)->toBe(600);
 });
 
 it('flushes nothing without routes', function () {
@@ -210,7 +216,7 @@ it('sends nothing, and reports it, when the throttle cannot count', function () 
 it('reports a throttle window out of range, naming the setting', function () {
     Notification::fake();
     Exceptions::fake();
-    config()->set('shieldon.notifications.throttle.window', 0);
+    config()->set('shieldon.notifications.throttle.window', -1);
 
     Shieldon::ban('192.0.2.1');
 
@@ -443,6 +449,17 @@ it('says when there is no route to test', function () {
     config()->set('shieldon.notifications.routes', ['mail' => null, 'telegram' => ['token' => null, 'chat_id' => null]]);
 
     $this->artisan('shieldon:alert-test')->expectsOutputToContain('No route is set')->assertFailed();
+});
+
+it('fails the test on a throttle setting every real alert would fail on', function () {
+    Http::fake();
+    config()->set('shieldon.notifications.routes', webhookRoutes());
+    config()->set('shieldon.notifications.throttle.window', -1);
+
+    $this->artisan('shieldon:alert-test')
+        ->expectsOutputToContain('shieldon.notifications.throttle: The alert window must last at least one second')
+        ->assertFailed();
+    Http::assertNothingSent();
 });
 
 it('refuses to test with a notification class that is not a FirewallAlert', function () {

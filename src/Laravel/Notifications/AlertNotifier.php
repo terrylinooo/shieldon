@@ -156,16 +156,19 @@ final readonly class AlertNotifier
 
     /**
      * The throttle of shieldon.notifications.throttle; null when its window
-     * is null, which sends every alert.
+     * is null or 0, which sends every alert. An empty window (an
+     * environment variable set to nothing) is the default.
      *
      * @throws InvalidArgumentException when the window or the lookback is out of range, naming the setting.
      */
     public function throttle(?Options $options = null): ?AlertThrottle
     {
         $throttle = ($options ?? Options::from($this->config, 'notifications'))->section('throttle');
-        $window = $throttle->nullableInt('window', AlertThrottle::DEFAULT_WINDOW);
+        $window = ($throttle->all()['window'] ?? null) === ''
+            ? AlertThrottle::DEFAULT_WINDOW
+            : $throttle->nullableInt('window', AlertThrottle::DEFAULT_WINDOW);
 
-        if ($window === null) {
+        if ($window === null || $window === 0) {
             return null;
         }
 

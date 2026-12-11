@@ -21,7 +21,9 @@ use Shieldon\Laravel\Notifications\AlertRoutes;
  * Request: chat not found"), the setting at fault for a malformed one,
  * and only the class of any other exception (a mail transport's, a
  * channel of your own), which goes to the application's log in full.
- * Webhook URLs and bot tokens are never shown.
+ * Webhook URLs and bot tokens are never shown. A throttle setting out of
+ * range fails it too: the test skips the throttle, but every real alert
+ * would fail on it.
  */
 final class AlertTestCommand extends Command
 {
@@ -34,6 +36,7 @@ final class AlertTestCommand extends Command
     public function handle(AlertNotifier $notifier, ExceptionHandler $exceptions): int
     {
         try {
+            $notifier->throttle();
             $results = $notifier->test();
         } catch (InvalidArgumentException $e) {
             $this->components->error($e->getMessage());

@@ -203,7 +203,7 @@ it('says which alert routes are set and how the throttle holds them back', funct
 });
 
 it('fails on a throttle window out of range', function () {
-    config()->set('shieldon.notifications.throttle.window', 0);
+    config()->set('shieldon.notifications.throttle.window', -1);
 
     $this->artisan('shieldon:doctor')->expectsOutputToContain('shieldon.notifications.throttle: The alert window must last at least one second')->assertFailed();
 });
