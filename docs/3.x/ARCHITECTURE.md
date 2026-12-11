@@ -63,6 +63,7 @@ The core never reads superglobals, never sends headers, never exits.
 | Side effects | Domain events (PSR-14) | Actions and the Firewall dispatch events; logging, notifications and cache busting are listeners. In Laravel the logging and notification listeners run synchronously but only queue the work (a job, a queued notification) on the connection and queue named in config, and they never throw into the request; the settings cache refresh runs synchronously on purpose. |
 | Settings | Layered resolution | Laravel: `config/shieldon.php` for static settings, a `SettingsRepository` for values edited in the panel, merged into a typed, validated `Settings` object. |
 | Responses | Responder per platform | Laravel: publishable Blade views for HTML, JSON for `expectsJson()` requests. |
+| Alerts outside Laravel | Listener + senders in `Shieldon\Core\Alerts` | `SendBanAlerts` turns `IpBanned` and `BanEscalated` into an `Alert`, `AlertThrottle` (on `CounterStore` and `Clock`, so shared by every worker) lets one per kind through per window and sums up the rest, and `AlertSender`s (Slack, Discord, Telegram on PSR-18 + PSR-17) deliver it. Secrets stay in the caller's configuration and never reach exceptions or logs. Laravel sends its alerts through Laravel Notifications instead. |
 | Facade | Thin, Laravel only | `Shieldon::ban($ip)` resolves from the container; no static state. |
 
 Anti-patterns that must not appear in new code: service locators or static
@@ -81,12 +82,14 @@ src/Core/
   Inspection/Filters/   FrequencyFilter, CookieFilter, RefererFilter, SessionLimitFilter
   Http/         Visitor factories: fromGlobals() with trusted proxies, from PSR-7
   Captcha/      CaptchaInterface, drivers
-  Contracts/    RuleRepository, CounterStore, LogRepository, SettingsRepository, Clock
+  Contracts/    RuleRepository, CounterStore, LogRepository, SettingsRepository, Clock, AlertSender, ...
   Rules/        Rule (stored decisions), Escalation, TemporaryBans
   Logs/         LogEntry, LogQuery
   Storage/      in-memory fakes; Pdo/ (MySQL, PostgreSQL, SQLite), SimpleCache/ (PSR-16)
   Actions/      BanIp, UnbanIp, UpdateSettings, ...
-  Enums/        every enum: Action, Reason, RuleType, SettingType, ChallengeOutcome, Dialect
+  Enums/        every enum: Action, Reason, RuleType, SettingType, ChallengeOutcome, Dialect, AlertKind
+  Alerts/       Alert, AlertComposer, AlertThrottle, SendBanAlerts, Slack/Discord/Telegram senders
+  Dispatch/     EventDispatcher, a minimal PSR-14 dispatcher for setups without one
   Queries/      read models for the panel: Dashboard (DashboardStats, DailyCount)
   Events/       VisitorBlocked, IpBanned, CaptchaPassed, ...
 src/Laravel/
