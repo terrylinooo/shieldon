@@ -7,8 +7,11 @@ and `localization/` is the reference for behaviour being ported.
 
 Scope decisions: the XSS input filter and the HTTP basic-auth middleware from
 2.x are not ported (Laravel escapes output and ships `auth.basic`). Framework
-integrations other than Laravel are gone. Notifications use Laravel
-Notifications instead of `shieldon/messenger`.
+integrations other than Laravel are gone: plain PHP and WordPress use Core
+directly. Notifications replace `shieldon/messenger`: Laravel sends them
+through Laravel Notifications, and Core ships `Shieldon\Core\Alerts` (Slack,
+Discord and Telegram over PSR-18, throttled through the `CounterStore`) for
+setups without Laravel.
 
 ## Phase 1: Core inspection
 
@@ -65,7 +68,9 @@ Notifications instead of `shieldon/messenger`.
 - Actions: `BanIp`, `UnbanIp`, `UpdateSettings`, `ResetCounters`,
   `ResolveChallenge`, `PruneExpired`.
 - Events and queued listeners: logging to `LogRepository`, notifications through
-  Laravel Notifications (mail, Slack; others via standard channels).
+  Laravel Notifications (mail, Slack; others via standard channels). Outside
+  Laravel, `Shieldon\Core\Alerts` turns the same events into Slack, Discord
+  and Telegram alerts.
 - Artisan: `shieldon:install` (publishes config, migrations, assets),
   `shieldon:doctor` (checks storage, cache, config, and that the Shieldon
   tables exist and are migrated; with `RuleListRule` in the default stages,
@@ -135,3 +140,26 @@ Phase 6 decisions:
   `VisitorFactory::fromServerRequest()` and `Psr18FormPoster`, and only
   callers that already have them reach that code.
 
+
+## Alerts (after 3.0)
+
+P1 (done): `Shieldon\Core\Alerts` for plain PHP and WordPress. `Alert`,
+the `AlertSender`, `AlertWriter` and `WebhookPoster` contracts, Slack,
+Discord and Telegram senders on `Psr18WebhookPoster`, `AlertThrottle` on
+`CounterStore` + `Clock` (one alert per kind per window, then one summary,
+late summaries kept for `lookback` windows), and `SendBanAlerts`, a PSR-14
+listener for `IpBanned` and `BanEscalated`.
+
+P2 (Laravel):
+
+- Telegram and Discord routes in `shieldon.notifications`, through a
+  `WebhookPoster` on Laravel's HTTP client so `Http::fake()` works and the
+  Core senders, with their payloads and escaping, are reused as they are.
+- `SendFirewallAlert` and `FirewallAlert` use `AlertKind` (and
+  `AlertKind::fromEvent()`) instead of their own string constants and
+  `match`, and `AlertThrottle` for flood protection, configurable window.
+- `php artisan shieldon:alert-test`, on `AlertChannels::send()` and the
+  test alert, reporting each channel's `AlertFailed` message.
+- One set of wordings: the Laravel translations and
+  `AlertComposer::MESSAGES` share their keys; keep them in step, or build
+  the Core composer's messages from the translator.

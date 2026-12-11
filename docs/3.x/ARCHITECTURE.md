@@ -63,7 +63,7 @@ The core never reads superglobals, never sends headers, never exits.
 | Side effects | Domain events (PSR-14) | Actions and the Firewall dispatch events; logging, notifications and cache busting are listeners. In Laravel the logging and notification listeners run synchronously but only queue the work (a job, a queued notification) on the connection and queue named in config, and they never throw into the request; the settings cache refresh runs synchronously on purpose. |
 | Settings | Layered resolution | Laravel: `config/shieldon.php` for static settings, a `SettingsRepository` for values edited in the panel, merged into a typed, validated `Settings` object. |
 | Responses | Responder per platform | Laravel: publishable Blade views for HTML, JSON for `expectsJson()` requests. |
-| Alerts outside Laravel | Listener + senders in `Shieldon\Core\Alerts` | `SendBanAlerts` turns `IpBanned` and `BanEscalated` into an `Alert`, `AlertThrottle` (on `CounterStore` and `Clock`, so shared by every worker) lets one per kind through per window and sums up the rest, and `AlertSender`s (Slack, Discord, Telegram on PSR-18 + PSR-17) deliver it. Secrets stay in the caller's configuration and never reach exceptions or logs. Laravel sends its alerts through Laravel Notifications instead. |
+| Alerts outside Laravel | Listener + senders in `Shieldon\Core\Alerts` | `SendBanAlerts` turns `IpBanned` and `BanEscalated` into an `Alert` through an `AlertWriter` (`AlertComposer`: English, or the messages it is given, keyed as the Laravel translations), `AlertThrottle` (on `CounterStore` and `Clock`, so shared by every worker) lets one per kind through per window and sums up the rest, keeping late summaries for `lookback` windows, and `AlertSender`s deliver it. The Slack, Discord and Telegram senders post through a `WebhookPoster` contract: Core implements it on PSR-18 + PSR-17 (`Psr18WebhookPoster`), and a framework layer can implement it on its own HTTP client and reuse the senders, as `FormPoster` does for CAPTCHAs. The throttle's guarantee (one first alert and one summary per window across workers) holds on stores that increment atomically (PDO, Laravel cache), not on the read-then-write PSR-16 store. Secrets stay in the caller's configuration and never reach exceptions, logs or `var_dump()`. Nothing the listener calls throws into the request. Laravel sends its alerts through Laravel Notifications for now (see the roadmap for P2). |
 | Facade | Thin, Laravel only | `Shieldon::ban($ip)` resolves from the container; no static state. |
 
 Anti-patterns that must not appear in new code: service locators or static
@@ -82,13 +82,13 @@ src/Core/
   Inspection/Filters/   FrequencyFilter, CookieFilter, RefererFilter, SessionLimitFilter
   Http/         Visitor factories: fromGlobals() with trusted proxies, from PSR-7
   Captcha/      CaptchaInterface, drivers
-  Contracts/    RuleRepository, CounterStore, LogRepository, SettingsRepository, Clock, AlertSender, ...
+  Contracts/    RuleRepository, CounterStore, LogRepository, SettingsRepository, Clock, FormPoster, AlertSender, AlertWriter, WebhookPoster, ...
   Rules/        Rule (stored decisions), Escalation, TemporaryBans
   Logs/         LogEntry, LogQuery
   Storage/      in-memory fakes; Pdo/ (MySQL, PostgreSQL, SQLite), SimpleCache/ (PSR-16)
   Actions/      BanIp, UnbanIp, UpdateSettings, ...
   Enums/        every enum: Action, Reason, RuleType, SettingType, ChallengeOutcome, Dialect, AlertKind
-  Alerts/       Alert, AlertComposer, AlertThrottle, SendBanAlerts, Slack/Discord/Telegram senders
+  Alerts/       Alert, AlertComposer, AlertThrottle, SendBanAlerts, Slack/Discord/Telegram senders, Psr18WebhookPoster
   Dispatch/     EventDispatcher, a minimal PSR-14 dispatcher for setups without one
   Queries/      read models for the panel: Dashboard (DashboardStats, DailyCount)
   Events/       VisitorBlocked, IpBanned, CaptchaPassed, ...

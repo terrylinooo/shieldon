@@ -366,30 +366,45 @@ use Shieldon\Core\Alerts\AlertChannels;
 use Shieldon\Core\Alerts\AlertComposer;
 use Shieldon\Core\Alerts\AlertThrottle;
 use Shieldon\Core\Alerts\DiscordWebhookSender;
+use Shieldon\Core\Alerts\Psr18WebhookPoster;
 use Shieldon\Core\Alerts\SendBanAlerts;
 use Shieldon\Core\Alerts\SlackWebhookSender;
 use Shieldon\Core\Alerts\TelegramBotSender;
-use Shieldon\Core\Alerts\WebhookClient;
 use Shieldon\Core\Dispatch\EventDispatcher;
 use Shieldon\Core\Enums\AlertKind;
+use Shieldon\Core\Events\VisitorBlocked;
 
 // A short timeout: the request that caused the ban waits for the channels.
 $factory = new HttpFactory;
-$webhooks = new WebhookClient(new Client(['timeout' => 3]), $factory, $factory);
+$poster = new Psr18WebhookPoster(new Client(['timeout' => 3]), $factory, $factory);
+
+// Only the channels you configured.
+$senders = [];
+
+if (! empty($config['slack_webhook_url'])) {
+    $senders['slack'] = new SlackWebhookSender($poster, $config['slack_webhook_url']);
+}
+
+if (! empty($config['discord_webhook_url'])) {
+    $senders['discord'] = new DiscordWebhookSender($poster, $config['discord_webhook_url']);
+}
+
+if (! empty($config['telegram_bot_token'])) {
+    $senders['telegram'] = new TelegramBotSender($poster, $config['telegram_bot_token'], $config['telegram_chat_id']);
+}
+
+$channels = new AlertChannels($senders);
 
 $alerts = new SendBanAlerts(
-    new AlertChannels([
-        'slack' => new SlackWebhookSender($webhooks, $config['slack_webhook_url']),
-        'discord' => new DiscordWebhookSender($webhooks, $config['discord_webhook_url']),
-        'telegram' => new TelegramBotSender($webhooks, $config['telegram_bot_token'], $config['telegram_chat_id']),
-    ]),
-    new AlertComposer(site: 'example.com', timezone: 'Asia/Taipei'),
+    $channels,
     // One alert per kind every 10 minutes, then "N more bans during this period".
     new AlertThrottle($counters, $clock, window: 600),
+    new AlertComposer(site: 'example.com', timezone: 'Asia/Taipei'),
     kinds: [AlertKind::BanEscalated, AlertKind::TemporaryBan, AlertKind::ManualBan],
 );
 
-$events = new EventDispatcher($alerts->listeners());
+// The alerts' listeners and your own, such as a log of blocked visitors.
+$events = new EventDispatcher($alerts->listeners(), [VisitorBlocked::class => [$logBlocked]]);
 
 $firewall = new Firewall($pipeline, $events, new TemporaryBans($rules, $clock, seconds: 3600));
 $ban = new BanIp($rules, $clock, $events); // manual bans alert too
@@ -397,20 +412,43 @@ $ban = new BanIp($rules, $clock, $events); // manual bans alert too
 
 - Keep the webhook URLs and the bot token in your configuration, outside
   the web root: they are secrets. They never appear in what the senders
-  throw or log.
+  throw or log, nor in `var_dump()` or `print_r()` of them.
+- A sender's constructor throws `InvalidArgumentException` when its URL,
+  token or chat id is malformed (an `http://` URL, a token with a typo), so
+  a broken setting shows up when you deploy. Build only the channels you
+  configured, as above, or an empty value takes the site down with it.
 - `kinds` defaults to permanent bans only (`BanEscalated`), as in 2.x.
+- The throttle is a required argument: without it (`null`), every ban
+  sends its alert while the request waits, so a flood of bans slows the
+  site down and floods the channels. Pass `null` only for kinds a flood
+  cannot cause, such as `ManualBan` alone.
 - The throttle counts in the `CounterStore`, so every PHP worker sharing
   it shares the limit. A window's summary goes out with the first alert
-  of the next window; to send it even when no ban follows, call
-  `$alerts->flush()` from a scheduled job at least once per window.
+  of a later window; to send it even when no ban follows, call
+  `$alerts->flush()` from a scheduled job at least once per window. A
+  summary waits six windows (an hour) for that; set `lookback` on
+  `AlertThrottle` to keep it longer. With `PdoCounterStore` only one worker
+  sends the first alert of a window and each summary; with
+  `SimpleCacheCounterStore`, which reads and then writes, two workers now
+  and then both send one, and a count may come out short.
 - A channel that fails does not stop the others, and nothing is thrown
   into the request: failures go to PHP's error log, or to the `report`
-  closure you pass (`fn (Throwable $e, string $channel) => ...`).
+  closure you pass (`fn (Throwable $e, string $channel) => ...`). A
+  failure names the channel and what the service answered ("Telegram
+  answered with HTTP 400: Bad Request: chat not found").
 - To check the channels, send a test message:
   `$channels->send((new AlertComposer)->test(new DateTimeImmutable))`
   returns each channel's failure, or null when it was delivered.
+- To word the alerts your way, pass `messages` to `AlertComposer`, keyed
+  as `resources/lang/en/notifications.php` is (`subject.ban_escalated`,
+  `intro.temporary_ban`, `reason`, ...; the full list is
+  `AlertComposer::MESSAGES`), or implement
+  `Shieldon\Core\Contracts\AlertWriter`.
 - For another service, implement `Shieldon\Core\Contracts\AlertSender`
-  and add it to `AlertChannels`.
+  and add it to `AlertChannels`. To post through another HTTP client,
+  implement `Shieldon\Core\Contracts\WebhookPoster`.
+- `TelegramBotSender` takes your own Bot API server or a proxy as its
+  fourth argument, `apiBase`.
 
 **WordPress.** Run the same code from a must-use plugin
 (`wp-content/mu-plugins/shieldon.php`), so it runs before other plugins and
@@ -419,10 +457,22 @@ themes. Build the `PDO` connection from `DB_HOST`, `DB_NAME`, `DB_USER` and
 the tables on plugin activation, and leave `wp-admin` and `wp-cron.php` out
 if your own logins must never be challenged. Use `wp_die()` with a status
 code instead of `exit` to show the pages in the site's style. For alerts,
-pass `get_bloginfo('name')` and `wp_timezone()` to `AlertComposer`, and
-call `$alerts->flush()` from a WP-Cron event on a custom interval no
-longer than the throttle window (WP-Cron runs on page views, so a summary
-can come a little late on a quiet site).
+pass the site's name, time zone and translations to `AlertComposer`:
+
+```php
+new AlertComposer(get_bloginfo('name'), wp_timezone(), [
+    'subject.ban_escalated' => __(':app: :ip is now banned for good', 'my-plugin'),
+    'subject.temporary_ban' => __(':app: :ip is banned for a while', 'my-plugin'),
+    // ...
+]);
+```
+
+Call `$alerts->flush()` from a WP-Cron event on a custom interval no
+longer than the throttle window. WP-Cron runs on page views, so on a quiet
+site a summary can come late; one that waits longer than the throttle's
+`lookback` (an hour by default) is dropped, so raise it, or run
+`wp-cron.php` from the system's cron, if your site can go that long
+without a visit.
 
 ## Known limitations
 
