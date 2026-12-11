@@ -234,6 +234,8 @@ Setup:
    }
    ```
 
+   With `aws_scope` `CLOUDFRONT` the sets are global, so their ARNs read
+   `arn:aws:wafv2:us-east-1:123456789012:global/ipset/shieldon-v4/...`.
    ([actions, resources and condition keys for AWS WAF V2](https://docs.aws.amazon.com/service-authorization/latest/reference/list_awswafv2.html)).
 4. Configure `aws_access_key_id`, `aws_secret_access_key`, `aws_region`,
    `aws_ipv4_set_name` with `aws_ipv4_set_id`, `aws_ipv6_set_name` with
@@ -246,7 +248,11 @@ How the driver talks to the
 JSON 1.1 `POST https://wafv2.{region}.amazonaws.com/` with
 `X-Amz-Target: AWSWAF_20190729.{Action}`, signed with
 [Signature Version 4](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_sigv-create-signed-request.html)
-for the service `wafv2`. `AwsSigV4` is Shieldon's own and is checked
+for the service `wafv2`. That endpoint serves the commercial and
+GovCloud (`us-gov-*`) Regions
+([AWS WAF endpoints](https://docs.aws.amazon.com/general/latest/gr/waf.html));
+China (`cn-*`, `amazonaws.com.cn`) and isolated (`*-iso*-*`) Regions are
+refused as an `aws_region` setting error. `AwsSigV4` is Shieldon's own and is checked
 against the [AWS SigV4 test suite](https://github.com/awslabs/aws-c-auth/tree/main/tests/aws-signing-test-suite/v4)
 (`tests/Core/Edge/AwsSigV4Test.php`).
 
@@ -401,10 +407,20 @@ The address a rule compares:
   and `RemoteAddr`, the original client address, usually from
   `X-Forwarded-For`, which the client can write
   ([IP restriction rules](https://learn.microsoft.com/en-us/azure/web-application-firewall/afds/waf-front-door-configure-ip-restriction)).
-  The driver uses `SocketAddr` by default, the address Shieldon sees
-  behind Front Door (`X-Azure-ClientIP`) and one a banned client cannot
-  change; set `azure_match_variable` to `RemoteAddr` only when a trusted
-  proxy sits in front of Front Door.
+  `SocketAddr` is the TCP peer, which Front Door passes on as
+  `X-Azure-SocketIP` and appends as the rightmost `X-Forwarded-For`
+  entry; `RemoteAddr` matches `X-Azure-ClientIP`, which Microsoft says
+  "can be arbitrarily overwritten by a user"
+  ([Front Door HTTP headers](https://learn.microsoft.com/en-us/azure/frontdoor/front-door-http-headers-protocol)).
+  The driver uses `SocketAddr` by default, one a banned client cannot
+  change. `azure_match_variable` must agree with the header Shieldon
+  reads the client IP from: with `SocketAddr`, read `X-Azure-SocketIP`
+  (or the rightmost `X-Forwarded-For` entry), never `X-Azure-ClientIP`,
+  or Shieldon bans an address the client wrote and the edge rule
+  compares another (a forged `X-Forwarded-For` could even get someone
+  else's address blocked). Set `RemoteAddr` only when a trusted proxy
+  sits in front of Front Door and Shieldon reads the address it
+  forwards.
 - Application Gateway rules compare `RemoteAddr`, the address of the
   connection, and its `IPMatch` takes IPv4 only
   ([custom rules](https://learn.microsoft.com/en-us/azure/web-application-firewall/ag/custom-waf-rules-overview));
@@ -431,8 +447,10 @@ Behind an edge, `REMOTE_ADDR` is the edge's address. Presets for
 `VisitorFactory` (and Laravel's trusted proxies) will name the edge's
 published ranges and its header: Cloudflare's IP ranges and
 `CF-Connecting-IP`; CloudFront and ALB `X-Forwarded-For`; the Google load
-balancer's `X-Forwarded-For`; Azure Front Door `X-Azure-ClientIP` /
-`X-Forwarded-For`. The ranges ship as data with a refresh command or a
+balancer's `X-Forwarded-For`; Azure Front Door `X-Azure-SocketIP` (or
+the rightmost `X-Forwarded-For` entry, which Front Door appends), the
+address its `SocketAddr` rules compare, never the client-writable
+`X-Azure-ClientIP`. The ranges ship as data with a refresh command or a
 documented update path; nothing is fetched on a request.
 
 ## Phases

@@ -257,9 +257,11 @@ P2 decisions:
   driver sends it anyway and handles a refusal, and says in EDGE.md that
   without a check the last write wins until the next run.
 - Front Door rules compare `SocketAddr` by default (the connecting
-  address, which a client cannot forge); IPv6 is off on Front Door until
-  asked for, since its reference does not say `IPMatch` takes it, and
-  Application Gateway's `IPMatch` is IPv4 only.
+  address, which a client cannot forge, sent on as `X-Azure-SocketIP`;
+  the P4 Front Door preset reads that header, not `X-Azure-ClientIP`);
+  IPv6 is off on Front Door until asked for, since its reference does
+  not say `IPMatch` takes it, and Application Gateway's `IPMatch` is
+  IPv4 only.
 - Access tokens (Google, Azure) are kept in memory in the driver and
   fetched again a minute before they expire; nothing is written to a
   cache, so a token never outlives the process.
