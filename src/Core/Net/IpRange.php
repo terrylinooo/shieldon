@@ -83,6 +83,42 @@ final readonly class IpRange
         return $this->prefix === strlen($this->network) * 8;
     }
 
+    public function isIpv4(): bool
+    {
+        return strlen($this->network) === 4;
+    }
+
+    public function prefix(): int
+    {
+        return $this->prefix;
+    }
+
+    /**
+     * The canonical CIDR form, the network address and its prefix
+     * ("192.0.2.0/24", "2001:db8::/32", "192.0.2.1/32"), the same however
+     * the range was written.
+     */
+    public function cidr(): string
+    {
+        return inet_ntop($this->network).'/'.$this->prefix;
+    }
+
+    /**
+     * Whether the two ranges share at least one address: one of them holds
+     * the other, since CIDR ranges never partly overlap. An IPv4 and an
+     * IPv6 range never do.
+     */
+    public function overlaps(self $other): bool
+    {
+        if (strlen($this->network) !== strlen($other->network)) {
+            return false;
+        }
+
+        $prefix = min($this->prefix, $other->prefix);
+
+        return self::mask($this->network, $prefix) === self::mask($other->network, $prefix);
+    }
+
     /**
      * The network part of a binary address: its first $prefix bits, the rest zeroed.
      */
