@@ -63,7 +63,11 @@ function Decide({ approval, what, onMessage }: { approval: Approval; what: strin
       .finally(() => {
         setPending(false);
         setConfirming(false);
-        void queries.invalidateQueries({ queryKey: keys.allApprovals });
+        // An approved request changed the rules (and so the dashboard and
+        // the edge): the other pages show it at once, not after their stale time.
+        for (const queryKey of approve ? [keys.allApprovals, keys.allRules, keys.dashboard, keys.edge] : [keys.allApprovals]) {
+          void queries.invalidateQueries({ queryKey });
+        }
       });
   };
 

@@ -72,14 +72,20 @@ describe('ApprovalsPage', () => {
 
   it('approves a request after asking, and says so', async () => {
     let list = page();
+    let rules: unknown[] = [];
     const { fetcher, calls } = fakeFetch({
+      'GET /shieldon/api/rules': () => ({ body: { data: rules, meta: { total: rules.length, page: 1, per_page: 25, last_page: 1 } } }),
       'GET /shieldon/api/approvals': () => ({ body: list }),
       'POST /shieldon/api/approvals/7/approve': () => {
         list = page([]);
+        rules = [{ ip: '203.0.113.5', type: 'deny', reason: 'manual_ban', created_at: '2026-12-12T09:30:00+00:00', expires_at: null, seconds_left: null, attempts: 0, last_attempt_at: null, edge: null }];
         return { body: { data: approval({ status: 'approved' }) } };
       },
     });
-    await renderPanel('/approvals', fetcher);
+    await renderPanel('/rules', fetcher);
+    const nav = screen.getByRole('navigation');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Rules' })).toBeInTheDocument();
+    await userEvent.click(within(nav).getByRole('link', { name: 'Approvals' }));
 
     await userEvent.click(await screen.findByRole('button', { name: 'Approve: Ban 203.0.113.5' }));
     expect(screen.getByText('Ban 203.0.113.5 now, as you?')).toBeInTheDocument();
@@ -91,6 +97,10 @@ describe('ApprovalsPage', () => {
 
     expect(await screen.findByText('Approved: Ban 203.0.113.5.')).toBeInTheDocument();
     expect(await screen.findByText('Nothing is waiting for approval.')).toBeInTheDocument();
+
+    // The rules page shows the new ban at once, not after its stale time.
+    await userEvent.click(within(nav).getByRole('link', { name: 'Rules' }));
+    expect(await screen.findByText('203.0.113.5')).toBeInTheDocument();
   });
 
   it('rejects a request at once', async () => {
