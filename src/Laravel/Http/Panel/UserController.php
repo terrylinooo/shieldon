@@ -14,6 +14,7 @@ use Shieldon\Core\Access\Permissions;
 use Shieldon\Core\Contracts\Clock;
 use Shieldon\Core\Enums\AccessResource;
 use Shieldon\Core\Enums\Role;
+use Shieldon\Laravel\Audit\AuditedValues;
 use Shieldon\Laravel\Audit\AuditTrail;
 use Shieldon\Laravel\Auth\Account;
 use Shieldon\Laravel\Auth\AccountException;
@@ -89,7 +90,7 @@ final readonly class UserController
             Role::from((string) $input['role']),
             $this->permissions($input),
         ));
-        $this->audit->record($request, AuditEvent::UserCreated, $account->username, after: self::audited($account));
+        $this->audit->record($request, AuditEvent::UserCreated, $account->username, after: AuditedValues::account($account));
 
         return new JsonResponse(['data' => Json::account($account)], 201);
     }
@@ -111,7 +112,7 @@ final readonly class UserController
             Role::from((string) $input['role']),
             $this->permissions($input),
         ));
-        $this->audit->record($request, AuditEvent::UserUpdated, $updated->username, self::audited($account), self::audited($updated));
+        $this->audit->record($request, AuditEvent::UserUpdated, $updated->username, AuditedValues::account($account), AuditedValues::account($updated));
 
         return new JsonResponse(['data' => Json::account($updated)]);
     }
@@ -151,7 +152,7 @@ final readonly class UserController
         $account = $this->find($id);
 
         $this->guard(fn () => $this->accounts->delete($account));
-        $this->audit->record($request, AuditEvent::UserDeleted, $account->username, before: self::audited($account));
+        $this->audit->record($request, AuditEvent::UserDeleted, $account->username, before: AuditedValues::account($account));
 
         return new JsonResponse(null, 204);
     }
@@ -174,20 +175,6 @@ final readonly class UserController
         $this->audit->record($request, AuditEvent::TwoFactorPolicyChanged, null, ['roles' => $before], ['roles' => $this->policyRoles()]);
 
         return new JsonResponse(['policy' => ['roles' => $this->policyRoles()]]);
-    }
-
-    /**
-     * What the audit log keeps of an account: never a secret.
-     *
-     * @return array{name: string, role: string, permissions: list<string>}
-     */
-    public static function audited(Account $account): array
-    {
-        return [
-            'name' => $account->name,
-            'role' => $account->role->value,
-            'permissions' => $account->permissions->toArray(),
-        ];
     }
 
     /**

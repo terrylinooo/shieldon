@@ -7,9 +7,9 @@ namespace Shieldon\Laravel\Console;
 use DateTimeZone;
 use Illuminate\Console\Command;
 use InvalidArgumentException;
+use Shieldon\Laravel\Audit\AuditedValues;
 use Shieldon\Laravel\Audit\AuditTrail;
 use Shieldon\Laravel\Enums\AuditEvent;
-use Shieldon\Laravel\Http\Panel\RuleController;
 use Shieldon\Laravel\Shieldon;
 
 final class BanCommand extends Command
@@ -50,8 +50,8 @@ final class BanCommand extends Command
             'shieldon:ban',
             $before === null ? AuditEvent::RuleCreated : AuditEvent::RuleUpdated,
             $rule->ip,
-            $before === null ? null : RuleController::audited($before),
-            RuleController::audited($rule),
+            $before === null ? null : AuditedValues::rule($before),
+            AuditedValues::rule($rule),
         );
 
         $this->components->info($rule->expiresAt === null

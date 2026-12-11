@@ -8,13 +8,13 @@ use DateTimeImmutable;
 use DateTimeZone;
 use Illuminate\Console\Command;
 use Shieldon\Core\Enums\Role;
+use Shieldon\Laravel\Audit\AuditedValues;
 use Shieldon\Laravel\Audit\AuditTrail;
 use Shieldon\Laravel\Auth\Account;
 use Shieldon\Laravel\Auth\AccountException;
 use Shieldon\Laravel\Auth\Accounts;
 use Shieldon\Laravel\Auth\TwoFactor;
 use Shieldon\Laravel\Enums\AuditEvent;
-use Shieldon\Laravel\Http\Panel\UserController;
 use Symfony\Component\Console\Input\StreamableInputInterface;
 
 /**
@@ -84,7 +84,7 @@ final class AdminCommand extends Command
 
         $name = $this->option('name');
         $account = $accounts->create($username, is_string($name) ? $name : '', $password, $role);
-        $this->record(AuditEvent::UserCreated, $account, after: UserController::audited($account));
+        $this->record(AuditEvent::UserCreated, $account, after: AuditedValues::account($account));
 
         $this->components->info(sprintf('The %s "%s" is created. Sign in at the panel\'s /login page.', $role->name, $account->username));
 
@@ -127,7 +127,7 @@ final class AdminCommand extends Command
         }
 
         $accounts->delete($account);
-        $this->record(AuditEvent::UserDeleted, $account, before: UserController::audited($account));
+        $this->record(AuditEvent::UserDeleted, $account, before: AuditedValues::account($account));
         $this->components->info(sprintf('The account "%s" is deleted.', $account->username));
 
         return self::SUCCESS;

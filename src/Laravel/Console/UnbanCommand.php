@@ -6,9 +6,9 @@ namespace Shieldon\Laravel\Console;
 
 use Illuminate\Console\Command;
 use InvalidArgumentException;
+use Shieldon\Laravel\Audit\AuditedValues;
 use Shieldon\Laravel\Audit\AuditTrail;
 use Shieldon\Laravel\Enums\AuditEvent;
-use Shieldon\Laravel\Http\Panel\RuleController;
 use Shieldon\Laravel\Shieldon;
 
 final class UnbanCommand extends Command
@@ -40,7 +40,7 @@ final class UnbanCommand extends Command
         $counters = $this->option('keep-counters') ? '' : ' Its filter counts start over.';
 
         if ($ban !== null) {
-            $audit->console('shieldon:unban', AuditEvent::RuleDeleted, $ban->ip, RuleController::audited($ban), ['reset_counters' => ! $this->option('keep-counters')]);
+            $audit->console('shieldon:unban', AuditEvent::RuleDeleted, $ban->ip, AuditedValues::rule($ban), ['reset_counters' => ! $this->option('keep-counters')]);
         }
 
         $this->components->info($ban === null

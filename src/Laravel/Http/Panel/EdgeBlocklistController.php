@@ -18,6 +18,7 @@ use Shieldon\Core\Contracts\Clock;
 use Shieldon\Core\Contracts\RuleRepository;
 use Shieldon\Core\Net\IpAddress;
 use Shieldon\Core\Settings\InvalidSetting;
+use Shieldon\Laravel\Audit\AuditedValues;
 use Shieldon\Laravel\Audit\AuditTrail;
 use Shieldon\Laravel\Edge\EdgeSetup;
 use Shieldon\Laravel\Enums\AuditEvent;
@@ -99,7 +100,7 @@ final readonly class EdgeBlocklistController
         }
 
         $rule = $ban($ip);
-        $this->audit->record($request, AuditEvent::BlocklistAdded, $ip, after: RuleController::audited($rule));
+        $this->audit->record($request, AuditEvent::BlocklistAdded, $ip, after: AuditedValues::rule($rule));
 
         return new JsonResponse([
             'data' => Json::rule($rule, $clock->now()),

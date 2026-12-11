@@ -21,6 +21,7 @@ use Shieldon\Core\Contracts\RuleRepository;
 use Shieldon\Core\Enums\RuleType;
 use Shieldon\Core\Net\IpAddress;
 use Shieldon\Core\Rules\Rule;
+use Shieldon\Laravel\Audit\AuditedValues;
 use Shieldon\Laravel\Audit\AuditTrail;
 use Shieldon\Laravel\Enums\AuditEvent;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -133,7 +134,7 @@ final readonly class RuleController
         }
 
         $rule = $this->save($ip, $input, $allow, $ban);
-        $this->audit->record($request, AuditEvent::RuleCreated, $ip, after: self::audited($rule));
+        $this->audit->record($request, AuditEvent::RuleCreated, $ip, after: AuditedValues::rule($rule));
 
         return new JsonResponse(['data' => Json::rule($rule, $this->clock->now())], 201);
     }
@@ -152,8 +153,8 @@ final readonly class RuleController
             $request,
             $before === null ? AuditEvent::RuleCreated : AuditEvent::RuleUpdated,
             $ip,
-            $before === null ? null : self::audited($before),
-            self::audited($rule),
+            $before === null ? null : AuditedValues::rule($before),
+            AuditedValues::rule($rule),
         );
 
         return new JsonResponse(['data' => Json::rule($rule, $this->clock->now())]);
@@ -181,23 +182,9 @@ final readonly class RuleController
             $reset($deleted->ip);
         }
 
-        $this->audit->record($request, AuditEvent::RuleDeleted, $deleted->ip, self::audited($deleted), ['reset_counters' => $deleted->type !== RuleType::Allow && $resetCounters]);
+        $this->audit->record($request, AuditEvent::RuleDeleted, $deleted->ip, AuditedValues::rule($deleted), ['reset_counters' => $deleted->type !== RuleType::Allow && $resetCounters]);
 
         return new Response('', 204);
-    }
-
-    /**
-     * What the audit log keeps of a rule.
-     *
-     * @return array{type: string, reason: string, expires_at: ?string}
-     */
-    public static function audited(Rule $rule): array
-    {
-        return [
-            'type' => $rule->type->value,
-            'reason' => $rule->reason->value,
-            'expires_at' => Json::time($rule->expiresAt),
-        ];
     }
 
     /**
