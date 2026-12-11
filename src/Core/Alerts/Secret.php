@@ -8,7 +8,8 @@ use LogicException;
 use SensitiveParameter;
 
 /**
- * A webhook URL or bot token, kept out of what PHP would print or store.
+ * A webhook URL, bot token or API token, kept out of what PHP would print
+ * or store. The alert senders and the edge drivers keep theirs in one.
  *
  * var_dump() and print_r() show "[redacted]", and serialize() is refused,
  * since the serialized value would hold the secret in clear, for a cache
@@ -36,7 +37,7 @@ final readonly class Secret
      */
     public function __serialize(): array
     {
-        throw new LogicException('An alert secret (a webhook URL or bot token) is not serialized; build the sender again from the configuration.');
+        throw new LogicException('A secret (a webhook URL, bot token or API token) is not serialized; build its owner again from the configuration.');
     }
 
     /**

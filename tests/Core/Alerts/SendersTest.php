@@ -371,7 +371,7 @@ it('hides the secrets from var_dump and print_r', function () {
 it('refuses to be serialized, which would write the secret out', function (Closure $sender) {
     $built = $sender(webhookClient(new FakeHttpClient));
 
-    expect(fn () => serialize($built))->toThrow(LogicException::class, 'An alert secret (a webhook URL or bot token) is not serialized; build the sender again from the configuration.');
+    expect(fn () => serialize($built))->toThrow(LogicException::class, 'A secret (a webhook URL, bot token or API token) is not serialized; build its owner again from the configuration.');
 })->with([
     'slack' => [fn (WebhookPoster $poster) => new SlackWebhookSender($poster, SLACK_URL)],
     'discord' => [fn (WebhookPoster $poster) => new DiscordWebhookSender($poster, DISCORD_URL)],
