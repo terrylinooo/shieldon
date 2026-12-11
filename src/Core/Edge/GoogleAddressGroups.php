@@ -164,7 +164,10 @@ final readonly class GoogleAddressGroups implements EdgeBlocklist
                     throw EdgeSyncFailed::unexpected(self::PROVIDER, 'an item that cannot be read');
                 }
 
-                if (isset($refs[$entry->cidr])) {
+                // An IPv4-mapped item ("::ffff:192.0.2.1") in the IPv6 group
+                // reads as IPv4; it is not the IPv4 ban, so it is removed
+                // from this group like a repeat.
+                if ($entry->family->value !== $family || isset($refs[$entry->cidr])) {
                     $duplicates[] = $family.' '.$item;
 
                     continue;

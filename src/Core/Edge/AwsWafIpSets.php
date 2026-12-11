@@ -262,7 +262,8 @@ final readonly class AwsWafIpSets implements EdgeBlocklist
 
     /**
      * What the set of $family holds: its entries keyed by CIDR, its lock
-     * token, its description, and the addresses that repeat an entry.
+     * token, its description, and the addresses that repeat an entry or
+     * are not of $family.
      *
      * @param  array{Name: string, Id: string}  $set
      * @return array{array<string, EdgeEntry>, string, ?string, list<string>}
@@ -301,7 +302,10 @@ final readonly class AwsWafIpSets implements EdgeBlocklist
                 throw EdgeSyncFailed::unexpected(self::PROVIDER, 'an address that cannot be read');
             }
 
-            if (isset($held[$entry->cidr])) {
+            // An IPv4-mapped item ("::ffff:192.0.2.1/128") in the IPv6 set
+            // reads as IPv4; it is not the IPv4 ban, so it goes like a
+            // repeat, left out of the next update.
+            if ($entry->family->value !== $family || isset($held[$entry->cidr])) {
                 $repeated[] = $address;
 
                 continue;

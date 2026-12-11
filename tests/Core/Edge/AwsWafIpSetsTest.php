@@ -210,6 +210,25 @@ it('syncs the IP sets with the site\'s permanent bans, end to end', function () 
         ->and($api->sets[FakeAwsWaf::V6_ID]['Addresses'])->toBe([]);
 });
 
+it('files a hand-made IPv4-mapped item of the IPv6 set apart from the IPv4 ban, and drops it', function () {
+    $clock = new FrozenClock(1_765_000_000);
+    $rules = new InMemoryRuleRepository($clock);
+    $rules->save(Rule::deny('1.1.1.1', Reason::ManualBan, $clock->now()));
+    $api = new FakeAwsWaf;
+    $api->sets[FakeAwsWaf::V6_ID]['Addresses'] = ['::ffff:1.1.1.1/128', '2001:db8::/48'];
+    $list = awsWaf($api);
+
+    expect(array_map(fn (EdgeEntry $e) => $e->cidr, $list->read()->entries()))->toBe(['2001:db8::/48'])
+        ->and($list->read()->duplicates())->toBe(['ipv6 ::ffff:1.1.1.1/128']);
+
+    $sync = new EdgeSync(new DesiredBlocklist($rules), ['aws' => $list]);
+
+    expect($sync->run()['aws']->summary())->toBe('aws (AWS WAF): 1 added, 2 removed, 0 unchanged; 1 duplicate items')
+        ->and($api->sets[FakeAwsWaf::V4_ID]['Addresses'])->toBe(['1.1.1.1/32'])
+        ->and($api->sets[FakeAwsWaf::V6_ID]['Addresses'])->toBe([])
+        ->and($list->read()->duplicates())->toBe([]);
+});
+
 it('holds IPv4 and IPv6, but neither without its set nor /0', function () {
     $both = awsWaf(new FakeAwsWaf);
     $v4 = awsWaf(new FakeAwsWaf, ipv6: false);

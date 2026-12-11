@@ -174,6 +174,26 @@ it('syncs the address groups with the site\'s permanent bans, end to end', funct
         ->and($sync->run()['google']->summary())->toBe('google (Google Cloud Armor): 0 added, 0 removed, 2 unchanged');
 });
 
+it('removes a hand-made IPv4-mapped item from the IPv6 group it is in, and adds the IPv4 ban', function () {
+    $clock = new FrozenClock(1_765_000_000);
+    $rules = new InMemoryRuleRepository($clock);
+    $rules->save(Rule::deny('1.1.1.1', Reason::ManualBan, $clock->now()));
+    $api = new FakeGoogleCloud;
+    $api->pendingPolls = 0;
+    $api->groups['shieldon-v6']['items'] = ['::ffff:1.1.1.1'];
+    $groups = cloudArmor($api);
+
+    expect($groups->read()->entries())->toBe([])
+        ->and($groups->read()->duplicates())->toBe(['ipv6 ::ffff:1.1.1.1']);
+
+    $sync = new EdgeSync(new DesiredBlocklist($rules), ['google' => $groups]);
+
+    expect($sync->run()['google']->summary())->toBe('google (Google Cloud Armor): 1 added, 1 removed, 0 unchanged; 1 duplicate items')
+        ->and($api->groups['shieldon-v4']['items'])->toBe(['1.1.1.1'])
+        ->and($api->groups['shieldon-v6']['items'])->toBe([])
+        ->and($groups->read()->duplicates())->toBe([]);
+});
+
 it('holds the versions it has a group for', function () {
     $groups = cloudArmor(new FakeGoogleCloud, ipv6: false);
 
