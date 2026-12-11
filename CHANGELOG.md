@@ -220,6 +220,18 @@ permanent; an admin panel; notifications) on a new code base. See
   account that made them. Stateless (no
   session or CSRF), errors in one JSON shape, every change and refused
   key in the audit log. `shieldon.api` configures it.
+- An MCP server for AI agents at `{panel.path}/mcp` when `laravel/mcp`
+  is installed, on the same API keys: `get_dashboard`, `search_logs`,
+  `list_rules`, `check_ip`, `explain_ip`, `get_edge_status`, `ban_ip`,
+  `unban_ip` and `sync_edge`, each under the key's scopes. Write tools
+  take `dry_run`; a key can be made so its writes wait for a person on
+  the panel's new Approvals page (`approvals:view`, `approvals:update`,
+  new `shieldon_approvals` table), where they are approved, rejected or
+  expire. No key, through MCP or the REST API, may ban a private or
+  reserved range, an address in `edge.never_block`, an allowed address or
+  a verified crawler, or more than its bans an hour
+  (`shieldon.api.bans_per_hour`, 20). `shieldon.mcp` configures it; see
+  [docs/3.x/AGENTS.md](docs/3.x/AGENTS.md).
 - `shieldon:admin create|password|delete|list|reset-2fa`;
   `shieldon:install` offers to create the first Owner; `shieldon:doctor`
   checks the panel's sign-in.

@@ -318,10 +318,6 @@ Future work:
   without a password.
 - A logs export endpoint for `logs:export`, which is in the matrix ahead
   of it.
-- The MCP tools check permissions the way the panel and the REST API
-  do: each tool names its permission and calls
-  `PanelAuth::authorize()` before its Core Action (see ARCHITECTURE,
-  "Where the permission is checked").
 
 ## API keys and REST API v1 (done)
 
@@ -376,7 +372,6 @@ Future work:
   settings changes, with a way to confirm sensitive ones.
 - Renaming a key or changing its allow list (`api_keys:update`), and
   rotating one without a gap.
-- MCP tools (P4) on the same keys.
 
 ## Audit log (done)
 
@@ -418,9 +413,62 @@ Decisions:
 
 Future work:
 
-- MCP tools (P4) record through the same `AuditTrail`, with the key as
-  the actor, as the REST API does.
 - An export of the audit log, and sending entries to a SIEM.
+
+## AI agents and MCP (done)
+
+An MCP server at `{panel.path}/mcp` for AI agents, on the same API keys
+as the REST API, with guardrails: `dry_run` on every write tool, keys
+whose writes wait for a person's approval on the panel's Approvals page
+(`approvals:*`), hard limits on what a key may ban, and a cap on bans an
+hour per key. See [AGENTS.md](AGENTS.md).
+
+Decisions:
+
+- Built on the official `laravel/mcp` (suggested, in `require-dev` for
+  the tests, never required): it brings the Streamable HTTP transport,
+  JSON-RPC, tool schemas and per-request tool listing
+  (`shouldRegister()`), and it takes Shieldon's own middleware, so the
+  key check (`AuthenticateApiKey`, with the `mcp` surface) sits in front
+  of it unchanged. Without the package there is no route; nothing of it
+  is loaded.
+- The tools are entry points like the REST API's endpoints: each names
+  its permissions and calls `PanelAuth::authorize()` for the key's actor,
+  and the read tools call the panel's own controllers, so an agent reads
+  what the panel shows. The write tools go through `AgentRequests`
+  (validate, preview, dry run, limit, then run or hold) and
+  `AgentWrites` (the one place that knows what `ban_ip`, `unban_ip` and
+  `sync_edge` do), shared by the tool and by the person approving.
+- `ban_ip` bans only an address with no rule yet: replacing an allow or
+  shortening a ban is a person's call, in the panel. `unban_ip` lifts a
+  person's ban or the firewall's own.
+- Approval is a property of the key, not of the tool or the call: an
+  agent cannot opt out of it. Such a key only reads on the REST API
+  (`ApiKeys::forRest()`), since a write there could not wait for anyone.
+  Approving takes `approvals:update` and the change's own permission,
+  and makes the change as the person approving (the audit entry names
+  the request). The request is claimed in one statement before it runs,
+  so two people approving at once cannot both run it; it is checked
+  again first (the key still there and holding the scope, the change
+  still possible), and marked failed if not.
+- The hard limits (`BanGuard`) are the edge sync's exclusions
+  (`EdgeSafety`: reserved ranges, `never_block`, the allow list), plus
+  allow rules and verified crawlers whatever `skip_trusted_bots` says,
+  and they hold for every ban made with a key, on the REST API too.
+  People in the panel are not held to them. A list that cannot be read
+  refuses every key's ban. The hourly cap counts in the cache store's
+  rate limiter, shared by the REST API and MCP; a dry run does not count.
+- A key may have 50 requests waiting; requests expire after a day by
+  default and are pruned with the rest by `shieldon:prune`.
+- Every refusal by a hard limit, request, decision and change is in the
+  audit log; a dry run is not.
+
+Future work:
+
+- MCP resources and prompts (a log entry or a rule as a resource), and
+  notifications when a request waits.
+- A tool for allows and for the edge blocklists, with their own limits.
+- Approval by more than one person for some changes.
 
 ## Several servers (done)
 

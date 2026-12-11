@@ -25,6 +25,8 @@ notifications, queued logging and the admin panel (`Shieldon\Laravel`).
 - [Alerts](#alerts)
 - [Edge firewalls](#edge-firewalls)
 - [Admin panel](#admin-panel)
+- [API](#api)
+- [AI agents and MCP](#ai-agents-and-mcp)
 - [Artisan commands and the facade](#artisan-commands-and-the-facade)
 - [Extending](#extending)
 - [Without Laravel](#without-laravel)
@@ -596,7 +598,11 @@ address has a rule already), `invalid` (422, with `fields`), `throttled` (429, w
 `shieldon.api.rate_limit` (60) requests a minute unless it was given its
 own; the answers carry `X-RateLimit-Limit` and `X-RateLimit-Remaining`.
 An address that sends 20 refused keys in a minute is turned away for
-the rest of it.
+the rest of it. A ban made with a key is held to the hard limits of
+[AI agents and MCP](#ai-agents-and-mcp): refused with `invalid` and a
+`refusal` saying why (`reserved`, `never_block`, `allowed`,
+`trusted_bot`, `unchecked`), or `throttled` with `refusal: "limit"` past
+the key's bans an hour.
 
 The OpenAPI 3.1 document is served at `/shieldon/api/v1/openapi.json`
 (with a key) and kept in [docs/3.x/openapi.json](docs/3.x/openapi.json);
@@ -604,6 +610,44 @@ each operation names its permission in `x-shieldon-permission`. Set
 `SHIELDON_API_ENABLED=false` to turn the API off. Keys belong to the
 panel's own accounts, so in gate mode the API and the API keys page are
 not there.
+
+## AI agents and MCP
+
+With [laravel/mcp](https://github.com/laravel/mcp) installed
+(`composer require laravel/mcp`), Shieldon serves an MCP server at
+`{panel.path}/mcp` (`/shieldon/mcp`), so an AI agent such as Claude Code
+can read the dashboard, the logs and the rules, ask why an address was
+blocked (`explain_ip`), and ban, unban or sync the edge firewalls. It
+signs in with an API key from the API keys page and can do no more than
+its scopes.
+
+```bash
+claude mcp add --transport http shieldon https://example.com/shieldon/mcp \
+  --header "Authorization: Bearer $SHIELDON_KEY"
+```
+
+Guardrails for agents:
+
+- Every write tool takes `dry_run`, which says what would happen and
+  changes nothing.
+- A key made with **Writes need a person's approval** (ticked by
+  default) turns each write into a request on the panel's Approvals page
+  (`approvals:view`, `approvals:update`); a person approves it (the
+  change is made then, under their name) or rejects it, and one left
+  undecided expires after `shieldon.mcp.approval_minutes` (a day). Such
+  a key only reads on the REST API.
+- Hard limits no key can get past, on the MCP server and the REST API
+  alike: a key never bans a private or reserved range, an address in
+  `shieldon.edge.never_block`, an allowed address or a verified search
+  engine crawler, and makes at most `shieldon.api.bans_per_hour` (20)
+  bans an hour unless given its own limit.
+- Requests, decisions, refused bans and every change are in the audit
+  log, under the key or the person.
+
+[docs/3.x/AGENTS.md](docs/3.x/AGENTS.md) covers the tools and their
+scopes, the recommended read-only plus approval setup, client
+configuration and the limits in full. Set `SHIELDON_MCP_ENABLED=false`
+to turn the endpoint off.
 
 ## Artisan commands and the facade
 

@@ -284,7 +284,7 @@ tests/Core  tests/Laravel  tests/ArchTest.php
   never changed; `shieldon:prune` deletes those older than
   `shieldon.audit.retention_days`. The REST API records through the
   same `AuditTrail`, with the key as the actor (its public id, its name
-  and its account's username), as will the MCP tools (P4); a key
+  and its account's username), and so do the MCP tools; a key
   refused is recorded too, when the key exists.
 - Sudo mode: changes to accounts, permissions, edge credentials and the
   second factor answer 423 unless the password or a code was given in the
@@ -306,6 +306,16 @@ tests/Core  tests/Laravel  tests/ArchTest.php
   why. Every error has one shape (`ApiResponses`), and a server error
   never shows its exception. Keys belong to the panel's accounts, so the
   API is not found in gate mode.
+- MCP server (`{panel.path}/mcp`, only with `laravel/mcp` installed):
+  the same stateless key check as the REST API, with every scope of the
+  key; each tool authorizes its own permissions. Write tools pass through
+  `AgentRequests`: `dry_run`, a key's writes held for a person's approval
+  (`ApprovalStore`, decided once, checked again before they run, as the
+  person approving), and `BanGuard`'s hard limits, which hold for every
+  ban made with a key on the REST API too: never a reserved range, an
+  address in `edge.never_block`, an allowed address or a verified
+  crawler, refused outright when those lists cannot be read, and at most
+  the key's bans an hour. See [AGENTS.md](AGENTS.md).
 - Cookies are `HttpOnly`, `SameSite=Lax`, `Secure` when the request is secure.
   Random values come from `random_bytes()`.
 - File writes are atomic (temp file + rename) with restrictive permissions;
