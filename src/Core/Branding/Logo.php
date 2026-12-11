@@ -103,7 +103,10 @@ final readonly class Logo
 
     /**
      * UTF-8 text whose root element is an <svg> in the SVG namespace,
-     * after an optional XML declaration and comments.
+     * after an optional XML declaration, comments and document type. A
+     * document type (SVG 1.1 exports carry one) still makes it an SVG, so
+     * that it is refused as unsafe, for the right reason, rather than as
+     * not an SVG at all.
      */
     private static function isSvg(string $bytes): bool
     {
@@ -113,7 +116,7 @@ final readonly class Logo
 
         $text = str_starts_with($bytes, "\u{FEFF}") ? substr($bytes, 3) : $bytes;
 
-        return preg_match('/\A\s*(?:<\?xml\s[^>]*\?>\s*)?(?:<!--.*?-->\s*)*<svg[\s>]/s', $text) === 1
+        return preg_match('/\A\s*(?:<\?xml\s[^>]*\?>\s*)?(?:(?:<!--.*?-->|<!DOCTYPE[^>\[]*(?:\[.*?\])?\s*>)\s*)*<svg[\s>]/s', $text) === 1
             && str_contains($text, 'http://www.w3.org/2000/svg');
     }
 }

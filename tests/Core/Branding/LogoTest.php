@@ -71,13 +71,13 @@ it('refuses an SVG that could run script, load a document or expand entities', f
     'processing instruction' => ['<?xml-stylesheet href="x.css"?>'],
 ]);
 
-it('refuses an SVG with a document type, which can declare entities', function () {
-    $svg = '<?xml version="1.0"?><!DOCTYPE svg [<!ENTITY a "aaaa">]><svg xmlns="http://www.w3.org/2000/svg">&a;</svg>';
-
-    // The root check stops it first; an entity inside the root is refused too.
-    expect(logoProblem($svg))->toBe(LogoProblem::Unsupported)
-        ->and(logoProblem('<svg xmlns="http://www.w3.org/2000/svg"><!ENTITY a "x"></svg>'))->toBe(LogoProblem::UnsafeSvg);
-});
+it('refuses an SVG with a document type as unsafe, since it can declare entities', function (string $svg) {
+    expect(logoProblem($svg))->toBe(LogoProblem::UnsafeSvg);
+})->with([
+    'internal subset with an entity' => ['<?xml version="1.0"?><!DOCTYPE svg [<!ENTITY a "aaaa">]><svg xmlns="http://www.w3.org/2000/svg">&a;</svg>'],
+    'SVG 1.1 export' => ["<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<!-- Generator: Adobe Illustrator 16.0.0, SVG Export Plug-In -->\n<!DOCTYPE svg PUBLIC \"-//W3C//DTD SVG 1.1//EN\" \"http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd\">\n<svg version=\"1.1\" xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\"><rect width=\"10\" height=\"10\"/></svg>"],
+    'entity inside the root' => ['<svg xmlns="http://www.w3.org/2000/svg"><!ENTITY a "x"></svg>'],
+]);
 
 it('refuses a file over the limit before looking at it', function () {
     $png = LogoFiles::png();
