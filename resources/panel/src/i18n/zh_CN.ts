@@ -597,6 +597,8 @@ const zhCN: Messages = {
   'apiKeys.colLastUsed': '上次使用',
   'apiKeys.accountGone': '账号已删除',
   'apiKeys.onlyFrom': '仅允许 {list}',
+  'apiKeys.cutTo': '目前只能用 {list}：账号已经没有其余的权限。',
+  'apiKeys.cutToNothing': '目前无法使用：账号已经没有这些权限，或这个密钥永不过期而账号已不是所有者。',
   'apiKeys.expired': '已过期',
   'role.owner': '所有者',
   'role.admin': '管理员',

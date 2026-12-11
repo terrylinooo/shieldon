@@ -599,6 +599,8 @@ const ja: Messages = {
   'apiKeys.colLastUsed': '最終使用',
   'apiKeys.accountGone': 'アカウント削除済み',
   'apiKeys.onlyFrom': '{list} からのみ',
+  'apiKeys.cutTo': '現在は {list} のみ使えます。アカウントがほかの権限を失っています。',
+  'apiKeys.cutToNothing': '現在は何もできません。アカウントがこれらの権限を失ったか、無期限のキーでアカウントがオーナーではなくなっています。',
   'apiKeys.expired': '期限切れ',
   'role.owner': 'オーナー',
   'role.admin': '管理者',

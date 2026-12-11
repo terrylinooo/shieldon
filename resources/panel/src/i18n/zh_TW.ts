@@ -597,6 +597,8 @@ const zhTW: Messages = {
   'apiKeys.colLastUsed': '上次使用',
   'apiKeys.accountGone': '帳號已刪除',
   'apiKeys.onlyFrom': '只允許 {list}',
+  'apiKeys.cutTo': '目前只能用 {list}：帳號已經沒有其餘的權限。',
+  'apiKeys.cutToNothing': '目前無法使用：帳號已經沒有這些權限，或這把金鑰永不過期而帳號已不是擁有者。',
   'apiKeys.expired': '已過期',
   'role.owner': '擁有者',
   'role.admin': '管理員',

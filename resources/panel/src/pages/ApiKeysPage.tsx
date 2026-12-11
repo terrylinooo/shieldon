@@ -453,6 +453,11 @@ export function ApiKeysPage() {
                           </td>
                           <td className={`${tdClass} text-xs`}>
                             <span className="font-mono">{apiKey.scopes.join(', ')}</span>
+                            {apiKey.account !== null && !apiKey.expired && apiKey.permissions.length < apiKey.scopes.length && (
+                              <span className="mt-1 block text-muted">
+                                {apiKey.permissions.length === 0 ? t('apiKeys.cutToNothing') : t('apiKeys.cutTo', { list: apiKey.permissions.join(', ') })}
+                              </span>
+                            )}
                             {apiKey.allowed_ips.length > 0 && (
                               <span className="mt-1 block text-muted">{t('apiKeys.onlyFrom', { list: apiKey.allowed_ips.join(', ') })}</span>
                             )}

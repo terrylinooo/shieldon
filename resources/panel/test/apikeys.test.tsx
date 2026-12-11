@@ -13,6 +13,7 @@ function key(overrides: Partial<ApiKey> = {}): ApiKey {
     name: 'deploy',
     account: { id: 1, username: 'admin', name: 'Ada Admin' },
     scopes: ['rules:view', 'rules:create'],
+    permissions: ['rules:view', 'rules:create'],
     allowed_ips: [],
     rate_limit: null,
     expires_at: '2027-03-01T00:00:00+00:00',
@@ -63,8 +64,10 @@ describe('ApiKeysPage', () => {
       'GET /shieldon/api/api-keys': {
         body: overview([
           key(),
-          key({ id: 2, name: 'orphan', account: null, expires_at: null, allowed_ips: ['10.0.0.0/8', '192.0.2.1'] }),
-          key({ id: 3, name: 'old', expired: true, last_used_at: '2026-12-10T09:00:00+00:00', last_used_ip: '203.0.113.5' }),
+          key({ id: 2, name: 'orphan', account: null, permissions: [], expires_at: null, allowed_ips: ['10.0.0.0/8', '192.0.2.1'] }),
+          key({ id: 3, name: 'old', expired: true, permissions: [], last_used_at: '2026-12-10T09:00:00+00:00', last_used_ip: '203.0.113.5' }),
+          key({ id: 4, name: 'demoted', permissions: ['rules:view'] }),
+          key({ id: 5, name: 'forever', expires_at: null, permissions: [] }),
         ]),
       },
     });
@@ -73,7 +76,7 @@ describe('ApiKeysPage', () => {
     expect(await screen.findByRole('table', { name: 'Keys' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: 'API keys' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'API keys' })).toBeInTheDocument();
-    expect(screen.getByText('3 in all')).toBeInTheDocument();
+    expect(screen.getByText('5 in all')).toBeInTheDocument();
     expect(row('deploy')).toHaveTextContent('shd_abcdefghij012345…');
     expect(row('deploy')).toHaveTextContent('@admin');
     expect(row('deploy')).toHaveTextContent('rules:view, rules:create');
@@ -83,6 +86,11 @@ describe('ApiKeysPage', () => {
     expect(within(row('orphan')).getAllByText('Never')).toHaveLength(2);
     expect(row('old')).toHaveTextContent('Expired');
     expect(row('old')).toHaveTextContent('203.0.113.5');
+    expect(row('old')).not.toHaveTextContent('Does nothing now');
+    expect(row('deploy')).not.toHaveTextContent('Can only use');
+    expect(row('demoted')).toHaveTextContent('Can only use rules:view now: its account no longer holds the rest.');
+    expect(row('forever')).toHaveTextContent('Does nothing now');
+    expect(row('orphan')).not.toHaveTextContent('Does nothing now');
   });
 
   it('says when there is no key yet', async () => {

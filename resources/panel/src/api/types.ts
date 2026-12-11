@@ -404,6 +404,8 @@ export interface ApiKey {
   /** The account that made it; null once that account is deleted, which stops the key. */
   account: { id: number; username: string; name: string } | null;
   scopes: string[];
+  /** What it may do today: its scopes its account still holds; empty once it cannot be used. */
+  permissions: string[];
   /** Addresses and ranges it may be used from; empty for any. */
   allowed_ips: string[];
   /** Requests a minute; null for the default. */

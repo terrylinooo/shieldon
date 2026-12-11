@@ -602,6 +602,8 @@ const en = {
   'apiKeys.colLastUsed': 'Last used',
   'apiKeys.accountGone': 'Account deleted',
   'apiKeys.onlyFrom': 'Only from {list}',
+  'apiKeys.cutTo': 'Can only use {list} now: its account no longer holds the rest.',
+  'apiKeys.cutToNothing': 'Does nothing now: its account no longer holds these scopes, or the key never expires and its account is no longer an Owner.',
   'apiKeys.expired': 'Expired',
   'role.owner': 'Owner',
   'role.admin': 'Admin',
