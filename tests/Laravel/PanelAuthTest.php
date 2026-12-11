@@ -248,6 +248,29 @@ describe('two-factor authentication', function () {
         $this->postJson('/shieldon/api/auth/two-factor', ['code' => Totp::code($this->secret, Carbon::now()->getTimestamp())])->assertStatus(429);
     });
 
+    it('throttles code guesses spread over many addresses', function () {
+        $addresses = intdiv(LoginThrottle::CODES_PER_ACCOUNT, LoginThrottle::CODES);
+
+        foreach (range(1, $addresses) as $i) {
+            $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.'.$i]);
+            signIn($this);
+
+            foreach (range(1, LoginThrottle::CODES) as $ignored) {
+                $this->postJson('/shieldon/api/auth/two-factor', ['code' => '000000'])->assertUnprocessable();
+            }
+        }
+
+        $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.1']);
+        signIn($this);
+        $this->postJson('/shieldon/api/auth/two-factor', ['code' => Totp::code($this->secret, Carbon::now()->getTimestamp())])
+            ->assertStatus(429)
+            ->assertJson(['reason' => 'throttled']);
+
+        Carbon::setTestNow(Carbon::now()->addSeconds(LoginThrottle::ACCOUNT_DECAY_SECONDS + 1));
+        signIn($this);
+        $this->postJson('/shieldon/api/auth/two-factor', ['code' => Totp::code($this->secret, Carbon::now()->getTimestamp())])->assertOk();
+    });
+
     it('lets the password step expire', function () {
         signIn($this);
         Carbon::setTestNow(Carbon::now()->addSeconds(PanelAuth::CHALLENGE_SECONDS + 1));

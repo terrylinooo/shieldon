@@ -12,8 +12,12 @@ use Illuminate\Http\Request;
  *
  * Passwords are counted per username and address, and per address; an
  * unknown username counts the same as a known one, so the answers never
- * say whether an account exists. Codes are counted per account and
- * address. A success clears the username's count, not the address's.
+ * say whether an account exists. Codes (and the password given again
+ * in sudo mode) are counted per account and address, and per account
+ * from every address together, so someone who knows the password cannot
+ * spread code guesses over many addresses. A success clears the
+ * username's count, not the address's, and a right code clears the
+ * account's counts.
  */
 final readonly class LoginThrottle
 {
@@ -22,6 +26,12 @@ final readonly class LoginThrottle
     public const PER_ADDRESS = 20;
 
     public const CODES = 5;
+
+    /** Wrong codes an account may get from all addresses together... */
+    public const CODES_PER_ACCOUNT = 15;
+
+    /** ...within this time. */
+    public const ACCOUNT_DECAY_SECONDS = 900;
 
     public const DECAY_SECONDS = 60;
 
@@ -57,19 +67,25 @@ final readonly class LoginThrottle
      */
     public function codeWait(Request $request, Account $account): int
     {
-        $key = $this->codeKey($request, $account);
+        foreach ([[$this->accountKey($account), self::CODES_PER_ACCOUNT], [$this->codeKey($request, $account), self::CODES]] as [$key, $max]) {
+            if ($this->limiter->tooManyAttempts($key, $max)) {
+                return max(1, $this->limiter->availableIn($key));
+            }
+        }
 
-        return $this->limiter->tooManyAttempts($key, self::CODES) ? max(1, $this->limiter->availableIn($key)) : 0;
+        return 0;
     }
 
     public function failedCode(Request $request, Account $account): void
     {
         $this->limiter->hit($this->codeKey($request, $account), self::DECAY_SECONDS);
+        $this->limiter->hit($this->accountKey($account), self::ACCOUNT_DECAY_SECONDS);
     }
 
     public function passedCode(Request $request, Account $account): void
     {
         $this->limiter->clear($this->codeKey($request, $account));
+        $this->limiter->clear($this->accountKey($account));
     }
 
     private function userKey(Request $request, string $username): string
@@ -80,6 +96,11 @@ final readonly class LoginThrottle
     private function addressKey(Request $request): string
     {
         return 'shieldon-login-ip:'.hash('sha256', (string) $request->ip());
+    }
+
+    private function accountKey(Account $account): string
+    {
+        return 'shieldon-login-account:'.$account->id;
     }
 
     private function codeKey(Request $request, Account $account): string

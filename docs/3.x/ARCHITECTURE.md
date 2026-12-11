@@ -236,7 +236,8 @@ tests/Core  tests/Laravel  tests/ArchTest.php
   `shieldon:admin`. The signed-in account lives in a session key of its
   own (never the app's `Auth` guard); signing in regenerates the session
   ID, a session ends after `panel.session_minutes` idle or when the
-  password changes, and attempts are throttled per username and address.
+  password changes, and attempts are throttled per username and address;
+  codes also per account across every address (15 wrong in 15 minutes).
   In gate mode the app's users get in through `viewShieldon`, which
   refuses everyone until the app defines it.
 - Permissions are a matrix of area x action (`Core\Access\Permissions`),
