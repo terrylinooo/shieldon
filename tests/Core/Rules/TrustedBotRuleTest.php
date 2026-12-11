@@ -228,3 +228,26 @@ it('still serves remembered crawlers when the budget is spent', function () {
     expect($rule->inspect(new Visitor('66.249.66.1', GOOGLEBOT))?->action)->toBe(Action::Allow)
         ->and($resolver->lookups)->toHaveCount(2);
 });
+
+it('says which addresses it verified recently, without a lookup', function () {
+    $clock = new FrozenClock(1_728_000_000);
+    $resolver = googleResolver();
+    $rule = botRule($resolver, $clock, rememberVerified: 60);
+
+    expect($rule->isVerified('66.249.66.1'))->toBeFalse();
+
+    $rule->inspect(new Visitor('66.249.66.1', GOOGLEBOT));
+    $rule->inspect(new Visitor('2001:4860:4801:1::1', GOOGLEBOT));
+    $rule->inspect(new Visitor('203.0.113.6', GOOGLEBOT));
+    $lookups = $resolver->lookups;
+
+    expect($rule->isVerified('66.249.66.1'))->toBeTrue()
+        ->and($rule->isVerified('2001:4860:4801:0001:0:0:0:1'))->toBeTrue()
+        ->and($rule->isVerified('203.0.113.6'))->toBeFalse()
+        ->and($rule->isVerified('not an ip'))->toBeFalse()
+        ->and($resolver->lookups)->toBe($lookups);
+
+    $clock->advance(61);
+
+    expect($rule->isVerified('66.249.66.1'))->toBeFalse();
+});

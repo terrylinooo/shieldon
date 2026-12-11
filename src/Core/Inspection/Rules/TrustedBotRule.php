@@ -143,6 +143,29 @@ final readonly class TrustedBotRule implements Stage
     }
 
     /**
+     * Whether $ip was verified as one of the bots recently (within
+     * $rememberVerified seconds). No DNS lookup: only what inspect()
+     * remembered, so an edge firewall (EdgeSafety) never blocks a crawler
+     * the site let through.
+     */
+    public function isVerified(string $ip): bool
+    {
+        $ip = IpAddress::canonical($ip);
+
+        if ($ip === null) {
+            return false;
+        }
+
+        foreach ($this->bots as $bot) {
+            if ($this->counters->get($this->verifiedKey($bot, $ip)) > 0) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * Count one fresh verification and say whether it may go ahead.
      */
     private function withinBudget(string $ip): bool
