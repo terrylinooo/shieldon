@@ -38,6 +38,7 @@ use Shieldon\Laravel\Auth\PermissionDenied;
 use Shieldon\Laravel\Auth\TwoFactorPolicy;
 use Shieldon\Laravel\Enums\AgentWrite;
 use Shieldon\Laravel\Enums\BanRefusal;
+use Shieldon\Laravel\Enums\McpStatus;
 use Shieldon\Laravel\Enums\McpTool;
 use Shieldon\Laravel\Http\Middleware\AuthenticateApiKey;
 use Shieldon\Laravel\Jobs\SyncEdgeFirewall;
@@ -558,5 +559,53 @@ describe('the pieces', function () {
     it('lifts a ban gone meanwhile with a refusal', function () {
         expect(fn () => app(AgentWrites::class)->run(AgentWrite::UnbanIp, ['ip' => '1.2.3.4', 'reset_counters' => true], Request::create('/')))
             ->toThrow(AgentRefused::class, '1.2.3.4 has no ban to lift.');
+    });
+});
+
+/**
+ * Pretends the routes are cached (route:cache), for the length of $run.
+ */
+function withCachedRoutes(Closure $run): mixed
+{
+    $path = app()->getCachedRoutesPath();
+    $had = app()->bound('routes.cached') ? app('routes.cached') : null;
+    @mkdir(dirname($path), 0777, true);
+    file_put_contents($path, '<?php return [];');
+    app()->instance('routes.cached', true);
+
+    try {
+        return $run();
+    } finally {
+        @unlink($path);
+        $had === null ? app()->offsetUnset('routes.cached') : app()->instance('routes.cached', $had);
+    }
+}
+
+describe('the MCP endpoint\'s state with cached routes', function () {
+    it('asks the cached routes, and never calls an endpoint without a route available', function () {
+        $endpoint = fn (bool $installed, ?bool $routed, bool $enabled = true): McpStatus => (function () use ($installed, $routed, $enabled): McpStatus {
+            config()->set('shieldon.mcp.enabled', $enabled);
+
+            return (new McpEndpoint(app('config'), app('url'), $installed, $routed === null ? null : fn (): bool => $routed))->status();
+        })();
+
+        expect($endpoint(true, null))->toBe(McpStatus::Available)
+            ->and($endpoint(true, true))->toBe(McpStatus::Available)
+            ->and($endpoint(true, false))->toBe(McpStatus::NotRouted)
+            // The cache still serves /mcp after the switch was turned off: it is there until re-cached.
+            ->and($endpoint(true, true, false))->toBe(McpStatus::Available)
+            ->and($endpoint(true, false, false))->toBe(McpStatus::Disabled)
+            ->and($endpoint(false, true))->toBe(McpStatus::NotInstalled)
+            ->and($endpoint(false, null))->toBe(McpStatus::NotInstalled)
+            ->and((new McpEndpoint(app('config'), app('url'), false))->installed())->toBeFalse();
+    });
+
+    it('reads the route cache the app has', function () {
+        expect(withCachedRoutes(fn (): McpStatus => app(McpEndpoint::class)->status()))->toBe(McpStatus::Available);
+
+        app()->instance(Router::class, new Router(app('events'), app()));
+
+        expect(withCachedRoutes(fn (): McpStatus => app(McpEndpoint::class)->status()))->toBe(McpStatus::NotRouted)
+            ->and(app(McpEndpoint::class)->status())->toBe(McpStatus::Available);
     });
 });

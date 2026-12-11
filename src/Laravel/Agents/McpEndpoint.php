@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Shieldon\Laravel\Agents;
 
+use Closure;
 use Illuminate\Contracts\Config\Repository as Config;
 use Illuminate\Contracts\Routing\UrlGenerator;
 use Shieldon\Laravel\Enums\McpStatus;
@@ -19,20 +20,45 @@ final readonly class McpEndpoint
 {
     /**
      * @param  bool  $installed  whether laravel/mcp is installed
+     * @param  (Closure(): bool)|null  $cachedRoute  null when the routes are not cached; otherwise
+     *                                               whether the cached routes hold shieldon.mcp
      */
     public function __construct(
         private Config $config,
         private UrlGenerator $urls,
         private bool $installed,
+        private ?Closure $cachedRoute = null,
     ) {}
 
+    /**
+     * With cached routes (php artisan route:cache or optimize), the
+     * configuration no longer decides whether /mcp is there: the cache
+     * does, as it was when it was made. So the route itself is asked, and
+     * an endpoint without one is never called available.
+     */
     public function status(): McpStatus
     {
+        if ($this->cachedRoute !== null && $this->installed && ($this->cachedRoute)()) {
+            return McpStatus::Available;
+        }
+
         if (! Options::from($this->config, 'mcp')->bool('enabled', true)) {
             return McpStatus::Disabled;
         }
 
-        return $this->installed ? McpStatus::Available : McpStatus::NotInstalled;
+        if (! $this->installed) {
+            return McpStatus::NotInstalled;
+        }
+
+        return $this->cachedRoute === null ? McpStatus::Available : McpStatus::NotRouted;
+    }
+
+    /**
+     * Whether laravel/mcp, which serves the endpoint, is installed.
+     */
+    public function installed(): bool
+    {
+        return $this->installed;
     }
 
     /**

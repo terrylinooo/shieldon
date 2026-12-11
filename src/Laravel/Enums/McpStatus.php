@@ -17,4 +17,11 @@ enum McpStatus: string
 
     /** On, but laravel/mcp, which serves it, is not installed. */
     case NotInstalled = 'not_installed';
+
+    /**
+     * On and installed, but the routes are cached and the cache has no
+     * /mcp (it was made before): php artisan route:cache (or optimize)
+     * again.
+     */
+    case NotRouted = 'not_routed';
 }

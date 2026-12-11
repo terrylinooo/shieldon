@@ -372,6 +372,9 @@ final class ShieldonServiceProvider extends ServiceProvider
             $app->make(Config::class),
             $app->make(UrlGenerator::class),
             class_exists(McpRegistrar::class),
+            $app instanceof CachesRoutes && $app->routesAreCached()
+                ? static fn (): bool => $app->make(Router::class)->has('shieldon.mcp')
+                : null,
         ));
 
         $this->app->singleton(Dashboard::class, fn (Application $app): Dashboard => new Dashboard(
