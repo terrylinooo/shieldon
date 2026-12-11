@@ -77,6 +77,14 @@ it('drops the cached copy when it cannot write the new one', function () {
     ($this->store)($cache)->put(TrustedEdge::Aws, ['15.158.0.0/16'], '2026-12-20', 'x');
 })->throws(RuntimeException::class, 'The ranges are stored in the files table, but the settings cache store could not take them (RuntimeException: cache down)');
 
+it('still says the database copy is stored when the cache store is down', function () {
+    $cache = Mockery::mock(Repository::class);
+    $cache->shouldReceive('put')->andThrow(new RuntimeException('cache down'));
+    $cache->shouldReceive('forget')->once()->andThrow(new RuntimeException('cache down'));
+
+    ($this->store)($cache)->put(TrustedEdge::Aws, ['15.158.0.0/16'], '2026-12-20', 'x');
+})->throws(RuntimeException::class, 'The ranges are stored in the files table, but the settings cache store could not take them (RuntimeException: cache down)');
+
 it('refuses an invalid range', function () {
     ($this->store)()->put(TrustedEdge::Aws, ['nope'], '2026-12-20', 'x');
 })->throws(InvalidArgumentException::class);

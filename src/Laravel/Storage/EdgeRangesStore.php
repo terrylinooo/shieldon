@@ -98,7 +98,12 @@ final class EdgeRangesStore
             try {
                 $this->cache->put(self::CACHE_KEY.$edge->value, ['data' => $data], $this->ttl);
             } catch (Throwable $e) {
-                $this->cache->forget(self::CACHE_KEY.$edge->value);
+                try {
+                    // A store that is down fails here too; the message below
+                    // still has to say the database copy is in place.
+                    $this->cache->forget(self::CACHE_KEY.$edge->value);
+                } catch (Throwable) {
+                }
 
                 throw new RuntimeException(sprintf('The ranges are stored in the files table, but the settings cache store could not take them (%s: %s): check that store.', get_debug_type($e), $e->getMessage()), 0, $e);
             }
