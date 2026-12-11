@@ -40,7 +40,7 @@ describe('Layout', () => {
 
     const logo = screen.getByRole('link', { name: 'Shieldon' });
     expect(logo.closest('aside')).not.toBeNull();
-    expect(logo.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+    expect(within(logo).getByRole('img', { name: 'Shieldon' })).toBeInTheDocument();
     expect(screen.getByRole('banner')).toHaveTextContent('Shieldon/Logs');
 
     await userEvent.click(logo);

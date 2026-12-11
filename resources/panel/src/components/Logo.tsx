@@ -1,36 +1,16 @@
-import { useId } from 'react';
 import { Link } from 'react-router';
+import shieldonLogo from '../assets/shieldon-logo.png';
 import { useBrand } from '../brand';
 import { useI18n } from '../i18n';
 
 /**
- * The Shieldon mark: a shield, half filled, on a teal-to-blue tile. Its
- * colours are fixed on purpose rather than read from the palette, so the
- * brand mark stays the same whatever the panel's colours become.
+ * The official Shieldon logo, shield and wordmark, shown when no custom
+ * logo is set. Vite bundles it into the built assets, so it is served from
+ * the panel's own address like the script, and a Content-Security-Policy
+ * with img-src 'self' allows it. At 162 pixels high it stays sharp in the
+ * 40-pixel box on screens of up to 4x.
  */
-export function ShieldonMark() {
-  const gradient = `${useId().replace(/\W/g, '')}-mark`;
-
-  return (
-    <svg viewBox="0 0 40 40" aria-hidden="true" focusable="false" className="size-10 shrink-0 drop-shadow-sm">
-      <defs>
-        <linearGradient id={gradient} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#08796d" />
-          <stop offset="1" stopColor="#175eaa" />
-        </linearGradient>
-      </defs>
-      <rect width="40" height="40" rx="11" fill={`url(#${gradient})`} />
-      <path
-        d="M20 8.5 29 12v7.2c0 6.2-4.2 10.4-9 12.6-4.8-2.2-9-6.4-9-12.6V12Z"
-        fill="none"
-        stroke="#fff"
-        strokeWidth="2"
-        strokeLinejoin="round"
-      />
-      <path d="M20 8.5 11 12v7.2c0 6.2 4.2 10.4 9 12.6Z" fill="#fff" />
-    </svg>
-  );
-}
+export const SHIELDON_LOGO: string = shieldonLogo;
 
 /**
  * A logo image in a box of fixed height, so a logo of any shape fits: it
@@ -50,24 +30,21 @@ export function LogoImage({ src, alt, className = '' }: { src: string; alt: stri
 /**
  * The logo at the top left of every page, linking to the dashboard: the
  * one uploaded on the Settings screen or set in config/shieldon.php,
- * named after the app, or else the Shieldon mark and name. Everything
- * that decides how the logo looks is here, so it is the one place to
- * change it.
+ * named after the app, or else the Shieldon logo. Both go in the same
+ * box, so they line up the same way. Everything that decides how the logo
+ * looks is here, so it is the one place to change it.
  */
 export function Logo() {
   const { t } = useI18n();
   const { appName, logo } = useBrand();
 
   return (
-    <Link to="/" className="flex min-w-0 items-center gap-3 rounded-xl px-1 py-1">
-      {logo.url === null ? (
-        <>
-          <ShieldonMark />
-          <span className="truncate text-xl font-bold tracking-tight text-ink">{t('app.title')}</span>
-        </>
-      ) : (
-        <LogoImage src={logo.url} alt={appName} className="max-w-full" />
-      )}
+    <Link to="/" className="flex min-w-0 items-center rounded-xl px-1 py-1">
+      <LogoImage
+        src={logo.url ?? SHIELDON_LOGO}
+        alt={logo.url === null ? t('app.title') : appName}
+        className="max-w-full"
+      />
     </Link>
   );
 }

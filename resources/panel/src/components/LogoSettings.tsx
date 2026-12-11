@@ -5,7 +5,7 @@ import { useApi } from '../api/context';
 import type { LogoState } from '../api/types';
 import { useBrand } from '../brand';
 import { useI18n } from '../i18n';
-import { LogoImage, ShieldonMark } from './Logo';
+import { LogoImage, SHIELDON_LOGO } from './Logo';
 import { Badge, Button, Card, errorClass, hintClass, labelClass, Notice, useErrorMessage } from './ui';
 
 const ACCEPT = 'image/png,image/jpeg,image/webp,image/svg+xml,.png,.jpg,.jpeg,.webp,.svg';
@@ -115,14 +115,11 @@ export function LogoSettings() {
       <div className="grid gap-6 lg:grid-cols-[minmax(0,18rem)_minmax(0,1fr)] lg:items-start">
         <figure className="min-w-0">
           <div className="flex h-24 items-center rounded-xl border border-line bg-canvas px-5">
-            {shown === null ? (
-              <span className="flex min-w-0 items-center gap-3">
-                <ShieldonMark />
-                <span className="truncate text-xl font-bold tracking-tight text-ink">{t('app.title')}</span>
-              </span>
-            ) : (
-              <LogoImage src={shown} alt={appName} className="max-w-full" />
-            )}
+            <LogoImage
+              src={shown ?? SHIELDON_LOGO}
+              alt={shown === null ? t('app.title') : appName}
+              className="max-w-full"
+            />
           </div>
           <figcaption className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted">
             {preview === null && <span>{t('logo.current')}</span>}

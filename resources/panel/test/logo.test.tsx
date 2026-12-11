@@ -63,13 +63,22 @@ describe('the logo at the top left', () => {
     expect(link.querySelector('svg')).toBeNull();
   });
 
-  it('shows the Shieldon mark and name without one', () => {
+  it('shows the Shieldon logo, bundled with the panel, without one', () => {
     const { fetcher } = fakeFetch({ 'GET /shieldon/api/dashboard': { body: dashboard } });
     renderPanel('/', fetcher, 'en', { appName: 'Acme Store', logo: none });
 
     const link = within(screen.getByRole('complementary')).getByRole('link', { name: 'Shieldon' });
-    expect(link.querySelector('img')).toBeNull();
-    expect(link.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+    const image = within(link).getByRole('img', { name: 'Shieldon' });
+
+    // Imported through Vite, so it ships with the built assets: no outside URL.
+    expect(image).toHaveAttribute('src', expect.stringMatching(/shieldon-logo.*\.png$/) as string);
+    expect(image.getAttribute('src')).not.toMatch(/^(https?:)?\/\//);
+    // The same box as a custom logo, so both line up alike.
+    expect(image).toHaveClass('h-10', 'w-auto', 'object-contain');
+    expect(image.parentElement).toHaveClass('h-10');
+    // The logo carries the wordmark: no separate name beside it.
+    expect(link).toHaveTextContent('');
+    expect(link.querySelector('svg')).toBeNull();
   });
 
   it('needs a BrandProvider', () => {
@@ -99,7 +108,11 @@ describe('the logo card on the Settings screen', () => {
       expect(within(card()).queryByRole('button', { name: 'Restore the default logo' }) !== null).toBe(logo.custom);
       expect(within(card()).getByRole('button', { name: 'Use this logo' })).toBeDisabled();
 
-      if (logo.url !== null) {
+      if (logo.url === null) {
+        const image = within(figure).getByRole('img', { name: 'Shieldon' });
+        expect(image).toHaveAttribute('src', expect.stringMatching(/shieldon-logo.*\.png$/) as string);
+        expect(image).toHaveClass('h-10');
+      } else {
         expect(within(figure).getByRole('img', { name: 'Acme' })).toHaveAttribute('src', logo.url);
       }
 
@@ -228,8 +241,14 @@ describe('the logo card on the Settings screen', () => {
 
     expect(await within(card()).findByRole('status')).toHaveTextContent('The default logo is back.');
     expect(calls.some((call) => call.method === 'DELETE')).toBe(true);
-    expect(within(screen.getByRole('complementary')).getByRole('link', { name: 'Shieldon' })).toBeInTheDocument();
-    expect(within(card()).getByRole('figure')).toHaveTextContent('Current logoShieldon’s own logo');
+    const top = within(screen.getByRole('complementary')).getByRole('link', { name: 'Shieldon' });
+    expect(within(top).getByRole('img', { name: 'Shieldon' })).toHaveAttribute(
+      'src',
+      expect.stringMatching(/shieldon-logo.*\.png$/) as string,
+    );
+    const figure = within(card()).getByRole('figure');
+    expect(figure).toHaveTextContent('Current logoShieldon’s own logo');
+    expect(within(figure).getByRole('img', { name: 'Shieldon' })).toBeInTheDocument();
     expect(within(card()).queryByRole('button', { name: 'Restore the default logo' })).toBeNull();
   });
 

@@ -1,11 +1,18 @@
 {
+  "src/assets/shieldon-logo.png": {
+    "file": "assets/shieldon-logo-Bi9GFgRT.png",
+    "src": "src/assets/shieldon-logo.png"
+  },
   "src/main.tsx": {
-    "file": "assets/main-BZcrRZXO.js",
+    "file": "assets/main-C7NgGd-B.js",
     "name": "main",
     "src": "src/main.tsx",
     "isEntry": true,
     "css": [
-      "assets/main-DonJDL-G.css"
+      "assets/main-DJHGdZHH.css"
+    ],
+    "assets": [
+      "assets/shieldon-logo-Bi9GFgRT.png"
     ]
   }
 }
