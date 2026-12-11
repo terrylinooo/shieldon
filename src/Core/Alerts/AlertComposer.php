@@ -77,7 +77,7 @@ final readonly class AlertComposer implements AlertWriter
         try {
             $this->timezone = new DateTimeZone($timezone);
         } catch (Exception) {
-            throw new InvalidAlertSetting(sprintf('The alert time zone "%s" is not a known time zone.', $timezone));
+            throw new InvalidAlertSetting(sprintf('The alert time zone "%s" is not a known time zone.', $timezone), 'timezone');
         }
     }
 

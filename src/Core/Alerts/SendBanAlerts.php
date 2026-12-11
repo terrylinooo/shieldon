@@ -40,26 +40,49 @@ use Throwable;
  */
 final readonly class SendBanAlerts
 {
+    /** @var list<AlertKind> */
+    private array $kinds;
+
     /**
      * Built through throttled() or unthrottled(), which say whether a
      * flood of bans is held back.
      *
-     * @param  list<AlertKind>  $kinds
+     * @param  array<array-key, mixed>  $kinds
      * @param  (Closure(Throwable, string): void)|null  $report
+     *
+     * @throws InvalidAlertSetting when a kind is neither an AlertKind nor one's value.
      */
     private function __construct(
         private AlertChannels $channels,
         private ?AlertThrottle $throttle,
         private AlertWriter $writer,
-        private array $kinds,
+        array $kinds,
         private ?Closure $report,
-    ) {}
+    ) {
+        $known = [];
+
+        foreach ($kinds as $kind) {
+            $kind = is_string($kind) ? AlertKind::tryFrom($kind) ?? $kind : $kind;
+
+            if (! $kind instanceof AlertKind) {
+                $values = implode(', ', array_map(fn (AlertKind $case): string => $case->value, AlertKind::cases()));
+
+                throw new InvalidAlertSetting(sprintf('Unknown alert kind %s; use an AlertKind or one of %s.', is_string($kind) ? '"'.$kind.'"' : get_debug_type($kind), $values), 'kinds');
+            }
+
+            $known[$kind->value] = $kind;
+        }
+
+        $this->kinds = array_values($known);
+    }
 
     /**
      * Alerts held back by $throttle: one per kind and window, then a summary.
      *
-     * @param  list<AlertKind>  $kinds  The kinds to alert about; permanent bans only by default, as in 2.x.
+     * @param  list<AlertKind|string>  $kinds  The kinds to alert about, as AlertKind cases or their values ("ban_escalated", "temporary_ban", "manual_ban"); permanent bans only by default, as in 2.x.
      * @param  (Closure(Throwable, string): void)|null  $report  Receives each failure and the name of the channel, or "@throttle" or "@writer".
+     *
+     * @throws InvalidAlertSetting when a kind is unknown, so a typo never silences the alerts.
      */
     public static function throttled(
         AlertChannels $channels,
@@ -76,8 +99,10 @@ final readonly class SendBanAlerts
      * AlertKind::ManualBan alone: without a throttle, every ban sends its
      * alert while the request waits.
      *
-     * @param  list<AlertKind>  $kinds  The kinds to alert about; permanent bans only by default, as in 2.x.
+     * @param  list<AlertKind|string>  $kinds  The kinds to alert about, as AlertKind cases or their values ("ban_escalated", "temporary_ban", "manual_ban"); permanent bans only by default, as in 2.x.
      * @param  (Closure(Throwable, string): void)|null  $report  Receives each failure and the name of the channel, or "@throttle" or "@writer".
+     *
+     * @throws InvalidAlertSetting when a kind is unknown, so a typo never silences the alerts.
      */
     public static function unthrottled(
         AlertChannels $channels,
@@ -121,6 +146,12 @@ final readonly class SendBanAlerts
 
     /**
      * Send the summaries of past windows that are still due, one per kind.
+     *
+     * Call it from a scheduled job built like the requests' listener: the
+     * same CounterStore, and an AlertThrottle with the same window and
+     * scope, with the same kinds (share one bootstrap file). The counts are
+     * keyed by scope and window, so a job built otherwise finds nothing,
+     * and the summaries are dropped unreported once their lookback is over.
      */
     public function flush(): void
     {

@@ -45,15 +45,15 @@ final readonly class TelegramBotSender implements AlertSender
         string $apiBase = self::API,
     ) {
         if (preg_match('/^\d+:[A-Za-z0-9_-]+$/D', $token) !== 1) {
-            throw new InvalidAlertSetting('The Telegram bot token must look like "123456:ABC-DEF...".');
+            throw new InvalidAlertSetting('The Telegram bot token must look like "123456:ABC-DEF...".', 'telegram_bot_token');
         }
 
         // Usernames have at least five characters.
         if (preg_match('/^(-?\d+|@[A-Za-z][A-Za-z0-9_]{4,})$/D', $chatId) !== 1) {
-            throw new InvalidAlertSetting('The Telegram chat id must be a number or a public channel\'s "@name".');
+            throw new InvalidAlertSetting('The Telegram chat id must be a number or a public channel\'s "@name".', 'telegram_chat_id');
         }
 
-        WebhookUrl::assertHttps('The Telegram Bot API URL', $apiBase);
+        WebhookUrl::assertHttps('The Telegram Bot API URL', 'telegram_api_base', $apiBase);
         $this->apiBase = rtrim($apiBase, '/');
     }
 

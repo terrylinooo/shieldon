@@ -161,10 +161,27 @@ it('takes the window length from its argument', function () {
         ->and($throttle->due([AlertKind::BanEscalated])[0]->count ?? null)->toBe(1);
 });
 
-it('refuses a window shorter than a second', function () {
-    new AlertThrottle($this->counters, $this->clock, window: 0);
-})->throws(InvalidAlertSetting::class, 'The alert window must last at least one second, 0 given.');
+it('refuses a window or lookback out of bounds, naming the setting', function (array $arguments, string $key, string $message) {
+    try {
+        new AlertThrottle($this->counters, $this->clock, ...$arguments);
+        $this->fail('No InvalidAlertSetting thrown.');
+    } catch (InvalidAlertSetting $e) {
+        expect($e->key)->toBe($key)
+            ->and($e->getMessage())->toBe($message);
+    }
+})->with([
+    'a window shorter than a second' => [['window' => 0], 'window', 'The alert window must last at least one second, 0 given.'],
+    'no lookback' => [['lookback' => 0], 'lookback', 'The alert lookback must be from one to 1000 windows, 0 given.'],
+    'too long a lookback' => [['lookback' => 1001], 'lookback', 'The alert lookback must be from one to 1000 windows, 1001 given.'],
+    'counts kept too long' => [['window' => 31_622_401, 'lookback' => 1], 'window', 'The alert window (31622401 seconds) times the lookback plus one (2) must not exceed 366 days.'],
+    'a window that would overflow' => [['window' => PHP_INT_MAX, 'lookback' => 1000], 'window', 'The alert window ('.PHP_INT_MAX.' seconds) times the lookback plus one (1001) must not exceed 366 days.'],
+    'a malformed scope' => [['scope' => 'a:b'], 'scope', 'The alert scope must be made of letters, digits, "_", "-" and ".".'],
+]);
 
-it('refuses a lookback of no window', function () {
-    new AlertThrottle($this->counters, $this->clock, lookback: 0);
-})->throws(InvalidAlertSetting::class, 'The alert lookback must be at least one window, 0 given.');
+it('accepts the longest lookback and span', function () {
+    $longest = new AlertThrottle($this->counters, $this->clock, window: 60, lookback: AlertThrottle::MAX_LOOKBACK);
+    $widest = new AlertThrottle($this->counters, $this->clock, window: intdiv(AlertThrottle::MAX_SPAN, 2), lookback: 1);
+
+    expect($longest->hit(AlertKind::BanEscalated)->send)->toBeTrue()
+        ->and($widest->hit(AlertKind::BanEscalated)->send)->toBeTrue();
+});

@@ -2,6 +2,9 @@
 
 declare(strict_types=1);
 
+use Shieldon\Core\Alerts\AlertThrottle;
+use Shieldon\Core\Enums\AlertKind;
+
 /**
  * The CounterStore contract, run against every implementation.
  *
@@ -111,6 +114,30 @@ function counterStoreContract(): void
         expect($this->store->touch('p', 'bob', 60))->toBe(1)
             ->and($this->store->touch('p', 'alice', 60))->toBe(2)
             ->and($this->store->touch('other', 'dave', 60))->toBe(2);
+    });
+
+    // AlertThrottle's guarantees rest on increment() counting from 1 on
+    // this store: one first alert per window, each summary claimed once.
+    it('backs AlertThrottle: one first alert per window, one summary', function () {
+        $worker = new AlertThrottle($this->store, $this->clock, window: 600);
+        $other = new AlertThrottle($this->store, $this->clock, window: 600);
+
+        expect($worker->hit(AlertKind::BanEscalated)->send)->toBeTrue()
+            ->and($other->hit(AlertKind::BanEscalated)->send)->toBeFalse()
+            ->and($worker->hit(AlertKind::BanEscalated)->send)->toBeFalse()
+            ->and($other->due([AlertKind::BanEscalated]))->toBe([]);
+
+        $this->clock->advance(600);
+        $due = $other->due([AlertKind::BanEscalated, AlertKind::TemporaryBan]);
+
+        expect(array_map(fn ($summary) => [$summary->kind, $summary->count], $due))->toBe([[AlertKind::BanEscalated, 2]])
+            ->and($worker->due([AlertKind::BanEscalated]))->toBe([]);
+
+        $next = $worker->hit(AlertKind::BanEscalated);
+
+        expect($next->send)->toBeTrue()
+            ->and($next->summary)->toBeNull()
+            ->and($other->hit(AlertKind::BanEscalated)->send)->toBeFalse();
     });
 
     it('forgets a pool with a long name', function () {

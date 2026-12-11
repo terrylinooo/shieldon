@@ -64,8 +64,9 @@ it('writes the summary of held back alerts', function (AlertKind $kind, int $cou
 ]);
 
 it('refuses an unknown time zone with an alert setting error', function () {
-    new AlertComposer(timezone: 'Mars/Olympus_Mons');
-})->throws(InvalidAlertSetting::class, 'The alert time zone "Mars/Olympus_Mons" is not a known time zone.');
+    expect(fn () => new AlertComposer(timezone: 'Mars/Olympus_Mons'))
+        ->toThrow(fn (InvalidAlertSetting $e) => expect([$e->key, $e->getMessage()])->toBe(['timezone', 'The alert time zone "Mars/Olympus_Mons" is not a known time zone.']));
+});
 
 it('asks a messages closure for the messages once per alert, when it writes one', function () {
     $calls = 0;

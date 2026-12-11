@@ -46,11 +46,23 @@ final readonly class AlertThrottle
     public const DEFAULT_SCOPE = 'default';
 
     /**
+     * The most past windows a summary may wait in: each is one read of the
+     * store per kind when a window's first alert comes and on every due().
+     */
+    public const MAX_LOOKBACK = 1000;
+
+    /**
+     * The longest a count may be kept, $window times ($lookback + 1), in
+     * seconds: 366 days.
+     */
+    public const MAX_SPAN = 31_622_400;
+
+    /**
      * @param  int  $window  The length of a window in seconds.
      * @param  int  $lookback  How many past windows a summary waits in, unclaimed.
      * @param  string  $scope  Which counts this throttle shares: letters, digits, "_", "-" and ".".
      *
-     * @throws InvalidAlertSetting when $window is less than one second, $lookback less than one window or $scope malformed. Strict on purpose: pass constants, or validate values that come from a user's settings first.
+     * @throws InvalidAlertSetting when $window is less than one second, $lookback less than one window or more than MAX_LOOKBACK, the two together keep counts longer than MAX_SPAN, or $scope is malformed. Strict on purpose: pass constants, or validate values that come from a user's settings first.
      */
     public function __construct(
         private CounterStore $counters,
@@ -60,15 +72,20 @@ final readonly class AlertThrottle
         public string $scope = self::DEFAULT_SCOPE,
     ) {
         if ($window < 1) {
-            throw new InvalidAlertSetting(sprintf('The alert window must last at least one second, %d given.', $window));
+            throw new InvalidAlertSetting(sprintf('The alert window must last at least one second, %d given.', $window), 'window');
         }
 
-        if ($lookback < 1) {
-            throw new InvalidAlertSetting(sprintf('The alert lookback must be at least one window, %d given.', $lookback));
+        if ($lookback < 1 || $lookback > self::MAX_LOOKBACK) {
+            throw new InvalidAlertSetting(sprintf('The alert lookback must be from one to %d windows, %d given.', self::MAX_LOOKBACK, $lookback), 'lookback');
+        }
+
+        // Divided rather than multiplied, which could overflow.
+        if (intdiv(self::MAX_SPAN, $lookback + 1) < $window) {
+            throw new InvalidAlertSetting(sprintf('The alert window (%d seconds) times the lookback plus one (%d) must not exceed 366 days.', $window, $lookback + 1), 'window');
         }
 
         if (preg_match('/^[A-Za-z0-9_.-]+$/D', $scope) !== 1) {
-            throw new InvalidAlertSetting('The alert scope must be made of letters, digits, "_", "-" and ".".');
+            throw new InvalidAlertSetting('The alert scope must be made of letters, digits, "_", "-" and ".".', 'scope');
         }
     }
 

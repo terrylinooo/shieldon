@@ -455,3 +455,45 @@ it('posts to the Telegram Bot API server the settings name', function () {
 
     expect($poster->url)->toBe('https://tg.example.com/bot123456:ABC/sendMessage');
 });
+
+it('names the missing Telegram setting', function (array $settings, string $key) {
+    $keys = [];
+    $poster = new class implements WebhookPoster
+    {
+        public function post(string $channel, string $url, array $payload): void {}
+    };
+
+    AlertChannels::fromSettings($poster, $settings, function (Throwable $e) use (&$keys): void {
+        $keys[] = $e instanceof InvalidAlertSetting ? $e->key : null;
+    });
+
+    expect($keys)->toBe([$key]);
+})->with([
+    'no token' => [['telegram_chat_id' => '-1001'], 'telegram_bot_token'],
+    'no chat' => [['telegram_bot_token' => '123456:secret'], 'telegram_chat_id'],
+]);
+
+it('takes the kinds by their values too, once each', function () {
+    $alerts = SendBanAlerts::unthrottled(new AlertChannels(['test' => $this->sender]), kinds: ['manual_ban', AlertKind::ManualBan, 'ban_escalated']);
+
+    $alerts(manualBan());
+    $alerts(escalated());
+
+    expect($this->sender->subjects())->toBe([
+        'Shieldon: 192.0.2.9 was banned by an administrator',
+        'Shieldon: 192.0.2.1 is now banned for good',
+    ]);
+});
+
+it('refuses an unknown kind, so a typo never silences the alerts', function (mixed $kind, string $named) {
+    try {
+        SendBanAlerts::unthrottled(new AlertChannels([]), kinds: [AlertKind::BanEscalated, $kind]);
+        $this->fail('No InvalidAlertSetting thrown.');
+    } catch (InvalidAlertSetting $e) {
+        expect($e->key)->toBe('kinds')
+            ->and($e->getMessage())->toBe("Unknown alert kind {$named}; use an AlertKind or one of ban_escalated, temporary_ban, manual_ban.");
+    }
+})->with([
+    'a misspelled value' => ['manual_bans', '"manual_bans"'],
+    'a number' => [1, 'int'],
+]);

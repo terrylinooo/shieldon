@@ -82,7 +82,7 @@ final readonly class AlertChannels
 
         if ($token !== '' || $chatId !== '') {
             $factories['telegram'] = static fn (): AlertSender => $token === '' || $chatId === ''
-                ? throw new InvalidAlertSetting('The Telegram channel needs both telegram_bot_token and telegram_chat_id.')
+                ? throw new InvalidAlertSetting('The Telegram channel needs both telegram_bot_token and telegram_chat_id.', $token === '' ? 'telegram_bot_token' : 'telegram_chat_id')
                 : new TelegramBotSender($poster, $token, $chatId, $apiBase === '' ? TelegramBotSender::API : $apiBase);
         }
 

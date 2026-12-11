@@ -34,7 +34,7 @@ final readonly class DiscordWebhookSender implements AlertSender
         private WebhookPoster $poster,
         #[SensitiveParameter] private string $url,
     ) {
-        WebhookUrl::assertHttps('The Discord webhook URL', $url);
+        WebhookUrl::assertHttps('The Discord webhook URL', 'discord_webhook_url', $url);
     }
 
     public function send(Alert $alert): void

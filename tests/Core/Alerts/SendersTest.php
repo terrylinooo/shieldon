@@ -125,25 +125,26 @@ it('accepts a public channel name as the Telegram chat', function () {
     expect($client->lastJson()['chat_id'])->toBe('@shieldon_alerts');
 });
 
-it('refuses malformed settings without quoting them', function (Closure $build, string $message) {
+it('refuses malformed settings without quoting them, naming the setting', function (Closure $build, string $message, string $key) {
     try {
         $build(webhookClient(new FakeHttpClient));
         $this->fail('No exception thrown.');
     } catch (InvalidAlertSetting $e) {
         expect($e)->toBeInstanceOf(InvalidArgumentException::class)
             ->and($e->getMessage())->toBe($message)
+            ->and($e->key)->toBe($key)
             ->and($e->getMessage())->not->toContain('secret');
     }
 })->with([
-    'slack over http' => [fn (WebhookPoster $http) => new SlackWebhookSender($http, 'http://hooks.slack.com/secret'), 'The Slack webhook URL must be an https URL.'],
-    'slack without host' => [fn (WebhookPoster $http) => new SlackWebhookSender($http, 'https:///secret'), 'The Slack webhook URL must be an https URL.'],
-    'discord not a URL' => [fn (WebhookPoster $http) => new DiscordWebhookSender($http, 'secret'), 'The Discord webhook URL must be an https URL.'],
-    'telegram token' => [fn (WebhookPoster $http) => new TelegramBotSender($http, 'secret token', '1'), 'The Telegram bot token must look like "123456:ABC-DEF...".'],
-    'telegram chat' => [fn (WebhookPoster $http) => new TelegramBotSender($http, TELEGRAM_TOKEN, 'secret chat'), 'The Telegram chat id must be a number or a public channel\'s "@name".'],
-    'telegram name too short' => [fn (WebhookPoster $http) => new TelegramBotSender($http, TELEGRAM_TOKEN, '@abcd'), 'The Telegram chat id must be a number or a public channel\'s "@name".'],
-    'telegram API over http' => [fn (WebhookPoster $http) => new TelegramBotSender($http, TELEGRAM_TOKEN, '1', 'http://secret.example'), 'The Telegram Bot API URL must be an https URL.'],
-    'telegram API with credentials' => [fn (WebhookPoster $http) => new TelegramBotSender($http, TELEGRAM_TOKEN, '1', 'https://user:secret@proxy.example'), 'The Telegram Bot API URL must not carry a user name or password; put the credentials in the HTTP client instead.'],
-    'slack with a user name' => [fn (WebhookPoster $http) => new SlackWebhookSender($http, 'https://secret@hooks.slack.com/services/T0/B0/x'), 'The Slack webhook URL must not carry a user name or password; put the credentials in the HTTP client instead.'],
+    'slack over http' => [fn (WebhookPoster $http) => new SlackWebhookSender($http, 'http://hooks.slack.com/secret'), 'The Slack webhook URL must be an https URL.', 'slack_webhook_url'],
+    'slack without host' => [fn (WebhookPoster $http) => new SlackWebhookSender($http, 'https:///secret'), 'The Slack webhook URL must be an https URL.', 'slack_webhook_url'],
+    'discord not a URL' => [fn (WebhookPoster $http) => new DiscordWebhookSender($http, 'secret'), 'The Discord webhook URL must be an https URL.', 'discord_webhook_url'],
+    'telegram token' => [fn (WebhookPoster $http) => new TelegramBotSender($http, 'secret token', '1'), 'The Telegram bot token must look like "123456:ABC-DEF...".', 'telegram_bot_token'],
+    'telegram chat' => [fn (WebhookPoster $http) => new TelegramBotSender($http, TELEGRAM_TOKEN, 'secret chat'), 'The Telegram chat id must be a number or a public channel\'s "@name".', 'telegram_chat_id'],
+    'telegram name too short' => [fn (WebhookPoster $http) => new TelegramBotSender($http, TELEGRAM_TOKEN, '@abcd'), 'The Telegram chat id must be a number or a public channel\'s "@name".', 'telegram_chat_id'],
+    'telegram API over http' => [fn (WebhookPoster $http) => new TelegramBotSender($http, TELEGRAM_TOKEN, '1', 'http://secret.example'), 'The Telegram Bot API URL must be an https URL.', 'telegram_api_base'],
+    'telegram API with credentials' => [fn (WebhookPoster $http) => new TelegramBotSender($http, TELEGRAM_TOKEN, '1', 'https://user:secret@proxy.example'), 'The Telegram Bot API URL must not carry a user name or password; put the credentials in the HTTP client instead.', 'telegram_api_base'],
+    'slack with a user name' => [fn (WebhookPoster $http) => new SlackWebhookSender($http, 'https://secret@hooks.slack.com/services/T0/B0/x'), 'The Slack webhook URL must not carry a user name or password; put the credentials in the HTTP client instead.', 'slack_webhook_url'],
 ]);
 
 it('reports failures without the URL or token', function (Closure $send, Response|Throwable $answer, string $message) {

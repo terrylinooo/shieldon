@@ -44,7 +44,7 @@ final readonly class SlackWebhookSender implements AlertSender
         private WebhookPoster $poster,
         #[SensitiveParameter] private string $url,
     ) {
-        WebhookUrl::assertHttps('The Slack webhook URL', $url);
+        WebhookUrl::assertHttps('The Slack webhook URL', 'slack_webhook_url', $url);
     }
 
     public function send(Alert $alert): void
