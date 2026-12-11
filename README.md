@@ -241,6 +241,35 @@ are out of date):
 php artisan vendor:publish --tag=shieldon-assets --force
 ```
 
+### Your own logo
+
+The Shieldon logo at the top left can be replaced from the Settings screen:
+pick a PNG, JPEG, WebP or SVG file of up to 256 KB, check the preview, and
+save it. "Restore the default logo" brings the previous one back. The logo
+is kept in the `shieldon_files` table, so every server shows the same one,
+and is drawn in a box 40 pixels high, its alt text the app's name
+(`app.name`).
+
+To set one when you deploy instead, give `shieldon.panel.logo` (or
+`SHIELDON_PANEL_LOGO`) a URL or a path under `public/`; a logo uploaded in
+the panel wins over it.
+
+```php
+'panel' => [
+    // ...
+    'logo' => 'images/acme-logo.svg',
+],
+```
+
+Uploads are judged by their content, never by their name or the type the
+browser sends, and anything else is refused. An SVG with scripts, event
+handlers, declarations or embedded documents is refused too, and logos are
+only ever shown through `<img>`, where an SVG cannot run script. The logo
+is served from the panel's own address (`/shieldon/logo`) with its
+Content-Type, `X-Content-Type-Options: nosniff` and a sandboxing
+Content-Security-Policy, so a Content-Security-Policy of your own needs
+only `img-src 'self'` for it; the preview before saving uses a `blob:` URL.
+
 ## Artisan commands and the facade
 
 | Command | |

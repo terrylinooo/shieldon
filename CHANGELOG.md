@@ -100,6 +100,10 @@ permanent; an admin panel; notifications) on a new code base. See
   `viewShieldon` gate: dashboard, rules, logs and settings, with a JSON API
   protected by Laravel's session and CSRF checks. The built files ship in
   `public/`; the host app needs no Node.
+- A custom logo for the panel, uploaded on its Settings screen (PNG, JPEG,
+  WebP or SVG, up to 256 KB, kept in the new `shieldon_files` table) or set
+  with `shieldon.panel.logo`. `Shieldon\Core\Branding\Logo` checks a file
+  by its content and refuses SVGs that could run script.
 
 ### Changed
 
