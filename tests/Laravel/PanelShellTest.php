@@ -50,6 +50,7 @@ it('serves the SPA with its settings on every panel page', function (string $pag
         ->assertSee('<script type="module" src="http://localhost/vendor/shieldon/assets/main-abc.js"', false)
         ->assertSee('<link rel="stylesheet" href="http://localhost/vendor/shieldon/assets/main-abc.css"', false)
         ->assertSee('<link rel="icon" type="image/png" sizes="32x32" href="http://localhost/vendor/shieldon/favicon-32.png">', false)
+        ->assertSee('<link rel="icon" type="image/svg+xml" sizes="any" href="http://localhost/vendor/shieldon/favicon.svg">', false)
         ->assertSee('<link rel="apple-touch-icon" href="http://localhost/vendor/shieldon/apple-touch-icon.png">', false)
         ->assertDontSee('href="data:,"', false);
 

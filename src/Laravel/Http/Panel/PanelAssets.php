@@ -23,9 +23,13 @@ final readonly class PanelAssets
     private const MANIFEST = 'manifest.json';
 
     /**
-     * The favicons, cut from the Shieldon logo's shield. Vite copies them
-     * from resources/panel/public under fixed names, beside the manifest.
+     * The favicons, the Shieldon logo's shield and elephant: the vector mark,
+     * a 32-pixel PNG for browsers without SVG favicons and a 180-pixel PNG on
+     * white for phones, both rendered from the vector. Vite copies them from
+     * resources/panel/public under fixed names, beside the manifest.
      */
+    private const VECTOR_ICON = 'favicon.svg';
+
     private const ICON = 'favicon-32.png';
 
     private const TOUCH_ICON = 'apple-touch-icon.png';
@@ -80,7 +84,16 @@ final readonly class PanelAssets
     }
 
     /**
-     * The URL of the browser tab's icon, 32 pixels square.
+     * The URL of the browser tab's icon as a vector, sharp at any size.
+     */
+    public function vectorIcon(): string
+    {
+        return $this->url(self::VECTOR_ICON);
+    }
+
+    /**
+     * The URL of the browser tab's icon, 32 pixels square, for a browser
+     * that cannot show an SVG one.
      */
     public function icon(): string
     {
