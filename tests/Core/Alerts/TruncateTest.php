@@ -20,5 +20,6 @@ it('counts characters outside the BMP twice in UTF-16 mode', function () {
 
 it('truncates text that is not UTF-8 by bytes', function () {
     expect(Truncate::to(str_repeat("\xFF", 11), 10))->toBe(str_repeat("\xFF", 7).'...')
-        ->and(Truncate::to(str_repeat("\xFF", 10), 10))->toBe(str_repeat("\xFF", 10));
+        ->and(Truncate::to(str_repeat("\xFF", 10), 10))->toBe(str_repeat("\xFF", 10))
+        ->and(Truncate::to(str_repeat("\xFF", 5), 2))->toBe('...');
 });

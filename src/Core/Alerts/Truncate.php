@@ -15,10 +15,13 @@ namespace Shieldon\Core\Alerts;
  */
 final class Truncate
 {
+    /**
+     * @param  int  $max  The limit; the senders' are in the thousands. Below three, text that is not UTF-8 comes out as "...".
+     */
     public static function to(string $text, int $max, bool $utf16 = false): string
     {
         if (preg_match_all('/./su', $text, $matches) === false) {
-            return strlen($text) <= $max ? $text : substr($text, 0, $max - 3).'...';
+            return strlen($text) <= $max ? $text : substr($text, 0, max(0, $max - 3)).'...';
         }
 
         $length = 0;

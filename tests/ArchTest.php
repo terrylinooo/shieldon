@@ -94,7 +94,9 @@ arch('alert classes are final')
     ->classes()
     ->toBeFinal();
 
-// Alerts run in plain PHP and WordPress: Core, PSR interfaces and PHP only.
+// Alerts run in plain PHP and WordPress: Core and PSR interfaces only.
+// Pest always allows PHP's own classes (Closure, Throwable, ...), so they
+// are not listed.
 arch('alerts depend only on Core, PSR interfaces and PHP')
     ->expect(['Shieldon\Core\Alerts', 'Shieldon\Core\Dispatch'])
     ->toOnlyUse([
@@ -102,12 +104,4 @@ arch('alerts depend only on Core, PSR interfaces and PHP')
         'Psr\Http\Client',
         'Psr\Http\Message',
         'Psr\EventDispatcher',
-        'Closure',
-        'DateTimeImmutable',
-        'DateTimeZone',
-        'Exception',
-        'InvalidArgumentException',
-        'RuntimeException',
-        'SensitiveParameter',
-        'Throwable',
     ]);
