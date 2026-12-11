@@ -17,6 +17,10 @@ use Shieldon\Core\Captcha\FormOptions;
 use Shieldon\Core\Contracts\Clock;
 use Shieldon\Core\Contracts\CounterStore;
 use Shieldon\Core\Contracts\EdgeStateRepository;
+use Shieldon\Core\Settings\UnreadableSecret;
+use Shieldon\Core\Settings\SettingsSchema;
+use Shieldon\Core\Enums\SettingType;
+use Shieldon\Core\Contracts\SecretBox;
 use Shieldon\Core\Contracts\LogRepository;
 use Shieldon\Core\Contracts\RuleRepository;
 use Shieldon\Core\Contracts\SettingsRepository;
@@ -92,6 +96,8 @@ final class DoctorCommand extends Command
             return 'valid';
         }, $skip);
 
+        $this->checkStoredSecrets($app, $skip);
+
         $this->check('Inspection stages', function () use ($app, $config): string {
             $app->make(InspectionPipeline::class);
             $stages = $config->get('shieldon.stages');
@@ -113,7 +119,7 @@ final class DoctorCommand extends Command
         $this->checkSharedState($config, $edgeEnabled);
         $this->checkQueue($config, $edgeQueue);
         $this->checkAlerts($app, $config);
-        $this->checkEdge($app, $config, (bool) $this->option('edge'));
+        $this->checkEdge($app, (bool) $this->option('edge'));
         $this->checkTrustedProxies($app, $config);
         $this->checkPanel($app, $config);
 
@@ -389,12 +395,65 @@ final class DoctorCommand extends Command
     }
 
     /**
+     * The credentials stored from the panel are sealed with APP_KEY: after
+     * the key changes (and the old one is not in APP_PREVIOUS_KEYS) they
+     * cannot be opened and must be entered again. Only their keys are
+     * named, never a value.
+     */
+    private function checkStoredSecrets(Container $app, ?string $skip): void
+    {
+        if ($skip !== null) {
+            return;
+        }
+
+        try {
+            $settings = $app->make(SettingsLoader::class)->load();
+        } catch (Throwable) {
+            // The settings check above reports it.
+            return;
+        }
+
+        $stored = [];
+
+        foreach ($app->make(SettingsSchema::class)->all() as $key => $setting) {
+            if ($setting->type === SettingType::Secret && $settings->isStored($key) && $settings->get($key) !== null) {
+                $stored[] = $key;
+            }
+        }
+
+        if ($stored === []) {
+            return;
+        }
+
+        $this->check('Stored credentials', static function () use ($app, $settings, $stored): string {
+            $unreadable = [];
+
+            foreach ($stored as $key) {
+                try {
+                    $settings->secret($key, $app->make(SecretBox::class));
+                } catch (UnreadableSecret) {
+                    $unreadable[] = $key;
+                }
+            }
+
+            if ($unreadable !== []) {
+                throw new RuntimeException(sprintf(
+                    'cannot be decrypted, so APP_KEY changed since they were stored: %s. Enter them again on the panel\'s Edge firewalls page, or list the old key in APP_PREVIOUS_KEYS',
+                    implode(', ', $unreadable),
+                ));
+            }
+
+            return sprintf('%d encrypted with APP_KEY and readable', count($stored));
+        });
+    }
+
+    /**
      * The edge firewalls in shieldon.edge: each listed driver is built
      * from its settings, so a missing or malformed credential shows here;
      * with --edge each is asked for its list (read only), which shows an
      * unreachable API or a missing permission. Credentials are never shown.
      */
-    private function checkEdge(Container $app, Config $config, bool $reach): void
+    private function checkEdge(Container $app, bool $reach): void
     {
         $setup = $app->make(EdgeSetup::class);
         $drivers = null;
@@ -439,14 +498,14 @@ final class DoctorCommand extends Command
             });
         }
 
-        $this->check('Edge exclusions and cap', function () use ($setup, $config): string {
+        $this->check('Edge exclusions and cap', function () use ($setup): string {
             try {
                 $setup->desired();
             } catch (Throwable $e) {
                 throw new RuntimeException(EdgeSetup::describe($e));
             }
 
-            return sprintf('at most %d bans per provider', Options::from($config, 'edge')->int('max_entries', 1000));
+            return sprintf('at most %d bans per provider', Options::of($setup->settings(), 'edge')->int('max_entries', 1000));
         });
 
         if ($setup->dryRun()) {

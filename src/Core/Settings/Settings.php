@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Shieldon\Core\Settings;
 
 use InvalidArgumentException;
+use Shieldon\Core\Alerts\Secret;
+use Shieldon\Core\Contracts\SecretBox;
 
 /**
  * The settings in force: the static configuration with the stored
@@ -101,6 +103,41 @@ final readonly class Settings
     public function isStored(string $key): bool
     {
         return in_array($key, $this->stored, true);
+    }
+
+    /**
+     * A credential (SettingType::Secret): the static value as it is, or
+     * the stored one opened by $box, since UpdateSettings stores it
+     * sealed. Null when it is not set.
+     *
+     * @throws UnreadableSecret when the stored value cannot be opened, or there is no $box to open it.
+     * @throws InvalidArgumentException when the key holds something other than a string.
+     */
+    public function secret(string $key, ?SecretBox $box): ?Secret
+    {
+        $value = $this->get($key);
+
+        if ($value === null) {
+            return null;
+        }
+
+        if (! is_string($value)) {
+            throw $this->invalid($key, 'a string or null');
+        }
+
+        if (! $this->isStored($key)) {
+            return new Secret($value);
+        }
+
+        if ($box === null) {
+            throw UnreadableSecret::noBox($key);
+        }
+
+        try {
+            return new Secret($box->open($value));
+        } catch (UnreadableSecret $e) {
+            throw $e->forKey($key);
+        }
     }
 
     public function bool(string $key, bool $default): bool

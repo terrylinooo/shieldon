@@ -11,9 +11,11 @@ use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use Shieldon\Core\Actions\UpdateSettings;
+use Shieldon\Core\Enums\SettingType;
 use Shieldon\Core\Settings\InvalidSetting;
 use Shieldon\Core\Settings\Settings;
 use Shieldon\Core\Settings\SettingsSchema;
+use Shieldon\Laravel\Edge\EdgeSetup;
 use Shieldon\Laravel\Settings\SettingsLoader;
 
 /**
@@ -21,6 +23,11 @@ use Shieldon\Laravel\Settings\SettingsLoader;
  * time (SettingsSchema), each with its type, bounds, value in force,
  * whether that value is stored, and the value config/shieldon.php gives
  * it ("default"), which forgetting the stored value brings back.
+ *
+ * A credential (SettingType::Secret) is never sent back, in clear or
+ * sealed: its "value" and "default" are null, and "set" and
+ * "default_set" say whether each holds one. Store a new one to replace
+ * it, null to clear it, or forget it to use the configuration's.
  */
 final readonly class SettingsController
 {
@@ -78,6 +85,24 @@ final readonly class SettingsController
         $list = [];
 
         foreach ($this->schema->all() as $key => $setting) {
+            if ($setting->type === SettingType::Secret) {
+                $list[] = [
+                    'key' => $key,
+                    'type' => $setting->type->value,
+                    'min' => null,
+                    'max' => null,
+                    'choices' => [],
+                    'suggestions' => [],
+                    'value' => null,
+                    'default' => null,
+                    'stored' => $settings->isStored($key),
+                    'set' => $settings->get($key) !== null,
+                    'default_set' => $defaults->get($key) !== null,
+                ];
+
+                continue;
+            }
+
             $list[] = [
                 'key' => $key,
                 'type' => $setting->type->value,
@@ -86,7 +111,11 @@ final readonly class SettingsController
                 'choices' => $setting->choices,
                 // Names a free-text setting is likely to take; the API
                 // accepts others (CaptchaManager::extend() adds drivers).
-                'suggestions' => $key === 'captcha.driver' && is_array($drivers) ? array_map(strval(...), array_keys($drivers)) : [],
+                'suggestions' => match (true) {
+                    $key === 'captcha.driver' && is_array($drivers) => array_map(strval(...), array_keys($drivers)),
+                    $key === 'edge.drivers' => array_keys(EdgeSetup::DRIVERS),
+                    default => [],
+                },
                 'value' => $settings->get($key),
                 'default' => $defaults->get($key),
                 'stored' => $settings->isStored($key),

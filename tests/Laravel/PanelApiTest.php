@@ -55,6 +55,8 @@ describe('access', function () {
         ['DELETE', '/shieldon/api/rules/192.0.2.1'],
         ['GET', '/shieldon/api/logs'],
         ['GET', '/shieldon/api/edge'],
+        ['POST', '/shieldon/api/edge/test/cloudflare'],
+        ['POST', '/shieldon/api/edge/sync'],
         ['GET', '/shieldon/api/settings'],
         ['PUT', '/shieldon/api/settings'],
         ['POST', '/shieldon/api/logo'],
@@ -99,7 +101,7 @@ describe('access', function () {
             ->values()
             ->all();
 
-        expect($changing)->toEqualCanonicalizing(['store', 'update', 'destroy', 'update', 'store', 'destroy'])
+        expect($changing)->toEqualCanonicalizing(['store', 'update', 'destroy', 'update', 'store', 'destroy', 'test', 'sync'])
             ->and($routes->every(fn ($route) => in_array('web', $route->gatherMiddleware(), true)))->toBeTrue();
     });
 });

@@ -6,10 +6,8 @@ namespace Shieldon\Laravel\Edge;
 
 use Illuminate\Contracts\Cache\Factory as CacheFactory;
 use Illuminate\Contracts\Cache\LockProvider;
-use Illuminate\Contracts\Config\Repository as Config;
 use Shieldon\Core\Edge\EdgeSyncResult;
 use Shieldon\Core\Edge\InvalidEdgeSetting;
-use Shieldon\Laravel\Support\Options;
 
 /**
  * Runs the edge sync one at a time: shieldon:edge-sync and the queued
@@ -34,7 +32,6 @@ final readonly class EdgeRunner
     public function __construct(
         private EdgeSetup $setup,
         private CacheFactory $cache,
-        private Config $config,
     ) {}
 
     /**
@@ -50,8 +47,7 @@ final readonly class EdgeRunner
             return ($this->setup->action())(true);
         }
 
-        $name = Options::from($this->config, 'edge')->nullableString('lock_store');
-        $store = $this->cache->store($name === '' ? null : $name)->getStore();
+        $store = $this->cache->store($this->setup->lockStore())->getStore();
 
         if (! $store instanceof LockProvider) {
             return ($this->setup->action())(false);

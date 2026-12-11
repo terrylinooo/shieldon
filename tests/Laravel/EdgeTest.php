@@ -131,7 +131,7 @@ describe('EdgeSetup', function () {
         expect(app(EdgeSetup::class)->drivers())->toBe($expected);
     })->with([
         'string' => [' Cloudflare, aws,,cloudflare ', ['cloudflare', 'aws']],
-        'list' => [['google', 7, 'azure'], ['google', 'azure']],
+        'list' => [['google', 'Azure'], ['google', 'azure']],
         'gcp for google' => ['gcp,google,aws', ['google', 'aws']],
         'empty' => ['', []],
         'null' => [null, []],
@@ -150,7 +150,7 @@ describe('EdgeSetup', function () {
                 'cloudflare' => 'The Cloudflare list id must be 32 hexadecimal characters. (shieldon.edge.providers.cloudflare.list_id)',
                 // The default location makes Google's settings incomplete, not empty.
                 'google' => 'The Google Cloud Armor edge needs google_credentials and an address group. (shieldon.edge.providers.google.credentials)',
-                'aws' => 'shieldon.edge.providers.aws is empty: set its credentials in .env (docs/3.x/EDGE.md).',
+                'aws' => 'The AWS WAF edge has no credentials: set them on the panel\'s Edge firewalls page or in .env (shieldon.edge.providers.aws, docs/3.x/EDGE.md).',
             ])
             ->and(app(EdgeSetup::class)->providers())->toBe([$built, $failed]);
     });
@@ -254,7 +254,7 @@ describe('shieldon:edge-sync', function () {
         config()->set('shieldon.edge.never_block', ['not an address']);
 
         $this->artisan('shieldon:edge-sync')
-            ->expectsOutputToContain('The edge sync could not start: Every entry of never_block must be an IP address or CIDR range, "not an address" given. (shieldon.edge.never_block)')
+            ->expectsOutputToContain('The edge sync could not start: shieldon.edge.never_block: "not an address" is not a valid IP address or CIDR range.')
             ->assertFailed();
     });
 
@@ -477,6 +477,7 @@ describe('panel', function () {
                     'held' => 1,
                     'error' => null,
                 ]],
+                'trusted_proxy' => null,
             ]);
     });
 
@@ -547,7 +548,8 @@ describe('panel', function () {
 
     it('shows the rules without the exclusions, or without the edge, when those cannot be read', function () {
         configureCloudflare();
-        config()->set('shieldon.edge.never_block', ['nope']);
+        config()->set('shieldon.stages', [TrustedBotRule::class]);
+        app()->bind(TrustedBotRule::class, fn () => throw new RuntimeException('no resolver'));
         $this->rules->save(Rule::deny('1.1.1.7', Reason::ManualBan, $this->now));
 
         $this->actingAs($this->admin)->getJson('/shieldon/api/rules')
@@ -597,10 +599,20 @@ describe('shieldon:doctor', function () {
             ->assertSuccessful();
     });
 
-    it('fails on a driver it cannot build, a provider that refuses, or malformed exclusions', function () {
+    it('fails on a malformed never_block, as on any setting that does not fit', function () {
+        configureCloudflare();
+        config()->set('shieldon.edge.never_block', ['nope']);
+
+        $this->artisan('shieldon:doctor')
+            ->expectsOutputToContain('shieldon.edge.never_block: "nope" is not a valid IP address or CIDR range.')
+            ->assertFailed();
+    });
+
+    it('fails on a driver it cannot build, a provider that refuses, or exclusions it cannot build', function () {
         configureCloudflare(['api_token' => 'wrong-token-that-is-long-enough']);
         config()->set('shieldon.edge.drivers', 'cloudflare,akamai');
-        config()->set('shieldon.edge.never_block', ['nope']);
+        config()->set('shieldon.stages', [TrustedBotRule::class]);
+        app()->bind(TrustedBotRule::class, fn () => throw new InvalidEdgeSetting('Every entry of never_block must be an IP address or CIDR range', 'never_block'));
         app()->instance(EdgeHttp::class, new class implements EdgeHttp
         {
             public function send(string $provider, string $method, string $url, array $headers = [], string $body = ''): EdgeResponse

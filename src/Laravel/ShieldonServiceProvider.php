@@ -7,6 +7,7 @@ namespace Shieldon\Laravel;
 use Illuminate\Contracts\Auth\Access\Gate;
 use Illuminate\Contracts\Cache\Factory as CacheFactory;
 use Illuminate\Contracts\Config\Repository as Config;
+use Illuminate\Contracts\Encryption\StringEncrypter;
 use Illuminate\Contracts\Events\Dispatcher as Events;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Contracts\Foundation\CachesRoutes;
@@ -14,6 +15,7 @@ use Illuminate\Contracts\Routing\UrlGenerator;
 use Illuminate\Database\ConnectionResolverInterface;
 use Illuminate\Foundation\Console\AboutCommand;
 use Illuminate\Http\Client\Factory as HttpFactory;
+use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Routing\Router;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\View\Compilers\BladeCompiler;
@@ -34,6 +36,7 @@ use Shieldon\Core\Contracts\FormPoster;
 use Shieldon\Core\Contracts\HostnameResolver;
 use Shieldon\Core\Contracts\LogRepository;
 use Shieldon\Core\Contracts\RuleRepository;
+use Shieldon\Core\Contracts\SecretBox;
 use Shieldon\Core\Contracts\SettingsRepository;
 use Shieldon\Core\Contracts\WebhookPoster;
 use Shieldon\Core\Dns\CachedResolver;
@@ -90,6 +93,8 @@ use Shieldon\Laravel\Listeners\QueueLogEntry;
 use Shieldon\Laravel\Listeners\RefreshCachedSettings;
 use Shieldon\Laravel\Listeners\SendFirewallAlert;
 use Shieldon\Laravel\Notifications\HttpWebhookPoster;
+use Shieldon\Laravel\Settings\EncrypterSecretBox;
+use Shieldon\Laravel\Settings\LazySecretBox;
 use Shieldon\Laravel\Settings\SettingsLoader;
 use Shieldon\Laravel\Storage\CacheCounterStore;
 use Shieldon\Laravel\Storage\DatabaseEdgeStateRepository;
@@ -253,6 +258,12 @@ final class ShieldonServiceProvider extends ServiceProvider
 
         $this->app->singleton(EdgeSetup::class);
 
+        // Credentials stored from the panel are sealed with APP_KEY. Bind
+        // your own SecretBox first to seal them otherwise.
+        $this->app->singletonIf(SecretBox::class, static fn (Application $app): SecretBox => new EncrypterSecretBox(
+            $app->make(StringEncrypter::class),
+        ));
+
         // The refreshed edge ranges live in the database, so every server
         // trusts the same copy; requests read it from the settings cache.
         $this->app->singleton(EdgeRangesStore::class, static function (Application $app): EdgeRangesStore {
@@ -310,12 +321,18 @@ final class ShieldonServiceProvider extends ServiceProvider
             $app->make(SettingsLoader::class)->static(),
             $app->make(LaravelEventDispatcher::class),
             // A driver that is not registered or lacks its keys would turn
-            // every challenge into an error page: refuse it here instead.
+            // every challenge into an error page: refuse it here instead,
+            // and an edge provider switched on that cannot be built.
             static function (Settings $settings, array $changed) use ($app): void {
                 if (in_array('captcha.driver', $changed, true)) {
                     $app->make(CaptchaManager::class)->assertUsable(Options::of($settings, 'captcha')->string('driver', 'image'));
                 }
+
+                $app->make(EdgeSetup::class)->assertUsable($settings, $changed);
             },
+            // Resolved only when a credential is stored, so a site without
+            // APP_KEY can still change the other settings.
+            new LazySecretBox(static fn (): SecretBox => $app->make(SecretBox::class)),
         ));
 
         $this->app->singleton(Panel\PanelAssets::class, fn (Application $app): Panel\PanelAssets => new Panel\PanelAssets(
@@ -421,7 +438,15 @@ final class ShieldonServiceProvider extends ServiceProvider
                 $router->put('rules/{ip}', [Panel\RuleController::class, 'update'])->where('ip', $ip)->name('rules.update');
                 $router->delete('rules/{ip}', [Panel\RuleController::class, 'destroy'])->where('ip', $ip)->name('rules.destroy');
                 $router->get('logs', Panel\LogController::class)->name('logs');
-                $router->get('edge', Panel\EdgeController::class)->name('edge');
+                $router->get('edge', [Panel\EdgeController::class, 'show'])->name('edge');
+                // Each asks a provider or runs a sync: a few a minute is plenty.
+                $router->post('edge/test/{provider}', [Panel\EdgeController::class, 'test'])
+                    ->whereIn('provider', array_keys(EdgeSetup::DRIVERS))
+                    ->middleware(ThrottleRequests::class.':10,1')
+                    ->name('edge.test');
+                $router->post('edge/sync', [Panel\EdgeController::class, 'sync'])
+                    ->middleware(ThrottleRequests::class.':6,1')
+                    ->name('edge.sync');
                 $router->get('settings', [Panel\SettingsController::class, 'show'])->name('settings.show');
                 $router->put('settings', [Panel\SettingsController::class, 'update'])->name('settings.update');
                 $router->post('logo', [Panel\LogoController::class, 'store'])->name('logo.store');
@@ -432,7 +457,7 @@ final class ShieldonServiceProvider extends ServiceProvider
             $router->get('logo', [Panel\LogoController::class, 'show'])->name('logo');
 
             // The SPA's own pages; React Router takes over in the browser.
-            $router->get('{page?}', Panel\ShellController::class)->where('page', 'rules|logs|settings')->name('shell');
+            $router->get('{page?}', Panel\ShellController::class)->where('page', 'rules|logs|edge|settings')->name('shell');
         });
     }
 

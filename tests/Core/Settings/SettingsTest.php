@@ -2,10 +2,14 @@
 
 declare(strict_types=1);
 
+use Shieldon\Core\Contracts\SecretBox;
 use Shieldon\Core\Enums\SettingType;
+use Shieldon\Core\Settings\InvalidSetting;
 use Shieldon\Core\Settings\Setting;
 use Shieldon\Core\Settings\Settings;
 use Shieldon\Core\Settings\SettingsSchema;
+use Shieldon\Core\Settings\UnreadableSecret;
+use Shieldon\Tests\Core\Fakes\ReversingSecretBox;
 
 beforeEach(function () {
     $this->schema = SettingsSchema::defaults();
@@ -127,3 +131,76 @@ it('offers the notification events as choices', function () {
 it('refuses a key that is not editable', function () {
     $this->schema->setting('stages');
 })->throws(InvalidArgumentException::class, 'not a setting that can be changed');
+
+it('reads names from a list or a string separated by commas', function (mixed $in, array $out) {
+    expect((new Setting('a.b', SettingType::Names))->normalize($in))->toBe($out);
+})->with([
+    'string' => [' Cloudflare, aws,,cloudflare ', ['cloudflare', 'aws']],
+    'list' => [['Google', 'azure'], ['google', 'azure']],
+    'null' => [null, []],
+    'empty' => ['', []],
+]);
+
+it('refuses names that are not strings, or not among its choices', function () {
+    $setting = new Setting('a.b', SettingType::Names, choices: ['one', 'two']);
+
+    expect($setting->normalize('Two,one'))->toBe(['two', 'one'])
+        ->and(fn () => $setting->normalize('one,three,four'))->toThrow(InvalidSetting::class, 'Setting "a.b" does not accept "three", "four".')
+        ->and(fn () => $setting->normalize([1]))->toThrow(InvalidSetting::class, 'Setting "a.b" must be a list of names, or names separated by commas.')
+        ->and(fn () => $setting->normalize(['a' => 'one']))->toThrow(InvalidSetting::class, 'must be a list of names');
+});
+
+it('takes a secret as a string or null, and never quotes it', function () {
+    $setting = new Setting('a.b', SettingType::Secret);
+
+    expect($setting->normalize('token'))->toBe('token')
+        ->and($setting->normalize(''))->toBeNull()
+        ->and($setting->normalize(null))->toBeNull()
+        ->and(str_repeat('x', 65_536))->toBe($setting->normalize(str_repeat('x', 65_536)))
+        ->and(fn () => $setting->normalize(['token']))->toThrow(InvalidSetting::class, 'Setting "a.b" must be a string of at most 65536 bytes, or null.')
+        ->and(fn () => $setting->normalize(str_repeat('y', 65_537)))->toThrow(InvalidSetting::class, 'Setting "a.b" must be a string of at most 65536 bytes, or null.');
+});
+
+it('lets the edge firewalls be set up at run time', function () {
+    $settings = Settings::resolve(['edge' => ['drivers' => 'cloudflare,gcp', 'max_entries' => '50', 'providers' => ['azure' => ['ipv6' => 'false']]]], [], $this->schema);
+
+    expect($settings->get('edge.drivers'))->toBe(['cloudflare', 'gcp'])
+        ->and($settings->get('edge.max_entries'))->toBe(50)
+        ->and($settings->get('edge.providers.azure.ipv6'))->toBeFalse()
+        ->and($this->schema->setting('edge.providers.cloudflare.api_token')->type)->toBe(SettingType::Secret)
+        ->and($this->schema->setting('edge.providers.aws.scope')->type)->toBe(SettingType::NullableString)
+        ->and(fn () => Settings::resolve(['edge' => ['max_entries' => 0]], [], $this->schema))->toThrow(InvalidSetting::class, 'between 1 and 1000000');
+});
+
+it('gives a credential in a Secret: the static one as it is, a stored one opened', function () {
+    $box = new ReversingSecretBox;
+    $settings = Settings::resolve(
+        ['edge' => ['providers' => ['cloudflare' => ['api_token' => 'from-config'], 'aws' => ['secret_access_key' => 'from-config']]]],
+        ['edge.providers.aws.secret_access_key' => $box->seal('from-store'), 'edge.providers.azure.client_secret' => null],
+        $this->schema,
+    );
+
+    expect($settings->secret('edge.providers.cloudflare.api_token', null)?->reveal())->toBe('from-config')
+        ->and($settings->secret('edge.providers.aws.secret_access_key', $box)?->reveal())->toBe('from-store')
+        ->and($settings->secret('edge.providers.azure.client_secret', null))->toBeNull()
+        ->and($settings->secret('edge.providers.google.credentials', $box))->toBeNull();
+});
+
+it('refuses a stored credential it cannot open, naming it', function (?SecretBox $box, string $message) {
+    $settings = Settings::resolve([], ['edge.providers.aws.secret_access_key' => 'not sealed'], $this->schema);
+
+    try {
+        $settings->secret('edge.providers.aws.secret_access_key', $box);
+        $this->fail('The secret was opened.');
+    } catch (UnreadableSecret $e) {
+        expect($e->getMessage())->toBe($message)
+            ->and($e->key)->toBe('edge.providers.aws.secret_access_key');
+    }
+})->with([
+    'sealed elsewhere' => [new ReversingSecretBox, 'Setting "edge.providers.aws.secret_access_key" was stored encrypted with another key (was the encryption key, APP_KEY in Laravel, changed?) or altered: enter it again.'],
+    'no box' => [null, 'Setting "edge.providers.aws.secret_access_key" is stored sealed and needs a SecretBox to be opened.'],
+]);
+
+it('refuses a credential that is not a string', function () {
+    Settings::resolve(['custom' => ['a']], [], $this->schema)->secret('custom', null);
+})->throws(InvalidArgumentException::class, 'Setting "custom" must be a string or null.');

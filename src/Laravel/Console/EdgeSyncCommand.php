@@ -38,15 +38,14 @@ final class EdgeSyncCommand extends Command
 
     public function handle(EdgeSetup $setup, EdgeRunner $runner): int
     {
-        if (! $setup->enabled()) {
-            $this->components->info('No edge firewall is configured (shieldon.edge.drivers, SHIELDON_EDGE_DRIVERS): nothing to sync.');
-
-            return self::SUCCESS;
-        }
-
-        $dryRun = (bool) $this->option('dry-run') || $setup->dryRun();
-
         try {
+            if (! $setup->enabled()) {
+                $this->components->info('No edge firewall is configured (shieldon.edge.drivers, SHIELDON_EDGE_DRIVERS, or the panel\'s Edge firewalls page): nothing to sync.');
+
+                return self::SUCCESS;
+            }
+
+            $dryRun = (bool) $this->option('dry-run') || $setup->dryRun();
             $results = $runner->run($dryRun);
         } catch (Throwable $e) {
             $this->components->error('The edge sync could not start: '.EdgeSetup::describe($e));

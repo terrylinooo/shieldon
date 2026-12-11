@@ -22,6 +22,9 @@ final readonly class Setting
 
     private const MAX_ITEMS = 10_000;
 
+    /** A service account's JSON key is a few kilobytes. */
+    private const MAX_SECRET = 65_536;
+
     /**
      * @param  int|null  $min  The smallest integer allowed.
      * @param  int|null  $max  The largest integer allowed.
@@ -64,6 +67,8 @@ final readonly class Setting
             SettingType::NullableString => $value === null || $value === '' ? null : $this->string($value),
             SettingType::Strings => $this->strings($value),
             SettingType::IpRanges => $this->ipRanges($value),
+            SettingType::Names => $this->names($value),
+            SettingType::Secret => $this->secret($value),
         };
     }
 
@@ -135,6 +140,58 @@ final readonly class Setting
         }
 
         return $ranges;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function names(mixed $value): array
+    {
+        $names = [];
+
+        $items = match (true) {
+            $value === null => [],
+            is_string($value) => explode(',', $value),
+            default => $value,
+        };
+
+        if (! is_array($items) || ! array_is_list($items) || count($items) > self::MAX_ITEMS) {
+            throw $this->invalid('a list of names, or names separated by commas');
+        }
+
+        foreach ($items as $name) {
+            if (! is_string($name) || strlen($name) > self::MAX_STRING) {
+                throw $this->invalid('a list of names, or names separated by commas');
+            }
+
+            $name = strtolower(trim($name));
+
+            if ($name !== '' && ! in_array($name, $names, true)) {
+                $names[] = $name;
+            }
+        }
+
+        if ($this->choices !== [] && ($unknown = array_diff($names, $this->choices)) !== []) {
+            throw new InvalidSetting(sprintf('%s does not accept "%s".', $this->name(), implode('", "', $unknown)), $this->key);
+        }
+
+        return $names;
+    }
+
+    /**
+     * The message never quotes the value: it is a credential.
+     */
+    private function secret(mixed $value): ?string
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+
+        if (! is_string($value) || strlen($value) > self::MAX_SECRET) {
+            throw $this->invalid(sprintf('a string of at most %d bytes, or null', self::MAX_SECRET));
+        }
+
+        return $value;
     }
 
     private function range(): string

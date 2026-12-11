@@ -5,17 +5,21 @@ declare(strict_types=1);
 namespace Shieldon\Laravel\Http\Panel;
 
 use Illuminate\Contracts\Config\Repository as Config;
+use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Http\JsonResponse;
 use Shieldon\Core\Contracts\EdgeStateRepository;
 use Shieldon\Core\Edge\EdgeSyncRecord;
 use Shieldon\Laravel\Edge\EdgeSetup;
+use Shieldon\Laravel\Listeners\QueueEdgeSync;
 use Shieldon\Laravel\Support\Options;
 use Throwable;
 
 /**
- * GET shieldon.panel.api.edge: how the edge firewalls are set up and
- * what the last sync of each did. Only the names of the providers and
- * their safe messages are shown, never a credential.
+ * shieldon.panel.api.edge.*: how the edge firewalls are set up, what the
+ * last sync of each did, a connection test per provider and a sync on
+ * demand. Only the names of the providers, counts and their safe
+ * messages are shown, never a credential. Their settings are edited
+ * through the settings API, like every other run-time setting.
  */
 final readonly class EdgeController
 {
@@ -25,12 +29,23 @@ final readonly class EdgeController
         private Config $config,
     ) {}
 
-    public function __invoke(): JsonResponse
+    /**
+     * GET edge
+     */
+    public function show(): JsonResponse
     {
         $problems = [];
+        $drivers = [];
+        $dryRun = false;
+        $cap = 1000;
 
         try {
             [, $problems] = $this->setup->providers();
+            $settings = $this->setup->settings();
+            $drivers = $this->setup->drivers($settings);
+            $options = Options::of($settings, 'edge');
+            $dryRun = $options->bool('dry_run', false);
+            $cap = $options->int('max_entries', 1000);
         } catch (Throwable $e) {
             $problems = ['edge' => EdgeSetup::describe($e)];
         }
@@ -43,14 +58,57 @@ final readonly class EdgeController
             $syncs = null;
         }
 
-        $options = Options::from($this->config, 'edge');
+        $proxies = $this->config->get('shieldon.trusted_proxies.preset');
 
         return new JsonResponse([
-            'drivers' => $this->setup->drivers(),
-            'dry_run' => $this->setup->dryRun(),
-            'max_entries' => $options->int('max_entries', 1000),
+            'drivers' => $drivers,
+            'dry_run' => $dryRun,
+            'max_entries' => $cap,
             'problems' => (object) $problems,
             'syncs' => $syncs === null ? null : array_map(static fn (EdgeSyncRecord $record): array => Json::edgeSync($record), $syncs),
+            // Read once per process from config/shieldon.php, never stored:
+            // a wrong edge would give every visitor the edge's address.
+            'trusted_proxy' => is_string($proxies) && trim($proxies) !== '' ? strtolower(trim($proxies)) : null,
         ]);
+    }
+
+    /**
+     * POST edge/test/{provider}: build the provider from the settings in
+     * force, listed in "drivers" or not, and read its list. Nothing is
+     * changed. A failure is a result, not an error: 200 with "ok" false
+     * and a safe message.
+     */
+    public function test(string $provider): JsonResponse
+    {
+        try {
+            $edge = $this->setup->provider($provider);
+            $held = $edge->read()->count();
+        } catch (Throwable $e) {
+            return new JsonResponse(['ok' => false, 'provider' => EdgeSetup::DRIVERS[$provider], 'message' => EdgeSetup::describe($e)]);
+        }
+
+        return new JsonResponse(['ok' => true, 'provider' => $edge->provider(), 'held' => $held]);
+    }
+
+    /**
+     * POST edge/sync: queue a sync now, as a ban does (the dry run
+     * applies), unless one is queued already. On the "sync" queue
+     * connection it runs before this answers. 422 when no driver is on.
+     */
+    public function sync(QueueEdgeSync $queue, ExceptionHandler $exceptions): JsonResponse
+    {
+        try {
+            if (! $this->setup->enabled()) {
+                return new JsonResponse(['message' => 'No edge firewall is switched on.'], 422);
+            }
+
+            $queued = $queue->queue(0);
+        } catch (Throwable $e) {
+            $exceptions->report($e);
+
+            return new JsonResponse(['message' => 'The sync could not be queued: '.EdgeSetup::describe($e)], 500);
+        }
+
+        return new JsonResponse(['queued' => $queued, 'dry_run' => $this->setup->dryRun()]);
     }
 }

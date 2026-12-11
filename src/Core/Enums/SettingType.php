@@ -29,4 +29,18 @@ enum SettingType: string
 
     /** A list of IPv4 or IPv6 addresses or CIDR ranges. */
     case IpRanges = 'ip_ranges';
+
+    /**
+     * A list of names, trimmed and lowercased; one string of names
+     * separated by commas, as an environment variable gives them, is read
+     * as such, and null as none.
+     */
+    case Names = 'names';
+
+    /**
+     * A credential (an API token, a key): a string or null, an empty
+     * string read as null. UpdateSettings stores it sealed by a SecretBox,
+     * and an admin panel never shows it, only whether it is set.
+     */
+    case Secret = 'secret';
 }

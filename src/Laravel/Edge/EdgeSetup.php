@@ -13,6 +13,7 @@ use Shieldon\Core\Contracts\EdgeBlocklist;
 use Shieldon\Core\Contracts\EdgeHttp;
 use Shieldon\Core\Contracts\EdgeStateRepository;
 use Shieldon\Core\Contracts\RuleRepository;
+use Shieldon\Core\Contracts\SecretBox;
 use Shieldon\Core\Edge\AwsWafIpSets;
 use Shieldon\Core\Edge\AzureWafPolicy;
 use Shieldon\Core\Edge\CloudflareIpList;
@@ -23,7 +24,12 @@ use Shieldon\Core\Edge\EdgeSafety;
 use Shieldon\Core\Edge\EdgeSync;
 use Shieldon\Core\Edge\GoogleAddressGroups;
 use Shieldon\Core\Edge\InvalidEdgeSetting;
+use Shieldon\Core\Enums\SettingType;
 use Shieldon\Core\Inspection\Rules\TrustedBotRule;
+use Shieldon\Core\Settings\InvalidSetting;
+use Shieldon\Core\Settings\Settings;
+use Shieldon\Core\Settings\SettingsSchema;
+use Shieldon\Core\Settings\UnreadableSecret;
 use Shieldon\Laravel\Events\LaravelEventDispatcher;
 use Shieldon\Laravel\Listeners\QueueOptions;
 use Shieldon\Laravel\Settings\SettingsLoader;
@@ -31,15 +37,20 @@ use Shieldon\Laravel\Support\Options;
 use Throwable;
 
 /**
- * The "edge" section of config/shieldon.php, turned into Core's edge
- * sync: the drivers listed in "drivers", built by
- * EdgeProviders::fromSettings() from "providers", the safety exclusions
- * and the cap.
+ * The "edge" section of config/shieldon.php, with the settings stored
+ * from the panel over it, turned into Core's edge sync: the drivers
+ * listed in "drivers", built by EdgeProviders::fromSettings() from
+ * "providers", the safety exclusions and the cap.
  *
- * The drivers are built once per process and kept, so a queue worker
- * signs in to Google or Azure once per token, not once per job. The
- * allow list and the cap are read again for every run, since the panel
- * can change the allow list while a worker runs.
+ * Every call reads the settings in force (cached, see SettingsLoader),
+ * so a change made in the panel applies to the next run without a
+ * deploy. The drivers are built once per process and kept while their
+ * settings stay the same, so a queue worker signs in to Google or Azure
+ * once per token, not once per job. Stored credentials are opened with
+ * the SecretBox only here, when a driver is built.
+ *
+ * "delay", "timeout", "queue" and "lock_store" are read from the
+ * configuration only.
  */
 final class EdgeSetup
 {
@@ -58,12 +69,30 @@ final class EdgeSetup
      */
     private const ALIASES = ['gcp' => 'google'];
 
-    /** @var array{array<string, EdgeBlocklist>, array<string, string>}|null */
+    /** @var array{string, array{array<string, EdgeBlocklist>, array<string, string>}}|null The settings' fingerprint and what was built from them. */
     private ?array $built = null;
 
     public function __construct(private Container $app, private Config $config) {}
 
-    private function options(): Options
+    /**
+     * The settings in force.
+     *
+     * @throws InvalidArgumentException when a static or stored value does not fit its setting.
+     */
+    public function settings(): Settings
+    {
+        return $this->app->make(SettingsLoader::class)->load();
+    }
+
+    private function options(?Settings $settings = null): Options
+    {
+        return Options::of($settings ?? $this->settings(), 'edge');
+    }
+
+    /**
+     * The options that are never stored.
+     */
+    private function static(): Options
     {
         return Options::from($this->config, 'edge');
     }
@@ -75,9 +104,9 @@ final class EdgeSetup
      *
      * @return list<string>
      */
-    public function drivers(): array
+    public function drivers(?Settings $settings = null): array
     {
-        $drivers = $this->options()->all()['drivers'] ?? [];
+        $drivers = $this->options($settings)->all()['drivers'] ?? [];
         $names = is_string($drivers) ? explode(',', $drivers) : (is_array($drivers) ? $drivers : []);
         $list = [];
 
@@ -116,12 +145,12 @@ final class EdgeSetup
      */
     public function delay(): int
     {
-        return max(0, $this->options()->int('delay', 10));
+        return max(0, $this->static()->int('delay', 10));
     }
 
     public function timeout(): int
     {
-        return max(1, $this->options()->int('timeout', 10));
+        return max(1, $this->static()->int('timeout', 10));
     }
 
     /**
@@ -129,7 +158,17 @@ final class EdgeSetup
      */
     public function queue(): array
     {
-        return QueueOptions::from($this->options());
+        return QueueOptions::from($this->static());
+    }
+
+    /**
+     * The name of the cache store the sync's lock lives in; null for the default one.
+     */
+    public function lockStore(): ?string
+    {
+        $name = $this->static()->nullableString('lock_store');
+
+        return $name === '' ? null : $name;
     }
 
     /**
@@ -140,41 +179,179 @@ final class EdgeSetup
      */
     public function providers(): array
     {
-        if ($this->built !== null) {
-            return $this->built;
+        $settings = $this->settings();
+        $drivers = $this->drivers($settings);
+        $fingerprint = hash('sha256', serialize([$drivers, $this->options($settings)->section('providers')->all()]));
+
+        if ($this->built !== null && $this->built[0] === $fingerprint) {
+            return $this->built[1];
         }
 
         $failed = [];
-        $settings = [];
-        $providers = $this->options()->section('providers');
+        $values = [];
 
-        foreach ($this->drivers() as $name) {
+        foreach ($drivers as $name) {
             if (! isset(self::DRIVERS[$name])) {
                 $failed[$name] = sprintf('"%s" is not an edge driver; use %s.', $name, implode(', ', array_keys(self::DRIVERS)));
 
                 continue;
             }
 
-            foreach ($providers->section($name)->all() as $key => $value) {
-                $settings[$name.'_'.$key] = $value;
+            try {
+                $values += $this->values($settings, $name);
+            } catch (Throwable $e) {
+                $failed[$name] = self::describe($e);
             }
         }
 
         $built = EdgeProviders::fromSettings(
             $this->app->make(EdgeHttp::class),
-            $settings,
+            $values,
             static function (Throwable $e, string $name) use (&$failed): void {
                 $failed[$name] = self::describe($e);
             },
         );
 
-        foreach ($this->drivers() as $name) {
+        foreach ($drivers as $name) {
             if (isset(self::DRIVERS[$name]) && ! isset($built[$name]) && ! isset($failed[$name])) {
-                $failed[$name] = sprintf('shieldon.edge.providers.%s is empty: set its credentials in .env (docs/3.x/EDGE.md).', $name);
+                $failed[$name] = self::empty($name);
             }
         }
 
-        return $this->built = [$built, $failed];
+        $this->built = [$fingerprint, [$built, $failed]];
+
+        return $this->built[1];
+    }
+
+    /**
+     * One built-in provider, built from the settings in force whether or
+     * not it is listed in "drivers", for a connection test.
+     *
+     * @throws InvalidArgumentException when $name is not a built-in driver.
+     * @throws Throwable what building it threw (InvalidEdgeSetting, UnreadableSecret, ...); describe() words it safely.
+     */
+    public function provider(string $name, ?Settings $settings = null): EdgeBlocklist
+    {
+        $name = self::ALIASES[$name] ?? $name;
+
+        if (! isset(self::DRIVERS[$name])) {
+            throw new InvalidArgumentException(sprintf('"%s" is not an edge driver; use %s.', $name, implode(', ', array_keys(self::DRIVERS))));
+        }
+
+        $failure = null;
+        $built = EdgeProviders::fromSettings(
+            $this->app->make(EdgeHttp::class),
+            $this->values($settings ?? $this->settings(), $name),
+            static function (Throwable $e) use (&$failure): void {
+                $failure = $e;
+            },
+        );
+
+        if ($failure !== null) {
+            throw $failure;
+        }
+
+        return $built[$name] ?? throw new InvalidEdgeSetting(self::empty($name));
+    }
+
+    /**
+     * Refuse a change that would leave a listed provider unusable, or
+     * Google credentials stored as a path (a path is only read from
+     * config/shieldon.php: the panel must not make the server read
+     * files). UpdateSettings calls it before anything is written.
+     *
+     * @param  list<string>  $changed
+     *
+     * @throws InvalidSetting naming the setting at fault.
+     */
+    public function assertUsable(Settings $settings, array $changed): void
+    {
+        $credentials = 'edge.providers.google.credentials';
+
+        if (in_array($credentials, $changed, true) && $settings->isStored($credentials)) {
+            $key = $this->secret($settings, $credentials);
+
+            if ($key !== null && ! str_starts_with(ltrim($key), '{')) {
+                throw new InvalidSetting('The Google credentials must be the service account\'s JSON key; a path to the key file can only be set in config/shieldon.php.', $credentials);
+            }
+        }
+
+        $affected = [];
+
+        foreach ($changed as $key) {
+            if ($key === 'edge.drivers') {
+                $affected = array_keys(self::DRIVERS);
+
+                break;
+            }
+
+            if (preg_match('/^edge\.providers\.([a-z]+)\./', $key, $match) === 1) {
+                $affected[] = $match[1];
+            }
+        }
+
+        $drivers = $this->drivers($settings);
+
+        if (in_array('edge.drivers', $changed, true)) {
+            foreach ($drivers as $name) {
+                if (! isset(self::DRIVERS[$name])) {
+                    throw new InvalidSetting(sprintf('"%s" is not an edge driver; use %s.', $name, implode(', ', array_keys(self::DRIVERS))), 'edge.drivers');
+                }
+            }
+        }
+
+        foreach (array_intersect(array_keys(self::DRIVERS), $affected, $drivers) as $name) {
+            try {
+                $this->provider($name, $settings);
+            } catch (InvalidEdgeSetting $e) {
+                $field = $e->key !== null && str_starts_with($e->key, $name.'_') ? substr($e->key, strlen($name) + 1) : null;
+
+                throw new InvalidSetting(EdgeLog::describe($e), $field === null ? 'edge.drivers' : sprintf('edge.providers.%s.%s', $name, $field), $e);
+            } catch (UnreadableSecret $e) {
+                throw new InvalidSetting($e->getMessage(), $e->key, $e);
+            }
+        }
+    }
+
+    /**
+     * A provider's settings as EdgeProviders::fromSettings() reads them
+     * ("cloudflare_api_token"), its stored credentials opened.
+     *
+     * @return array<string, mixed>
+     *
+     * @throws UnreadableSecret when a stored credential cannot be opened.
+     */
+    private function values(Settings $settings, string $name): array
+    {
+        $values = [];
+
+        foreach ($this->options($settings)->section('providers')->section($name)->all() as $key => $value) {
+            $values[$name.'_'.$key] = $value;
+        }
+
+        foreach (SettingsSchema::EDGE_PROVIDERS[$name] as $field => $type) {
+            if ($type === SettingType::Secret) {
+                $values[$name.'_'.$field] = $this->secret($settings, sprintf('edge.providers.%s.%s', $name, $field));
+            }
+        }
+
+        return $values;
+    }
+
+    /**
+     * A credential in force, opened; the SecretBox (and so APP_KEY) is
+     * needed only for a stored one.
+     *
+     * @throws UnreadableSecret
+     */
+    private function secret(Settings $settings, string $key): ?string
+    {
+        return $settings->secret($key, $settings->isStored($key) ? $this->app->make(SecretBox::class) : null)?->reveal();
+    }
+
+    private static function empty(string $name): string
+    {
+        return sprintf('The %s edge has no credentials: set them on the panel\'s Edge firewalls page or in .env (shieldon.edge.providers.%s, docs/3.x/EDGE.md).', self::DRIVERS[$name], $name);
     }
 
     /**
@@ -184,18 +361,19 @@ final class EdgeSetup
      *
      * @throws InvalidEdgeSetting when an address of never_block or the allow list is malformed.
      */
-    public function safety(): EdgeSafety
+    public function safety(?Settings $settings = null): EdgeSafety
     {
-        $settings = $this->app->make(SettingsLoader::class)->load();
+        $settings ??= $this->settings();
+        $options = $this->options($settings);
         $stages = $this->config->get('shieldon.stages', []);
         $bots = is_array($stages) && in_array(TrustedBotRule::class, $stages, true)
             ? $this->app->make(TrustedBotRule::class)->isVerified(...)
             : null;
 
         return new EdgeSafety(
-            $this->options()->strings('never_block'),
+            $options->strings('never_block'),
             Options::of($settings, 'rules.ip')->strings('allow'),
-            $this->options()->bool('skip_trusted_bots', true) ? $bots : null,
+            $options->bool('skip_trusted_bots', true) ? $bots : null,
         );
     }
 
@@ -204,7 +382,9 @@ final class EdgeSetup
      */
     public function desired(): DesiredBlocklist
     {
-        return new DesiredBlocklist($this->app->make(RuleRepository::class), $this->safety(), $this->options()->int('max_entries', 1000));
+        $settings = $this->settings();
+
+        return new DesiredBlocklist($this->app->make(RuleRepository::class), $this->safety($settings), $this->options($settings)->int('max_entries', 1000));
     }
 
     /**
@@ -228,10 +408,17 @@ final class EdgeSetup
 
     /**
      * EdgeLog::describe(), with the configuration key of a setting at
-     * fault ("cloudflare_api_token" is shieldon.edge.providers.cloudflare.api_token).
+     * fault ("cloudflare_api_token" is shieldon.edge.providers.cloudflare.api_token),
+     * and the message of a setting that does not fit or a stored
+     * credential that cannot be opened.
      */
     public static function describe(Throwable $e): string
     {
+        // Their messages name the setting and never quote a credential.
+        if ($e instanceof UnreadableSecret || $e instanceof InvalidSetting) {
+            return $e->getMessage();
+        }
+
         $message = EdgeLog::describe($e);
 
         if ($e instanceof InvalidEdgeSetting && $e->key !== null) {

@@ -13,13 +13,60 @@ use Shieldon\Core\Enums\SettingType;
  *
  * Keys follow the layout of the static configuration (config/shieldon.php
  * in Laravel), so a stored value replaces the static one under the same
- * key. Anything that names a class, a connection, a credential or a route
- * stays static on purpose: a panel must not be able to load code or move
- * data. Apps can add their own settings with with().
+ * key. Anything that names a class, a connection, a file or a route stays
+ * static on purpose: a panel must not be able to load code or move data.
+ * The edge firewalls' credentials are the one kind of credential that may
+ * be stored (SettingType::Secret), sealed, so an administrator can set up
+ * an edge without a deploy. Apps can add their own settings with with().
  */
 final readonly class SettingsSchema
 {
     private const NON_BLANK = '/\S/';
+
+    /**
+     * The fields of each built-in edge provider, under
+     * edge.providers.<provider>.<field>, as EdgeProviders::fromSettings()
+     * reads them (<provider>_<field>).
+     */
+    public const EDGE_PROVIDERS = [
+        'cloudflare' => [
+            'api_token' => SettingType::Secret,
+            'account_id' => SettingType::NullableString,
+            'list_id' => SettingType::NullableString,
+        ],
+        'aws' => [
+            'access_key_id' => SettingType::NullableString,
+            'secret_access_key' => SettingType::Secret,
+            'session_token' => SettingType::Secret,
+            'region' => SettingType::NullableString,
+            'scope' => SettingType::NullableString,
+            'ipv4_set_name' => SettingType::NullableString,
+            'ipv4_set_id' => SettingType::NullableString,
+            'ipv6_set_name' => SettingType::NullableString,
+            'ipv6_set_id' => SettingType::NullableString,
+        ],
+        'google' => [
+            'credentials' => SettingType::Secret,
+            'project_id' => SettingType::NullableString,
+            'location' => SettingType::NullableString,
+            'ipv4_group' => SettingType::NullableString,
+            'ipv6_group' => SettingType::NullableString,
+        ],
+        'azure' => [
+            'tenant_id' => SettingType::NullableString,
+            'client_id' => SettingType::NullableString,
+            'client_secret' => SettingType::Secret,
+            'subscription_id' => SettingType::NullableString,
+            'resource_group' => SettingType::NullableString,
+            'policy_name' => SettingType::NullableString,
+            'policy_type' => SettingType::NullableString,
+            'match_variable' => SettingType::NullableString,
+            'ipv6' => SettingType::Bool,
+        ],
+    ];
+
+    /** The most bans pushed to one provider that may be set. */
+    public const MAX_EDGE_ENTRIES = 1_000_000;
 
     /**
      * @var array<string, Setting>
@@ -87,9 +134,38 @@ final readonly class SettingsSchema
             $bool('pages.show_reason'),
             new Setting('logs.retention_days', SettingType::NullableInt, min: 1, max: PruneExpired::MAX_LOG_DAYS),
             new Setting('notifications.events', SettingType::Strings, choices: ['ban_escalated', 'temporary_ban', 'manual_ban']),
+            // Not limited to the built-in drivers: the edge setup reports a
+            // name it does not know, so a typo never fails a request.
+            new Setting('edge.drivers', SettingType::Names),
+            $bool('edge.dry_run'),
+            new Setting('edge.max_entries', SettingType::Int, min: 1, max: self::MAX_EDGE_ENTRIES),
+            new Setting('edge.never_block', SettingType::IpRanges),
+            $bool('edge.skip_trusted_bots'),
+            $bool('edge.sync_on_change'),
+            ...self::edgeProviders(),
         ], [
             ['bans.escalation.within', 'bans.escalation.reset_after'],
         ]);
+    }
+
+    /**
+     * The fields of the edge providers. Their values are checked by the
+     * drivers when they are built, not here, so a value the drivers read
+     * loosely (a scope in lower case) keeps working.
+     *
+     * @return list<Setting>
+     */
+    private static function edgeProviders(): array
+    {
+        $settings = [];
+
+        foreach (self::EDGE_PROVIDERS as $provider => $fields) {
+            foreach ($fields as $field => $type) {
+                $settings[] = new Setting(sprintf('edge.providers.%s.%s', $provider, $field), $type);
+            }
+        }
+
+        return $settings;
     }
 
     /**

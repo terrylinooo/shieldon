@@ -9,6 +9,7 @@ use Shieldon\Core\Settings\Settings;
 use Shieldon\Core\Settings\SettingsSchema;
 use Shieldon\Core\Storage\InMemorySettingsRepository;
 use Shieldon\Tests\Core\Fakes\RecordingDispatcher;
+use Shieldon\Tests\Core\Fakes\ReversingSecretBox;
 
 beforeEach(function () {
     $this->store = new InMemorySettingsRepository;
@@ -88,4 +89,25 @@ it('lets a check refuse the settings before they are written', function () {
         ->and($this->store->all())->toBe(['captcha.driver' => 'turnstile', 'filters.cookie.limit' => 3])
         ->and($seen)->toBe([['captcha.driver', 'filters.cookie.limit'], ['captcha.driver']])
         ->and($this->events->events)->toHaveCount(1);
+});
+
+it('stores a credential sealed, and gives it back sealed', function () {
+    $box = new ReversingSecretBox;
+    $update = new UpdateSettings($this->store, SettingsSchema::defaults(), [], $this->events, null, $box);
+
+    $settings = $update(['edge.providers.cloudflare.api_token' => 'token', 'edge.providers.aws.session_token' => '']);
+
+    expect($this->store->all())->toBe(['edge.providers.aws.session_token' => null, 'edge.providers.cloudflare.api_token' => 'sealed:nekot'])
+        ->and($settings->get('edge.providers.cloudflare.api_token'))->toBe('sealed:nekot')
+        ->and($settings->secret('edge.providers.cloudflare.api_token', $box)?->reveal())->toBe('token');
+});
+
+it('refuses to store a credential in clear', function () {
+    ($this->update)(['edge.providers.cloudflare.api_token' => 'token']);
+})->throws(InvalidSetting::class, 'Setting "edge.providers.cloudflare.api_token" is a secret and is stored only encrypted, which needs a SecretBox.');
+
+it('clears a credential without a box', function () {
+    ($this->update)(['edge.providers.cloudflare.api_token' => null]);
+
+    expect($this->store->all())->toBe(['edge.providers.cloudflare.api_token' => null]);
 });

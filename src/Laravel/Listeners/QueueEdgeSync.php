@@ -21,8 +21,8 @@ use Throwable;
 /**
  * Queues an edge sync when what the edge should block may have changed:
  * a permanent ban stored, escalated or lifted, an address allowed (it may
- * have been banned), the allow list of the settings changed, expired
- * rules deleted.
+ * have been banned), the allow list or an edge setting changed (from the
+ * panel's Edge firewalls page, say), expired rules deleted.
  *
  * Temporary bans are never pushed, so they queue nothing. One job is
  * queued at a time, delayed by shieldon.edge.delay seconds: the bans that
@@ -54,7 +54,7 @@ final readonly class QueueEdgeSync
         $relevant = match (true) {
             $event instanceof IpBanned, $event instanceof IpUnbanned => $event->rule->type === RuleType::Deny,
             $event instanceof ExpiredPruned => $event->rules > 0,
-            $event instanceof SettingsUpdated => in_array(self::ALLOW_LIST, [...$event->stored, ...$event->forgotten], true),
+            $event instanceof SettingsUpdated => self::touchesEdge([...$event->stored, ...$event->forgotten]),
             default => true,
         };
 
@@ -73,18 +73,18 @@ final readonly class QueueEdgeSync
 
     /**
      * Queue a sync in $delay seconds, unless one is queued and has not
-     * started.
+     * started, and say whether this call queued it.
      */
-    public function queue(int $delay): void
+    public function queue(int $delay): bool
     {
         if (! $this->setup->enabled()) {
-            return;
+            return false;
         }
 
         // Held until the job starts, or for a while after its delay should
         // the queue lose it.
         if (! $this->cache->store()->add(self::PENDING, 1, $delay + SyncEdgeFirewall::RETRY_AFTER * 10)) {
-            return;
+            return false;
         }
 
         [$connection, $queue] = $this->setup->queue();
@@ -96,5 +96,24 @@ final readonly class QueueEdgeSync
 
             throw $e;
         }
+
+        return true;
+    }
+
+    /**
+     * Whether a change of these settings can change what the edge holds:
+     * the allow list, or any edge setting.
+     *
+     * @param  list<string>  $keys
+     */
+    private static function touchesEdge(array $keys): bool
+    {
+        foreach ($keys as $key) {
+            if ($key === self::ALLOW_LIST || str_starts_with($key, 'edge.')) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }
