@@ -643,7 +643,8 @@ Guardrails for agents:
   alike: a key never bans a private or reserved range, an address in
   `shieldon.edge.never_block`, an allowed address or a verified search
   engine crawler, and makes at most `shieldon.api.bans_per_hour` (20)
-  bans an hour unless given its own limit.
+  bans an hour unless given its own limit. With approval on, a ban
+  counts when it is asked for, approved or not.
 - Requests, decisions, refused bans and every change are in the audit
   log, under the key or the person.
 

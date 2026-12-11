@@ -457,7 +457,7 @@ Decisions:
   and they hold for every ban made with a key, on the REST API too.
   People in the panel are not held to them. A list that cannot be read
   refuses every key's ban. The hourly cap counts in the cache store's
-  rate limiter, shared by the REST API and MCP; a dry run does not count.
+  rate limiter, shared by the REST API and MCP; a dry run does not count, and a request for approval counts when it is asked for, approved or not.
 - A key may have 50 requests waiting; requests expire after a day by
   default and are pruned with the rest by `shieldon:prune`.
 - Every refusal by a hard limit, request, decision and change is in the

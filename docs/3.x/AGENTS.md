@@ -128,7 +128,9 @@ If those lists cannot be read, every ban made with a key is refused until
 they can. And each key makes at most `shieldon.api.bans_per_hour` (20)
 bans an hour, or the number it was given (0 to 1000; 0 for none); past
 it, a ban is refused until the hour is up (429 with `Retry-After` on the
-REST API). People banning in the panel are not held to these: they see
+REST API). A dry run does not count. With approval on, each ban counts
+when it is asked for, whether it is later approved, rejected or left to
+expire: the limit holds how many bans an agent may propose, too. People banning in the panel are not held to these: they see
 what they ban.
 
 `check_ip` tells an agent in advance whether an address is protected
@@ -193,8 +195,8 @@ some clients split arguments on spaces):
 ```
 
 Then ask, for example: "Why was 203.0.113.7 blocked yesterday?" or
-"Find the addresses that hit /wp-login.php most in the last hour and
-propose bans for them." With approval on, the bans appear on the
+"Look at what was blocked in the last hour and propose bans for the
+worst offenders." With approval on, the bans appear on the
 Approvals page for you to approve.
 
 ## Keeping a key safe
