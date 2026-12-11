@@ -15,9 +15,11 @@ use Shieldon\Core\Enums\AlertKind;
  *
  * Windows are fixed and aligned to the Unix epoch (10 minutes by default).
  * The first alert of a kind in a window is sent; the others are counted.
- * Once the window is over, its count is reported once, as a Suppressed
+ * Once the window is over, its count is reported once, in a Suppressed
  * summary: by the first alert of a later window, or by due(), which you
- * schedule so a summary also goes out when no new alert follows. Counts
+ * schedule so a summary also goes out when no new alert follows. The
+ * counts of every past window still waiting are summed into one summary
+ * per kind, so a hit never brings more than one summary with it. Counts
  * are kept for $lookback windows after their own (an hour by default), so
  * a late or skipped run still finds them; a window older than that, with
  * no alert and no due() since, is dropped unreported. Test alerts are
@@ -61,8 +63,8 @@ final readonly class AlertThrottle
 
     /**
      * Count one alert of $kind. It is sent when it is the first of its kind
-     * in the current window; the summaries of earlier windows that are
-     * still due come with it.
+     * in the current window; the summary of the earlier windows that are
+     * still due comes with it.
      */
     public function hit(AlertKind $kind): ThrottleDecision
     {
@@ -73,14 +75,14 @@ final readonly class AlertThrottle
         $index = $this->index();
         $first = $this->counters->increment($this->key($kind, $index), $this->ttl()) === 1;
 
-        return new ThrottleDecision($first, $first ? $this->claimAll($kind, $index) : []);
+        return new ThrottleDecision($first, $first ? $this->claimAll($kind, $index) : null);
     }
 
     /**
      * The summaries of past windows that no one has sent yet, one per kind
-     * and window that had alerts held back, oldest first. Each is returned
-     * once, across every worker; run it at least once per window to send
-     * them on time.
+     * that had alerts held back, in the order of $kinds. Each window is
+     * counted once, across every worker; run it at least once per window to
+     * send them on time.
      *
      * @param  list<AlertKind>  $kinds
      * @return list<Suppressed>
@@ -91,8 +93,10 @@ final readonly class AlertThrottle
         $due = [];
 
         foreach ($kinds as $kind) {
-            if ($kind !== AlertKind::Test) {
-                array_push($due, ...$this->claimAll($kind, $index));
+            $summary = $kind === AlertKind::Test ? null : $this->claimAll($kind, $index);
+
+            if ($summary !== null) {
+                $due[] = $summary;
             }
         }
 
@@ -100,38 +104,47 @@ final readonly class AlertThrottle
     }
 
     /**
-     * @return list<Suppressed>
+     * The past windows of $kind that held alerts back and that no one has
+     * claimed yet, summed into one summary.
      */
-    private function claimAll(AlertKind $kind, int $current): array
+    private function claimAll(AlertKind $kind, int $current): ?Suppressed
     {
-        $claimed = [];
+        $held = 0;
+        $first = null;
+        $last = 0;
 
         for ($index = $current - $this->lookback; $index < $current; $index++) {
-            $summary = $this->claim($kind, $index);
+            $count = $this->claim($kind, $index);
 
-            if ($summary !== null) {
-                $claimed[] = $summary;
+            if ($count > 0) {
+                $held += $count;
+                $first ??= $index;
+                $last = $index;
             }
         }
 
-        return $claimed;
+        if ($first === null) {
+            return null;
+        }
+
+        $now = $this->clock->now();
+
+        return new Suppressed($kind, $held, $now->setTimestamp($first * $this->window), $now->setTimestamp(($last + 1) * $this->window));
     }
 
     /**
-     * The summary of window $index, if it held alerts back and no one has
-     * claimed it yet.
+     * How many alerts window $index held back, if no one has claimed them
+     * yet; zero otherwise.
      */
-    private function claim(AlertKind $kind, int $index): ?Suppressed
+    private function claim(AlertKind $kind, int $index): int
     {
         $held = $this->counters->get($this->key($kind, $index)) - 1;
 
         if ($held < 1 || $this->counters->increment($this->key($kind, $index).':summary', $this->ttl()) !== 1) {
-            return null;
+            return 0;
         }
 
-        $from = $this->clock->now()->setTimestamp($index * $this->window);
-
-        return new Suppressed($kind, $held, $from, $from->setTimestamp(($index + 1) * $this->window));
+        return $held;
     }
 
     private function index(): int

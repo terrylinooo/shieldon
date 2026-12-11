@@ -13,6 +13,7 @@ use Psr\Http\Message\StreamInterface;
 use Shieldon\Core\Alerts\Alert;
 use Shieldon\Core\Alerts\AlertFailed;
 use Shieldon\Core\Alerts\DiscordWebhookSender;
+use Shieldon\Core\Alerts\InvalidAlertSetting;
 use Shieldon\Core\Alerts\Psr18WebhookPoster;
 use Shieldon\Core\Alerts\SlackWebhookSender;
 use Shieldon\Core\Alerts\TelegramBotSender;
@@ -84,7 +85,7 @@ it('keeps Slack, Discord and Telegram messages within their limits', function ()
 
     expect(mb_strlen(SlackWebhookSender::payload($long)['text']))->toBe(SlackWebhookSender::MAX_LENGTH)
         ->and(mb_strlen(DiscordWebhookSender::payload($long)['content']))->toBe(DiscordWebhookSender::MAX_LENGTH)
-        ->and(mb_strlen((new TelegramBotSender(webhookClient(new FakeHttpClient), TELEGRAM_TOKEN, '-1001'))->payload($long)['text']))->toBe(TelegramBotSender::MAX_LENGTH);
+        ->and(mb_strlen(TelegramBotSender::payload($long, '-1001')['text']))->toBe(TelegramBotSender::MAX_LENGTH);
 });
 
 it('sends a Telegram message as plain text through the bot API', function () {
@@ -97,7 +98,6 @@ it('sends a Telegram message as plain text through the bot API', function () {
             'chat_id' => '-100123',
             'text' => sampleAlert()->text(),
             'link_preview_options' => ['is_disabled' => true],
-            'disable_web_page_preview' => true,
         ]);
 });
 
@@ -113,8 +113,9 @@ it('refuses malformed settings without quoting them', function (Closure $build, 
     try {
         $build(webhookClient(new FakeHttpClient));
         $this->fail('No exception thrown.');
-    } catch (InvalidArgumentException $e) {
-        expect($e->getMessage())->toBe($message)
+    } catch (InvalidAlertSetting $e) {
+        expect($e)->toBeInstanceOf(InvalidArgumentException::class)
+            ->and($e->getMessage())->toBe($message)
             ->and($e->getMessage())->not->toContain('secret');
     }
 })->with([
@@ -234,8 +235,7 @@ it('posts to a Telegram Bot API server of your own', function () {
 });
 
 it('counts the Telegram limit in UTF-16 code units, as Telegram does', function () {
-    $sender = new TelegramBotSender(webhookClient(new FakeHttpClient), TELEGRAM_TOKEN, '1');
-    $text = $sender->payload(new Alert(AlertKind::Test, 'S', str_repeat('🔥', 3000)))['text'];
+    $text = TelegramBotSender::payload(new Alert(AlertKind::Test, 'S', str_repeat('🔥', 3000)), '1')['text'];
 
     expect(strlen((string) mb_convert_encoding($text, 'UTF-16LE', 'UTF-8')) / 2)->toBeLessThanOrEqual(TelegramBotSender::MAX_LENGTH)
         ->and($text)->toEndWith('🔥…');

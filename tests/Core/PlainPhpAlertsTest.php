@@ -42,9 +42,9 @@ beforeEach(function () {
     $factory = new Psr17Factory;
     $webhooks = new Psr18WebhookPoster($this->http, $factory, $factory);
 
-    $this->alerts = new SendBanAlerts(
-        new AlertChannels([
-            'telegram' => new TelegramBotSender($webhooks, '123456:ABC-DEF', '-1001234567890'),
+    $this->alerts = SendBanAlerts::throttled(
+        AlertChannels::build([
+            'telegram' => fn () => new TelegramBotSender($webhooks, '123456:ABC-DEF', '-1001234567890'),
         ]),
         new AlertThrottle($counters, $this->clock, window: 600),
         new AlertComposer('example.com', 'UTC'),

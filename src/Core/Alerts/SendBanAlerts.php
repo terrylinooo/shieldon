@@ -22,16 +22,23 @@ use Throwable;
  * error log without it, and a $report that throws is logged as well.
  *
  * With an AlertThrottle, one alert of each kind is sent per window and
- * the rest are summed up once the window is over (see AlertThrottle).
- * Call flush() from a scheduled job, at least once per window, so the
- * summary of a window also goes out when no ban follows it.
+ * the rest are summed up once the window is over (see AlertThrottle). A
+ * ban then sends at most two messages per channel, the summary of earlier
+ * windows and its own alert, so the request waits at worst about
+ * 2 x channels x the HTTP client's timeout. When the throttle's store
+ * fails, nothing is sent (the failure is reported): without the count, a
+ * flood of bans would flood the channels. Call flush() from a scheduled
+ * job, at least once per window, so the summary of a window also goes out
+ * when no ban follows it.
+ *
+ * With no channels, it does nothing, and touches no store.
  */
 final readonly class SendBanAlerts
 {
     /**
-     * @param  AlertThrottle|null  $throttle  Required on purpose: pass null only for kinds a flood cannot cause, since without it every ban sends its alert, while the request waits.
+     * @param  AlertThrottle|null  $throttle  Required on purpose: pass null only for kinds a flood cannot cause, since without it every ban sends its alert, while the request waits. throttled() and unthrottled() say which you mean.
      * @param  list<AlertKind>  $kinds  The kinds to alert about; permanent bans only by default, as in 2.x.
-     * @param  (Closure(Throwable, string): void)|null  $report  Receives each failure and the name of the channel, or "throttle" or "writer".
+     * @param  (Closure(Throwable, string): void)|null  $report  Receives each failure and the name of the channel, or "@throttle" or "@writer".
      */
     public function __construct(
         private AlertChannels $channels,
@@ -41,9 +48,41 @@ final readonly class SendBanAlerts
         private ?Closure $report = null,
     ) {}
 
+    /**
+     * Alerts held back by $throttle: one per kind and window, then a summary.
+     *
+     * @param  list<AlertKind>  $kinds
+     * @param  (Closure(Throwable, string): void)|null  $report
+     */
+    public static function throttled(
+        AlertChannels $channels,
+        AlertThrottle $throttle,
+        AlertWriter $writer = new AlertComposer,
+        array $kinds = [AlertKind::BanEscalated],
+        ?Closure $report = null,
+    ): self {
+        return new self($channels, $throttle, $writer, $kinds, $report);
+    }
+
+    /**
+     * An alert for every ban, for kinds a flood cannot cause, such as
+     * AlertKind::ManualBan alone.
+     *
+     * @param  list<AlertKind>  $kinds
+     * @param  (Closure(Throwable, string): void)|null  $report
+     */
+    public static function unthrottled(
+        AlertChannels $channels,
+        AlertWriter $writer = new AlertComposer,
+        array $kinds = [AlertKind::BanEscalated],
+        ?Closure $report = null,
+    ): self {
+        return new self($channels, null, $writer, $kinds, $report);
+    }
+
     public function __invoke(object $event): void
     {
-        if (! $event instanceof IpBanned && ! $event instanceof BanEscalated) {
+        if ($this->channels->isEmpty() || (! $event instanceof IpBanned && ! $event instanceof BanEscalated)) {
             return;
         }
 
@@ -57,12 +96,13 @@ final readonly class SendBanAlerts
             $decision = $this->throttle?->hit($kind) ?? new ThrottleDecision(true);
         } catch (Throwable $e) {
             // Without the throttle's count, sending could flood the channels.
-            $this->report($e, 'throttle');
+            $this->report($e, '@throttle');
 
             return;
         }
 
-        foreach ($decision->summaries as $summary) {
+        if ($decision->summary !== null) {
+            $summary = $decision->summary;
             $this->deliver(fn (): Alert => $this->writer->summary($summary));
         }
 
@@ -72,14 +112,18 @@ final readonly class SendBanAlerts
     }
 
     /**
-     * Send the summaries of past windows that are still due.
+     * Send the summaries of past windows that are still due, one per kind.
      */
     public function flush(): void
     {
+        if ($this->channels->isEmpty()) {
+            return;
+        }
+
         try {
             $due = $this->throttle?->due($this->kinds) ?? [];
         } catch (Throwable $e) {
-            $this->report($e, 'throttle');
+            $this->report($e, '@throttle');
 
             return;
         }
@@ -107,7 +151,7 @@ final readonly class SendBanAlerts
         try {
             $alert = $write();
         } catch (Throwable $e) {
-            $this->report($e, 'writer');
+            $this->report($e, '@writer');
 
             return;
         }
@@ -119,19 +163,8 @@ final readonly class SendBanAlerts
         }
     }
 
-    private function report(Throwable $e, string $channel): void
+    private function report(Throwable $e, string $source): void
     {
-        if ($this->report === null) {
-            error_log(sprintf('Shieldon could not send an alert through %s: %s', $channel, $e->getMessage()));
-
-            return;
-        }
-
-        try {
-            ($this->report)($e, $channel);
-        } catch (Throwable) {
-            // What either exception says may be anything; the channel's name is safe.
-            error_log(sprintf('Shieldon could not send an alert through %s, and the report closure failed too.', $channel));
-        }
+        AlertLog::report($this->report, $e, $source, sprintf('send an alert through %s', $source));
     }
 }

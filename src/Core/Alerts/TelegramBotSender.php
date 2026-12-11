@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Shieldon\Core\Alerts;
 
-use InvalidArgumentException;
 use SensitiveParameter;
 use Shieldon\Core\Contracts\AlertSender;
 use Shieldon\Core\Contracts\WebhookPoster;
@@ -31,7 +30,7 @@ final readonly class TelegramBotSender implements AlertSender
      * @param  string  $chatId  The chat's numeric id ("-100..." for groups and channels) or a public channel's "@name".
      * @param  string  $apiBase  The Bot API server: Telegram's, or your own (telegram-bot-api) or a proxy, over https.
      *
-     * @throws InvalidArgumentException when the token, the chat id or the API URL is malformed; the message leaves the token out.
+     * @throws InvalidAlertSetting when the token, the chat id or the API URL is malformed; the message leaves the token out.
      */
     public function __construct(
         private WebhookPoster $poster,
@@ -40,12 +39,12 @@ final readonly class TelegramBotSender implements AlertSender
         string $apiBase = self::API,
     ) {
         if (preg_match('/^\d+:[A-Za-z0-9_-]+$/D', $token) !== 1) {
-            throw new InvalidArgumentException('The Telegram bot token must look like "123456:ABC-DEF...".');
+            throw new InvalidAlertSetting('The Telegram bot token must look like "123456:ABC-DEF...".');
         }
 
         // Usernames have at least five characters.
         if (preg_match('/^(-?\d+|@[A-Za-z][A-Za-z0-9_]{4,})$/D', $chatId) !== 1) {
-            throw new InvalidArgumentException('The Telegram chat id must be a number or a public channel\'s "@name".');
+            throw new InvalidAlertSetting('The Telegram chat id must be a number or a public channel\'s "@name".');
         }
 
         WebhookUrl::assertHttps('The Telegram Bot API URL', $apiBase);
@@ -54,24 +53,26 @@ final readonly class TelegramBotSender implements AlertSender
 
     public function send(Alert $alert): void
     {
-        $this->poster->post('Telegram', $this->apiBase.'/bot'.$this->token.'/sendMessage', $this->payload($alert));
+        $this->poster->post('Telegram', $this->apiBase.'/bot'.$this->token.'/sendMessage', self::payload($alert, $this->chatId));
     }
 
     /**
-     * The sendMessage JSON body.
+     * The sendMessage JSON body, for the chat $chatId.
      *
-     * Bot API 7.0 replaced disable_web_page_preview with
-     * link_preview_options; both are sent, for older self-hosted servers.
+     * Previews are turned off with link_preview_options (Bot API 7.0 and
+     * later). The older disable_web_page_preview is not sent alongside it:
+     * a server that predates 7.0 ignores the field it does not know and
+     * shows previews, which is harmless, while sending both depends on how
+     * each server treats the deprecated one.
      *
-     * @return array{chat_id: string, text: string, link_preview_options: array{is_disabled: bool}, disable_web_page_preview: bool}
+     * @return array{chat_id: string, text: string, link_preview_options: array{is_disabled: bool}}
      */
-    public function payload(Alert $alert): array
+    public static function payload(Alert $alert, string $chatId): array
     {
         return [
-            'chat_id' => $this->chatId,
+            'chat_id' => $chatId,
             'text' => Truncate::to($alert->text(), self::MAX_LENGTH, utf16: true),
             'link_preview_options' => ['is_disabled' => true],
-            'disable_web_page_preview' => true,
         ];
     }
 

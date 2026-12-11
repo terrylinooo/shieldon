@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Shieldon\Core\Alerts;
 
-use InvalidArgumentException;
 use SensitiveParameter;
 use Shieldon\Core\Contracts\AlertSender;
 use Shieldon\Core\Contracts\WebhookPoster;
@@ -28,7 +27,7 @@ final readonly class DiscordWebhookSender implements AlertSender
     /**
      * @param  string  $url  The webhook URL, https://discord.com/api/webhooks/...; keep it in your configuration, it is a secret.
      *
-     * @throws InvalidArgumentException when $url is not an https URL; the message leaves the URL out.
+     * @throws InvalidAlertSetting when $url is not an https URL; the message leaves the URL out.
      */
     public function __construct(
         private WebhookPoster $poster,

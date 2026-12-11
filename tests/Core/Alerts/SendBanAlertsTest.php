@@ -7,12 +7,16 @@ use Shieldon\Core\Alerts\AlertChannels;
 use Shieldon\Core\Alerts\AlertComposer;
 use Shieldon\Core\Alerts\AlertFailed;
 use Shieldon\Core\Alerts\AlertThrottle;
+use Shieldon\Core\Alerts\DiscordWebhookSender;
 use Shieldon\Core\Alerts\SendBanAlerts;
+use Shieldon\Core\Alerts\SlackWebhookSender;
 use Shieldon\Core\Alerts\Suppressed;
+use Shieldon\Core\Alerts\TelegramBotSender;
 use Shieldon\Core\Clock\FrozenClock;
 use Shieldon\Core\Clock\Timestamp;
 use Shieldon\Core\Contracts\AlertWriter;
 use Shieldon\Core\Contracts\CounterStore;
+use Shieldon\Core\Contracts\WebhookPoster;
 use Shieldon\Core\Enums\AlertKind;
 use Shieldon\Core\Enums\Reason;
 use Shieldon\Core\Events\BanEscalated;
@@ -160,7 +164,7 @@ it('sends nothing and reports when the throttle\'s store fails', function () {
     $alerts->flush();
 
     expect($this->sender->alerts)->toBe([])
-        ->and($this->failures)->toBe([['throttle', 'store down'], ['throttle', 'store down']]);
+        ->and($this->failures)->toBe([['@throttle', 'store down'], ['@throttle', 'store down']]);
 });
 
 it('writes failures to the PHP error log without a reporter', function () {
@@ -214,7 +218,7 @@ it('reports a writer that throws and sends nothing for it', function () {
     $alerts(escalated());
 
     expect($this->sender->alerts)->toBe([])
-        ->and($this->failures)->toBe([['writer', 'no translation']]);
+        ->and($this->failures)->toBe([['@writer', 'no translation']]);
 });
 
 it('uses the composer it is given', function () {
@@ -235,4 +239,105 @@ it('reports how each channel went', function () {
 
     expect($channels->names())->toBe(['ok', 'broken'])
         ->and($channels->send((new AlertComposer)->test(Timestamp::at(0))))->toBe(['ok' => null, 'broken' => $failure]);
+});
+
+it('does nothing, and touches no store, without channels', function () {
+    $counters = new InMemoryCounterStore($this->clock);
+    $alerts = SendBanAlerts::throttled(AlertChannels::build([]), new AlertThrottle($counters, $this->clock));
+
+    $alerts(escalated());
+    $alerts->flush();
+
+    expect($counters->get('shieldon:alert:ban_escalated:600:'.intdiv(1_700_000_400, 600)))->toBe(0);
+});
+
+it('sends one summary of every late window, then the alert, per ban', function () {
+    $counters = new InMemoryCounterStore($this->clock);
+    $alerts = SendBanAlerts::throttled(new AlertChannels(['test' => $this->sender]), new AlertThrottle($counters, $this->clock));
+
+    $alerts(escalated('192.0.2.1'));
+    $alerts(escalated('192.0.2.2'));
+    $this->clock->advance(600);
+    $counters->increment('shieldon:alert:ban_escalated:600:'.(intdiv(1_700_000_400, 600) + 1), 4200);
+    $counters->increment('shieldon:alert:ban_escalated:600:'.(intdiv(1_700_000_400, 600) + 1), 4200);
+    $this->clock->advance(600);
+    $alerts(escalated('192.0.2.3'));
+
+    expect($this->sender->subjects())->toBe([
+        'Shieldon: 192.0.2.1 is now banned for good',
+        'Shieldon: 2 more bans made permanent during this period',
+        'Shieldon: 192.0.2.3 is now banned for good',
+    ]);
+});
+
+it('names its throttle and its intent', function () {
+    $unthrottled = SendBanAlerts::unthrottled(new AlertChannels(['test' => $this->sender]), kinds: [AlertKind::ManualBan]);
+
+    $unthrottled(manualBan());
+    $unthrottled(manualBan());
+    $unthrottled(escalated());
+
+    expect($this->sender->subjects())->toBe([
+        'Shieldon: 192.0.2.9 was banned by an administrator',
+        'Shieldon: 192.0.2.9 was banned by an administrator',
+    ]);
+});
+
+it('logs only the class of an exception Core does not vouch for', function () {
+    $leaky = new RuntimeException('cURL error 28 for https://hooks.slack.com/services/T0/B0/secret');
+    $anonymous = new class('https://api.telegram.org/bot123:secret/sendMessage') extends RuntimeException {};
+
+    $log = errorLogOf(fn () => (new SendBanAlerts(new AlertChannels([
+        'custom' => new RecordingSender($leaky),
+        'other' => new RecordingSender($anonymous),
+    ]), null))(escalated()));
+
+    expect($log)->toContain('Shieldon could not send an alert through custom: RuntimeException')
+        ->and($log)->toContain('Shieldon could not send an alert through other: an exception')
+        ->and($log)->not->toContain('secret')
+        ->and($log)->not->toContain('hooks.slack.com');
+});
+
+it('builds the channels it can and leaves out a malformed one, without throwing', function () {
+    $poster = new class implements WebhookPoster
+    {
+        /** @var list<string> */
+        public array $channels = [];
+
+        public function post(string $channel, string $url, array $payload): void
+        {
+            $this->channels[] = $channel;
+        }
+    };
+
+    $factories = [
+        'slack' => fn () => new SlackWebhookSender($poster, 'https://hooks.slack.com/services/T0/B0/secret'),
+        'telegram' => fn () => new TelegramBotSender($poster, '123456secret', '-1001'),
+        'discord' => fn () => new DiscordWebhookSender($poster, 'https://discord.com/api/webhooks/1/secret'),
+    ];
+
+    $log = errorLogOf(function () use ($factories) {
+        $channels = AlertChannels::build($factories);
+        SendBanAlerts::unthrottled($channels)(escalated());
+        $this->channels = $channels;
+    });
+
+    expect($this->channels->names())->toBe(['slack', 'discord'])
+        ->and($poster->channels)->toBe(['Slack', 'Discord'])
+        ->and($log)->toContain('Shieldon could not set up the alert channel telegram: The Telegram bot token must look like "123456:ABC-DEF...".')
+        ->and($log)->not->toContain('secret');
+
+    AlertChannels::build($factories, $this->report);
+
+    expect($this->failures)->toBe([['telegram', 'The Telegram bot token must look like "123456:ABC-DEF...".']]);
+});
+
+it('logs a setup failure whose report closure throws', function () {
+    $log = errorLogOf(fn () => AlertChannels::build(
+        ['custom' => fn () => throw new RuntimeException('secret')],
+        fn () => throw new RuntimeException('secret'),
+    ));
+
+    expect($log)->toContain('Shieldon could not set up the alert channel custom, and the report closure failed too.')
+        ->and($log)->not->toContain('secret');
 });
