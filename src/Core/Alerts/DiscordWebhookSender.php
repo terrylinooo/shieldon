@@ -20,6 +20,12 @@ final readonly class DiscordWebhookSender implements AlertSender
     public const MAX_LENGTH = 2000;
 
     /**
+     * The longest subject, cut before it is set in bold, so a cut of the
+     * whole message never takes its closing "**".
+     */
+    public const SUBJECT_LENGTH = 256;
+
+    /**
      * The message flag SUPPRESS_EMBEDS: no previews of the links in it.
      */
     public const SUPPRESS_EMBEDS = 4;
@@ -51,7 +57,7 @@ final readonly class DiscordWebhookSender implements AlertSender
      */
     public static function payload(Alert $alert): array
     {
-        $lines = ['**'.self::escape($alert->subject).'**', self::escape($alert->intro)];
+        $lines = ['**'.self::escape(Truncate::to($alert->subject, self::SUBJECT_LENGTH)).'**', self::escape($alert->intro)];
 
         foreach ($alert->detailLines() as $line) {
             $lines[] = self::escape($line);

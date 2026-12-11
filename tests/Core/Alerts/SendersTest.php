@@ -60,7 +60,7 @@ it('posts a Slack message in plain text blocks, with markup escaped in the notif
 });
 
 it('leaves out the Slack blocks that would have no text and keeps the rest within Slack\'s limits', function () {
-    expect(SlackWebhookSender::payload(new Alert(null, '', ''))['blocks'])->toBe([])
+    expect(SlackWebhookSender::payload(new Alert(null, '', '')))->toBe(['text' => "\n", 'unfurl_links' => false, 'unfurl_media' => false])
         ->and(SlackWebhookSender::payload(new Alert(null, 'S', " \n"))['blocks'])->toHaveCount(1);
 
     $blocks = SlackWebhookSender::payload(new Alert(null, str_repeat('s', 200), str_repeat('i', 4000)))['blocks'];
@@ -96,6 +96,12 @@ it('escapes Discord headings, lists and tags', function (string $intro, string $
     'links left whole' => ['Site: https://my_site.example/a*b and http://x.example/_y_ *z*', 'Site: https://my_site.example/a*b and http://x.example/_y_ \\*z\\*'],
     'a link ends at a tag' => ['see https://a_b.example<@1>', 'see https://a_b.example\\<@1\\>'],
 ]);
+
+it('cuts a long Discord subject before setting it in bold, so it stays bold', function () {
+    $content = DiscordWebhookSender::payload(new Alert(null, str_repeat('s', 3000), 'intro'))['content'];
+
+    expect($content)->toBe('**'.str_repeat('s', DiscordWebhookSender::SUBJECT_LENGTH - 1)."…**\nintro");
+});
 
 it('keeps Slack, Discord and Telegram messages within their limits', function () {
     $long = new Alert(null, 'S', str_repeat('x', 50000));

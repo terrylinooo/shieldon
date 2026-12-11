@@ -55,9 +55,10 @@ final readonly class SlackWebhookSender implements AlertSender
     }
 
     /**
-     * The webhook's JSON body.
+     * The webhook's JSON body; "blocks" is left out when the alert has no
+     * text for one (an empty custom message).
      *
-     * @return array{text: string, blocks: list<array{type: string, text: array{type: string, text: string, emoji: bool}}>, unfurl_links: bool, unfurl_media: bool}
+     * @return array{text: string, blocks?: list<array{type: string, text: array{type: string, text: string, emoji: bool}}>, unfurl_links: bool, unfurl_media: bool}
      */
     public static function payload(Alert $alert): array
     {
@@ -73,13 +74,20 @@ final readonly class SlackWebhookSender implements AlertSender
             $blocks[] = self::block('section', Truncate::to($body, self::SECTION_LENGTH));
         }
 
-        return [
+        $payload = [
             // A cut inside an entity ("&am…") would leave half of it.
             'text' => (string) preg_replace('/&[a-z]*…$/u', '…', Truncate::to(self::escape($alert->text()), self::MAX_LENGTH)),
             'blocks' => $blocks,
             'unfurl_links' => false,
             'unfurl_media' => false,
         ];
+
+        // Slack may refuse an empty list of blocks; without one it shows the text.
+        if ($blocks === []) {
+            unset($payload['blocks']);
+        }
+
+        return $payload;
     }
 
     /**
