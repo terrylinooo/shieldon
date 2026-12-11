@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Shieldon\Core\Alerts;
 
 use Closure;
+use Shieldon\Core\Contracts\AlertWriter;
 use Shieldon\Core\Enums\AlertKind;
 use Shieldon\Core\Events\BanEscalated;
 use Shieldon\Core\Events\IpBanned;
@@ -16,8 +17,9 @@ use Throwable;
  *
  * Register it with any PSR-14 dispatcher, or with the one in Core:
  * `new EventDispatcher($alerts->listeners())`. It runs inside the request
- * that caused the ban and never throws into it: a channel or a store that
- * fails is passed to $report, or written to PHP's error log without it.
+ * that caused the ban and never throws into it: a channel, the throttle's
+ * store or the writer that fails is passed to $report, or written to PHP's
+ * error log without it, and a $report that throws is logged as well.
  *
  * With an AlertThrottle, one alert of each kind is sent per window and
  * the rest are summed up once the window is over (see AlertThrottle).
@@ -27,13 +29,14 @@ use Throwable;
 final readonly class SendBanAlerts
 {
     /**
+     * @param  AlertThrottle|null  $throttle  Required on purpose: pass null only for kinds a flood cannot cause, since without it every ban sends its alert, while the request waits.
      * @param  list<AlertKind>  $kinds  The kinds to alert about; permanent bans only by default, as in 2.x.
-     * @param  (Closure(Throwable, string): void)|null  $report  Receives each failure and the name of the channel (or "throttle").
+     * @param  (Closure(Throwable, string): void)|null  $report  Receives each failure and the name of the channel, or "throttle" or "writer".
      */
     public function __construct(
         private AlertChannels $channels,
-        private AlertComposer $composer = new AlertComposer,
-        private ?AlertThrottle $throttle = null,
+        private ?AlertThrottle $throttle,
+        private AlertWriter $writer = new AlertComposer,
         private array $kinds = [AlertKind::BanEscalated],
         private ?Closure $report = null,
     ) {}
@@ -44,7 +47,7 @@ final readonly class SendBanAlerts
             return;
         }
 
-        $kind = AlertComposer::kindOf($event);
+        $kind = AlertKind::fromEvent($event);
 
         if (! in_array($kind, $this->kinds, true)) {
             return;
@@ -59,17 +62,17 @@ final readonly class SendBanAlerts
             return;
         }
 
-        if ($decision->summary !== null) {
-            $this->deliver($this->composer->summary($decision->summary));
+        foreach ($decision->summaries as $summary) {
+            $this->deliver(fn (): Alert => $this->writer->summary($summary));
         }
 
         if ($decision->send) {
-            $this->deliver($this->composer->forEvent($event));
+            $this->deliver(fn (): Alert => $this->writer->forEvent($event));
         }
     }
 
     /**
-     * Send the summaries of the last window that are still due.
+     * Send the summaries of past windows that are still due.
      */
     public function flush(): void
     {
@@ -82,7 +85,7 @@ final readonly class SendBanAlerts
         }
 
         foreach ($due as $summary) {
-            $this->deliver($this->composer->summary($summary));
+            $this->deliver(fn (): Alert => $this->writer->summary($summary));
         }
     }
 
@@ -96,8 +99,19 @@ final readonly class SendBanAlerts
         return [IpBanned::class => [$this], BanEscalated::class => [$this]];
     }
 
-    private function deliver(Alert $alert): void
+    /**
+     * @param  Closure(): Alert  $write
+     */
+    private function deliver(Closure $write): void
     {
+        try {
+            $alert = $write();
+        } catch (Throwable $e) {
+            $this->report($e, 'writer');
+
+            return;
+        }
+
         foreach ($this->channels->send($alert) as $channel => $failure) {
             if ($failure !== null) {
                 $this->report($failure, $channel);
@@ -107,12 +121,17 @@ final readonly class SendBanAlerts
 
     private function report(Throwable $e, string $channel): void
     {
-        if ($this->report !== null) {
-            ($this->report)($e, $channel);
+        if ($this->report === null) {
+            error_log(sprintf('Shieldon could not send an alert through %s: %s', $channel, $e->getMessage()));
 
             return;
         }
 
-        error_log(sprintf('Shieldon could not send an alert through %s: %s', $channel, $e->getMessage()));
+        try {
+            ($this->report)($e, $channel);
+        } catch (Throwable) {
+            // What either exception says may be anything; the channel's name is safe.
+            error_log(sprintf('Shieldon could not send an alert through %s, and the report closure failed too.', $channel));
+        }
     }
 }

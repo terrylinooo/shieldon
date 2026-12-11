@@ -70,3 +70,39 @@ it('writes a test alert', function () {
         ->and($alert->subject)->toBe('example.com: test alert')
         ->and($alert->details)->toBe(['Time' => '2023-11-14 22:13:20 UTC', 'Site' => 'example.com']);
 });
+
+it('words the alerts in the messages it is given, keyed as the Laravel translations are', function () {
+    $composer = new AlertComposer('範例網站', 'Asia/Taipei', [
+        'subject.ban_escalated' => ':app：:ip 已永久封鎖',
+        'intro.ban_escalated' => ':ip 持續快速送出請求。',
+        'summary.ban_escalated' => ':app：這段期間另有 :count 次永久封鎖',
+        'ip' => 'IP 位址',
+        'never' => '永不',
+        'site' => '網站',
+    ]);
+
+    $alert = $composer->forEvent(new BanEscalated(new Visitor('192.0.2.1'), Reason::SecondlyLimit, 10, Timestamp::at(1_700_000_000)));
+    $one = $composer->summary(new Suppressed(AlertKind::BanEscalated, 1, Timestamp::at(0), Timestamp::at(600)));
+    $many = $composer->summary(new Suppressed(AlertKind::BanEscalated, 3, Timestamp::at(0), Timestamp::at(600)));
+
+    expect($alert->subject)->toBe('範例網站：192.0.2.1 已永久封鎖')
+        ->and($alert->intro)->toBe('192.0.2.1 持續快速送出請求。')
+        ->and($alert->details)->toBe([
+            'IP 位址' => '192.0.2.1',
+            'Reason' => 'secondly_limit',
+            'Requests in a row' => '10',
+            'Expires' => '永不',
+            'Time' => '2023-11-15 06:13:20 CST',
+            '網站' => '範例網站',
+        ])
+        ->and($one->subject)->toBe('範例網站：這段期間另有 1 次永久封鎖')
+        ->and($many->subject)->toBe('範例網站：這段期間另有 3 次永久封鎖');
+});
+
+it('tells the kind of alert a ban calls for', function () {
+    $now = Timestamp::at(1_700_000_000);
+
+    expect(AlertKind::fromEvent(new BanEscalated(new Visitor('192.0.2.1'), Reason::SecondlyLimit, 10, $now)))->toBe(AlertKind::BanEscalated)
+        ->and(AlertKind::fromEvent(new IpBanned(Rule::deny('192.0.2.1', Reason::ManualBan, $now), manual: true)))->toBe(AlertKind::ManualBan)
+        ->and(AlertKind::fromEvent(new IpBanned(Rule::deny('192.0.2.1', Reason::SecondlyLimit, $now), manual: false)))->toBe(AlertKind::TemporaryBan);
+});

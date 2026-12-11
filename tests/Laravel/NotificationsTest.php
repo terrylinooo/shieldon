@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Route;
+use Shieldon\Core\Enums\AlertKind;
 use Shieldon\Core\Inspection\Filters\FrequencyFilter;
 use Shieldon\Core\Inspection\Rules\RuleListRule;
 use Shieldon\Laravel\Facades\Shieldon;
@@ -168,4 +169,10 @@ it('sends the mail through the queue for real', function () {
     expect($messages)->toHaveCount(1)
         ->and($messages[0]->getOriginalMessage()->getSubject())->toBe('Shop: 192.0.2.1 was banned by an administrator')
         ->and($messages[0]->getOriginalMessage()->getTo()[0]->getAddress())->toBe('ops@example.com');
+});
+
+it('names its kinds as Core\'s AlertKind does, so one list of names serves both', function () {
+    expect([FirewallAlert::BAN_ESCALATED, FirewallAlert::TEMPORARY_BAN, FirewallAlert::MANUAL_BAN])
+        ->toBe([AlertKind::BanEscalated->value, AlertKind::TemporaryBan->value, AlertKind::ManualBan->value])
+        ->and(config('shieldon.notifications.events'))->toBe([AlertKind::BanEscalated->value]);
 });

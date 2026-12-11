@@ -4,11 +4,15 @@ declare(strict_types=1);
 
 namespace Shieldon\Core\Enums;
 
+use Shieldon\Core\Events\BanEscalated;
+use Shieldon\Core\Events\IpBanned;
+
 /**
  * What an alert to administrators is about.
  *
- * The values match the event names of shieldon.notifications.events in the
- * Laravel layer, so one list of names serves both.
+ * The values match the event names of shieldon.notifications.events and
+ * the kinds of FirewallAlert in the Laravel layer (a test keeps them in
+ * step), so one list of names serves both.
  */
 enum AlertKind: string
 {
@@ -21,6 +25,18 @@ enum AlertKind: string
     /** An administrator banned an address. */
     case ManualBan = 'manual_ban';
 
-    /** A test message, to check that a channel works. Never throttled. */
+    /** A test message, to check that a channel works. AlertThrottle never holds it back. */
     case Test = 'test';
+
+    /**
+     * The kind of alert a ban event calls for.
+     */
+    public static function fromEvent(IpBanned|BanEscalated $event): self
+    {
+        return match (true) {
+            $event instanceof BanEscalated => self::BanEscalated,
+            $event->manual => self::ManualBan,
+            default => self::TemporaryBan,
+        };
+    }
 }

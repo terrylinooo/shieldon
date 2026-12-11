@@ -46,8 +46,8 @@ beforeEach(function () {
         new AlertChannels([
             'telegram' => new TelegramBotSender($webhooks, '123456:ABC-DEF', '-1001234567890'),
         ]),
-        new AlertComposer('example.com', 'UTC'),
         new AlertThrottle($counters, $this->clock, window: 600),
+        new AlertComposer('example.com', 'UTC'),
         kinds: [AlertKind::BanEscalated, AlertKind::TemporaryBan, AlertKind::ManualBan],
     );
 

@@ -33,10 +33,11 @@ it('reports the held back count once, with the first alert of the next window', 
     $decision = $this->throttle->hit(AlertKind::BanEscalated);
 
     expect($decision->send)->toBeTrue()
-        ->and($decision->summary?->kind)->toBe(AlertKind::BanEscalated)
-        ->and($decision->summary?->count)->toBe(3)
-        ->and($decision->summary?->from->getTimestamp())->toBe(1_700_000_400)
-        ->and($decision->summary?->until->getTimestamp())->toBe(1_700_001_000)
+        ->and($decision->summaries)->toHaveCount(1)
+        ->and($decision->summaries[0]->kind)->toBe(AlertKind::BanEscalated)
+        ->and($decision->summaries[0]->count)->toBe(3)
+        ->and($decision->summaries[0]->from->getTimestamp())->toBe(1_700_000_400)
+        ->and($decision->summaries[0]->until->getTimestamp())->toBe(1_700_001_000)
         ->and($this->throttle->due([AlertKind::BanEscalated]))->toBe([]);
 });
 
@@ -44,7 +45,7 @@ it('has no summary when nothing was held back', function () {
     $this->throttle->hit(AlertKind::BanEscalated);
     $this->clock->advance(600);
 
-    expect($this->throttle->hit(AlertKind::BanEscalated)->summary)->toBeNull()
+    expect($this->throttle->hit(AlertKind::BanEscalated)->summaries)->toBe([])
         ->and($this->throttle->due([AlertKind::BanEscalated]))->toBe([]);
 });
 
@@ -61,7 +62,7 @@ it('hands out a due summary once, across workers sharing the store', function ()
 
     expect(array_map(fn ($s) => [$s->kind, $s->count], $due))->toBe([[AlertKind::BanEscalated, 1], [AlertKind::TemporaryBan, 2]])
         ->and($this->throttle->due([AlertKind::BanEscalated, AlertKind::TemporaryBan]))->toBe([])
-        ->and($this->throttle->hit(AlertKind::BanEscalated)->summary)->toBeNull();
+        ->and($this->throttle->hit(AlertKind::BanEscalated)->summaries)->toBe([]);
 });
 
 it('lets only one worker send the first alert of a window', function () {
@@ -71,12 +72,63 @@ it('lets only one worker send the first alert of a window', function () {
         ->and($otherWorker->hit(AlertKind::ManualBan)->send)->toBeFalse();
 });
 
-it('forgets a summary after the next window', function () {
+it('still reports a window whose summary is late', function () {
     $this->throttle->hit(AlertKind::BanEscalated);
     $this->throttle->hit(AlertKind::BanEscalated);
-    $this->clock->advance(1200);
+    $this->throttle->hit(AlertKind::BanEscalated);
+    $this->clock->advance(3 * 600);
 
-    expect($this->throttle->due([AlertKind::BanEscalated]))->toBe([]);
+    // The scheduled flush skipped two windows; the next one still finds it.
+    $due = $this->throttle->due([AlertKind::BanEscalated]);
+
+    expect(array_map(fn ($s) => [$s->count, $s->from->getTimestamp()], $due))->toBe([[2, 1_700_000_400]])
+        ->and($this->throttle->due([AlertKind::BanEscalated]))->toBe([]);
+});
+
+it('hands out the summaries of several late windows oldest first', function () {
+    $this->throttle->hit(AlertKind::BanEscalated);
+    $this->throttle->hit(AlertKind::BanEscalated);
+    $this->clock->advance(600);
+    // Two bans in the next window, counted directly so that no hit claims the first window's summary.
+    $key = 'shieldon:alert:ban_escalated:600:'.(intdiv(1_700_000_400, 600) + 1);
+    $this->counters->increment($key, 4200);
+    $this->counters->increment($key, 4200);
+    $this->clock->advance(600);
+
+    expect(array_map(fn ($s) => [$s->count, $s->from->getTimestamp()], $this->throttle->due([AlertKind::BanEscalated])))
+        ->toBe([[1, 1_700_000_400], [1, 1_700_001_000]]);
+});
+
+it('reports late summaries with the first alert of a later window', function () {
+    $this->throttle->hit(AlertKind::TemporaryBan);
+    $this->throttle->hit(AlertKind::TemporaryBan);
+    $this->clock->advance(3 * 600);
+
+    $decision = $this->throttle->hit(AlertKind::TemporaryBan);
+
+    expect($decision->send)->toBeTrue()
+        ->and(array_map(fn ($s) => $s->count, $decision->summaries))->toBe([1]);
+});
+
+it('drops a summary older than the lookback', function () {
+    $throttle = new AlertThrottle($this->counters, $this->clock, lookback: 2);
+
+    $throttle->hit(AlertKind::BanEscalated);
+    $throttle->hit(AlertKind::BanEscalated);
+    $this->clock->advance(3 * 600);
+
+    expect($throttle->lookback)->toBe(2)
+        ->and($throttle->due([AlertKind::BanEscalated]))->toBe([]);
+});
+
+it('never holds back or counts a test alert', function () {
+    expect($this->throttle->hit(AlertKind::Test)->send)->toBeTrue()
+        ->and($this->throttle->hit(AlertKind::Test)->send)->toBeTrue()
+        ->and($this->counters->get('shieldon:alert:test:600:'.intdiv(1_700_000_400, 600)))->toBe(0);
+
+    $this->clock->advance(600);
+
+    expect($this->throttle->due([AlertKind::Test]))->toBe([]);
 });
 
 it('takes the window length from its argument', function () {
@@ -93,3 +145,7 @@ it('takes the window length from its argument', function () {
 it('refuses a window shorter than a second', function () {
     new AlertThrottle($this->counters, $this->clock, window: 0);
 })->throws(InvalidArgumentException::class, 'The alert window must last at least one second, 0 given.');
+
+it('refuses a lookback of no window', function () {
+    new AlertThrottle($this->counters, $this->clock, lookback: 0);
+})->throws(InvalidArgumentException::class, 'The alert lookback must be at least one window, 0 given.');

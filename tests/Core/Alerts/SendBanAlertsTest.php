@@ -2,13 +2,16 @@
 
 declare(strict_types=1);
 
+use Shieldon\Core\Alerts\Alert;
 use Shieldon\Core\Alerts\AlertChannels;
 use Shieldon\Core\Alerts\AlertComposer;
 use Shieldon\Core\Alerts\AlertFailed;
 use Shieldon\Core\Alerts\AlertThrottle;
 use Shieldon\Core\Alerts\SendBanAlerts;
+use Shieldon\Core\Alerts\Suppressed;
 use Shieldon\Core\Clock\FrozenClock;
 use Shieldon\Core\Clock\Timestamp;
+use Shieldon\Core\Contracts\AlertWriter;
 use Shieldon\Core\Contracts\CounterStore;
 use Shieldon\Core\Enums\AlertKind;
 use Shieldon\Core\Enums\Reason;
@@ -19,6 +22,23 @@ use Shieldon\Core\Inspection\Visitor;
 use Shieldon\Core\Rules\Rule;
 use Shieldon\Core\Storage\InMemoryCounterStore;
 use Shieldon\Tests\Core\Fakes\RecordingSender;
+
+function errorLogOf(Closure $run): string
+{
+    $log = (string) tempnam(sys_get_temp_dir(), 'shieldon');
+    $previous = ini_set('error_log', $log);
+
+    try {
+        $run();
+    } finally {
+        ini_set('error_log', (string) $previous);
+    }
+
+    $written = (string) file_get_contents($log);
+    unlink($log);
+
+    return $written;
+}
 
 function escalated(string $ip = '192.0.2.1'): BanEscalated
 {
@@ -40,7 +60,7 @@ beforeEach(function () {
 });
 
 it('sends an alert for the kinds it is told to, permanent bans by default', function () {
-    $alerts = new SendBanAlerts(new AlertChannels(['test' => $this->sender]));
+    $alerts = new SendBanAlerts(new AlertChannels(['test' => $this->sender]), throttle: null);
 
     $alerts(escalated());
     $alerts(manualBan());
@@ -50,7 +70,7 @@ it('sends an alert for the kinds it is told to, permanent bans by default', func
 });
 
 it('sends every alert without a throttle', function () {
-    $alerts = new SendBanAlerts(new AlertChannels(['test' => $this->sender]), kinds: [AlertKind::BanEscalated, AlertKind::ManualBan]);
+    $alerts = new SendBanAlerts(new AlertChannels(['test' => $this->sender]), throttle: null, kinds: [AlertKind::BanEscalated, AlertKind::ManualBan]);
 
     $alerts(escalated('192.0.2.1'));
     $alerts(escalated('192.0.2.2'));
@@ -103,7 +123,7 @@ it('keeps sending to the other channels when one fails, and reports the failure'
     $alerts = new SendBanAlerts(new AlertChannels([
         'slack' => new RecordingSender(AlertFailed::status('Slack', 500)),
         'test' => $this->sender,
-    ]), report: $this->report);
+    ]), throttle: null, report: $this->report);
 
     $alerts(escalated());
 
@@ -144,27 +164,67 @@ it('sends nothing and reports when the throttle\'s store fails', function () {
 });
 
 it('writes failures to the PHP error log without a reporter', function () {
-    $log = tempnam(sys_get_temp_dir(), 'shieldon');
-    $previous = ini_set('error_log', (string) $log);
+    $log = errorLogOf(fn () => (new SendBanAlerts(new AlertChannels(['slack' => new RecordingSender(AlertFailed::unreachable('Slack'))]), null))(escalated()));
 
-    try {
-        (new SendBanAlerts(new AlertChannels(['slack' => new RecordingSender(AlertFailed::unreachable('Slack'))])))(escalated());
-    } finally {
-        ini_set('error_log', (string) $previous);
-    }
+    expect($log)->toContain('Shieldon could not send an alert through slack: Slack could not be reached.');
+});
 
-    expect((string) file_get_contents((string) $log))->toContain('Shieldon could not send an alert through slack: Slack could not be reached.');
-    unlink((string) $log);
+it('logs a reporter that throws instead of throwing into the request', function () {
+    $throwing = function (Throwable $e, string $channel): void {
+        throw new RuntimeException('reporter broken: secret');
+    };
+
+    $log = errorLogOf(function () use ($throwing) {
+        $alerts = new SendBanAlerts(
+            new AlertChannels(['slack' => new RecordingSender(AlertFailed::status('Slack', 500))]),
+            new AlertThrottle(new InMemoryCounterStore($this->clock), $this->clock),
+            report: $throwing,
+        );
+
+        $alerts(escalated('192.0.2.1'));
+        $alerts(escalated('192.0.2.2'));
+        $this->clock->advance(600);
+        $alerts->flush();
+    });
+
+    expect(substr_count($log, 'Shieldon could not send an alert through slack, and the report closure failed too.'))->toBe(2)
+        ->and($log)->not->toContain('secret');
+});
+
+it('reports a writer that throws and sends nothing for it', function () {
+    $writer = new class implements AlertWriter
+    {
+        public function forEvent(IpBanned|BanEscalated $event): Alert
+        {
+            throw new RuntimeException('no translation');
+        }
+
+        public function summary(Suppressed $suppressed): Alert
+        {
+            return new Alert($suppressed->kind, $suppressed->count.' more', '');
+        }
+
+        public function test(DateTimeImmutable $now): Alert
+        {
+            return new Alert(AlertKind::Test, 'test', '');
+        }
+    };
+
+    $alerts = new SendBanAlerts(new AlertChannels(['test' => $this->sender]), null, $writer, report: $this->report);
+    $alerts(escalated());
+
+    expect($this->sender->alerts)->toBe([])
+        ->and($this->failures)->toBe([['writer', 'no translation']]);
 });
 
 it('uses the composer it is given', function () {
-    (new SendBanAlerts(new AlertChannels(['test' => $this->sender]), new AlertComposer('example.com')))(escalated());
+    (new SendBanAlerts(new AlertChannels(['test' => $this->sender]), null, new AlertComposer('example.com')))(escalated());
 
     expect($this->sender->subjects())->toBe(['example.com: 192.0.2.1 is now banned for good']);
 });
 
 it('lists itself for the events it handles', function () {
-    $alerts = new SendBanAlerts(new AlertChannels([]));
+    $alerts = new SendBanAlerts(new AlertChannels([]), null);
 
     expect($alerts->listeners())->toBe([IpBanned::class => [$alerts], BanEscalated::class => [$alerts]]);
 });

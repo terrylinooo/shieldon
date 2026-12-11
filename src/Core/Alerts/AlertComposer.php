@@ -7,107 +7,169 @@ namespace Shieldon\Core\Alerts;
 use DateTimeImmutable;
 use DateTimeZone;
 use Exception;
+use Shieldon\Core\Contracts\AlertWriter;
 use Shieldon\Core\Enums\AlertKind;
 use Shieldon\Core\Events\BanEscalated;
 use Shieldon\Core\Events\IpBanned;
 
 /**
- * Writes the alerts about the firewall's bans, in English.
+ * Writes the alerts about the firewall's bans: in English, or in the
+ * messages you give it.
  *
- * The Laravel layer words its notifications through Laravel's translator
- * instead; this is for plain PHP and WordPress setups.
+ * The keys follow the Laravel layer's translation file
+ * (resources/lang/en/notifications.php): "subject.ban_escalated",
+ * "intro.manual_ban", "reason" and so on, with ":app" for the site's name
+ * and ":ip" for the address. The summaries add "summary.<kind>" with
+ * ":count", written "one|many" when the plural differs, and
+ * "summary_intro"; the test message adds "test.subject" and "test.intro".
  */
-final readonly class AlertComposer
+final readonly class AlertComposer implements AlertWriter
 {
+    /**
+     * The English messages.
+     */
+    public const MESSAGES = [
+        'subject.ban_escalated' => ':app: :ip is now banned for good',
+        'subject.temporary_ban' => ':app: :ip is banned for a while',
+        'subject.manual_ban' => ':app: :ip was banned by an administrator',
+        'intro.ban_escalated' => 'A temporarily banned visitor kept sending requests in quick succession, so the ban became permanent. It stays until you lift it.',
+        'intro.temporary_ban' => 'A visitor tripped a filter. They are challenged until the ban expires or they solve the CAPTCHA.',
+        'intro.manual_ban' => 'An administrator banned this address.',
+        'summary.ban_escalated' => ':app: :count more ban made permanent during this period|:app: :count more bans made permanent during this period',
+        'summary.temporary_ban' => ':app: :count more temporary ban during this period|:app: :count more temporary bans during this period',
+        'summary.manual_ban' => ':app: :count more manual ban during this period|:app: :count more manual bans during this period',
+        'summary.test' => ':app: :count more test alert during this period|:app: :count more test alerts during this period',
+        'summary_intro' => 'Only the first alert of a kind in each period is sent, so a flood of bans does not flood this channel. These were held back; the firewall logs list every one.',
+        'test.subject' => ':app: test alert',
+        'test.intro' => 'Shieldon alerts reach this channel. Nothing was banned.',
+        'ip' => 'IP address',
+        'reason' => 'Reason',
+        'attempts' => 'Requests in a row',
+        'expires' => 'Expires',
+        'never' => 'Never',
+        'time' => 'Time',
+        'from' => 'From',
+        'until' => 'Until',
+        'site' => 'Site',
+    ];
+
     private DateTimeZone $timezone;
+
+    /** @var array<string, string> */
+    private array $messages;
 
     /**
      * @param  string  $site  Your site's name or URL, to tell sites apart in a shared channel.
      * @param  DateTimeZone|string  $timezone  The zone the times are written in.
+     * @param  array<string, string>  $messages  Messages to use instead of the English ones, by key (see above); missing keys stay English.
      *
      * @throws Exception when $timezone is not a known time zone.
      */
     public function __construct(
         private string $site = '',
         DateTimeZone|string $timezone = 'UTC',
+        array $messages = [],
     ) {
         $this->timezone = is_string($timezone) ? new DateTimeZone($timezone) : $timezone;
-    }
-
-    public static function kindOf(IpBanned|BanEscalated $event): AlertKind
-    {
-        return match (true) {
-            $event instanceof BanEscalated => AlertKind::BanEscalated,
-            $event->manual => AlertKind::ManualBan,
-            default => AlertKind::TemporaryBan,
-        };
+        $this->messages = [...self::MESSAGES, ...$messages];
     }
 
     public function forEvent(IpBanned|BanEscalated $event): Alert
     {
+        $kind = AlertKind::fromEvent($event);
+
         if ($event instanceof BanEscalated) {
             $ip = $event->visitor->ip;
 
-            return $this->alert(AlertKind::BanEscalated, sprintf('%s is now banned for good', $ip), 'A temporarily banned visitor kept sending requests in quick succession, so the ban became permanent. It stays until you lift it.', [
-                'IP address' => $ip,
-                'Reason' => $event->reason->value,
-                'Requests in a row' => (string) $event->attempts,
-                'Expires' => 'Never',
-                'Time' => $this->time($event->occurredAt),
-            ], $ip);
+            return $this->alert($kind, $ip, [
+                'ip' => $ip,
+                'reason' => $event->reason->value,
+                'attempts' => (string) $event->attempts,
+                'expires' => $this->message('never'),
+                'time' => $this->time($event->occurredAt),
+            ]);
         }
 
         $rule = $event->rule;
-        $details = [
-            'IP address' => $rule->ip,
-            'Reason' => $rule->reason->value,
-            'Expires' => $rule->expiresAt === null ? 'Never' : $this->time($rule->expiresAt),
-            'Time' => $this->time($rule->createdAt),
-        ];
 
-        return $event->manual
-            ? $this->alert(AlertKind::ManualBan, sprintf('%s was banned by an administrator', $rule->ip), 'An administrator banned this address.', $details, $rule->ip)
-            : $this->alert(AlertKind::TemporaryBan, sprintf('%s is banned for a while', $rule->ip), 'A visitor tripped a filter. They are challenged until the ban expires or they solve the CAPTCHA.', $details, $rule->ip);
+        return $this->alert($kind, $rule->ip, [
+            'ip' => $rule->ip,
+            'reason' => $rule->reason->value,
+            'expires' => $rule->expiresAt === null ? $this->message('never') : $this->time($rule->expiresAt),
+            'time' => $this->time($rule->createdAt),
+        ]);
+    }
+
+    public function summary(Suppressed $suppressed): Alert
+    {
+        $forms = explode('|', $this->messages['summary.'.$suppressed->kind->value]);
+        $subject = $suppressed->count === 1 || count($forms) === 1 ? $forms[0] : $forms[1];
+
+        return $this->write(
+            $suppressed->kind,
+            $this->replace($subject, ['count' => (string) $suppressed->count]),
+            $this->message('summary_intro'),
+            ['from' => $this->time($suppressed->from), 'until' => $this->time($suppressed->until)],
+        );
+    }
+
+    public function test(DateTimeImmutable $now): Alert
+    {
+        return $this->write(AlertKind::Test, $this->message('test.subject'), $this->message('test.intro'), ['time' => $this->time($now)]);
     }
 
     /**
-     * The summary of the alerts AlertThrottle held back in one window.
+     * @param  array<string, string>  $details  Values by message key.
      */
-    public function summary(Suppressed $suppressed): Alert
+    private function alert(AlertKind $kind, string $ip, array $details): Alert
     {
-        $noun = match ($suppressed->kind) {
-            AlertKind::BanEscalated => ['ban made permanent', 'bans made permanent'],
-            AlertKind::TemporaryBan => ['temporary ban', 'temporary bans'],
-            AlertKind::ManualBan => ['manual ban', 'manual bans'],
-            AlertKind::Test => ['test alert', 'test alerts'],
-        };
-
-        return $this->alert(
-            $suppressed->kind,
-            sprintf('%d more %s during this period', $suppressed->count, $noun[$suppressed->count === 1 ? 0 : 1]),
-            'Only the first alert of a kind in each period is sent, so a flood of bans does not flood this channel. These were held back; the firewall logs list every one.',
-            ['From' => $this->time($suppressed->from), 'Until' => $this->time($suppressed->until)],
+        return $this->write(
+            $kind,
+            $this->message('subject.'.$kind->value, ['ip' => $ip]),
+            $this->message('intro.'.$kind->value, ['ip' => $ip]),
+            $details,
+            $ip,
         );
     }
 
     /**
-     * A message to check that a channel works.
+     * @param  array<string, string>  $details  Values by message key.
      */
-    public function test(DateTimeImmutable $now): Alert
+    private function write(AlertKind $kind, string $subject, string $intro, array $details, ?string $ip = null): Alert
     {
-        return $this->alert(AlertKind::Test, 'test alert', 'Shieldon alerts reach this channel. Nothing was banned.', ['Time' => $this->time($now)]);
+        if ($this->site !== '') {
+            $details['site'] = $this->site;
+        }
+
+        $labelled = [];
+
+        foreach ($details as $key => $value) {
+            $labelled[$this->message($key)] = $value;
+        }
+
+        return new Alert($kind, $subject, $intro, $labelled, $ip);
     }
 
     /**
-     * @param  array<string, string>  $details
+     * @param  array<string, string>  $replace
      */
-    private function alert(AlertKind $kind, string $subject, string $intro, array $details, ?string $ip = null): Alert
+    private function message(string $key, array $replace = []): string
     {
-        if ($this->site !== '') {
-            $details['Site'] = $this->site;
+        return $this->replace($this->messages[$key], $replace);
+    }
+
+    /**
+     * @param  array<string, string>  $replace
+     */
+    private function replace(string $text, array $replace): string
+    {
+        $pairs = [':app' => $this->site !== '' ? $this->site : 'Shieldon'];
+
+        foreach ($replace as $name => $value) {
+            $pairs[':'.$name] = $value;
         }
 
-        return new Alert($kind, sprintf('%s: %s', $this->site !== '' ? $this->site : 'Shieldon', $subject), $intro, $details, $ip);
+        return strtr($text, $pairs);
     }
 
     private function time(DateTimeImmutable $time): string
