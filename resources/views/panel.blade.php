@@ -5,6 +5,10 @@
     The few styles of the notes shown before the app runs are in a style
     element with the CSP nonce, not in style attributes, so a policy
     without 'unsafe-inline' for styles keeps them.
+
+    The panel is light only: color-scheme is "light", and nothing here
+    puts a dark class on <html>, so a dark system does not flash a dark
+    page or dark native controls before the app loads.
 --}}
 <!DOCTYPE html>
 <html lang="{{ $locale }}">
@@ -12,10 +16,11 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
-    <meta name="color-scheme" content="light dark">
+    <meta name="color-scheme" content="light">
     <link rel="icon" href="data:,">
     <title>{{ __('shieldon::panel.title') }}</title>
     <style @if ($nonce) nonce="{{ $nonce }}" @endif>
+        :root { color-scheme: light; }
         .shieldon-shell-note { margin: 1rem; font-family: system-ui, sans-serif; }
         .shieldon-shell-alert { padding: 1rem; border: 2px solid #b45309; border-radius: 0.5rem; }
         .shieldon-shell-alert p { margin: 0 0 0.5rem; }

@@ -43,6 +43,9 @@ it('serves the SPA with its settings on every panel page', function (string $pag
         ->assertHeader('X-Frame-Options', 'DENY')
         ->assertHeader('Content-Security-Policy', "frame-ancestors 'none'")
         ->assertSee('<div id="shieldon-panel">', false)
+        ->assertSee('<meta name="color-scheme" content="light">', false)
+        ->assertDontSee('prefers-color-scheme', false)
+        ->assertDontSee('class="dark"', false)
         ->assertDontSee(' style="', false)
         ->assertSee('<script type="module" src="http://localhost/vendor/shieldon/assets/main-abc.js"', false)
         ->assertSee('<link rel="stylesheet" href="http://localhost/vendor/shieldon/assets/main-abc.css"', false);
