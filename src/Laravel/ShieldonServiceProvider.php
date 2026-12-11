@@ -440,12 +440,14 @@ final class ShieldonServiceProvider extends ServiceProvider
                 $router->get('logs', Panel\LogController::class)->name('logs');
                 $router->get('edge', [Panel\EdgeController::class, 'show'])->name('edge');
                 // Each asks a provider or runs a sync: a few a minute is plenty.
+                // Each has its own counter (the prefix), not shared with the
+                // other or with the host app's plain throttle:N,1 routes.
                 $router->post('edge/test/{provider}', [Panel\EdgeController::class, 'test'])
                     ->whereIn('provider', array_keys(EdgeSetup::DRIVERS))
-                    ->middleware(ThrottleRequests::class.':10,1')
+                    ->middleware(ThrottleRequests::class.':10,1,shieldon-edge-test')
                     ->name('edge.test');
                 $router->post('edge/sync', [Panel\EdgeController::class, 'sync'])
-                    ->middleware(ThrottleRequests::class.':6,1')
+                    ->middleware(ThrottleRequests::class.':6,1,shieldon-edge-sync')
                     ->name('edge.sync');
                 $router->get('settings', [Panel\SettingsController::class, 'show'])->name('settings.show');
                 $router->put('settings', [Panel\SettingsController::class, 'update'])->name('settings.update');

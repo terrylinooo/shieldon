@@ -338,6 +338,14 @@ describe('panel actions', function () {
         $this->actingAs($this->admin)->postJson('/shieldon/api/edge/test/google')->assertTooManyRequests();
     });
 
+    it('counts tests and syncs apart', function () {
+        for ($i = 0; $i < 10; $i++) {
+            $this->actingAs($this->admin)->postJson('/shieldon/api/edge/test/google')->assertOk();
+        }
+
+        $this->actingAs($this->admin)->postJson('/shieldon/api/edge/sync')->assertUnprocessable();
+    });
+
     it('queues a sync now, once, and says when one is queued already', function () {
         Bus::fake([SyncEdgeFirewall::class]);
         app(UpdateSettings::class)(cloudflareFromPanel(['edge.drivers' => 'cloudflare', 'edge.dry_run' => true]));
