@@ -65,7 +65,7 @@ beforeEach(function () {
 });
 
 it('sends an alert for the kinds it is told to, permanent bans by default', function () {
-    $alerts = new SendBanAlerts(new AlertChannels(['test' => $this->sender]), throttle: null);
+    $alerts = SendBanAlerts::unthrottled(new AlertChannels(['test' => $this->sender]));
 
     $alerts(escalated());
     $alerts(manualBan());
@@ -75,7 +75,7 @@ it('sends an alert for the kinds it is told to, permanent bans by default', func
 });
 
 it('sends every alert without a throttle', function () {
-    $alerts = new SendBanAlerts(new AlertChannels(['test' => $this->sender]), throttle: null, kinds: [AlertKind::BanEscalated, AlertKind::ManualBan]);
+    $alerts = SendBanAlerts::unthrottled(new AlertChannels(['test' => $this->sender]), kinds: [AlertKind::BanEscalated, AlertKind::ManualBan]);
 
     $alerts(escalated('192.0.2.1'));
     $alerts(escalated('192.0.2.2'));
@@ -86,9 +86,9 @@ it('sends every alert without a throttle', function () {
 });
 
 it('holds back repeats and sends the summary with the next window\'s first alert', function () {
-    $alerts = new SendBanAlerts(
+    $alerts = SendBanAlerts::throttled(
         new AlertChannels(['test' => $this->sender]),
-        throttle: new AlertThrottle(new InMemoryCounterStore($this->clock), $this->clock),
+        new AlertThrottle(new InMemoryCounterStore($this->clock), $this->clock),
     );
 
     foreach (range(1, 5) as $i) {
@@ -106,9 +106,9 @@ it('holds back repeats and sends the summary with the next window\'s first alert
 });
 
 it('sends a due summary when flushed', function () {
-    $alerts = new SendBanAlerts(
+    $alerts = SendBanAlerts::throttled(
         new AlertChannels(['test' => $this->sender]),
-        throttle: new AlertThrottle(new InMemoryCounterStore($this->clock), $this->clock),
+        new AlertThrottle(new InMemoryCounterStore($this->clock), $this->clock),
     );
 
     $alerts(escalated('192.0.2.1'));
@@ -125,10 +125,10 @@ it('sends a due summary when flushed', function () {
 });
 
 it('keeps sending to the other channels when one fails, and reports the failure', function () {
-    $alerts = new SendBanAlerts(new AlertChannels([
+    $alerts = SendBanAlerts::unthrottled(new AlertChannels([
         'slack' => new RecordingSender(AlertFailed::status('Slack', 500)),
         'test' => $this->sender,
-    ]), throttle: null, report: $this->report);
+    ]), report: $this->report);
 
     $alerts(escalated());
 
@@ -159,7 +159,7 @@ it('sends nothing and reports when the throttle\'s store fails', function () {
         public function forgetPool(string $pool): void {}
     };
 
-    $alerts = new SendBanAlerts(new AlertChannels(['test' => $this->sender]), throttle: new AlertThrottle($store, $this->clock), report: $this->report);
+    $alerts = SendBanAlerts::throttled(new AlertChannels(['test' => $this->sender]), new AlertThrottle($store, $this->clock), report: $this->report);
 
     $alerts(escalated());
     $alerts->flush();
@@ -169,7 +169,7 @@ it('sends nothing and reports when the throttle\'s store fails', function () {
 });
 
 it('writes failures to the PHP error log without a reporter', function () {
-    $log = errorLogOf(fn () => (new SendBanAlerts(new AlertChannels(['slack' => new RecordingSender(AlertFailed::unreachable('Slack'))]), null))(escalated()));
+    $log = errorLogOf(fn () => SendBanAlerts::unthrottled(new AlertChannels(['slack' => new RecordingSender(AlertFailed::unreachable('Slack'))]))(escalated()));
 
     expect($log)->toContain('Shieldon could not send an alert through slack: Slack could not be reached.');
 });
@@ -180,7 +180,7 @@ it('logs a reporter that throws instead of throwing into the request', function 
     };
 
     $log = errorLogOf(function () use ($throwing) {
-        $alerts = new SendBanAlerts(
+        $alerts = SendBanAlerts::throttled(
             new AlertChannels(['slack' => new RecordingSender(AlertFailed::status('Slack', 500))]),
             new AlertThrottle(new InMemoryCounterStore($this->clock), $this->clock),
             report: $throwing,
@@ -215,7 +215,7 @@ it('reports a writer that throws and sends nothing for it', function () {
         }
     };
 
-    $alerts = new SendBanAlerts(new AlertChannels(['test' => $this->sender]), null, $writer, report: $this->report);
+    $alerts = SendBanAlerts::unthrottled(new AlertChannels(['test' => $this->sender]), $writer, report: $this->report);
     $alerts(escalated());
 
     expect($this->sender->alerts)->toBe([])
@@ -223,13 +223,13 @@ it('reports a writer that throws and sends nothing for it', function () {
 });
 
 it('uses the composer it is given', function () {
-    (new SendBanAlerts(new AlertChannels(['test' => $this->sender]), null, new AlertComposer('example.com')))(escalated());
+    SendBanAlerts::unthrottled(new AlertChannels(['test' => $this->sender]), new AlertComposer('example.com'))(escalated());
 
     expect($this->sender->subjects())->toBe(['example.com: 192.0.2.1 is now banned for good']);
 });
 
 it('lists itself for the events it handles', function () {
-    $alerts = new SendBanAlerts(new AlertChannels([]), null);
+    $alerts = SendBanAlerts::unthrottled(new AlertChannels([]));
 
     expect($alerts->listeners())->toBe([IpBanned::class => [$alerts], BanEscalated::class => [$alerts]]);
 });
@@ -288,10 +288,10 @@ it('logs only the class of an exception Core does not vouch for', function () {
     $leaky = new RuntimeException('cURL error 28 for https://hooks.slack.com/services/T0/B0/secret');
     $anonymous = new class('https://api.telegram.org/bot123:secret/sendMessage') extends RuntimeException {};
 
-    $log = errorLogOf(fn () => (new SendBanAlerts(new AlertChannels([
+    $log = errorLogOf(fn () => SendBanAlerts::unthrottled(new AlertChannels([
         'custom' => new RecordingSender($leaky),
         'other' => new RecordingSender($anonymous),
-    ]), null))(escalated()));
+    ]))(escalated()));
 
     expect($log)->toContain('Shieldon could not send an alert through custom: RuntimeException')
         ->and($log)->toContain('Shieldon could not send an alert through other: an exception')

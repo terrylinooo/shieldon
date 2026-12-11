@@ -31,28 +31,35 @@ use Throwable;
  * job, at least once per window, so the summary of a window also goes out
  * when no ban follows it.
  *
+ * Nothing is retried. The throttle counts an alert before it is sent, so
+ * when the first alert of a window fails, the window's summary still says
+ * "N more", and a summary that fails is not sent again; the failure is
+ * reported, and the firewall's logs list every ban.
+ *
  * With no channels, it does nothing, and touches no store.
  */
 final readonly class SendBanAlerts
 {
     /**
-     * @param  AlertThrottle|null  $throttle  Required on purpose: pass null only for kinds a flood cannot cause, since without it every ban sends its alert, while the request waits. throttled() and unthrottled() say which you mean.
-     * @param  list<AlertKind>  $kinds  The kinds to alert about; permanent bans only by default, as in 2.x.
-     * @param  (Closure(Throwable, string): void)|null  $report  Receives each failure and the name of the channel, or "@throttle" or "@writer".
+     * Built through throttled() or unthrottled(), which say whether a
+     * flood of bans is held back.
+     *
+     * @param  list<AlertKind>  $kinds
+     * @param  (Closure(Throwable, string): void)|null  $report
      */
-    public function __construct(
+    private function __construct(
         private AlertChannels $channels,
         private ?AlertThrottle $throttle,
-        private AlertWriter $writer = new AlertComposer,
-        private array $kinds = [AlertKind::BanEscalated],
-        private ?Closure $report = null,
+        private AlertWriter $writer,
+        private array $kinds,
+        private ?Closure $report,
     ) {}
 
     /**
      * Alerts held back by $throttle: one per kind and window, then a summary.
      *
-     * @param  list<AlertKind>  $kinds
-     * @param  (Closure(Throwable, string): void)|null  $report
+     * @param  list<AlertKind>  $kinds  The kinds to alert about; permanent bans only by default, as in 2.x.
+     * @param  (Closure(Throwable, string): void)|null  $report  Receives each failure and the name of the channel, or "@throttle" or "@writer".
      */
     public static function throttled(
         AlertChannels $channels,
@@ -66,10 +73,11 @@ final readonly class SendBanAlerts
 
     /**
      * An alert for every ban, for kinds a flood cannot cause, such as
-     * AlertKind::ManualBan alone.
+     * AlertKind::ManualBan alone: without a throttle, every ban sends its
+     * alert while the request waits.
      *
-     * @param  list<AlertKind>  $kinds
-     * @param  (Closure(Throwable, string): void)|null  $report
+     * @param  list<AlertKind>  $kinds  The kinds to alert about; permanent bans only by default, as in 2.x.
+     * @param  (Closure(Throwable, string): void)|null  $report  Receives each failure and the name of the channel, or "@throttle" or "@writer".
      */
     public static function unthrottled(
         AlertChannels $channels,
