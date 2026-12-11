@@ -23,7 +23,7 @@ use Shieldon\Core\Events\IpBanned;
  * "one|many" when the plural differs. The labels of the details ("ip",
  * "reason", "time", "from", "site"...) should differ from one another; when
  * two come out the same, the second has its English label added in
- * brackets, so no line is lost.
+ * brackets (and its key, if that is taken too), so no line is lost.
  */
 final readonly class AlertComposer implements AlertWriter
 {
@@ -59,7 +59,7 @@ final readonly class AlertComposer implements AlertWriter
     /**
      * @param  string  $site  Your site's name or URL, to tell sites apart in a shared channel.
      * @param  DateTimeZone|string  $timezone  The zone the times are written in.
-     * @param  array<string, string>|(Closure(): array<string, string>)  $messages  Messages to use instead of the English ones, by key (see above); missing keys stay English. A closure is called each time a message is needed, not before, for translations that are not loaded yet when the composer is built.
+     * @param  array<string, string>|(Closure(): array<string, string>)  $messages  Messages to use instead of the English ones, by key (see above); missing keys stay English. A closure is called once per alert, when it is written, not before, for translations that are not loaded yet when the composer is built.
      *
      * @throws InvalidAlertSetting when $timezone is not a known time zone. Strict on purpose: pass a constant, or validate a zone that comes from a user's settings first.
      */
@@ -81,68 +81,87 @@ final readonly class AlertComposer implements AlertWriter
         }
     }
 
-    public function forEvent(IpBanned|BanEscalated $event): Alert
+    public function forBan(IpBanned|BanEscalated $event): Alert
     {
+        $messages = $this->messages();
         $kind = AlertKind::fromEvent($event);
 
         if ($event instanceof BanEscalated) {
             $ip = $event->visitor->ip;
 
-            return $this->alert($kind, $ip, [
+            return $this->alert($messages, $kind, $ip, [
                 'ip' => $ip,
                 'reason' => $event->reason->value,
                 'attempts' => (string) $event->attempts,
-                'expires' => $this->message('never'),
+                'expires' => $this->message($messages, 'never'),
                 'time' => $this->time($event->occurredAt),
             ]);
         }
 
         $rule = $event->rule;
 
-        return $this->alert($kind, $rule->ip, [
+        return $this->alert($messages, $kind, $rule->ip, [
             'ip' => $rule->ip,
             'reason' => $rule->reason->value,
-            'expires' => $rule->expiresAt === null ? $this->message('never') : $this->time($rule->expiresAt),
+            'expires' => $rule->expiresAt === null ? $this->message($messages, 'never') : $this->time($rule->expiresAt),
             'time' => $this->time($rule->createdAt),
         ]);
     }
 
     public function summary(Suppressed $suppressed): Alert
     {
-        $forms = explode('|', $this->raw('summary.'.$suppressed->kind->value));
+        $messages = $this->messages();
+        $forms = explode('|', self::raw($messages, 'summary.'.$suppressed->kind->value));
         $subject = $suppressed->count === 1 || count($forms) === 1 ? $forms[0] : $forms[1];
 
         return $this->write(
+            $messages,
             $suppressed->kind,
             $this->replace($subject, ['count' => (string) $suppressed->count]),
-            $this->message('summary_intro'),
+            $this->message($messages, 'summary_intro'),
             ['from' => $this->time($suppressed->from), 'until' => $this->time($suppressed->until)],
         );
     }
 
     public function test(DateTimeImmutable $now): Alert
     {
-        return $this->write(null, $this->message('test.subject'), $this->message('test.intro'), ['time' => $this->time($now)]);
+        $messages = $this->messages();
+
+        return $this->write($messages, null, $this->message($messages, 'test.subject'), $this->message($messages, 'test.intro'), ['time' => $this->time($now)]);
     }
 
     /**
+     * The messages for one alert: a closure is called once per alert, so
+     * every part of it comes from the same answer.
+     *
+     * @return array<string, string>
+     */
+    private function messages(): array
+    {
+        return $this->messages instanceof Closure ? ($this->messages)() : $this->messages;
+    }
+
+    /**
+     * @param  array<string, string>  $messages
      * @param  array<string, string>  $details  Values by message key.
      */
-    private function alert(AlertKind $kind, string $ip, array $details): Alert
+    private function alert(array $messages, AlertKind $kind, string $ip, array $details): Alert
     {
         return $this->write(
+            $messages,
             $kind,
-            $this->message('subject.'.$kind->value, ['ip' => $ip]),
-            $this->message('intro.'.$kind->value, ['ip' => $ip]),
+            $this->message($messages, 'subject.'.$kind->value, ['ip' => $ip]),
+            $this->message($messages, 'intro.'.$kind->value, ['ip' => $ip]),
             $details,
             $ip,
         );
     }
 
     /**
+     * @param  array<string, string>  $messages
      * @param  array<string, string>  $details  Values by message key.
      */
-    private function write(?AlertKind $kind, string $subject, string $intro, array $details, ?string $ip = null): Alert
+    private function write(array $messages, ?AlertKind $kind, string $subject, string $intro, array $details, ?string $ip = null): Alert
     {
         if ($this->site !== '') {
             $details['site'] = $this->site;
@@ -151,10 +170,16 @@ final readonly class AlertComposer implements AlertWriter
         $labelled = [];
 
         foreach ($details as $key => $value) {
-            $label = $this->message($key);
+            $label = $this->message($messages, $key);
 
+            // Two labels that come out the same keep both lines: the English
+            // label, then the key as often as needed, tell them apart.
             if (array_key_exists($label, $labelled)) {
                 $label .= ' ('.self::MESSAGES[$key].')';
+            }
+
+            while (array_key_exists($label, $labelled)) {
+                $label .= ' ('.$key.')';
             }
 
             $labelled[$label] = $value;
@@ -164,20 +189,21 @@ final readonly class AlertComposer implements AlertWriter
     }
 
     /**
+     * @param  array<string, string>  $messages
      * @param  array<string, string>  $replace
      */
-    private function message(string $key, array $replace = []): string
+    private function message(array $messages, string $key, array $replace = []): string
     {
-        return $this->replace($this->raw($key), $replace);
+        return $this->replace(self::raw($messages, $key), $replace);
     }
 
     /**
      * The message $key, before its placeholders are replaced.
+     *
+     * @param  array<string, string>  $messages
      */
-    private function raw(string $key): string
+    private static function raw(array $messages, string $key): string
     {
-        $messages = $this->messages instanceof Closure ? ($this->messages)() : $this->messages;
-
         return $messages[$key] ?? self::MESSAGES[$key];
     }
 

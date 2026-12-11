@@ -115,7 +115,7 @@ final readonly class SendBanAlerts
         }
 
         if ($decision->send) {
-            $this->deliver(fn (): Alert => $this->writer->forEvent($event));
+            $this->deliver(fn (): Alert => $this->writer->forBan($event));
         }
     }
 

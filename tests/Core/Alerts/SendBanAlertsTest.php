@@ -199,7 +199,7 @@ it('logs a reporter that throws instead of throwing into the request', function 
 it('reports a writer that throws and sends nothing for it', function () {
     $writer = new class implements AlertWriter
     {
-        public function forEvent(IpBanned|BanEscalated $event): Alert
+        public function forBan(IpBanned|BanEscalated $event): Alert
         {
             throw new RuntimeException('no translation');
         }

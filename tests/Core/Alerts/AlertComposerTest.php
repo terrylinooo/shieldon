@@ -14,7 +14,7 @@ use Shieldon\Core\Inspection\Visitor;
 use Shieldon\Core\Rules\Rule;
 
 it('writes an escalated ban', function () {
-    $alert = (new AlertComposer('example.com', 'Asia/Taipei'))->forEvent(new BanEscalated(new Visitor('192.0.2.1'), Reason::SecondlyLimit, 10, Timestamp::at(1_700_000_000)));
+    $alert = (new AlertComposer('example.com', 'Asia/Taipei'))->forBan(new BanEscalated(new Visitor('192.0.2.1'), Reason::SecondlyLimit, 10, Timestamp::at(1_700_000_000)));
 
     expect($alert->kind)->toBe(AlertKind::BanEscalated)
         ->and($alert->ip)->toBe('192.0.2.1')
@@ -33,8 +33,8 @@ it('writes temporary and manual bans', function () {
     $composer = new AlertComposer(timezone: new DateTimeZone('UTC'));
     $now = Timestamp::at(1_700_000_000);
 
-    $temporary = $composer->forEvent(new IpBanned(Rule::temporaryDeny('192.0.2.2', Reason::MinutelyLimit, $now, $now->modify('+1 hour')), manual: false));
-    $manual = $composer->forEvent(new IpBanned(Rule::deny('192.0.2.3', Reason::ManualBan, $now), manual: true));
+    $temporary = $composer->forBan(new IpBanned(Rule::temporaryDeny('192.0.2.2', Reason::MinutelyLimit, $now, $now->modify('+1 hour')), manual: false));
+    $manual = $composer->forBan(new IpBanned(Rule::deny('192.0.2.3', Reason::ManualBan, $now), manual: true));
 
     expect($temporary->kind)->toBe(AlertKind::TemporaryBan)
         ->and($temporary->subject)->toBe('Shieldon: 192.0.2.2 is banned for a while')
@@ -67,7 +67,7 @@ it('refuses an unknown time zone with an alert setting error', function () {
     new AlertComposer(timezone: 'Mars/Olympus_Mons');
 })->throws(InvalidAlertSetting::class, 'The alert time zone "Mars/Olympus_Mons" is not a known time zone.');
 
-it('asks a messages closure for the messages only when it writes an alert', function () {
+it('asks a messages closure for the messages once per alert, when it writes one', function () {
     $calls = 0;
     $composer = new AlertComposer('example.com', messages: function () use (&$calls): array {
         $calls++;
@@ -79,9 +79,29 @@ it('asks a messages closure for the messages only when it writes an alert', func
 
     $alert = $composer->test(Timestamp::at(1_700_000_000));
 
-    expect($calls)->toBeGreaterThan(0)
+    expect($calls)->toBe(1)
         ->and($alert->subject)->toBe('example.com：測試')
         ->and($alert->intro)->toBe(AlertComposer::MESSAGES['test.intro']);
+
+    $composer->forBan(new BanEscalated(new Visitor('192.0.2.1'), Reason::SecondlyLimit, 10, Timestamp::at(1_700_000_000)));
+    expect($calls)->toBe(2);
+
+    $composer->forBan(new IpBanned(Rule::deny('192.0.2.3', Reason::ManualBan, Timestamp::at(1_700_000_000)), manual: true));
+    expect($calls)->toBe(3);
+
+    $composer->summary(new Suppressed(AlertKind::ManualBan, 2, Timestamp::at(0), Timestamp::at(600)));
+    expect($calls)->toBe(4);
+});
+
+it('keeps every detail when a label is taken even with its English one added', function () {
+    $alert = (new AlertComposer(messages: ['ip' => 'X (Requests in a row)', 'reason' => 'X', 'attempts' => 'X']))
+        ->forBan(new BanEscalated(new Visitor('192.0.2.1'), Reason::SecondlyLimit, 10, Timestamp::at(1_700_000_000)));
+
+    expect(array_slice($alert->details, 0, 3))->toBe([
+        'X (Requests in a row)' => '192.0.2.1',
+        'X' => 'secondly_limit',
+        'X (Requests in a row) (attempts)' => '10',
+    ]);
 });
 
 it('has no summary of nothing', function () {
@@ -113,7 +133,7 @@ it('words the alerts in the messages it is given, keyed as the Laravel translati
         'site' => '網站',
     ]);
 
-    $alert = $composer->forEvent(new BanEscalated(new Visitor('192.0.2.1'), Reason::SecondlyLimit, 10, Timestamp::at(1_700_000_000)));
+    $alert = $composer->forBan(new BanEscalated(new Visitor('192.0.2.1'), Reason::SecondlyLimit, 10, Timestamp::at(1_700_000_000)));
     $one = $composer->summary(new Suppressed(AlertKind::BanEscalated, 1, Timestamp::at(0), Timestamp::at(600)));
     $many = $composer->summary(new Suppressed(AlertKind::BanEscalated, 3, Timestamp::at(0), Timestamp::at(600)));
 
