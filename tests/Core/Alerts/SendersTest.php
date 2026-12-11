@@ -37,7 +37,7 @@ function sampleAlert(): Alert
     return new Alert(AlertKind::BanEscalated, 'Site: 192.0.2.1 is now banned for good', 'A <b>visitor</b> & *friends* @everyone', ['IP address' => '192.0.2.1'], '192.0.2.1');
 }
 
-it('posts a Slack message with Slack markup escaped', function () {
+it('posts a Slack message in plain text blocks, with markup escaped in the notification text', function () {
     $client = new FakeHttpClient;
 
     (new SlackWebhookSender(webhookClient($client), SLACK_URL))->send(sampleAlert());
@@ -48,10 +48,24 @@ it('posts a Slack message with Slack markup escaped', function () {
         ->and((string) $request->getUri())->toBe(SLACK_URL)
         ->and($request->getHeaderLine('Content-Type'))->toBe('application/json')
         ->and($client->lastJson())->toBe([
-            'text' => "*Site: 192.0.2.1 is now banned for good*\nA &lt;b&gt;visitor&lt;/b&gt; &amp; *friends* @everyone\nIP address: 192.0.2.1",
+            'text' => "Site: 192.0.2.1 is now banned for good\nA &lt;b&gt;visitor&lt;/b&gt; &amp; *friends* @everyone\nIP address: 192.0.2.1",
+            'blocks' => [
+                ['type' => 'header', 'text' => ['type' => 'plain_text', 'text' => 'Site: 192.0.2.1 is now banned for good', 'emoji' => false]],
+                ['type' => 'section', 'text' => ['type' => 'plain_text', 'text' => "A <b>visitor</b> & *friends* @everyone\nIP address: 192.0.2.1", 'emoji' => false]],
+            ],
             'unfurl_links' => false,
             'unfurl_media' => false,
         ]);
+});
+
+it('leaves out the Slack blocks that would have no text and keeps the rest within Slack\'s limits', function () {
+    expect(SlackWebhookSender::payload(new Alert(null, '', ''))['blocks'])->toBe([])
+        ->and(SlackWebhookSender::payload(new Alert(null, 'S', " \n"))['blocks'])->toHaveCount(1);
+
+    $blocks = SlackWebhookSender::payload(new Alert(null, str_repeat('s', 200), str_repeat('i', 4000)))['blocks'];
+
+    expect(mb_strlen($blocks[0]['text']['text']))->toBe(SlackWebhookSender::HEADER_LENGTH)
+        ->and(mb_strlen($blocks[1]['text']['text']))->toBe(SlackWebhookSender::SECTION_LENGTH);
 });
 
 it('posts a Discord message that pings no one and previews no links, with Markdown escaped', function () {

@@ -11,8 +11,11 @@ use Shieldon\Core\Contracts\WebhookPoster;
 /**
  * Sends alerts to a Slack incoming webhook, without link previews.
  *
- * The subject is shown in bold between "*"; Slack has no way to escape a
- * "*", so keep it out of the subjects of custom messages.
+ * The message is made of Block Kit blocks in plain text: the subject as a
+ * header, then the intro and the details. Slack reads nothing in them as
+ * formatting, so a "*" or "_" in a site's name shows as it is, as on
+ * Discord and Telegram. The plain "text" alongside is what notifications
+ * show.
  */
 final readonly class SlackWebhookSender implements AlertSender
 {
@@ -20,6 +23,16 @@ final readonly class SlackWebhookSender implements AlertSender
      * Slack cuts or refuses longer messages.
      */
     public const MAX_LENGTH = 40000;
+
+    /**
+     * The longest text of a header block.
+     */
+    public const HEADER_LENGTH = 150;
+
+    /**
+     * The longest text of a section block.
+     */
+    public const SECTION_LENGTH = 3000;
 
     /**
      * @param  string  $url  The webhook URL, https://hooks.slack.com/services/...; keep it in your configuration, it is a secret.
@@ -41,18 +54,25 @@ final readonly class SlackWebhookSender implements AlertSender
     /**
      * The webhook's JSON body.
      *
-     * @return array{text: string, unfurl_links: bool, unfurl_media: bool}
+     * @return array{text: string, blocks: list<array{type: string, text: array{type: string, text: string, emoji: bool}}>, unfurl_links: bool, unfurl_media: bool}
      */
     public static function payload(Alert $alert): array
     {
-        $lines = ['*'.self::escape($alert->subject).'*', self::escape($alert->intro)];
+        $blocks = [];
+        $body = implode("\n", [$alert->intro, ...$alert->detailLines()]);
 
-        foreach ($alert->detailLines() as $line) {
-            $lines[] = self::escape($line);
+        // Slack refuses a block with no text.
+        if ($alert->subject !== '') {
+            $blocks[] = self::block('header', Truncate::to($alert->subject, self::HEADER_LENGTH));
+        }
+
+        if (trim($body) !== '') {
+            $blocks[] = self::block('section', Truncate::to($body, self::SECTION_LENGTH));
         }
 
         return [
-            'text' => Truncate::to(implode("\n", $lines), self::MAX_LENGTH),
+            'text' => Truncate::to(self::escape($alert->text()), self::MAX_LENGTH),
+            'blocks' => $blocks,
             'unfurl_links' => false,
             'unfurl_media' => false,
         ];
@@ -69,7 +89,15 @@ final readonly class SlackWebhookSender implements AlertSender
     }
 
     /**
-     * Slack reads <, > and & as markup.
+     * @return array{type: string, text: array{type: string, text: string, emoji: bool}}
+     */
+    private static function block(string $type, string $text): array
+    {
+        return ['type' => $type, 'text' => ['type' => 'plain_text', 'text' => $text, 'emoji' => false]];
+    }
+
+    /**
+     * Slack reads <, > and & as markup in the plain "text".
      */
     private static function escape(string $text): string
     {

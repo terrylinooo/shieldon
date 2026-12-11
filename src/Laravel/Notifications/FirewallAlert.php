@@ -84,7 +84,7 @@ class FirewallAlert extends Notification implements ShouldQueue
      * The payload of a Slack incoming webhook, as Core's
      * SlackWebhookSender writes it.
      *
-     * @return array{text: string, unfurl_links: bool, unfurl_media: bool}
+     * @return array{text: string, blocks: list<array{type: string, text: array{type: string, text: string, emoji: bool}}>, unfurl_links: bool, unfurl_media: bool}
      */
     public function toSlackWebhook(object $notifiable): array
     {

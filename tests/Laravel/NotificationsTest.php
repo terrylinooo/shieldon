@@ -138,7 +138,8 @@ it('posts to a Slack incoming webhook', function () {
     app(SlackWebhookChannel::class)->send($notifiable, $alert);
 
     Http::assertSent(fn (HttpRequest $request) => $request->url() === 'https://hooks.slack.test/services/x'
-        && $request['text'] === "*A &lt;b&gt; &amp; c*\nIntro\nIP address: 192.0.2.1"
+        && $request['text'] === "A &lt;b&gt; &amp; c\nIntro\nIP address: 192.0.2.1"
+        && $request['blocks'][0]['text']['text'] === 'A <b> & c'
         && $request['unfurl_links'] === false);
 });
 
