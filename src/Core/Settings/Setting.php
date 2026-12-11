@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Shieldon\Core\Settings;
 
 use InvalidArgumentException;
+use Shieldon\Core\Enums\SettingType;
 use Shieldon\Core\Net\IpRange;
 use Shieldon\Core\Storage\SettingValues;
 

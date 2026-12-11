@@ -7,10 +7,10 @@ namespace Shieldon\Core\Actions;
 use InvalidArgumentException;
 use Psr\EventDispatcher\EventDispatcherInterface;
 use Shieldon\Core\Contracts\RuleRepository;
+use Shieldon\Core\Enums\RuleType;
 use Shieldon\Core\Events\IpUnbanned;
 use Shieldon\Core\Net\IpAddress;
 use Shieldon\Core\Rules\Rule;
-use Shieldon\Core\Rules\RuleType;
 
 /**
  * An administrator lifts the ban of an IP address, permanent or temporary,

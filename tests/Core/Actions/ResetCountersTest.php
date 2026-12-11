@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 use Shieldon\Core\Actions\ResetCounters;
 use Shieldon\Core\Clock\FrozenClock;
+use Shieldon\Core\Enums\Action;
 use Shieldon\Core\Events\CountersReset;
 use Shieldon\Core\Firewall;
-use Shieldon\Core\Inspection\Action;
 use Shieldon\Core\Inspection\Filters\FrequencyFilter;
 use Shieldon\Core\Inspection\Filters\MultiSessionFilter;
 use Shieldon\Core\Inspection\InspectionPipeline;

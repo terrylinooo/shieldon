@@ -7,8 +7,8 @@ namespace Shieldon\Core\Logs;
 use DateTimeImmutable;
 use InvalidArgumentException;
 use Shieldon\Core\Clock\Timestamp;
-use Shieldon\Core\Inspection\Action;
-use Shieldon\Core\Inspection\Reason;
+use Shieldon\Core\Enums\Action;
+use Shieldon\Core\Enums\Reason;
 use Shieldon\Core\Net\IpAddress;
 use Shieldon\Core\Storage\Paging;
 

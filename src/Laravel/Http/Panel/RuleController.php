@@ -17,9 +17,9 @@ use Shieldon\Core\Actions\RevokeAllow;
 use Shieldon\Core\Actions\UnbanIp;
 use Shieldon\Core\Contracts\Clock;
 use Shieldon\Core\Contracts\RuleRepository;
+use Shieldon\Core\Enums\RuleType;
 use Shieldon\Core\Net\IpAddress;
 use Shieldon\Core\Rules\Rule;
-use Shieldon\Core\Rules\RuleType;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**

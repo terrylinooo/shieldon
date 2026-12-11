@@ -8,8 +8,8 @@ use DateTimeImmutable;
 use Shieldon\Core\Clock\SystemClock;
 use Shieldon\Core\Contracts\Clock;
 use Shieldon\Core\Contracts\RuleRepository;
+use Shieldon\Core\Enums\RuleType;
 use Shieldon\Core\Rules\Rule;
-use Shieldon\Core\Rules\RuleType;
 
 /**
  * A RuleRepository that lives in the current PHP process. Meant for tests;

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Shieldon\Core\Inspection;
+namespace Shieldon\Core\Enums;
 
 /**
  * What the firewall decides to do with a visitor.

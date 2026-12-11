@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 use Shieldon\Core\Actions\PruneExpired;
 use Shieldon\Core\Clock\FrozenClock;
+use Shieldon\Core\Enums\Action;
+use Shieldon\Core\Enums\Reason;
 use Shieldon\Core\Events\ExpiredPruned;
-use Shieldon\Core\Inspection\Action;
-use Shieldon\Core\Inspection\Reason;
 use Shieldon\Core\Logs\LogEntry;
 use Shieldon\Core\Logs\LogQuery;
 use Shieldon\Core\Rules\Rule;

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Shieldon\Core\Settings;
+namespace Shieldon\Core\Enums;
 
 /**
  * The kinds of value an editable setting holds.

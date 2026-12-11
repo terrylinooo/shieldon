@@ -7,7 +7,7 @@ namespace Shieldon\Core\Inspection\Filters;
 use InvalidArgumentException;
 use Shieldon\Core\Contracts\Clock;
 use Shieldon\Core\Contracts\CounterStore;
-use Shieldon\Core\Inspection\Reason;
+use Shieldon\Core\Enums\Reason;
 use Shieldon\Core\Inspection\Resettable;
 use Shieldon\Core\Inspection\Stage;
 use Shieldon\Core\Inspection\Verdict;

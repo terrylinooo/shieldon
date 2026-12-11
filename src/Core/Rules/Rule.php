@@ -7,7 +7,8 @@ namespace Shieldon\Core\Rules;
 use DateTimeImmutable;
 use InvalidArgumentException;
 use Shieldon\Core\Clock\Timestamp;
-use Shieldon\Core\Inspection\Reason;
+use Shieldon\Core\Enums\Reason;
+use Shieldon\Core\Enums\RuleType;
 use Shieldon\Core\Net\IpAddress;
 
 /**

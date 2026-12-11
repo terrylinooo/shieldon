@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Shieldon\Core\Rules;
+namespace Shieldon\Core\Enums;
 
 /**
  * What a stored rule does to the visitors of its IP address.

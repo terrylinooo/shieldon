@@ -7,7 +7,7 @@ namespace Shieldon\Core\Rules;
 use InvalidArgumentException;
 use Shieldon\Core\Contracts\Clock;
 use Shieldon\Core\Contracts\RuleRepository;
-use Shieldon\Core\Inspection\Action;
+use Shieldon\Core\Enums\Action;
 use Shieldon\Core\Inspection\Rules\RuleListRule;
 use Shieldon\Core\Inspection\Verdict;
 use Shieldon\Core\Inspection\Visitor;

@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 use Psr\EventDispatcher\EventDispatcherInterface;
 use Shieldon\Core\Clock\FrozenClock;
+use Shieldon\Core\Enums\Action;
+use Shieldon\Core\Enums\Reason;
 use Shieldon\Core\Events\BanEscalated;
 use Shieldon\Core\Events\IpBanned;
 use Shieldon\Core\Events\VisitorBlocked;
 use Shieldon\Core\Firewall;
-use Shieldon\Core\Inspection\Action;
 use Shieldon\Core\Inspection\InspectionPipeline;
-use Shieldon\Core\Inspection\Reason;
 use Shieldon\Core\Inspection\Resettable;
 use Shieldon\Core\Inspection\Rules\RuleListRule;
 use Shieldon\Core\Inspection\Stage;

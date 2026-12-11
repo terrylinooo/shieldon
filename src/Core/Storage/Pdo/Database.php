@@ -7,6 +7,7 @@ namespace Shieldon\Core\Storage\Pdo;
 use InvalidArgumentException;
 use PDO;
 use PDOStatement;
+use Shieldon\Core\Enums\Dialect;
 use Throwable;
 
 /**

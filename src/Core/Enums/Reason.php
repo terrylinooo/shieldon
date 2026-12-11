@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Shieldon\Core\Inspection;
+namespace Shieldon\Core\Enums;
 
 /**
  * Why the firewall reached a verdict.

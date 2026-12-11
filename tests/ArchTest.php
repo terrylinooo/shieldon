@@ -60,7 +60,7 @@ arch('actions are final invokable classes')
     ->expect('Shieldon\Core\Actions')
     ->classes()
     ->toBeFinal()
-    ->toBeInvokable()->ignoring('Shieldon\Core\Actions\ChallengeOutcome');
+    ->toBeInvokable()->ignoring('Shieldon\Core\Enums\ChallengeOutcome');
 
 arch('events are final readonly value objects')
     ->expect('Shieldon\Core\Events')
@@ -78,3 +78,13 @@ arch('panel queries are final readonly and depend only on Core')
     ->toBeFinal()
     ->toBeReadonly()
     ->toOnlyUse(['Shieldon\Core', 'DateTimeImmutable', 'InvalidArgumentException']);
+
+// Enums live in one folder so their names are recognisable without opening them.
+arch('the enums folder holds only enums')
+    ->expect('Shieldon\Core\Enums')
+    ->toBeEnums();
+
+arch('enums live only in the enums folder')
+    ->expect(['Shieldon\Core', 'Shieldon\Laravel'])
+    ->not->toBeEnums()
+    ->ignoring('Shieldon\Core\Enums');

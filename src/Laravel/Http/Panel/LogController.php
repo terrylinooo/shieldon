@@ -11,8 +11,8 @@ use Illuminate\Http\Request;
 use Illuminate\Validation\Rule as Valid;
 use Illuminate\Validation\ValidationException;
 use Shieldon\Core\Contracts\LogRepository;
-use Shieldon\Core\Inspection\Action;
-use Shieldon\Core\Inspection\Reason;
+use Shieldon\Core\Enums\Action;
+use Shieldon\Core\Enums\Reason;
 use Shieldon\Core\Logs\LogQuery;
 use Shieldon\Core\Net\IpAddress;
 

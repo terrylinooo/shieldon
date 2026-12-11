@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Shieldon\Core\Inspection\Rules;
 
 use InvalidArgumentException;
-use Shieldon\Core\Inspection\Reason;
+use Shieldon\Core\Enums\Reason;
 use Shieldon\Core\Inspection\Stage;
 use Shieldon\Core\Inspection\Verdict;
 use Shieldon\Core\Inspection\Visitor;

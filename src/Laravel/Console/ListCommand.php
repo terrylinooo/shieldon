@@ -8,8 +8,8 @@ use DateTimeImmutable;
 use DateTimeZone;
 use Illuminate\Console\Command;
 use Shieldon\Core\Contracts\RuleRepository;
+use Shieldon\Core\Enums\RuleType;
 use Shieldon\Core\Rules\Rule;
-use Shieldon\Core\Rules\RuleType;
 use Shieldon\Core\Storage\Paging;
 
 final class ListCommand extends Command

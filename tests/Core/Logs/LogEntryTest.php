@@ -3,8 +3,8 @@
 declare(strict_types=1);
 
 use Shieldon\Core\Clock\Timestamp;
-use Shieldon\Core\Inspection\Action;
-use Shieldon\Core\Inspection\Reason;
+use Shieldon\Core\Enums\Action;
+use Shieldon\Core\Enums\Reason;
 use Shieldon\Core\Inspection\Verdict;
 use Shieldon\Core\Inspection\Visitor;
 use Shieldon\Core\Logs\LogEntry;

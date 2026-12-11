@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use Shieldon\Core\Inspection\Reason;
+use Shieldon\Core\Enums\Reason;
 use Shieldon\Core\Inspection\Rules\RdnsRule;
 use Shieldon\Core\Inspection\Visitor;
 use Shieldon\Tests\Core\Fakes\FakeResolver;

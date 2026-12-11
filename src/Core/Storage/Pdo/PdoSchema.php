@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Shieldon\Core\Storage\Pdo;
 
+use Shieldon\Core\Enums\Dialect;
+
 /**
  * Creates and drops the tables of the PDO stores.
  *

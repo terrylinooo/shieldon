@@ -8,6 +8,7 @@ use InvalidArgumentException;
 use Shieldon\Core\Clock\SystemClock;
 use Shieldon\Core\Contracts\Clock;
 use Shieldon\Core\Contracts\CounterStore;
+use Shieldon\Core\Enums\Dialect;
 
 /**
  * A CounterStore in a SQL database, shared by every PHP process that uses

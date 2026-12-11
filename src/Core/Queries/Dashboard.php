@@ -9,9 +9,9 @@ use InvalidArgumentException;
 use Shieldon\Core\Contracts\Clock;
 use Shieldon\Core\Contracts\LogRepository;
 use Shieldon\Core\Contracts\RuleRepository;
-use Shieldon\Core\Inspection\Action;
+use Shieldon\Core\Enums\Action;
+use Shieldon\Core\Enums\RuleType;
 use Shieldon\Core\Logs\LogQuery;
-use Shieldon\Core\Rules\RuleType;
 
 /**
  * The figures on the admin panel's dashboard: the active rules by type,

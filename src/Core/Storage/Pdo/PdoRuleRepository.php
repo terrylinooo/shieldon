@@ -9,9 +9,10 @@ use Shieldon\Core\Clock\SystemClock;
 use Shieldon\Core\Clock\Timestamp;
 use Shieldon\Core\Contracts\Clock;
 use Shieldon\Core\Contracts\RuleRepository;
-use Shieldon\Core\Inspection\Reason;
+use Shieldon\Core\Enums\Dialect;
+use Shieldon\Core\Enums\Reason;
+use Shieldon\Core\Enums\RuleType;
 use Shieldon\Core\Rules\Rule;
-use Shieldon\Core\Rules\RuleType;
 use Shieldon\Core\Storage\Paging;
 
 /**

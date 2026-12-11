@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\ServiceProvider;
-use Shieldon\Core\Inspection\Reason;
+use Shieldon\Core\Enums\Reason;
 use Shieldon\Core\Inspection\Rules\RuleListRule;
 use Shieldon\Core\Inspection\Verdict;
 use Shieldon\Laravel\Captcha\CaptchaManager;

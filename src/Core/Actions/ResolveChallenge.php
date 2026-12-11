@@ -7,10 +7,11 @@ namespace Shieldon\Core\Actions;
 use Psr\EventDispatcher\EventDispatcherInterface;
 use Shieldon\Core\Captcha\CaptchaInterface;
 use Shieldon\Core\Contracts\RuleRepository;
+use Shieldon\Core\Enums\ChallengeOutcome;
+use Shieldon\Core\Enums\RuleType;
 use Shieldon\Core\Events\CaptchaPassed;
 use Shieldon\Core\Inspection\InspectionPipeline;
 use Shieldon\Core\Inspection\Visitor;
-use Shieldon\Core\Rules\RuleType;
 
 /**
  * A challenged visitor answers the CAPTCHA (2.x: captchaResponse() and

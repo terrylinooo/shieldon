@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Shieldon\Core\Storage\Pdo;
+namespace Shieldon\Core\Enums;
 
 use InvalidArgumentException;
 use PDO;

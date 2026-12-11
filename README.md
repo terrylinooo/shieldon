@@ -217,7 +217,7 @@ detail: the logs and the panel show both, and the built-in reasons stay
 for the built-in stages.
 
 ```php
-use Shieldon\Core\Inspection\Reason;
+use Shieldon\Core\Enums\Reason;
 use Shieldon\Core\Inspection\Stage;
 use Shieldon\Core\Inspection\Verdict;
 use Shieldon\Core\Inspection\Visitor;
@@ -259,14 +259,14 @@ the stores and the `Firewall` yourself, then act on the verdict. A plain
 PHP front controller with the stores in SQLite:
 
 ```php
-use Shieldon\Core\Actions\ChallengeOutcome;
+use Shieldon\Core\Enums\ChallengeOutcome;
 use Shieldon\Core\Actions\ResolveChallenge;
 use Shieldon\Core\Captcha\FormOptions;
 use Shieldon\Core\Captcha\ImageCaptcha;
 use Shieldon\Core\Clock\SystemClock;
 use Shieldon\Core\Firewall;
 use Shieldon\Core\Http\VisitorFactory;
-use Shieldon\Core\Inspection\Action;
+use Shieldon\Core\Enums\Action;
 use Shieldon\Core\Inspection\Filters\FrequencyFilter;
 use Shieldon\Core\Inspection\InspectionPipeline;
 use Shieldon\Core\Inspection\Rules\IpRule;

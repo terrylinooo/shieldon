@@ -13,7 +13,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\HtmlString;
 use Psr\Log\LoggerInterface;
 use Shieldon\Core\Captcha\FormOptions;
-use Shieldon\Core\Inspection\Action;
+use Shieldon\Core\Enums\Action;
 use Shieldon\Core\Inspection\Verdict;
 use Shieldon\Core\Settings\Settings;
 use Shieldon\Laravel\Captcha\CaptchaManager;

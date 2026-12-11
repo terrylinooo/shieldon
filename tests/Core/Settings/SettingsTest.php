@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
+use Shieldon\Core\Enums\SettingType;
 use Shieldon\Core\Settings\Setting;
 use Shieldon\Core\Settings\Settings;
 use Shieldon\Core\Settings\SettingsSchema;
-use Shieldon\Core\Settings\SettingType;
 
 beforeEach(function () {
     $this->schema = SettingsSchema::defaults();

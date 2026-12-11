@@ -3,10 +3,10 @@
 declare(strict_types=1);
 
 use Shieldon\Core\Clock\Timestamp;
-use Shieldon\Core\Inspection\Reason;
+use Shieldon\Core\Enums\Reason;
+use Shieldon\Core\Enums\RuleType;
 use Shieldon\Core\Rules\Escalation;
 use Shieldon\Core\Rules\Rule;
-use Shieldon\Core\Rules\RuleType;
 
 it('keeps the address in canonical form and times to the second', function () {
     $rule = new Rule('2001:DB8:0:0::1', RuleType::Deny, Reason::ManualBan, new DateTimeImmutable('2026-01-01 10:00:00.75 +08:00'));

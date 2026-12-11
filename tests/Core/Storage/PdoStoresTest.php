@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use Shieldon\Core\Clock\FrozenClock;
-use Shieldon\Core\Inspection\Reason;
+use Shieldon\Core\Enums\Reason;
 use Shieldon\Core\Rules\Rule;
 use Shieldon\Core\Storage\Pdo\Database;
 use Shieldon\Core\Storage\Pdo\PdoCounterStore;

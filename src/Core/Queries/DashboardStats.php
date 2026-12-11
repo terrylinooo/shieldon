@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Shieldon\Core\Queries;
 
 use DateTimeImmutable;
-use Shieldon\Core\Inspection\Action;
-use Shieldon\Core\Rules\RuleType;
+use Shieldon\Core\Enums\Action;
+use Shieldon\Core\Enums\RuleType;
 
 /**
  * The dashboard's figures at one moment; see Dashboard.

@@ -5,13 +5,13 @@ declare(strict_types=1);
 use Shieldon\Core\Clock\FrozenClock;
 use Shieldon\Core\Clock\Timestamp;
 use Shieldon\Core\Contracts\RuleRepository;
-use Shieldon\Core\Inspection\Action;
-use Shieldon\Core\Inspection\Reason;
+use Shieldon\Core\Enums\Action;
+use Shieldon\Core\Enums\Reason;
+use Shieldon\Core\Enums\RuleType;
 use Shieldon\Core\Inspection\Rules\RuleListRule;
 use Shieldon\Core\Inspection\Visitor;
 use Shieldon\Core\Rules\Escalation;
 use Shieldon\Core\Rules\Rule;
-use Shieldon\Core\Rules\RuleType;
 use Shieldon\Core\Storage\InMemoryRuleRepository;
 
 beforeEach(function () {

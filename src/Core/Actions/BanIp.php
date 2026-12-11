@@ -8,8 +8,8 @@ use InvalidArgumentException;
 use Psr\EventDispatcher\EventDispatcherInterface;
 use Shieldon\Core\Contracts\Clock;
 use Shieldon\Core\Contracts\RuleRepository;
+use Shieldon\Core\Enums\Reason;
 use Shieldon\Core\Events\IpBanned;
-use Shieldon\Core\Inspection\Reason;
 use Shieldon\Core\Rules\Rule;
 
 /**

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Shieldon\Core\Actions;
+namespace Shieldon\Core\Enums;
 
 /**
  * What came of a visitor's answer to a challenge.

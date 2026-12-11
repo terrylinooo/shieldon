@@ -3,9 +3,9 @@
 declare(strict_types=1);
 
 use Shieldon\Core\Clock\Timestamp;
-use Shieldon\Core\Inspection\Reason;
+use Shieldon\Core\Enums\Reason;
+use Shieldon\Core\Enums\RuleType;
 use Shieldon\Core\Rules\Rule;
-use Shieldon\Core\Rules\RuleType;
 
 /**
  * The RuleRepository contract, run against every implementation.

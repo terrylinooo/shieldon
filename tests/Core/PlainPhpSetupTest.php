@@ -4,15 +4,15 @@ declare(strict_types=1);
 
 use Shieldon\Core\Actions\ResolveChallenge;
 use Shieldon\Core\Clock\FrozenClock;
+use Shieldon\Core\Enums\Action;
+use Shieldon\Core\Enums\RuleType;
 use Shieldon\Core\Firewall;
 use Shieldon\Core\Http\VisitorFactory;
-use Shieldon\Core\Inspection\Action;
 use Shieldon\Core\Inspection\Filters\FrequencyFilter;
 use Shieldon\Core\Inspection\InspectionPipeline;
 use Shieldon\Core\Inspection\Rules\IpRule;
 use Shieldon\Core\Inspection\Rules\RuleListRule;
 use Shieldon\Core\Inspection\Rules\UserAgentRule;
-use Shieldon\Core\Rules\RuleType;
 use Shieldon\Core\Rules\TemporaryBans;
 use Shieldon\Core\Storage\Pdo\Database;
 use Shieldon\Core\Storage\Pdo\PdoCounterStore;

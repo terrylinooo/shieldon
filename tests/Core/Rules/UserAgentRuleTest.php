@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use Shieldon\Core\Inspection\Reason;
+use Shieldon\Core\Enums\Reason;
 use Shieldon\Core\Inspection\Rules\UserAgentRule;
 use Shieldon\Core\Inspection\Visitor;
 

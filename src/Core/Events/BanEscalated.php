@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Shieldon\Core\Events;
 
 use DateTimeImmutable;
-use Shieldon\Core\Inspection\Reason;
+use Shieldon\Core\Enums\Reason;
 use Shieldon\Core\Inspection\Visitor;
 
 /**

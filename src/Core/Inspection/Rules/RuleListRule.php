@@ -6,13 +6,13 @@ namespace Shieldon\Core\Inspection\Rules;
 
 use Shieldon\Core\Contracts\Clock;
 use Shieldon\Core\Contracts\RuleRepository;
-use Shieldon\Core\Inspection\Reason;
+use Shieldon\Core\Enums\Reason;
+use Shieldon\Core\Enums\RuleType;
 use Shieldon\Core\Inspection\Stage;
 use Shieldon\Core\Inspection\Verdict;
 use Shieldon\Core\Inspection\Visitor;
 use Shieldon\Core\Rules\Escalation;
 use Shieldon\Core\Rules\Rule;
-use Shieldon\Core\Rules\RuleType;
 
 /**
  * Applies the rules stored in a RuleRepository (2.x rule table): manual

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Shieldon\Core\Storage\Pdo;
 
-use Shieldon\Core\Rules\RuleType;
+use Shieldon\Core\Enums\RuleType;
 
 /**
  * The SQL of the rule repositories' atomic writes, shared by

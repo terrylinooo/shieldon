@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Shieldon\Core\Settings;
 
 use Shieldon\Core\Actions\PruneExpired;
+use Shieldon\Core\Enums\SettingType;
 
 /**
  * Which settings may be edited at run time (stored in a SettingsRepository,

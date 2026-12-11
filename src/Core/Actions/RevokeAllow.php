@@ -7,10 +7,10 @@ namespace Shieldon\Core\Actions;
 use InvalidArgumentException;
 use Psr\EventDispatcher\EventDispatcherInterface;
 use Shieldon\Core\Contracts\RuleRepository;
+use Shieldon\Core\Enums\RuleType;
 use Shieldon\Core\Events\AllowRevoked;
 use Shieldon\Core\Net\IpAddress;
 use Shieldon\Core\Rules\Rule;
-use Shieldon\Core\Rules\RuleType;
 
 /**
  * An administrator takes back the allow of an IP address, so the address

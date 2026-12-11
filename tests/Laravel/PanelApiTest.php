@@ -9,13 +9,13 @@ use Illuminate\Support\Facades\Route;
 use Shieldon\Core\Contracts\LogRepository;
 use Shieldon\Core\Contracts\RuleRepository;
 use Shieldon\Core\Contracts\SettingsRepository;
-use Shieldon\Core\Inspection\Action;
+use Shieldon\Core\Enums\Action;
+use Shieldon\Core\Enums\Reason;
+use Shieldon\Core\Enums\RuleType;
 use Shieldon\Core\Inspection\Filters\FrequencyFilter;
-use Shieldon\Core\Inspection\Reason;
 use Shieldon\Core\Inspection\Rules\RuleListRule;
 use Shieldon\Core\Logs\LogEntry;
 use Shieldon\Core\Rules\Rule;
-use Shieldon\Core\Rules\RuleType;
 use Shieldon\Laravel\Settings\SettingsLoader;
 
 beforeEach(function () {

@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Shieldon\Core\Contracts;
 
 use DateTimeImmutable;
+use Shieldon\Core\Enums\RuleType;
 use Shieldon\Core\Rules\Rule;
-use Shieldon\Core\Rules\RuleType;
 
 /**
  * Stored allow and deny decisions, one per IP address (2.x rule table).

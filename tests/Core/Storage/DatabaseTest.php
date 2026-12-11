@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
+use Shieldon\Core\Enums\Dialect;
 use Shieldon\Core\Storage\Pdo\Database;
-use Shieldon\Core\Storage\Pdo\Dialect;
 use Shieldon\Core\Storage\Pdo\PdoSchema;
 
 it('accepts an empty or identifier prefix', function (string $prefix) {

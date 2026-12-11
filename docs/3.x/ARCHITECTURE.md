@@ -76,16 +76,17 @@ reading superglobals in Core (except in an explicit `fromGlobals()` factory),
 ```
 src/Core/
   Firewall.php
-  Inspection/   Visitor, Verdict, Action, Reason, Stage, InspectionPipeline
+  Inspection/   Visitor, Verdict, Stage, InspectionPipeline
   Inspection/Rules/     IpRule, RuleListRule, UserAgentRule, HeaderRule, RdnsRule, TrustedBotRule
   Inspection/Filters/   FrequencyFilter, CookieFilter, RefererFilter, SessionLimitFilter
   Http/         Visitor factories: fromGlobals() with trusted proxies, from PSR-7
   Captcha/      CaptchaInterface, drivers
   Contracts/    RuleRepository, CounterStore, LogRepository, SettingsRepository, Clock
-  Rules/        Rule, RuleType (stored decisions), Escalation, TemporaryBans
+  Rules/        Rule (stored decisions), Escalation, TemporaryBans
   Logs/         LogEntry, LogQuery
   Storage/      in-memory fakes; Pdo/ (MySQL, PostgreSQL, SQLite), SimpleCache/ (PSR-16)
   Actions/      BanIp, UnbanIp, UpdateSettings, ...
+  Enums/        every enum: Action, Reason, RuleType, SettingType, ChallengeOutcome, Dialect
   Queries/      read models for the panel: Dashboard (DashboardStats, DailyCount)
   Events/       VisitorBlocked, IpBanned, CaptchaPassed, ...
 src/Laravel/
