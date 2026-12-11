@@ -19,6 +19,7 @@ use Shieldon\Laravel\Audit\AuditTrail;
 use Shieldon\Laravel\Auth\Account;
 use Shieldon\Laravel\Auth\AccountException;
 use Shieldon\Laravel\Auth\Accounts;
+use Shieldon\Laravel\Auth\ApiKey;
 use Shieldon\Laravel\Auth\TwoFactor;
 use Shieldon\Laravel\Auth\TwoFactorPolicy;
 use Shieldon\Laravel\Enums\AuditEvent;
@@ -151,14 +152,20 @@ final readonly class UserController
     }
 
     /**
-     * DELETE users/{id}
+     * DELETE users/{id}: the account and the API keys it made, each
+     * key in the audit log as revoked.
      */
     public function destroy(Request $request, string $id): JsonResponse
     {
         $account = $this->find($id);
 
-        $this->guard(fn () => $this->accounts->delete($account));
+        /** @var list<ApiKey> $revoked */
+        $revoked = $this->guard(fn (): array => $this->accounts->delete($account));
         $this->audit->record($request, AuditEvent::UserDeleted, $account->username, before: AuditedValues::account($account));
+
+        foreach ($revoked as $key) {
+            $this->audit->record($request, AuditEvent::ApiKeyRevoked, $key->prefix(), AuditedValues::apiKey($key));
+        }
 
         return new JsonResponse(null, 204);
     }

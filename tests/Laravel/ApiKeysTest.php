@@ -15,6 +15,7 @@ use Shieldon\Laravel\Auth\ApiKeys;
 use Shieldon\Laravel\Auth\PanelAuth;
 use Shieldon\Laravel\Auth\PermissionDenied;
 use Shieldon\Laravel\Http\Panel\ApiKeyController;
+use Shieldon\Laravel\Storage\AccountStore;
 use Shieldon\Laravel\Storage\ApiKeyStore;
 
 beforeEach(function () {
@@ -38,9 +39,10 @@ function auditRows(string $event): array
 describe('the API keys screen', function () {
     it('lists the keys, the scopes the account may give and the limits', function () {
         [$key] = $this->keys->create($this->owner, 'deploy', Permissions::of(['rules:view']), 30, ['10.0.0.0/8'], 5);
+        // A key whose account was removed behind Accounts' back.
         $ghost = $this->accounts->create('ghost', '', 'ghost long password', Role::Admin);
         $this->keys->create($ghost, 'orphan', Permissions::of(['logs:view']), 30);
-        $this->accounts->delete($ghost);
+        app(AccountStore::class)->delete($ghost->id);
 
         $response = $this->getJson('/shieldon/api/api-keys')->assertOk();
 
@@ -50,6 +52,7 @@ describe('the API keys screen', function () {
             'name' => 'deploy',
             'account' => ['id' => $this->owner->id, 'username' => 'admin', 'name' => 'Ada Admin'],
             'scopes' => ['rules:view'],
+            'permissions' => ['rules:view'],
             'allowed_ips' => ['10.0.0.0/8'],
             'rate_limit' => 5,
             'expires_at' => '2023-12-14T22:13:20+00:00',
@@ -60,6 +63,7 @@ describe('the API keys screen', function () {
         ])
             ->and($response->json('data.0.name'))->toBe('orphan')
             ->and($response->json('data.0.account'))->toBeNull()
+            ->and($response->json('data.0.permissions'))->toBe([])
             ->and($response->json('matrix.0'))->toBe(['resource' => 'dashboard', 'actions' => ['view'], 'owner_only' => false])
             ->and($response->json('matrix.*.resource'))->toBe(['dashboard', 'rules', 'logs', 'edge', 'settings', 'audit'])
             ->and($response->json('matrix.3.actions'))->toBe(['view', 'create', 'delete', 'sync', 'test'])
@@ -213,6 +217,21 @@ describe('ApiKeys', function () {
         Carbon::setTestNow(Carbon::now()->addSeconds(60));
         $this->keys->touch($store->find($key->id), '192.0.2.2');
         expect($store->find($key->id)->lastUsedAt)->toBe(1_700_000_090);
+    });
+
+    it('tells what a key may do today: its scopes its account still holds, nothing once it cannot be used', function () {
+        $admin = $this->accounts->create('boss', '', 'boss long password!', Role::Owner);
+        [$cut] = $this->keys->create($admin, 'cut', Permissions::of(['rules:view', 'rules:create', 'audit:view']), 30);
+        [$forever] = $this->keys->create($admin, 'forever', Permissions::of(['rules:view']), null);
+        $admin = $this->accounts->update($admin, '', Role::Operator);
+
+        expect($this->keys->effective($cut, $admin)->toArray())->toBe(['rules:view', 'rules:create'])
+            ->and($this->keys->effective($forever, $admin)->toArray())->toBe([])
+            ->and($this->keys->effective($forever, $this->owner)->toArray())->toBe(['rules:view'])
+            ->and($this->keys->effective($cut, null)->toArray())->toBe([]);
+
+        Carbon::setTestNow(Carbon::now()->addDays(31));
+        expect($this->keys->effective($cut, $admin)->toArray())->toBe([]);
     });
 
     it('caps the configured lengths and rates', function () {

@@ -25,8 +25,10 @@ use Shieldon\Laravel\Support\Options;
  *
  * A key's scopes are a subset of what its account holds and of what the
  * API serves (SCOPES): no key holds more than the person who made it.
- * That is checked again on every request, so a key stops working when
- * its account is deleted and loses a scope as soon as the account does.
+ * That is checked again on every request: a key loses a scope as soon
+ * as its account does, and one that never expires stops working when
+ * its account is no longer an Owner. Deleting an account deletes its
+ * keys (Accounts::delete()).
  */
 final readonly class ApiKeys
 {
@@ -82,6 +84,20 @@ final readonly class ApiKeys
     public function permissions(ApiKey $key, Account $account): Permissions
     {
         return $key->scopes->intersect($this->grantable($account));
+    }
+
+    /**
+     * What $key would be let do on a request now, from an allowed address:
+     * nothing once it has expired, its account is gone, or it never
+     * expires and the account is no longer an Owner.
+     */
+    public function effective(ApiKey $key, ?Account $account): Permissions
+    {
+        if ($account === null || $key->expired($this->now()) || ($key->expiresAt === null && ! $this->mayNeverExpire($account))) {
+            return Permissions::none();
+        }
+
+        return $this->permissions($key, $account);
     }
 
     public function defaultDays(): int
@@ -204,6 +220,12 @@ final readonly class ApiKeys
 
         if ($account === null) {
             return ApiKeyCheck::failed(ApiKeyCheck::NO_ACCOUNT, $key);
+        }
+
+        // Only an Owner may hold a key that never expires: one made by an
+        // Owner who has since been given another role stops working.
+        if ($key->expiresAt === null && ! $this->mayNeverExpire($account)) {
+            return ApiKeyCheck::failed(ApiKeyCheck::NOT_OWNER, $key);
         }
 
         return ApiKeyCheck::passed(

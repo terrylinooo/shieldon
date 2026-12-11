@@ -300,8 +300,8 @@ tests/Core  tests/Laravel  tests/ArchTest.php
   permissions the API serves (`ApiKeys::SCOPES`: no accounts, keys,
   settings changes or credentials, which need sudo mode), re-read on
   every request: the actor holds the key's scopes its account still
-  holds, so a key stops with its account. Expiry (only Owners may make
-  one that never expires), an optional CIDR allow list, a rate limit
+  holds; deleting an account deletes its keys. Expiry (only Owners may
+  make or keep using one that never expires), an optional CIDR allow list, a rate limit
   per key, and a limit on refused keys per address. A refusal never says
   why. Every error has one shape (`ApiResponses`), and a server error
   never shows its exception. Keys belong to the panel's accounts, so the

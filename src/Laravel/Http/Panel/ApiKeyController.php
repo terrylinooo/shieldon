@@ -150,6 +150,8 @@ final readonly class ApiKeyController
             'name' => $key->name,
             'account' => $account === null ? null : ['id' => $account->id, 'username' => $account->username, 'name' => $account->name],
             'scopes' => $key->scopes->toArray(),
+            // What it may do today: its scopes cut to its account's permissions.
+            'permissions' => $this->keys->effective($key, $account)->toArray(),
             'allowed_ips' => $key->allowedIps,
             'rate_limit' => $key->rateLimit,
             'expires_at' => Json::timestamp($key->expiresAt),

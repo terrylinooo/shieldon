@@ -548,12 +548,15 @@ lost key cannot be read back; make another and revoke the old one. The
 
 A key never does more than its account: the account's permissions are
 read on every request, so a key loses a scope the moment its account
-does and stops working when the account is deleted. The page lists
-every key with its account, scopes, expiry and last use (time and
-address); revoking one (`api_keys:delete`) stops it at once. Making,
-revoking and every change made with a key go into the audit log, under
-the key's name and its account's; so does a key refused (wrong secret,
-expired, from an address it does not allow, or its account gone).
+does. A key that never expires stops working once its account is no
+longer an Owner. Deleting an account revokes its keys with it. The page
+lists every key with its account, scopes (and what is left of them when
+the account has lost some), expiry and last use (time and address);
+revoking one (`api_keys:delete`) stops it at once. Making, revoking and
+every change made with a key go into the audit log, under the key's
+name and its account's; so does a key refused (wrong secret, expired,
+from an address it does not allow, or never expiring with an account
+that is no longer an Owner).
 
 ```bash
 KEY=shd_...   # from the API keys page

@@ -347,8 +347,11 @@ Decisions:
   cannot change who gets in.
 - A key acts as its account would, through the same `PanelActor`: if
   the account must set up a second factor first, its keys can do
-  nothing until it does. A key whose account is deleted is refused and
-  stays listed as such until revoked.
+  nothing until it does. Deleting an account deletes its keys in the
+  same transaction, so no key can come back for a later account given
+  the same id (some databases reuse the highest id after a restart). A
+  key that never expires needs its account to be an Owner on every
+  request, not only when it is made.
 - The API's endpoints are the panel's controllers on routes of their
   own, so a change made with a key runs the same validation, Core
   Action and audit entry as one made in the panel. Its responses are

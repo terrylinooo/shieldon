@@ -126,9 +126,16 @@ final class AdminCommand extends Command
             return self::FAILURE;
         }
 
-        $accounts->delete($account);
+        $revoked = $accounts->delete($account);
         $this->record(AuditEvent::UserDeleted, $account, before: AuditedValues::account($account));
-        $this->components->info(sprintf('The account "%s" is deleted.', $account->username));
+
+        foreach ($revoked as $key) {
+            $this->audit->console('shieldon:admin', AuditEvent::ApiKeyRevoked, $key->prefix(), AuditedValues::apiKey($key));
+        }
+
+        $this->components->info($revoked === []
+            ? sprintf('The account "%s" is deleted.', $account->username)
+            : sprintf('The account "%s" is deleted, and its %d API key(s) revoked.', $account->username, count($revoked)));
 
         return self::SUCCESS;
     }

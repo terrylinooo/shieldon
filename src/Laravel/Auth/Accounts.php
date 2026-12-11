@@ -10,13 +10,14 @@ use Shieldon\Core\Access\Permissions;
 use Shieldon\Core\Contracts\Clock;
 use Shieldon\Core\Enums\Role;
 use Shieldon\Laravel\Storage\AccountStore;
+use Shieldon\Laravel\Storage\ApiKeyStore;
 
 /**
  * The rules about the panel's accounts, which the panel's Users screen,
  * the Account screen and shieldon:admin share: a username is unique and
  * plain, a password has at least 12 characters and is kept only as a
- * Laravel Hash, an Owner holds every permission, and the last Owner can
- * be neither demoted nor deleted.
+ * Laravel Hash, an Owner holds every permission, the last Owner can be
+ * neither demoted nor deleted, and an account's API keys go with it.
  */
 final readonly class Accounts
 {
@@ -31,6 +32,7 @@ final readonly class Accounts
 
     public function __construct(
         private AccountStore $store,
+        private ApiKeyStore $keys,
         private Hasher $hasher,
         private Clock $clock,
     ) {}
@@ -114,11 +116,23 @@ final readonly class Accounts
     }
 
     /**
+     * Delete $account and, in the same transaction, the API keys it made,
+     * so none of them can come back for a later account given its id.
+     *
+     * @return list<ApiKey> The keys revoked with it, for the audit log.
+     *
      * @throws AccountException when it is the last Owner.
      */
-    public function delete(Account $account): void
+    public function delete(Account $account): array
     {
-        $this->unlessLastOwner($account, 'account', 'The last Owner cannot be deleted: make someone else an Owner first.', fn () => $this->store->delete($account->id));
+        $revoked = [];
+
+        $this->unlessLastOwner($account, 'account', 'The last Owner cannot be deleted: make someone else an Owner first.', function () use ($account, &$revoked): void {
+            $revoked = $this->keys->deleteForAccount($account->id);
+            $this->store->delete($account->id);
+        });
+
+        return $revoked;
     }
 
     public function checkPassword(Account $account, #[SensitiveParameter] string $password): bool

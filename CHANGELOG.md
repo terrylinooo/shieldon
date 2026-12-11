@@ -216,7 +216,8 @@ permanent; an admin panel; notifications) on a new code base. See
   table) made on the panel's API keys page: scopes out of the maker's own
   permissions (read only by default) and re-checked on every request,
   shown once and stored as a SHA-256 hash, an expiry, an optional CIDR
-  allow list and a rate limit per key, revoked at once. Stateless (no
+  allow list and a rate limit per key, revoked at once and with the
+  account that made them. Stateless (no
   session or CSRF), errors in one JSON shape, every change and refused
   key in the audit log. `shieldon.api` configures it.
 - `shieldon:admin create|password|delete|list|reset-2fa`;

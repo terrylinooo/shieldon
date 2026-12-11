@@ -19,6 +19,7 @@ use Shieldon\Laravel\Http\Api\OpenApi;
 use Shieldon\Laravel\Http\Middleware\ApiResponses;
 use Shieldon\Laravel\Http\Middleware\AuthenticateApiKey;
 use Shieldon\Laravel\ShieldonServiceProvider;
+use Shieldon\Laravel\Storage\AccountStore;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\UnauthorizedHttpException;
 
@@ -64,7 +65,7 @@ describe('signing in with a key', function () {
             ->and(json_decode($rows[0]->after, true))->toBe(['reason' => 'wrong_secret']);
     });
 
-    it('refuses an expired key, a key from another address and a key whose account is gone', function () {
+    it('refuses an expired key, a key from another address, a key whose account is gone and a key that never expires once its account is no longer an Owner', function () {
         [, $fenced] = $this->keys->create($this->owner, 'fenced', Permissions::of(['rules:view']), 30, ['10.0.0.0/8']);
 
         $this->getJson('/shieldon/api/v1/rules', api($fenced))->assertUnauthorized();
@@ -73,13 +74,35 @@ describe('signing in with a key', function () {
         Carbon::setTestNow(Carbon::now()->addDays(90));
         $this->getJson('/shieldon/api/v1/rules', api($this->token))->assertUnauthorized();
 
+        // A key left by an account removed behind Accounts' back.
         $other = $this->accounts->create('other', '', 'other long password', Role::Owner);
         [, $orphan] = $this->keys->create($other, 'orphan', Permissions::of(['rules:view']), 30);
-        $this->accounts->delete($other);
+        app(AccountStore::class)->delete($other->id);
         $this->getJson('/shieldon/api/v1/rules', api($orphan))->assertUnauthorized();
 
+        $demoted = $this->accounts->create('demoted', '', 'demoted long password', Role::Owner);
+        [, $forever] = $this->keys->create($demoted, 'forever', Permissions::of(['rules:view']), null);
+        $this->getJson('/shieldon/api/v1/rules', api($forever))->assertOk();
+        $this->accounts->update($demoted, '', Role::Admin);
+        $this->getJson('/shieldon/api/v1/rules', api($forever))->assertUnauthorized();
+
         expect(DB::table('shieldon_audit')->where('event', 'api_keys.refused')->pluck('after')->map(fn ($after) => json_decode($after, true)['reason'])->all())
-            ->toBe(['address_not_allowed', 'expired', 'account_deleted']);
+            ->toBe(['address_not_allowed', 'expired', 'account_deleted', 'never_expires_not_owner']);
+    });
+
+    it('revokes an account\'s keys with it, so a later account given its id cannot use them', function () {
+        $other = $this->accounts->create('other', '', 'other long password', Role::Owner);
+        [$key, $token] = $this->keys->create($other, 'leaver', Permissions::of(['rules:view']), 30);
+
+        expect($this->accounts->delete($other))->toEqual([$key])
+            ->and(DB::table('shieldon_api_keys')->where('user_id', $other->id)->count())->toBe(0);
+
+        // As MySQL 5.7 may after a restart: the next account gets the same id.
+        $next = $this->accounts->create('next', '', 'next long password!', Role::Owner);
+        DB::table('shieldon_users')->where('id', $next->id)->update(['id' => $other->id]);
+
+        $this->getJson('/shieldon/api/v1/rules', api($token))->assertUnauthorized();
+        expect($this->keys->authenticate($token, '127.0.0.1')->failure)->toBe('unknown');
     });
 
     it('turns an address away after too many refused keys', function () {

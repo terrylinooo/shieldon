@@ -10,6 +10,7 @@ use Shieldon\Core\Enums\Role;
 use Shieldon\Laravel\Auth\Account;
 use Shieldon\Laravel\Auth\AccountException;
 use Shieldon\Laravel\Auth\Accounts;
+use Shieldon\Laravel\Auth\ApiKeys;
 use Shieldon\Laravel\Auth\TwoFactor;
 use Shieldon\Laravel\Auth\TwoFactorPolicy;
 use Shieldon\Laravel\Storage\AccountStore;
@@ -121,8 +122,16 @@ describe('the Users screen', function () {
 
     it('deletes an account, but never the last Owner', function () {
         $viewer = $this->accounts->create('viewer', '', 'viewer long password', Role::Viewer);
+        [$key] = app(ApiKeys::class)->create($viewer, 'viewer key', Permissions::of(['rules:view']), 30);
 
         $this->deleteJson('/shieldon/api/users/'.$viewer->id)->assertNoContent();
+        $revoked = DB::table('shieldon_audit')->where('event', 'api_keys.delete')->get();
+
+        expect(app(ApiKeys::class)->all())->toBe([])
+            ->and($revoked)->toHaveCount(1)
+            ->and($revoked[0]->target)->toBe($key->prefix())
+            ->and(json_decode($revoked[0]->before, true)['name'])->toBe('viewer key');
+
         $this->deleteJson('/shieldon/api/users/'.$this->owner->id)
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['account' => 'The last Owner cannot be deleted']);

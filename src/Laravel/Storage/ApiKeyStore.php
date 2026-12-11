@@ -82,6 +82,21 @@ final readonly class ApiKeyStore
         return $this->query()->where('id', $id)->delete() === 1;
     }
 
+    /**
+     * Delete the keys $userId made, and return them: when an account is
+     * deleted, so that no key outlives it, whatever id a later account
+     * is given.
+     *
+     * @return list<ApiKey>
+     */
+    public function deleteForAccount(int $userId): array
+    {
+        $keys = array_values($this->query()->where('user_id', $userId)->orderBy('id')->get()->map($this->fromRow(...))->all());
+        $this->query()->where('user_id', $userId)->delete();
+
+        return $keys;
+    }
+
     public function touch(int $id, int $now, ?string $ip): void
     {
         $this->query()->where('id', $id)->update(['last_used_at' => $now, 'last_used_ip' => $ip]);

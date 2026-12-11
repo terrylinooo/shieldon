@@ -6,10 +6,13 @@ use Illuminate\Console\Command;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Shieldon\Core\Access\Permissions;
 use Shieldon\Core\Auth\Totp;
 use Shieldon\Core\Enums\Role;
 use Shieldon\Laravel\Auth\Accounts;
+use Shieldon\Laravel\Auth\ApiKeys;
 use Shieldon\Laravel\Auth\TwoFactor;
 use Shieldon\Laravel\Console\AdminCommand;
 use Symfony\Component\Console\Input\ArrayInput;
@@ -128,7 +131,16 @@ it('changes a password, which ends the account\'s sessions', function () {
 
 it('deletes an account once asked, but never the last Owner', function () {
     $this->accounts->create('admin', '', 'correct horse battery', Role::Owner);
-    $this->accounts->create('viewer', '', 'viewer long password', Role::Viewer);
+    $viewer = $this->accounts->create('viewer', '', 'viewer long password', Role::Viewer);
+    $ops = $this->accounts->create('ops', '', 'ops long password!', Role::Operator);
+    [$key] = app(ApiKeys::class)->create($ops, 'ops key', Permissions::of(['rules:view']), 30);
+
+    $this->artisan('shieldon:admin', ['task' => 'delete', 'username' => 'ops', '--force' => true])
+        ->expectsOutputToContain('The account "ops" is deleted, and its 1 API key(s) revoked.')
+        ->assertSuccessful();
+
+    expect(DB::table('shieldon_api_keys')->count())->toBe(0)
+        ->and(DB::table('shieldon_audit')->where('event', 'api_keys.delete')->value('target'))->toBe($key->prefix());
 
     $this->artisan('shieldon:admin', ['task' => 'delete', 'username' => 'viewer'])
         ->expectsConfirmation('Delete the account "viewer"?', 'no')

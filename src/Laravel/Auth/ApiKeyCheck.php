@@ -30,6 +30,9 @@ final readonly class ApiKeyCheck
     /** The account that made the key is gone. */
     public const NO_ACCOUNT = 'account_deleted';
 
+    /** The key never expires, and its account is no longer an Owner. */
+    public const NOT_OWNER = 'never_expires_not_owner';
+
     private function __construct(
         public ?ApiKey $key,
         public ?string $failure,
