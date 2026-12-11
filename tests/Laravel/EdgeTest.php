@@ -554,8 +554,8 @@ describe('shieldon:doctor', function () {
 
         $this->artisan('shieldon:doctor')
             ->expectsOutputToContain('shieldon.edge.dry_run is on')
-            ->expectsOutputToContain('Edge last sync aws')
-            ->expectsOutputToContain('2025-12-06 05:46:40 UTC: AWS WAF could not be reached.')
+            // One line each: Laravel 12 matches a line against one expectation only.
+            ->expectsOutputToContain('Edge last sync aws 2025-12-06 05:46:40 UTC: AWS WAF could not be reached')
             ->doesntExpectOutputToContain('Edge sync queue')
             ->assertFailed();
     });
