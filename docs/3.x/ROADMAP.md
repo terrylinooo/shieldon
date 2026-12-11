@@ -151,7 +151,10 @@ late summaries kept for `lookback` windows and summed into one),
 request), and `SendBanAlerts`, a PSR-14 listener for `IpBanned` and
 `BanEscalated`. The three senders' payloads are static
 (`TelegramBotSender::payload($alert, $chatId)` too), so a framework layer
-can reuse them without building a sender.
+can reuse them without building a sender. One piece of P2 was done early,
+on purpose: Laravel's `FirewallAlert::toSlackWebhook()` already returns
+`SlackWebhookSender::payload()`, so the two Slack payloads cannot drift
+apart (a custom kind passes no `AlertKind`).
 
 P2 (Laravel):
 
@@ -160,7 +163,9 @@ P2 (Laravel):
   Core senders, with their payloads and escaping, are reused as they are.
 - `SendFirewallAlert` and `FirewallAlert` use `AlertKind` (and
   `AlertKind::fromEvent()`) instead of their own string constants and
-  `match`, and `AlertThrottle` for flood protection, configurable window.
+  `match`, and `AlertThrottle` for flood protection, configurable window,
+  with a scope of its own (`laravel`) so it never shares counts with a
+  Core listener on the same store.
 - `php artisan shieldon:alert-test`, on `AlertChannels::send()` and the
   test alert, reporting each channel's `AlertFailed` message; it and
   `shieldon:doctor` build the senders directly, so their strict

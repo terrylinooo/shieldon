@@ -415,7 +415,8 @@ $ban = new BanIp($rules, $clock, $events); // manual bans alert too
 
 - Keep the webhook URLs and the bot token in your configuration, outside
   the web root: they are secrets. They never appear in what the senders
-  throw or log, nor in `var_dump()` or `print_r()` of them.
+  throw or log, nor in `var_dump()` or `print_r()` of them, and
+  `serialize()` refuses the senders.
 - A sender's constructor throws `InvalidAlertSetting` (an
   `InvalidArgumentException`) when its URL, token or chat id is malformed
   (an `http://` URL, a token with a typo). `AlertChannels::build()` takes a
@@ -423,7 +424,15 @@ $ban = new BanIp($rules, $clock, $events); // manual bans alert too
   error goes to PHP's error log (or to `build()`'s second argument, a
   `report` closure), and the other channels and the request carry on.
   Build only the channels you configured, as above, or an empty value is
-  logged on every request.
+  logged on every request. A channel's name must not be empty or start
+  with `@`; `build()` leaves out such a channel the same way.
+- `AlertComposer` (an unknown time zone) and `AlertThrottle` (a `window`
+  or `lookback` below one, a malformed `scope`) throw `InvalidAlertSetting`
+  too, on purpose, so a typo is never quietly replaced. You build them on
+  every request, so a bad value there fails every request: pass
+  constants, as above, and when the values come from your users'
+  settings, validate them first, or build these two in a `try` and fall
+  back to the defaults.
 - `kinds` defaults to permanent bans only (`BanEscalated`), as in 2.x.
 - `SendBanAlerts::unthrottled($channels, kinds: [AlertKind::ManualBan])`
   sends every ban's alert while the request waits, so a flood of bans
@@ -435,9 +444,14 @@ $ban = new BanIp($rules, $clock, $events); // manual bans alert too
   Keep the timeout short. With no channel configured, the alerts do
   nothing and touch no store.
 - The throttle counts in the `CounterStore`, so every PHP worker sharing
-  it shares the limit. A window's summary goes out with the first alert
-  of a later window; to send it even when no ban follows, call
-  `$alerts->flush()` from a scheduled job at least once per window. A
+  it shares the limit. Windows are fixed and follow the clock (10:00,
+  10:10, ...), not the first ban, so two alerts on either side of a
+  boundary can come less than a second apart. Two listeners on one store
+  share their counts too, so only one of them would alert: give each
+  `AlertThrottle` its own `scope`, such as `scope: 'security'`. A
+  window's summary goes out with the first alert of a later window; to
+  send it even when no ban follows, call `$alerts->flush()` from a
+  scheduled job at least once per window. A
   summary waits six windows (an hour) for that; set `lookback` on
   `AlertThrottle` to keep it longer. With `PdoCounterStore` only one worker
   sends the first alert of a window and each summary; with
@@ -445,13 +459,17 @@ $ban = new BanIp($rules, $clock, $events); // manual bans alert too
   and then both send one, and a count may come out short. When the store
   fails, no alert is sent (sending without the count could flood the
   channels); the failure is logged.
+- Nothing is retried. The throttle counts an alert before it is sent, so
+  when a window's first alert fails, its summary still says "N more", and
+  a summary that fails is not sent again. The failure is logged, and the
+  firewall's logs list every ban.
 - A channel that fails does not stop the others, and nothing is thrown
   into the request: failures go to PHP's error log, or to the `report`
   closure you pass (`fn (Throwable $e, string $channel) => ...`; the
-  throttle's store and the writer report as `@throttle` and `@writer`, so
-  don't start a channel's name with `@`). A failure names the channel and
-  what the service answered ("Telegram answered with HTTP 400: Bad
-  Request: chat not found"). The error log only quotes Core's own
+  throttle's store and the writer report as `@throttle` and `@writer`,
+  which is why a channel's name cannot start with `@`). A failure names
+  the channel and what the service answered ("Telegram answered with
+  HTTP 400: Bad Request: chat not found"). The error log only quotes Core's own
   messages; for anything else, such as an HTTP client's exception from
   your own sender, which may quote a URL, it names the class alone.
 - To check the channels, send a test message:
@@ -459,8 +477,12 @@ $ban = new BanIp($rules, $clock, $events); // manual bans alert too
   returns each channel's failure, or null when it was delivered.
 - To word the alerts your way, pass `messages` to `AlertComposer`, keyed
   as `AlertComposer::MESSAGES` is (`subject.ban_escalated`,
-  `intro.temporary_ban`, `reason`, ...), or implement
+  `intro.temporary_ban`, `reason`, ...), or a closure that returns them,
+  called only when an alert is written; or implement
   `Shieldon\Core\Contracts\AlertWriter`.
+- The messages are plain text everywhere: Slack gets them as plain text
+  blocks, Discord with its Markdown escaped, Telegram without formatting,
+  so a `*` or `_` in your site's name shows as it is.
 - For another service, implement `Shieldon\Core\Contracts\AlertSender`
   and add it to `AlertChannels`. To post through another HTTP client,
   implement `Shieldon\Core\Contracts\WebhookPoster`.
@@ -476,15 +498,26 @@ if your own logins must never be challenged. Use `wp_die()` with a status
 code instead of `exit` to show the pages in the site's style. For alerts,
 pass the site's name, time zone and translations to `AlertComposer`.
 WordPress stores the name HTML-escaped ("Terry&#039;s Blog"), and the
-alerts are plain text, so decode it:
+alerts are plain text, so decode it. The firewall runs before `init`,
+when WordPress 6.7 and later warn about loading translations and may not
+have them yet, so pass the translations as a closure, called when an
+alert is written, and keep English until `init` has run:
 
 ```php
-new AlertComposer(wp_specialchars_decode(get_bloginfo('name'), ENT_QUOTES), wp_timezone(), [
-    'subject.ban_escalated' => __(':app: :ip is now banned for good', 'my-plugin'),
-    'subject.temporary_ban' => __(':app: :ip is banned for a while', 'my-plugin'),
-    // ...
-]);
+new AlertComposer(
+    wp_specialchars_decode(get_bloginfo('name'), ENT_QUOTES),
+    wp_timezone(),
+    fn (): array => did_action('init') === 0 ? [] : [
+        'subject.ban_escalated' => __(':app: :ip is now banned for good', 'my-plugin'),
+        'subject.temporary_ban' => __(':app: :ip is banned for a while', 'my-plugin'),
+        // ...
+    ],
+);
 ```
+
+Bans the firewall makes while it inspects the request come before `init`,
+so their alerts are in English; manual bans from your admin screens and
+the summaries sent from WP-Cron are translated.
 
 Call `$alerts->flush()` from a WP-Cron event on a custom interval no
 longer than the throttle window. WP-Cron runs on page views, so on a quiet

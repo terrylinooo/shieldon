@@ -63,8 +63,52 @@ The core never reads superglobals, never sends headers, never exits.
 | Side effects | Domain events (PSR-14) | Actions and the Firewall dispatch events; logging, notifications and cache busting are listeners. In Laravel the logging and notification listeners run synchronously but only queue the work (a job, a queued notification) on the connection and queue named in config, and they never throw into the request; the settings cache refresh runs synchronously on purpose. |
 | Settings | Layered resolution | Laravel: `config/shieldon.php` for static settings, a `SettingsRepository` for values edited in the panel, merged into a typed, validated `Settings` object. |
 | Responses | Responder per platform | Laravel: publishable Blade views for HTML, JSON for `expectsJson()` requests. |
-| Alerts outside Laravel | Listener + senders in `Shieldon\Core\Alerts` | `SendBanAlerts` turns `IpBanned` and `BanEscalated` into an `Alert` through an `AlertWriter` (`AlertComposer`: English, or the messages it is given, keyed as `AlertComposer::MESSAGES`, the one list of keys the Laravel translations follow too), `AlertThrottle` (on `CounterStore` and `Clock`, so shared by every worker) lets one per kind through per window and sums up the rest, keeping late summaries for `lookback` windows and summing every late window of a kind into one summary, so a ban sends at most two messages per channel and the request's worst wait is bounded (about 2 × channels × timeout), and `AlertSender`s deliver it. `AlertChannels::build()` builds the senders from closures, so a malformed setting drops its channel (logged) instead of failing every request; the constructors themselves stay strict for checks such as `shieldon:doctor`. With no channel, the listener does nothing and writes no counter. The Slack, Discord and Telegram senders post through a `WebhookPoster` contract: Core implements it on PSR-18 + PSR-17 (`Psr18WebhookPoster`), and a framework layer can implement it on its own HTTP client and reuse the senders, as `FormPoster` does for CAPTCHAs. The throttle's guarantee (one first alert and one summary per window across workers) holds on stores that increment atomically (PDO, Laravel cache), not on the read-then-write PSR-16 store. Secrets stay in the caller's configuration and never reach exceptions, logs or `var_dump()`; the default error log quotes only Core's own exceptions (`AlertFailed`, `InvalidAlertSetting`) and names the class of any other, since a third-party HTTP client's message may quote a URL. Nothing the listener calls throws into the request. Laravel sends its alerts through Laravel Notifications for now (see the roadmap for P2); its Slack notification already takes the payload from `SlackWebhookSender::payload()`, and a test keeps `AlertComposer::MESSAGES` in step with the Laravel translation file. |
+| Alerts outside Laravel | Listener + senders in `Shieldon\Core\Alerts` | Throttled through `CounterStore`; see [Alerts](#alerts) below. |
 | Facade | Thin, Laravel only | `Shieldon::ban($ip)` resolves from the container; no static state. |
+
+### Alerts
+
+`Shieldon\Core\Alerts` turns the firewall's bans into messages for plain
+PHP and WordPress. Laravel still sends through Laravel Notifications; P2 in
+the roadmap moves it onto the same pieces.
+
+- **Contracts.** `AlertWriter` words an `Alert` (`AlertComposer`: English,
+  or the messages it is given, keyed as `AlertComposer::MESSAGES`, the keys
+  the Laravel translations follow too). `AlertSender` delivers it. The
+  Slack, Discord and Telegram senders post through `WebhookPoster`, which
+  Core implements on PSR-18 + PSR-17 (`Psr18WebhookPoster`); a framework
+  layer implements it on its own HTTP client and reuses the senders, as
+  `FormPoster` does for CAPTCHAs. Their payloads are static, and Laravel's
+  Slack notification already takes `SlackWebhookSender::payload()`.
+- **Listener.** `SendBanAlerts` (built with `throttled()` or
+  `unthrottled()`) listens to `IpBanned` and `BanEscalated`. An `Alert`
+  about a ban has an `AlertKind`; a test or custom message has none.
+- **Throttle.** `AlertThrottle` counts in `CounterStore` with `Clock`, so
+  every worker shares it: one alert per kind and fixed window, then one
+  summary of the rest, late windows summed into one and kept for
+  `lookback` windows. A ban therefore sends at most two messages per
+  channel, and the request waits at worst about 2 × channels × timeout.
+  The one-first-alert, one-summary guarantee holds on stores that
+  increment atomically (PDO, Laravel cache), not on the read-then-write
+  PSR-16 store. Listeners that must count apart take their own `scope`.
+- **Failures.** Nothing the listener calls throws into the request, and
+  nothing is retried. A failure goes to the `report` closure, or to PHP's
+  `error_log()` without one: that fallback is deliberate, so a plain PHP
+  site with no logger still hears of a dead channel. With no channel, the
+  listener does nothing and writes no counter.
+- **Settings.** Every bad setting throws `InvalidAlertSetting`.
+  `AlertChannels::build()` takes each sender as a closure, so a malformed
+  URL, token or channel name drops only its channel (reported). The
+  constructors of the senders, `AlertComposer` (time zone) and
+  `AlertThrottle` (window, lookback, scope) stay strict on purpose, so a
+  typo is never quietly replaced and checks such as `shieldon:doctor` can
+  report it; values from a user's settings are validated, or built in a
+  `try`, by the caller.
+- **Secrets.** Webhook URLs and bot tokens stay in the caller's
+  configuration. They never reach exceptions, logs, `var_dump()` or
+  `serialize()` (refused); the error log quotes only Core's own exceptions
+  (`AlertFailed`, `InvalidAlertSetting`) and names the class of any other,
+  since a third-party HTTP client's message may quote a URL.
 
 Anti-patterns that must not appear in new code: service locators or static
 containers, global helper functions holding state, traits used to compose

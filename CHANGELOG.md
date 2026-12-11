@@ -45,22 +45,24 @@ permanent; an admin panel; notifications) on a new code base. See
   dark mode, accessible), JSON answers with `Retry-After`, queued logging,
   Laravel Notifications (mail, Slack), the `Shieldon` facade, a
   `CaptchaManager` apps can extend, and `php artisan about` support.
-- Alerts without Laravel: `Shieldon\Core\Alerts` sends ban alerts to Slack
-  and Discord webhooks and Telegram bots through any PSR-18 client
-  (`Psr18WebhookPoster`, or your own `WebhookPoster`), with
-  `AlertThrottle` sending at most one alert per kind every 10 minutes
-  (shared by every worker through the `CounterStore`) and then one
-  "N more bans during this period" summary, kept for an hour if no job
-  sends it sooner (late windows are summed into one, so a ban sends at
-  most two messages per channel). `SendBanAlerts` (`throttled()` or
-  `unthrottled()`) listens to `IpBanned` and `BanEscalated`;
-  `AlertChannels::build()` leaves out a channel whose setting is
-  malformed instead of failing the request; `AlertComposer` words the
-  alerts in English or in the messages you give it; `Shieldon\Core\Dispatch\EventDispatcher` is a
-  minimal PSR-14 dispatcher to register it with. The messages show no
-  link previews and cannot ping anyone or format themselves; a failure
-  names the channel and the kind of error, never the URL or token. The
-  Laravel Slack notification now uses the same payload.
+- Alerts without Laravel: `Shieldon\Core\Alerts` sends ban alerts to
+  Slack and Discord webhooks and Telegram bots through any PSR-18 client
+  (`Psr18WebhookPoster`, or your own `WebhookPoster`). `SendBanAlerts`
+  (`throttled()` or `unthrottled()`) listens to `IpBanned` and
+  `BanEscalated`, and `Shieldon\Core\Dispatch\EventDispatcher` is a
+  minimal PSR-14 dispatcher to register it with. `AlertComposer` words the
+  alerts in English or in the messages you give it, now or lazily.
+- `AlertThrottle` sends at most one alert per kind every 10 minutes,
+  shared by every worker through the `CounterStore`, then one "N more
+  bans during this period" summary, kept for an hour if no job sends it
+  sooner. Late windows are summed into one, so a ban sends at most two
+  messages per channel. A `scope` keeps the counts of two listeners apart.
+- Alert failures never reach the request: `AlertChannels::build()` leaves
+  out a channel whose setting is malformed, and a channel that fails is
+  reported, by name, with the kind of error but never the URL or token.
+  The messages show no link previews and cannot ping anyone or format
+  themselves (Slack gets plain text blocks). The Laravel Slack
+  notification now uses the same payload.
 - Artisan: `shieldon:install`, `shieldon:doctor`, `shieldon:ban`,
   `shieldon:unban`, `shieldon:list`, `shieldon:prune`, and
   `shieldon:migrate-config` to convert a 2.x `config.json`.
