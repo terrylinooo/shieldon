@@ -1,4 +1,4 @@
-<h1><img src="docs/images/logo.png" alt="Shieldon" width="314" height="81"></h1>
+<h1><img src="docs/images/logo.svg" alt="Shieldon" width="314" height="75"></h1>
 
 A web application firewall for PHP, with first-class Laravel integration.
 
@@ -333,9 +333,11 @@ pick a PNG, JPEG, WebP or SVG file of up to 256 KB, check the preview, and
 save it. "Restore the default logo" brings back the one set in
 `config/shieldon.php`, or else the Shieldon logo. The logo
 is kept in the `shieldon_files` table, so every server shows the same one,
-and is drawn in a box 40 pixels high, its alt text the app's name
-(`app.name`). The Shieldon logo is drawn in the same box and ships with
-the panel's built files, as does the favicon, cut from its shield.
+and is drawn 40 pixels high in a box of its own at the top left, above
+the menu and as tall as the top bar, scaled to fit and never stretched;
+its alt text is the app's name (`app.name`). The Shieldon logo, a vector
+file, is drawn in the same box and ships with the panel's built files, as
+does the favicon, its shield and elephant.
 
 To set one when you deploy instead, give `shieldon.panel.logo` (or
 `SHIELDON_PANEL_LOGO`) a URL or a path under `public/`; a logo uploaded in

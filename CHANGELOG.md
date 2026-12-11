@@ -154,10 +154,14 @@ permanent; an admin panel; notifications) on a new code base. See
   with `shieldon.panel.logo`. `Shieldon\Core\Branding\Logo` checks a file
   by its content and refuses SVGs that could run script.
 - The panel shows the official Shieldon logo (the shield, the elephant and
-  the wordmark) when no custom logo is set, and the browser tab and a
-  phone's home screen show a favicon cut from its shield. Both ship with
-  the panel's built files, so a Content-Security-Policy with
-  `img-src 'self'` allows them.
+  the wordmark) as a vector file when no custom logo is set, sharp on any
+  screen. The logo, the custom one too, has a box of its own at the top
+  left, above the menu: it is as tall as the top bar, so the two form one
+  header row, and stays in place while the page or the menu scrolls. The
+  browser tab shows the shield and elephant as an SVG favicon, with a
+  32-pixel PNG for older browsers and a 180-pixel icon on white for a
+  phone's home screen. All ship with the panel's built files, so a
+  Content-Security-Policy with `img-src 'self'` allows them.
 
 ### Changed
 
