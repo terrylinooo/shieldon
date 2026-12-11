@@ -97,3 +97,41 @@ it('caches nothing when the settings cache is off', function () {
     expect(app('cache')->store()->get('shieldon:edge-ranges:aws'))->toBeNull()
         ->and(app(EdgeRangesStore::class)->ranges(TrustedEdge::Aws)->ranges)->toBe(['15.158.0.0/16']);
 });
+
+it('keeps when an administrator edited the copy', function () {
+    $stored = ($this->store)($this->cache)->put(TrustedEdge::Aws, ['15.158.0.0/16'], '2026-12-20', 'x', '2026-12-21');
+
+    expect($stored->edited)->toBe('2026-12-21')
+        ->and(($this->store)()->ranges(TrustedEdge::Aws)->edited)->toBe('2026-12-21');
+});
+
+it('forgets a copy, so every server goes back to the shipped ranges', function () {
+    $store = ($this->store)($this->cache);
+    $store->put(TrustedEdge::Aws, ['15.158.0.0/16'], '2026-12-20', 'x');
+    $other = ($this->store)($this->cache);
+    $other->ranges(TrustedEdge::Aws);
+
+    expect($store->forget(TrustedEdge::Aws))->toEqual(EdgeRanges::shipped(TrustedEdge::Aws))
+        ->and(DB::table('shieldon_files')->where('name', 'edge-ranges.aws')->exists())->toBeFalse()
+        ->and($this->cache->get('shieldon:edge-ranges:aws'))->toBe(['data' => null])
+        ->and($store->ranges(TrustedEdge::Aws)->refreshed)->toBeFalse()
+        ->and(($this->store)()->forget(TrustedEdge::Aws)->refreshed)->toBeFalse();
+});
+
+it('says when a copy cannot be forgotten', function (Closure $break, string $message) {
+    $store = ($this->store)($break());
+
+    expect(fn () => $store->forget(TrustedEdge::Aws))->toThrow(RuntimeException::class, $message);
+})->with([
+    'no table' => [function () {
+        Schema::drop('shieldon_files');
+
+        return null;
+    }, 'could not be deleted from the files table'],
+    'cache down' => [function () {
+        $cache = Mockery::mock(Repository::class);
+        $cache->shouldReceive('put')->andThrow(new RuntimeException('cache down'));
+
+        return $cache;
+    }, 'could not take the change'],
+]);

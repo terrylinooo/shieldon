@@ -72,14 +72,16 @@ final class EdgeRangesStore
     /**
      * Store $ranges as $edge's copy, and put it in the cache over the old
      * one, so the servers sharing the cache use it on their next read.
+     * $edited is the date an administrator changed them by hand, if they
+     * did.
      *
      * @param  list<string>  $ranges
      *
      * @throws InvalidArgumentException when a range is invalid.
      */
-    public function put(TrustedEdge $edge, array $ranges, string $updated, string $source): ProxyRanges
+    public function put(TrustedEdge $edge, array $ranges, string $updated, string $source, ?string $edited = null): ProxyRanges
     {
-        $data = EdgeRanges::toArray($edge, $ranges, $updated, $source);
+        $data = EdgeRanges::toArray($edge, $ranges, $updated, $source, $edited);
 
         $content = json_encode($data, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
 
@@ -112,6 +114,31 @@ final class EdgeRangesStore
         unset($this->memory[$edge->value]);
 
         return EdgeRanges::fromArray($edge, $data);
+    }
+
+    /**
+     * Delete $edge's copy, so the ranges Shieldon ships apply again, and
+     * cache "no copy" over it for every server sharing the cache.
+     *
+     * @throws RuntimeException when the table or the cache cannot be written.
+     */
+    public function forget(TrustedEdge $edge): ProxyRanges
+    {
+        try {
+            $this->query()->where('name', self::PREFIX.$edge->value)->delete();
+        } catch (Throwable $e) {
+            throw new RuntimeException(sprintf('The ranges could not be deleted from the files table (%s: %s): run "php artisan migrate" if it is missing.', get_debug_type($e), $e->getMessage()), 0, $e);
+        }
+
+        try {
+            $this->cache?->put(self::CACHE_KEY.$edge->value, ['data' => null], $this->ttl);
+        } catch (Throwable $e) {
+            throw new RuntimeException(sprintf('The ranges are deleted from the files table, but the settings cache store could not take the change (%s: %s): check that store.', get_debug_type($e), $e->getMessage()), 0, $e);
+        }
+
+        unset($this->memory[$edge->value]);
+
+        return EdgeRanges::shipped($edge);
     }
 
     private function load(TrustedEdge $edge): ProxyRanges

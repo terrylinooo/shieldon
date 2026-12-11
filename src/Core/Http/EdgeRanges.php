@@ -6,6 +6,7 @@ namespace Shieldon\Core\Http;
 
 use InvalidArgumentException;
 use RuntimeException;
+use Shieldon\Core\Edge\EdgeSafety;
 use Shieldon\Core\Enums\TrustedEdge;
 use Shieldon\Core\Net\IpRange;
 use Throwable;
@@ -106,20 +107,49 @@ final class EdgeRanges
             throw new InvalidArgumentException('not a list of ranges written by Shieldon');
         }
 
-        return new ProxyRanges($edge, self::canonical($edge, self::list($data['ranges'] ?? null)), $data['updated'], $data['source'], true);
+        $edited = $data['edited'] ?? null;
+
+        return new ProxyRanges($edge, self::canonical($edge, self::list($data['ranges'] ?? null)), $data['updated'], $data['source'], true, edited: is_string($edited) ? $edited : null);
     }
 
     /**
-     * $ranges for fromArray(), canonical and sorted.
+     * $ranges for fromArray(), canonical and sorted; $edited is when an
+     * administrator last changed them by hand, if ever.
      *
      * @param  list<string>  $ranges
-     * @return array{updated: string, source: string, ranges: list<string>}
+     * @return array{updated: string, source: string, ranges: list<string>, edited?: string}
      *
      * @throws InvalidArgumentException when there is no range, too many, or an invalid one.
      */
-    public static function toArray(TrustedEdge $edge, array $ranges, string $updated, string $source): array
+    public static function toArray(TrustedEdge $edge, array $ranges, string $updated, string $source, ?string $edited = null): array
     {
-        return ['updated' => $updated, 'source' => $source, 'ranges' => self::canonical($edge, $ranges)];
+        $data = ['updated' => $updated, 'source' => $source, 'ranges' => self::canonical($edge, $ranges)];
+
+        return $edited === null ? $data : [...$data, 'edited' => $edited];
+    }
+
+    /**
+     * A range an administrator adds to $edge's list by hand, in canonical
+     * form. Held to more than a provider's list is: besides the width
+     * canonical() refuses, a private, loopback, documentation or other
+     * special-purpose range (EdgeSafety::RESERVED) is refused, since no
+     * edge network connects from one; a load balancer of your own belongs
+     * in the trusted proxies of the configuration instead.
+     *
+     * @throws InvalidArgumentException when $range is not a valid, public range an edge could connect from.
+     */
+    public static function manual(TrustedEdge $edge, string $range): string
+    {
+        [$cidr] = self::canonical($edge, [$range]);
+        $parsed = IpRange::parse($cidr);
+
+        foreach (EdgeSafety::RESERVED as $reserved) {
+            if ($parsed->overlaps(IpRange::parse($reserved))) {
+                throw new InvalidArgumentException(sprintf('"%s" is a private or special-purpose range (%s), not an address %s connects from; list a load balancer of your own in shieldon.trusted_proxies.proxies instead.', trim($range), $reserved, $edge->label()));
+            }
+        }
+
+        return $cidr;
     }
 
     /**

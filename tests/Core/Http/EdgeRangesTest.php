@@ -144,6 +144,32 @@ it('keeps refreshed ranges as an array for a shared store, checked again as they
         ->and(EdgeRanges::shipped(TrustedEdge::Aws))->toEqual(EdgeRanges::load(TrustedEdge::Aws));
 });
 
+it('keeps when an administrator edited the ranges', function () {
+    $data = EdgeRanges::toArray(TrustedEdge::Cloudflare, ['173.245.48.0/20'], '2026-12-12', 'https://api.cloudflare.com/client/v4/ips', '2026-12-13');
+    $ranges = EdgeRanges::fromArray(TrustedEdge::Cloudflare, $data);
+
+    expect($data['edited'] ?? null)->toBe('2026-12-13')
+        ->and($ranges->edited)->toBe('2026-12-13')
+        ->and(EdgeRanges::fromArray(TrustedEdge::Cloudflare, [...$data, 'edited' => 7])->edited)->toBeNull()
+        ->and(EdgeRanges::shipped(TrustedEdge::Cloudflare)->edited)->toBeNull();
+});
+
+it('takes a public range added by hand, in canonical form', function () {
+    expect(EdgeRanges::manual(TrustedEdge::Cloudflare, ' 104.16.0.1/13 '))->toBe('104.16.0.0/13')
+        ->and(EdgeRanges::manual(TrustedEdge::Aws, '2600:9000::1'))->toBe('2600:9000::1/128');
+});
+
+it('refuses a range added by hand that no edge connects from', function (string $range, string $message) {
+    expect(fn () => EdgeRanges::manual(TrustedEdge::Cloudflare, $range))->toThrow(InvalidArgumentException::class, $message);
+})->with([
+    'every address' => ['0.0.0.0/0', 'is wider than any Cloudflare range'],
+    'too wide' => ['8.0.0.0/7', 'is wider than any Cloudflare range'],
+    'private' => ['10.1.0.0/16', '"10.1.0.0/16" is a private or special-purpose range (10.0.0.0/8)'],
+    'loopback' => ['::1', 'is a private or special-purpose range (::1/128)'],
+    'covers a private range' => ['172.0.0.0/8', 'is a private or special-purpose range (172.16.0.0/12)'],
+    'not a range' => ['nope', 'is not a valid IP address or CIDR range'],
+]);
+
 it('refuses an array that does not hold valid ranges', function (mixed $data) {
     EdgeRanges::fromArray(TrustedEdge::Cloudflare, $data);
 })->throws(InvalidArgumentException::class)->with([

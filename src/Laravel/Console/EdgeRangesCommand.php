@@ -6,12 +6,10 @@ namespace Shieldon\Laravel\Console;
 
 use Illuminate\Console\Command;
 use Illuminate\Contracts\Config\Repository as Config;
-use Illuminate\Http\Client\Factory as Http;
-use RuntimeException;
 use Shieldon\Core\Contracts\Clock;
 use Shieldon\Core\Enums\TrustedEdge;
 use Shieldon\Core\Http\EdgeRanges;
-use Shieldon\Laravel\Storage\EdgeRangesStore;
+use Shieldon\Laravel\Edge\EdgeRangesEditor;
 use Shieldon\Laravel\Support\Options;
 use Throwable;
 
@@ -53,7 +51,7 @@ final class EdgeRangesCommand extends Command
         it on every server then, or put the directory on storage they share.
         HELP;
 
-    public function handle(Config $config, EdgeRangesStore $store, Http $http, Clock $clock): int
+    public function handle(Config $config, EdgeRangesEditor $editor, Clock $clock): int
     {
         $options = Options::from($config, 'trusted_proxies');
         $argument = $this->argument('preset');
@@ -82,14 +80,15 @@ final class EdgeRangesCommand extends Command
                 return self::FAILURE;
             }
 
-            $source = EdgeRanges::SOURCES[$edge->value] ?? EdgeRanges::AZURE_DOWNLOAD;
-            $body = $file === null ? $this->fetch($http, $source) : $this->read($file);
-            $ranges = EdgeRanges::parse($edge, $body);
             $path = $this->option('path');
-            $updated = $clock->now()->format('Y-m-d');
-            $written = is_string($path) && $path !== ''
-                ? EdgeRanges::write($edge, $ranges, $updated, $source, $path)
-                : $this->store($store, $edge, $ranges, $updated, $source);
+
+            if (is_string($path) && $path !== '') {
+                [$ranges, $source] = $editor->published($edge, $file);
+                $written = EdgeRanges::write($edge, $ranges, $clock->now()->format('Y-m-d'), $source, $path);
+            } else {
+                $ranges = $editor->refresh($edge, $file)->ranges;
+                $written = 'the database, for every server';
+            }
         } catch (Throwable $e) {
             $this->components->error($e->getMessage());
 
@@ -99,37 +98,5 @@ final class EdgeRangesCommand extends Command
         $this->components->info(sprintf('Wrote %d %s ranges to %s.', count($ranges), $edge->label(), $written));
 
         return self::SUCCESS;
-    }
-
-    /**
-     * @param  list<string>  $ranges
-     */
-    private function store(EdgeRangesStore $store, TrustedEdge $edge, array $ranges, string $updated, string $source): string
-    {
-        $store->put($edge, $ranges, $updated, $source);
-
-        return 'the database, for every server';
-    }
-
-    private function fetch(Http $http, string $url): string
-    {
-        $response = $http->withoutRedirecting()->timeout(30)->acceptJson()->get($url);
-
-        if (! $response->successful()) {
-            throw new RuntimeException(sprintf('%s answered with HTTP %d.', $url, $response->status()));
-        }
-
-        return $response->body();
-    }
-
-    private function read(string $file): string
-    {
-        $body = is_file($file) && is_readable($file) ? file_get_contents($file) : false;
-
-        if ($body === false) {
-            throw new RuntimeException(sprintf('%s cannot be read.', $file));
-        }
-
-        return $body;
     }
 }
