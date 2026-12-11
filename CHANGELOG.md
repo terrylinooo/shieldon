@@ -54,7 +54,10 @@ permanent; an admin panel; notifications) on a new code base. See
   sends it sooner. `SendBanAlerts` listens to `IpBanned` and
   `BanEscalated`; `AlertComposer` words the alerts in English or in the
   messages you give it; `Shieldon\Core\Dispatch\EventDispatcher` is a
-  minimal PSR-14 dispatcher to register it with.
+  minimal PSR-14 dispatcher to register it with. The messages show no
+  link previews and cannot ping anyone or format themselves; a failure
+  names the channel and the kind of error, never the URL or token. The
+  Laravel Slack notification now uses the same payload.
 - Artisan: `shieldon:install`, `shieldon:doctor`, `shieldon:ban`,
   `shieldon:unban`, `shieldon:list`, `shieldon:prune`, and
   `shieldon:migrate-config` to convert a 2.x `config.json`.

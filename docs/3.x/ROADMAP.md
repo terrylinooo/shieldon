@@ -140,7 +140,6 @@ Phase 6 decisions:
   `VisitorFactory::fromServerRequest()` and `Psr18FormPoster`, and only
   callers that already have them reach that code.
 
-
 ## Alerts (after 3.0)
 
 P1 (done): `Shieldon\Core\Alerts` for plain PHP and WordPress. `Alert`,
@@ -161,5 +160,6 @@ P2 (Laravel):
 - `php artisan shieldon:alert-test`, on `AlertChannels::send()` and the
   test alert, reporting each channel's `AlertFailed` message.
 - One set of wordings: the Laravel translations and
-  `AlertComposer::MESSAGES` share their keys; keep them in step, or build
-  the Core composer's messages from the translator.
+  `AlertComposer::MESSAGES` share their keys and English text (a test in
+  `NotificationsTest` checks it); build the Core composer's messages from
+  the translator so other languages follow too.

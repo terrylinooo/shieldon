@@ -389,7 +389,8 @@ if (! empty($config['discord_webhook_url'])) {
     $senders['discord'] = new DiscordWebhookSender($poster, $config['discord_webhook_url']);
 }
 
-if (! empty($config['telegram_bot_token'])) {
+// Telegram needs both the bot's token and the chat's id.
+if (! empty($config['telegram_bot_token']) && ! empty($config['telegram_chat_id'])) {
     $senders['telegram'] = new TelegramBotSender($poster, $config['telegram_bot_token'], $config['telegram_chat_id']);
 }
 
@@ -404,6 +405,7 @@ $alerts = new SendBanAlerts(
 );
 
 // The alerts' listeners and your own, such as a log of blocked visitors.
+$logBlocked = fn (VisitorBlocked $event) => error_log('Shieldon blocked '.$event->visitor->ip);
 $events = new EventDispatcher($alerts->listeners(), [VisitorBlocked::class => [$logBlocked]]);
 
 $firewall = new Firewall($pipeline, $events, new TemporaryBans($rules, $clock, seconds: 3600));
