@@ -367,6 +367,11 @@ return [
     | days the dashboard counts, 1 to 90. Every panel response forbids being
     | shown in a frame (X-Frame-Options and CSP frame-ancestors).
     |
+    | "logo" replaces the Shieldon logo at the top left of the panel: a URL
+    | (https://...) or a path under public/ (images/logo.svg), shown in a
+    | box 40 pixels high. A logo uploaded on the Settings screen (PNG, JPEG,
+    | WebP or SVG, at most 256 KB, kept in the "files" table) wins over it.
+    |
     */
 
     'panel' => [
@@ -375,6 +380,7 @@ return [
         'domain' => env('SHIELDON_PANEL_DOMAIN'),
         'middleware' => ['web'],
         'dashboard_days' => 7,
+        'logo' => env('SHIELDON_PANEL_LOGO'),
     ],
 
     /*
@@ -525,7 +531,8 @@ return [
     | Database
     |--------------------------------------------------------------------------
     |
-    | Stored rules, logs and settings live in these tables. Create them before
+    | Stored rules, logs and settings live in these tables, and the admin
+    | panel's custom logo in "files". Create them before
     | enabling the middleware, and again after upgrading Shieldon:
     |
     |     php artisan vendor:publish --tag=shieldon-migrations
@@ -548,6 +555,7 @@ return [
             'rules' => 'shieldon_rules',
             'logs' => 'shieldon_logs',
             'settings' => 'shieldon_settings',
+            'files' => 'shieldon_files',
         ],
     ],
 

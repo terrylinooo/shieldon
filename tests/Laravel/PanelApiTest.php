@@ -56,6 +56,9 @@ describe('access', function () {
         ['GET', '/shieldon/api/logs'],
         ['GET', '/shieldon/api/settings'],
         ['PUT', '/shieldon/api/settings'],
+        ['POST', '/shieldon/api/logo'],
+        ['DELETE', '/shieldon/api/logo'],
+        ['GET', '/shieldon/logo'],
         ['GET', '/shieldon'],
         ['GET', '/shieldon/rules'],
     ]);
@@ -95,7 +98,7 @@ describe('access', function () {
             ->values()
             ->all();
 
-        expect($changing)->toEqualCanonicalizing(['store', 'update', 'destroy', 'update'])
+        expect($changing)->toEqualCanonicalizing(['store', 'update', 'destroy', 'update', 'store', 'destroy'])
             ->and($routes->every(fn ($route) => in_array('web', $route->gatherMiddleware(), true)))->toBeTrue();
     });
 });

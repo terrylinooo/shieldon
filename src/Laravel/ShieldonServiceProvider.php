@@ -11,6 +11,7 @@ use Illuminate\Contracts\Events\Dispatcher as Events;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Contracts\Foundation\CachesRoutes;
 use Illuminate\Contracts\Routing\UrlGenerator;
+use Illuminate\Database\ConnectionResolverInterface;
 use Illuminate\Foundation\Console\AboutCommand;
 use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Routing\Router;
@@ -84,6 +85,7 @@ use Shieldon\Laravel\Storage\DatabaseOptions;
 use Shieldon\Laravel\Storage\EloquentLogRepository;
 use Shieldon\Laravel\Storage\EloquentRuleRepository;
 use Shieldon\Laravel\Storage\EloquentSettingsRepository;
+use Shieldon\Laravel\Storage\LogoStore;
 use Shieldon\Laravel\Support\CarbonClock;
 use Shieldon\Laravel\Support\Options;
 use UnexpectedValueException;
@@ -352,7 +354,12 @@ final class ShieldonServiceProvider extends ServiceProvider
                 $router->get('logs', Panel\LogController::class)->name('logs');
                 $router->get('settings', [Panel\SettingsController::class, 'show'])->name('settings.show');
                 $router->put('settings', [Panel\SettingsController::class, 'update'])->name('settings.update');
+                $router->post('logo', [Panel\LogoController::class, 'store'])->name('logo.store');
+                $router->delete('logo', [Panel\LogoController::class, 'destroy'])->name('logo.destroy');
             });
+
+            // The uploaded logo, outside the API: the SPA shows it in an <img>.
+            $router->get('logo', [Panel\LogoController::class, 'show'])->name('logo');
 
             // The SPA's own pages; React Router takes over in the browser.
             $router->get('{page?}', Panel\ShellController::class)->where('page', 'rules|logs|settings')->name('shell');
@@ -397,6 +404,12 @@ final class ShieldonServiceProvider extends ServiceProvider
             $database = DatabaseOptions::from($app->make(Config::class));
 
             return new EloquentSettingsRepository($database->connection, $database->table('settings'));
+        });
+
+        $this->app->singletonIf(LogoStore::class, function (Application $app): LogoStore {
+            $database = DatabaseOptions::from($app->make(Config::class));
+
+            return new LogoStore($app->make(ConnectionResolverInterface::class), $database->connection, $database->table('files'));
         });
 
         // config/shieldon.php with the settings stored at run time over it.

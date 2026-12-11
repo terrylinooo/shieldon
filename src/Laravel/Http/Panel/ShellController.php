@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Shieldon\Laravel\Http\Panel;
 
+use Illuminate\Contracts\Config\Repository as Config;
 use Illuminate\Contracts\Routing\UrlGenerator;
 use Illuminate\Contracts\Translation\Translator;
 use Illuminate\Contracts\View\Factory as ViewFactory;
@@ -28,6 +29,8 @@ final readonly class ShellController
         private UrlGenerator $urls,
         private Translator $translator,
         private Vite $vite,
+        private PanelLogo $logo,
+        private Config $config,
     ) {}
 
     public function __invoke(Request $request): Response
@@ -56,10 +59,22 @@ final readonly class ShellController
                 'apiPath' => $base.'/api',
                 'csrfToken' => $request->hasSession() ? $request->session()->token() : null,
                 'locale' => $locale,
+                'appName' => $this->appName(),
+                'logo' => $this->logo->state(),
             ],
         ])->render(), 200, [
             'Cache-Control' => 'no-store, private',
             'X-Robots-Tag' => 'noindex, nofollow',
         ]);
+    }
+
+    /**
+     * The logo's alt text: the app's name, which a custom logo shows.
+     */
+    private function appName(): string
+    {
+        $name = $this->config->get('app.name');
+
+        return is_string($name) && trim($name) !== '' ? $name : 'Shieldon';
     }
 }

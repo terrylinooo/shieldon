@@ -21,6 +21,7 @@ final readonly class DatabaseOptions
         'rules' => 'shieldon_rules',
         'logs' => 'shieldon_logs',
         'settings' => 'shieldon_settings',
+        'files' => 'shieldon_files',
     ];
 
     private const IDENTIFIER = '/^[A-Za-z_][A-Za-z0-9_]{0,62}\z/';

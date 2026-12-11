@@ -24,6 +24,7 @@ use Shieldon\Core\Logs\LogQuery;
 use Shieldon\Core\Queries\Dashboard;
 use Shieldon\Laravel\Captcha\CaptchaManager;
 use Shieldon\Laravel\Http\Panel\PanelAssets;
+use Shieldon\Laravel\Http\Panel\PanelLogo;
 use Shieldon\Laravel\Notifications\AlertNotifier;
 use Shieldon\Laravel\Notifications\AlertRoutes;
 use Shieldon\Laravel\Notifications\FirewallAlert;
@@ -33,6 +34,7 @@ use Shieldon\Laravel\Storage\DatabaseOptions;
 use Shieldon\Laravel\Storage\EloquentLogRepository;
 use Shieldon\Laravel\Storage\EloquentRuleRepository;
 use Shieldon\Laravel\Storage\EloquentSettingsRepository;
+use Shieldon\Laravel\Storage\LogoStore;
 use Shieldon\Laravel\Support\Options;
 use Throwable;
 
@@ -310,6 +312,8 @@ final class DoctorCommand extends Command
             return sprintf('counts %d %s', $days, $days === 1 ? 'day' : 'days');
         });
 
+        $this->checkLogo($app, $config);
+
         $assets = $app->make(PanelAssets::class);
         $publish = 'run "php artisan vendor:publish --tag=shieldon-assets --force"';
 
@@ -318,6 +322,35 @@ final class DoctorCommand extends Command
             $assets->isStale() => $this->report('Admin panel files', 'WARN', 'out of date: '.$publish),
             default => $this->report('Admin panel files', 'OK', 'published'),
         };
+    }
+
+    /**
+     * The panel's logo. Neither problem stops the firewall or the panel,
+     * which shows Shieldon's logo instead, so both are warnings.
+     */
+    private function checkLogo(Container $app, Config $config): void
+    {
+        try {
+            $stored = $app->make(LogoStore::class)->get() !== null;
+        } catch (Throwable) {
+            $this->report('Admin panel logo', 'WARN', 'the files table cannot be read, so a logo cannot be uploaded: run "php artisan migrate"');
+
+            return;
+        }
+
+        $this->check('Admin panel logo', function () use ($app, $config, $stored): string {
+            $url = $app->make(PanelLogo::class)->configured();
+
+            if ($url === null && trim((string) Options::from($config, 'panel')->nullableString('logo')) !== '') {
+                $this->report('Admin panel logo', 'WARN', 'shieldon.panel.logo must be an http(s) URL or a path under public/; it is ignored');
+            }
+
+            return match (true) {
+                $stored => 'uploaded on the Settings screen',
+                $url !== null => 'shieldon.panel.logo',
+                default => 'Shieldon\'s own',
+            };
+        });
     }
 
     /**

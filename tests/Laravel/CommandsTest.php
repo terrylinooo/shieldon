@@ -182,7 +182,7 @@ it('publishes the config, the migrations and the panel on install', function () 
     // earlier, interrupted run may have left: a leftover would be migrated
     // next to loadMigrationsFrom() and break every database test.
     $removeMigrations = static function (): void {
-        foreach (glob(database_path('migrations/*_create_shieldon_tables.php')) ?: [] as $file) {
+        foreach (glob(database_path('migrations/*_create_shieldon_*.php')) ?: [] as $file) {
             @unlink($file);
         }
     };
@@ -195,7 +195,7 @@ it('publishes the config, the migrations and the panel on install', function () 
             ->assertSuccessful();
 
         expect(file_exists($config))->toBeTrue()
-            ->and(glob(database_path('migrations/*_create_shieldon_tables.php')))->toHaveCount(1)
+            ->and(glob(database_path('migrations/*_create_shieldon_*.php')))->toHaveCount(2)
             ->and(file_get_contents($assets.'/manifest.json'))->toBe(file_get_contents(__DIR__.'/../../public/manifest.json'));
     } finally {
         @unlink($config);

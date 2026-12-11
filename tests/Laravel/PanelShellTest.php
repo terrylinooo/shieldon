@@ -54,6 +54,8 @@ it('serves the SPA with its settings on every panel page', function (string $pag
         'apiPath' => '/shieldon/api',
         'csrfToken' => 'csrf-token',
         'locale' => 'en',
+        'appName' => 'Laravel',
+        'logo' => ['url' => null, 'custom' => false, 'max_bytes' => 262144],
     ]);
 })->with(['', '/', '/rules', '/logs', '/settings']);
 

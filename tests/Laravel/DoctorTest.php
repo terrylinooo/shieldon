@@ -4,13 +4,16 @@ declare(strict_types=1);
 
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\Facades\Schema;
+use Shieldon\Core\Branding\Logo;
 use Shieldon\Core\Contracts\CounterStore;
 use Shieldon\Core\Contracts\RuleRepository;
 use Shieldon\Core\Inspection\Rules\RuleListRule;
 use Shieldon\Core\Storage\InMemoryCounterStore;
 use Shieldon\Core\Storage\InMemoryRuleRepository;
 use Shieldon\Laravel\Captcha\CaptchaManager;
+use Shieldon\Laravel\Storage\LogoStore;
 use Shieldon\Tests\Core\Fakes\FakeCaptcha;
+use Shieldon\Tests\Core\Fakes\LogoFiles;
 
 beforeEach(function () {
     // The array store is what tests use; production must not.
@@ -247,4 +250,38 @@ it('says how many days the dashboard counts', function () {
     config()->set('shieldon.panel.dashboard_days', 30);
 
     $this->artisan('shieldon:doctor')->expectsOutputToContain('Admin panel dashboard counts 30 days');
+});
+
+it('says which logo the panel shows', function () {
+    $this->artisan('shieldon:doctor')->expectsOutputToContain("Admin panel logo Shieldon's own")->assertSuccessful();
+
+    config()->set('shieldon.panel.logo', 'images/logo.svg');
+    $this->artisan('shieldon:doctor')->expectsOutputToContain('Admin panel logo shieldon.panel.logo')->assertSuccessful();
+
+    app(LogoStore::class)->put(Logo::fromBytes(LogoFiles::SVG), 1);
+    $this->artisan('shieldon:doctor')->expectsOutputToContain('Admin panel logo uploaded on the Settings screen')->assertSuccessful();
+});
+
+it('warns about a logo setting it ignores', function () {
+    config()->set('shieldon.panel.logo', 'javascript:alert(1)');
+
+    $this->artisan('shieldon:doctor')
+        ->expectsOutputToContain('shieldon.panel.logo must be an http(s) URL or a path under public/')
+        ->expectsOutputToContain('Shieldon is ready.')
+        ->assertSuccessful();
+});
+
+it('fails on a logo setting that is not a string', function () {
+    config()->set('shieldon.panel.logo', ['images/logo.svg']);
+
+    $this->artisan('shieldon:doctor')->expectsOutputToContain('shieldon.panel.logo must be a string or null')->assertFailed();
+});
+
+it('warns, without failing, when the files table is missing', function () {
+    Schema::drop('shieldon_files');
+
+    $this->artisan('shieldon:doctor')
+        ->expectsOutputToContain('Admin panel logo the files table cannot be read')
+        ->expectsOutputToContain('Shieldon is ready.')
+        ->assertSuccessful();
 });
