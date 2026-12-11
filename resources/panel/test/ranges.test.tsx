@@ -153,6 +153,24 @@ describe('EdgeRangesPage', () => {
     expect(screen.getByRole('button', { name: 'Reset to the ranges Shieldon ships' })).toBeInTheDocument();
   });
 
+  it('offers a reset when the stored copy cannot be used, so the bad copy can be deleted, and not otherwise', async () => {
+    const { fetcher } = fakeFetch({
+      'GET /shieldon/api/edge/ranges/google': list(RANGES, summary({ edge: 'google', label: 'Google', refreshable: false, published: null, problem: 'not JSON' })),
+    });
+    renderPanel('/edge/ranges/google', fetcher);
+
+    expect(await screen.findByText('The stored copy cannot be used, so the shipped ranges apply: not JSON')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Reset to the ranges Shieldon ships' })).toBeInTheDocument();
+  });
+
+  it('offers no reset while the shipped ranges apply', async () => {
+    const { fetcher } = fakeFetch({ 'GET /shieldon/api/edge/ranges/cloudflare': list(RANGES) });
+    renderPanel('/edge/ranges/cloudflare', fetcher);
+    await rangeTable();
+
+    expect(screen.queryByRole('button', { name: 'Reset to the ranges Shieldon ships' })).not.toBeInTheDocument();
+  });
+
   it('says an edge with no published list is edited by hand', async () => {
     const { fetcher } = fakeFetch({
       'GET /shieldon/api/edge/ranges/google': list(RANGES, summary({ edge: 'google', label: 'Google', refreshable: false, published: null })),

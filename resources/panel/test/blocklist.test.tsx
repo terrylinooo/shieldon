@@ -282,6 +282,7 @@ describe('EdgeBlocklistPage', () => {
 
     await user.click(screen.getByRole('button', { name: 'Remove 198.51.100.7' }));
     await user.click(screen.getByRole('radio', { name: /Keep the ban/ }));
+    expect(screen.getByText(/applies only after “Use config value” on the Edge firewalls page/)).toBeInTheDocument();
     await user.click(screen.getByRole('radio', { name: /Lift the ban/ }));
     await user.click(screen.getByRole('radio', { name: /Keep the ban/ }));
     await user.click(screen.getByRole('button', { name: 'Confirm' }));

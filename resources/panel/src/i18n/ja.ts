@@ -143,6 +143,7 @@ const ja: Messages = {
   'blocklist.removeHow': '外し方',
   'blocklist.lift': 'ブロックを解除：このサイトでもエッジでもブロックしなくなります。',
   'blocklist.keepBan': 'このサイトではブロックを続け、エッジには送らない（never_block に追加）。',
+  'blocklist.keepBanNote': '以後 never_block は有効なリスト全体がデータベースに保存されるため、config/shieldon.php の変更はエッジファイアウォール画面で「設定ファイルの値を使う」を押すまで反映されません。',
   'blocklist.lifted': '{count} 件のブロックを解除しました。',
   'blocklist.missing': '{count} 件はすでにブロックがありませんでした。',
   'blocklist.keptOff': '{count} 件のアドレスを never_block に追加しました。ブロックはそのままです。',

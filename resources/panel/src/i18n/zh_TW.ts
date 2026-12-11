@@ -143,6 +143,7 @@ const zhTW: Messages = {
   'blocklist.removeHow': '移除方式',
   'blocklist.lift': '解除封鎖：本站與邊緣都不再封鎖這個位址。',
   'blocklist.keepBan': '本站維持封鎖，但永遠不推送到邊緣（加入 never_block）。',
+  'blocklist.keepBanNote': '之後 never_block 會把目前生效的整份清單存進資料庫，所以日後改 config/shieldon.php 要到邊緣防火牆頁按「使用設定檔的值」才會生效。',
   'blocklist.lifted': '已解除 {count} 筆封鎖。',
   'blocklist.missing': '{count} 筆已經沒有封鎖。',
   'blocklist.keptOff': '已把 {count} 個位址加入 never_block；封鎖維持不變。',

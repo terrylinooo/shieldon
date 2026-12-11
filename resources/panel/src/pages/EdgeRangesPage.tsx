@@ -118,7 +118,7 @@ function Summary({ edge, onDone }: { edge: EdgeRangesSummary; onDone: (message: 
             ) : (
               <p className="text-xs text-muted">{t(edge.published === null ? 'ranges.noList' : 'ranges.manualList', { edge: edge.label })}</p>
             )}
-            {edge.refreshed && (
+            {(edge.refreshed || edge.problem !== null) && (
               <Button
                 small
                 onClick={() => {

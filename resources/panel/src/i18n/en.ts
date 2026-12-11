@@ -144,6 +144,7 @@ const en = {
   'blocklist.removeHow': 'How to remove them',
   'blocklist.lift': 'Lift the ban: the address is no longer banned, on this site or at the edge.',
   'blocklist.keepBan': 'Keep the ban on this site, but never push the address to the edge (adds it to never_block).',
+  'blocklist.keepBanNote': 'never_block is then kept in the database with the whole list in force, so a later change to config/shieldon.php applies only after “Use config value” on the Edge firewalls page.',
   'blocklist.lifted': '{count} bans lifted.',
   'blocklist.missing': '{count} had no ban any more.',
   'blocklist.keptOff': '{count} addresses added to never_block; their bans stay.',

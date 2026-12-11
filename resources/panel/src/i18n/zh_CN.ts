@@ -143,6 +143,7 @@ const zhCN: Messages = {
   'blocklist.removeHow': '移除方式',
   'blocklist.lift': '解除封禁：本站和边缘都不再封禁该地址。',
   'blocklist.keepBan': '本站保持封禁，但永不推送到边缘（加入 never_block）。',
+  'blocklist.keepBanNote': '之后 never_block 会把当前生效的整份清单存进数据库，所以日后改 config/shieldon.php 要到边缘防火墙页点「使用配置文件的值」才会生效。',
   'blocklist.lifted': '已解除 {count} 条封禁。',
   'blocklist.missing': '{count} 条已经没有封禁。',
   'blocklist.keptOff': '已将 {count} 个地址加入 never_block；封禁保持不变。',

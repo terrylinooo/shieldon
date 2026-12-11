@@ -204,7 +204,10 @@ function RemoveAddresses({
                 setKeepBan(true);
               }}
             />
-            <span>{t('blocklist.keepBan')}</span>
+            <span>
+              {t('blocklist.keepBan')}
+              <span className="mt-0.5 block text-xs text-muted">{t('blocklist.keepBanNote')}</span>
+            </span>
           </label>
         </fieldset>
       </Confirm>
