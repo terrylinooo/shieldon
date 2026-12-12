@@ -236,6 +236,16 @@ permanent; an admin panel; notifications) on a new code base. See
   ready, turned off or missing `laravel/mcp`, the tools and their scopes,
   and the client setup to copy, with the key filled in right after it is
   made.
+- API docs in the panel, from a link at the top right (`api_keys:view`):
+  the REST API's OpenAPI document read in the panel (this install's base
+  URL, sign-in, errors, pages, each endpoint with its scope, parameters,
+  body, answers and a curl example, and a download of `openapi.json`) and
+  the MCP server's tools from their own definitions (parameters, scopes,
+  writes, `dry_run`, approval), served to the panel's session at
+  `{panel.path}/api/docs`.
+- An account menu at the foot of the panel's menu: the account, the API
+  keys, the language (English, 繁體中文, 简体中文, 日本語, kept in the
+  browser) and Sign out; in gate mode, the app's user by name.
 - `shieldon:admin create|password|delete|list|reset-2fa`;
   `shieldon:install` offers to create the first Owner; `shieldon:doctor`
   checks the panel's sign-in.

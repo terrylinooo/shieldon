@@ -521,6 +521,48 @@ Future work:
 - Queue workers' and the scheduler's last run, which need a heartbeat
   the app does not keep yet.
 
+## API docs and the account menu in the panel (done)
+
+An **API docs** page in the panel, from a link at the top right, with a
+**REST API** tab (the OpenAPI document, read in the panel's own design)
+and an **MCP** tab (the server's tools, from their own definitions); and
+the signed-in account, its pages, the language and Sign out moved from
+the top bar and the menu into an account menu at the foot of the menu.
+
+Decisions:
+
+- Shown to accounts with `api_keys:view`: the docs reveal no secret, but
+  they are of use only to someone who can make or see keys, and the
+  REST API and the MCP server exist only for the panel's own accounts,
+  so the page is not there in gate mode (the routes answer 404, as the
+  API keys page does).
+- One source of truth each. The REST API's document comes from
+  `OpenApi::document()`, served to the panel's session at
+  `/api/docs/openapi.json` with this install's URL; the API's own copy
+  and the committed `docs/3.x/openapi.json` come from the same call, and
+  a test keeps the panel's equal to the committed one but for the
+  server. The MCP tools' titles, descriptions and input schemas moved
+  from the tool classes into `McpTool`, which the tool classes and the
+  panel (`McpCatalog`) both read, so the tab shows what `tools/list`
+  answers (a test compares them) and works without `laravel/mcp`.
+- A small viewer of our own (about 18 kB, 5 kB gzipped, loaded only when
+  the page opens) instead of Swagger UI, Redoc or Scalar, which weigh
+  hundreds of kilobytes, bring their own styles (and dark themes) and
+  offer "try it out", which the panel must not have: a request from the
+  page would carry the person's session, not a key.
+- The language is the app's locale until one is picked in the account
+  menu; the pick is kept in the browser's storage, not on the server, so
+  it needs no migration and follows the browser, not the account. The
+  server's own words (the document's summaries, the tools' descriptions,
+  error messages) stay in English.
+- In gate mode the account menu names the app's user and offers only the
+  language: the panel cannot sign out of the app's session.
+
+Future work:
+
+- The language kept with the account, so it follows a person to another
+  browser.
+
 ## Several servers (done)
 
 Running behind a load balancer is documented in [SCALING.md](SCALING.md):

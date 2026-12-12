@@ -336,6 +336,14 @@ changed what. Its JSON API runs under the `web` middleware, so it uses your
 session and checks the CSRF token. The panel has one light design; it stays
 light on a system set to dark.
 
+The account you are signed in with sits at the foot of the menu: its
+button opens a menu with your **Account** (password and two-factor
+authentication), the **API keys** (with `api_keys:view`), the language
+(English, 繁體中文, 简体中文 or 日本語; the app's locale until you pick
+one, which this browser remembers) and **Sign out**. The **API docs** link
+at the top right opens the [API](#api) and [MCP](#ai-agents-and-mcp)
+reference.
+
 | Rules | Logs |
 | --- | --- |
 | ![The Rules page: add an allow or a ban for an IP address, and the stored rules with where each ban stands at the edge.](docs/images/panel-rules.png) | ![The Logs page: filters by IP address, action, reason and time, and the requests the firewall stopped.](docs/images/panel-logs.png) |
@@ -525,6 +533,12 @@ Gate::define('shieldon:edge_credentials:update', fn (User $user) => $user->is_ad
     && time() - session('auth.password_confirmed_at', 0) < config('auth.password_timeout', 10800));
 ```
 
+The account menu shows the app's user by name (its `name`, `username` or
+`email`) and offers only the language: the account, its password, second
+factor and sign-out are your app's, and the panel has no session of its
+own to end. The API keys, the REST API, the MCP server and the API docs
+belong to the panel's own accounts, so they are not there in gate mode.
+
 `php artisan shieldon:doctor` checks the mode, warns when no Owner exists
 yet, and fails in gate mode while `viewShieldon` is undefined.
 
@@ -657,7 +671,18 @@ true` (make it through the MCP server, or use a key without approval).
 
 The OpenAPI 3.1 document is served at `/shieldon/api/v1/openapi.json`
 (with a key) and kept in [docs/3.x/openapi.json](docs/3.x/openapi.json);
-each operation names its permission in `x-shieldon-permission`. Set
+each operation names its permission in `x-shieldon-permission`.
+
+**In the panel.** The **API docs** link at the top right of the panel
+(for accounts with `api_keys:view`) opens the same document, read in
+the panel: its **REST API** tab shows this install's base URL and
+whether the API is on, how to sign in, the error shape and pages, then
+every endpoint by tag with the scope it needs, its parameters, body and
+answers, and a curl example with `shd_YOUR_KEY` in place of a key, plus
+a **Download openapi.json** button. Nothing there sends a request. The
+panel reads it from `GET {panel.path}/api/docs/openapi.json` with its
+session, built by the same `OpenApi::document()` as the API's copy and
+the committed one, with this install's URL as the server. Set
 `SHIELDON_API_ENABLED=false` to turn the API off. Keys belong to the
 panel's own accounts, so in gate mode the API and the API keys page are
 not there.
@@ -679,6 +704,16 @@ turned off, waiting for `laravel/mcp` or missing from cached routes, the recomme
 tools with the scopes each needs, and the Claude Code command and an
 `mcpServers` block to copy. Right after a key is made, the same setup is
 shown with the new key filled in, that once.
+
+The **MCP** tab of the panel's **API docs** (top right) is the reference:
+the endpoint and whether it is there, the transport (Streamable HTTP)
+and the key header, the client setups, the guardrails, the instructions
+the server gives agents, and every tool with its description, its
+parameters (name, type, whether required, description), the scopes it
+needs, whether it writes, `dry_run` and approval. It is built from the
+server's own tool definitions (`Shieldon\Laravel\Enums\McpTool`, the
+list the server registers), so it lists the tools and their parameters
+even before `laravel/mcp` is installed, and says what is missing.
 
 ```bash
 claude mcp add --transport http shieldon https://example.com/shieldon/mcp \

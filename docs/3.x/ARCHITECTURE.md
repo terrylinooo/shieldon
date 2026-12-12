@@ -205,7 +205,7 @@ src/Core/
 src/Laravel/
   ShieldonServiceProvider.php, Facades/
   Http/         Middleware (AuthorizePanel, RequirePermission, RequireConfirmation, RequireAccounts, AuthenticateApiKey, ApiResponses), VisitorFactory, VerdictResponder, Panel API controllers
-  Http/Api/     the REST API v1's own endpoints (KeyController) and its OpenAPI document (OpenApi); the rest are the panel's controllers
+  Http/Api/     the REST API v1's own endpoints (KeyController), its OpenAPI document (OpenApi) and where it is (ApiEndpoint); the rest are the panel's controllers (ApiDocsController serves the document and the MCP tools to the panel's API docs)
   Auth/         PanelAuth (session, gate or API key), Accounts, TwoFactor, TwoFactorPolicy, LoginThrottle, PanelActor, PermissionDenied, ClosedGate, ApiKeys, ApiKey, ApiKeyCheck
   Audit/        AuditTrail (writes the audit log, redacts secrets), AuditActor, AuditEntry, AuditQuery, AuditedValues (what an entry keeps of a rule or an account)
   Enums/        Laravel-only enums: PanelAuthMode, AuditEvent, AuditActorType, TwoFactorMethod, McpStatus, HealthStatus, ...

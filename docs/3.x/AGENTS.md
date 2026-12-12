@@ -26,6 +26,20 @@ Right after a key is made, the same command and block are shown with the
 new key filled in. That is the only time: Shieldon keeps only the key's
 hash, so once the card is closed the key cannot be shown again.
 
+The panel's **API docs** (the link at the top right, `api_keys:view`)
+has an **MCP** tab with the full reference: the endpoint and its state,
+the transport and the key header, the client setups, the guardrails and
+hard limits, the instructions the server gives agents, and every tool
+with its title, description, input parameters, scopes, whether it
+writes, `dry_run` and approval. It reads `GET {panel.path}/api/docs`,
+built by `Shieldon\Laravel\Agents\McpCatalog` from `McpTool`, which
+holds each tool's title, description and input schema: the server's
+tools take theirs from it, so what the tab shows is what `tools/list`
+answers. It needs nothing from `laravel/mcp`, so the tools are listed
+before the package is installed; their input schemas are built with
+Illuminate's JSON Schema builder (Laravel 12.41 and later), and the tab
+says so on an older Laravel.
+
 The card reads `GET {panel.path}/api/api-keys` (`api_keys:view`), whose
 `mcp` field holds `status` (`available`, `disabled` or `not_installed`),
 `url` and `tools` (each with its `name`, `scopes` and whether it
