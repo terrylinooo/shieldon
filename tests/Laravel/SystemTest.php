@@ -11,8 +11,10 @@ use Shieldon\Core\Access\Permissions;
 use Shieldon\Core\Actions\UpdateSettings;
 use Shieldon\Core\Contracts\EdgeHttp;
 use Shieldon\Core\Contracts\EdgeStateRepository;
+use Shieldon\Core\Contracts\SecretBox;
 use Shieldon\Core\Edge\EdgeSyncResult;
 use Shieldon\Core\Enums\Role;
+use Shieldon\Core\Settings\UnreadableSecret;
 use Shieldon\Laravel\Auth\Accounts;
 use Shieldon\Laravel\Auth\ApiKeys;
 use Shieldon\Laravel\Auth\TwoFactorPolicy;
@@ -256,7 +258,7 @@ describe('the System page', function () {
         config()->set('shieldon.panel.logo', 'https://admin:'.$secrets['logo'].'@cdn.example.com/logo.png');
         app(UpdateSettings::class)(['edge.providers.azure.client_secret' => $secrets['stored']]);
         // A provider that quoted a credential back in its error.
-        app(EdgeStateRepository::class)->record(new EdgeSyncResult('cloudflare', 'Cloudflare', false, error: 'refused '.$secrets['aws'].' and '.FakeCloudflare::TOKEN), Carbon::now()->toDateTimeImmutable());
+        app(EdgeStateRepository::class)->record(new EdgeSyncResult('cloudflare', 'Cloudflare', false, error: 'refused '.$secrets['aws'].', '.$secrets['stored'].' and '.FakeCloudflare::TOKEN), Carbon::now()->toDateTimeImmutable());
         systemSignIn($this, 'ops', Role::Admin);
 
         $body = (string) $this->getJson('/shieldon/api/system')->assertOk()->getContent();
@@ -272,6 +274,50 @@ describe('the System page', function () {
         expect($body)->toContain(SystemReport::HIDDEN)
             ->and(systemRow(json_decode($body, true)['variables'], 'SHIELDON_PANEL_LOGO'))->toMatchArray(['value' => true, 'kind' => 'secret'])
             ->and(systemRow(json_decode($body, true)['variables'], 'SHIELDON_NOTIFY_MAIL'))->toMatchArray(['value' => true, 'kind' => 'secret']);
+    });
+
+    it('hides a password that is an ordinary word in the details only, leaving the report\'s structure alone', function (string $password) {
+        config()->set('database.connections.testing.password', $password);
+        config()->set('shieldon.edge.drivers', 'cloudflare');
+        config()->set('shieldon.edge.providers.cloudflare', ['api_token' => FakeCloudflare::TOKEN, 'account_id' => FakeCloudflare::ACCOUNT, 'list_id' => FakeCloudflare::LIST]);
+        app(EdgeStateRepository::class)->record(new EdgeSyncResult('cloudflare', 'Cloudflare', false, error: 'refused '.$password), Carbon::now()->toDateTimeImmutable());
+        systemSignIn($this, 'ops', Role::Admin);
+
+        $report = $this->getJson('/shieldon/api/system')->assertOk()->json();
+        $rows = [...$report['install'], ...$report['features'], ...$report['variables']];
+        $details = implode("\n", array_column($report['health']['checks'], 'detail'));
+
+        expect(systemRow($report['install'], 'app_key'))->toMatchArray(['kind' => 'secret', 'config' => 'app.key'])
+            ->and(systemRow($report['install'], 'panel_path'))->toMatchArray(['id' => 'panel_path', 'value' => '/shieldon', 'config' => 'shieldon.panel.path'])
+            ->and(systemRow($report['features'], 'rest_api_url')['value'])->toEndWith('/shieldon/api/v1')
+            ->and(systemRow($report['features'], 'mcp_url')['value'])->toContain('/shieldon/mcp')
+            ->and(array_filter(array_column($rows, 'config'), fn (?string $key): bool => $key !== null && str_contains($key, SystemReport::HIDDEN)))->toBe([])
+            ->and(array_column($rows, 'kind'))->not->toContain(SystemReport::HIDDEN)
+            ->and($details)->toContain('refused '.SystemReport::HIDDEN)
+            ->and($details)->not->toContain('refused '.$password);
+    })->with(['secret', 'shieldon']);
+
+    it('hides a row whose whole value is a secret, and leaves out a stored credential that cannot be opened', function () {
+        config()->set('database.connections.testing.password', 'database-password-value');
+        config()->set('shieldon.panel.domain', 'database-password-value');
+        app(UpdateSettings::class)(['edge.providers.azure.client_secret' => 'azure-client-secret-stored-sealed']);
+        app()->instance(SecretBox::class, new class implements SecretBox
+        {
+            public function seal(string $secret): string
+            {
+                return $secret;
+            }
+
+            public function open(string $sealed): string
+            {
+                throw UnreadableSecret::sealedElsewhere();
+            }
+        });
+
+        $report = app(SystemReport::class)->toArray();
+
+        expect(systemRow($report['install'], 'panel_domain')['value'])->toBe(SystemReport::HIDDEN)
+            ->and(systemRow($report['variables'], 'SHIELDON_PANEL_DOMAIN')['value'])->toBe(SystemReport::HIDDEN);
     });
 
     it('shows the alert throttle in force, as an environment variable sets it', function (string $window, ?int $seconds) {

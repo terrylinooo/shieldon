@@ -10,6 +10,7 @@ use Illuminate\Contracts\Foundation\CachesConfiguration;
 use Illuminate\Contracts\Foundation\CachesRoutes;
 use Illuminate\Contracts\Routing\UrlGenerator;
 use Illuminate\Routing\Router;
+use Shieldon\Core\Contracts\SecretBox;
 use Shieldon\Core\Enums\Role;
 use Shieldon\Core\Enums\SettingType;
 use Shieldon\Core\Firewall;
@@ -37,8 +38,8 @@ use Throwable;
  *
  * Secrets never leave: a credential, APP_KEY, a token, a webhook URL or
  * a URL with a password in it is only "set" or "not set", and as a
- * second line every string of the report is scrubbed of the secret
- * values the configuration holds.
+ * second line the health checks' details are scrubbed of the secret
+ * values the configuration and the stored credentials hold.
  */
 final readonly class SystemReport
 {
@@ -92,7 +93,7 @@ final readonly class SystemReport
             'config_file' => $this->configFile(),
         ];
 
-        return $this->scrub($report);
+        return $this->scrub($report, $settings);
     }
 
     /**
@@ -449,35 +450,47 @@ final readonly class SystemReport
     }
 
     /**
-     * Replaces every secret value the configuration holds wherever it
-     * appears in a string of the report: a second line behind the rows,
-     * which never carry one, for the health checks' details.
+     * The second line behind the rows, which never carry a secret: the
+     * free text of the report, each health check's detail (an exception
+     * or a provider's error may quote a credential), has every secret
+     * value replaced; a row's value is replaced only when it is one as a
+     * whole. The structure (ids, kinds, config keys, variables, pages,
+     * commands) is left alone, so a password that is an ordinary word
+     * ("secret", "shieldon") breaks neither the page nor gives itself
+     * away by where it was replaced.
      *
      * @param  array<string, mixed>  $report
      * @return array<string, mixed>
      */
-    private function scrub(array $report): array
+    private function scrub(array $report, ?Settings $settings): array
     {
-        $secrets = $this->secretValues();
+        $secrets = $this->secretValues($settings);
 
-        array_walk_recursive($report, static function (mixed &$value) use ($secrets): void {
-            if (is_string($value)) {
-                $value = str_replace($secrets, self::HIDDEN, $value);
+        foreach (['install', 'features', 'variables'] as $section) {
+            foreach ($report[$section] as $i => $row) {
+                if (is_string($row['value']) && in_array($row['value'], $secrets, true)) {
+                    $report[$section][$i]['value'] = self::HIDDEN;
+                }
             }
-        });
+        }
+
+        foreach ($report['health']['checks'] as $i => $check) {
+            $report['health']['checks'][$i]['detail'] = str_replace($secrets, self::HIDDEN, $check['detail']);
+        }
 
         return $report;
     }
 
     /**
      * The secret values of the configuration: those of config/shieldon.php
-     * (by key), APP_KEY and the previous keys, and the passwords and URLs
-     * of the database, Redis and cache connections. Longest first, and
-     * none shorter than 4 characters, which would hide ordinary words.
+     * (by key), the credentials stored from the panel (opened, held only
+     * here), APP_KEY and the previous keys, and the passwords and URLs of
+     * the database, Redis and cache connections. Longest first, and none
+     * shorter than 4 characters, which would hide ordinary words.
      *
      * @return list<string>
      */
-    private function secretValues(): array
+    private function secretValues(?Settings $settings): array
     {
         $values = [];
         $collect = function (array $section, string $prefix) use (&$values, &$collect): void {
@@ -514,8 +527,43 @@ final readonly class SystemReport
             }
         }
 
+        $values = [...$values, ...$this->storedSecrets($settings)];
         $values = array_values(array_unique(array_filter($values, static fn (string $value): bool => strlen($value) >= 4)));
         usort($values, static fn (string $a, string $b): int => strlen($b) <=> strlen($a));
+
+        return $values;
+    }
+
+    /**
+     * The credentials stored from the panel (SettingType::Secret, sealed
+     * in the database), opened. One that cannot be opened is left out:
+     * the health checks report it, and its sealed form quotes nothing.
+     *
+     * @return list<string>
+     */
+    private function storedSecrets(?Settings $settings): array
+    {
+        if ($settings === null) {
+            return [];
+        }
+
+        $values = [];
+
+        foreach ($this->schema->all() as $key => $setting) {
+            if ($setting->type !== SettingType::Secret || ! $settings->isStored($key)) {
+                continue;
+            }
+
+            try {
+                $secret = $settings->secret($key, $this->app->make(SecretBox::class))?->reveal();
+            } catch (Throwable) {
+                continue;
+            }
+
+            if ($secret !== null) {
+                $values[] = $secret;
+            }
+        }
 
         return $values;
     }
