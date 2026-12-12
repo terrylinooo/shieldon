@@ -1,11 +1,27 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import type { SystemInfo, SystemRow } from '../src/api/types';
+import type { StorageEntry, SystemInfo, SystemRow } from '../src/api/types';
 import { account, ALL_PERMISSIONS, fakeFetch, renderPanel, session, viewer } from './helpers';
 
 function row(id: string, value: SystemRow['value'], overrides: Partial<SystemRow> = {}): SystemRow {
   return { id, value, kind: 'text', config: null, env: null, page: null, stored: false, command: null, ...overrides };
+}
+
+function store(id: StorageEntry['id'], status: StorageEntry['status'], overrides: Partial<StorageEntry> = {}): StorageEntry {
+  const cache = id === 'counters' || id === 'settings_cache';
+
+  return {
+    id,
+    type: cache ? 'cache' : 'database',
+    store: cache ? 'redis' : 'mysql',
+    driver: cache ? 'redis' : 'mysql',
+    table: cache ? null : `shieldon_${id}`,
+    class: null,
+    status,
+    config: cache ? `shieldon.${id === 'counters' ? 'counters' : 'settings'}.cache_store` : 'shieldon.database.connection',
+    ...overrides,
+  };
 }
 
 function info(overrides: Partial<SystemInfo> = {}): SystemInfo {
@@ -40,6 +56,7 @@ function info(overrides: Partial<SystemInfo> = {}): SystemInfo {
       row('SHIELDON_MCP_ENABLED', false, { kind: 'bool', config: 'shieldon.mcp.enabled', env: 'SHIELDON_MCP_ENABLED' }),
       row('SHIELDON_EDGE_CLOUDFLARE_API_TOKEN', true, { kind: 'secret', config: 'shieldon.edge.providers.cloudflare.api_token', env: 'SHIELDON_EDGE_CLOUDFLARE_API_TOKEN', page: 'edge' }),
     ],
+    storage: [store('counters', 'shared'), store('rules', 'database'), store('logs', 'database'), store('settings', 'database'), store('settings_cache', 'shared')],
     health: {
       network: false,
       counts: { ok: 2, warn: 1, fail: 0, skip: 0 },
@@ -113,6 +130,64 @@ describe('SystemPage', () => {
 
     // Nothing is cached, so nothing to warn about.
     expect(screen.queryByText(/The configuration is cached/)).toBeNull();
+  });
+
+  it('says where each kind of data is kept, its driver, and whether every server shares it', async () => {
+    const { fetcher } = fakeFetch({ 'GET /shieldon/api/system': { body: info() } });
+    await renderPanel('/system', fetcher);
+
+    const storage = within(await table('Where data is kept'));
+    expect(screen.getByText(/only starts the counters over: no ban is lifted/)).toBeInTheDocument();
+    expect(storage.getByRole('row', { name: /^Counters/ })).toHaveTextContent('Cache store redisDriver: redisConfig: shieldon.counters.cache_storeSharedEvery server and worker sees the same data.');
+    expect(storage.getByRole('row', { name: /^Allows and bans/ })).toHaveTextContent('Database connection mysqlDriver: mysql · Table: shieldon_rules');
+    expect(storage.getByRole('row', { name: /^Allows and bans/ })).toHaveTextContent('Kept until removed');
+    expect(storage.getAllByRole('row')).toHaveLength(6);
+  });
+
+  it('says what each store\'s driver means for the data in it', async () => {
+    const { fetcher } = fakeFetch({
+      'GET /shieldon/api/system': {
+        body: info({
+          storage: [
+            store('counters', 'per_request', { store: 'array', driver: 'array' }),
+            store('rules', 'custom', { store: null, driver: null, table: null, class: 'App\\Firewall\\RedisRules' }),
+            store('logs', 'undefined', { store: 'missing', driver: null, table: 'shieldon_logs' }),
+            store('settings', 'database'),
+            store('settings_cache', 'single_server', { store: 'file', driver: 'file' }),
+          ],
+        }),
+      },
+    });
+    const { unmount } = await renderPanel('/system', fetcher);
+
+    let storage = within(await table('Where data is kept'));
+    expect(storage.getByRole('row', { name: /^Counters/ })).toHaveTextContent('Counts nothing');
+    expect(storage.getByRole('row', { name: /^Counters/ })).toHaveTextContent('The array driver forgets everything after each request');
+    expect(storage.getByRole('row', { name: /^Allows and bans/ })).toHaveTextContent('The app\'s own class, bound in place of Shieldon\'s:App\\Firewall\\RedisRulesCustom');
+    expect(storage.getByRole('row', { name: /^Firewall log/ })).toHaveTextContent('Driver: not defined');
+    expect(storage.getByRole('row', { name: /^Firewall log/ })).toHaveTextContent('Not defined');
+    expect(storage.getByRole('row', { name: /^Copy of the settings/ })).toHaveTextContent('reaches the others only when their copy expires');
+    unmount();
+
+    const { fetcher: other } = fakeFetch({
+      'GET /shieldon/api/system': {
+        body: info({
+          storage: [
+            store('counters', 'single_server', { store: 'file', driver: 'file' }),
+            store('rules', 'database', { store: null }),
+            store('logs', 'database'),
+            store('settings', 'database'),
+            store('settings_cache', 'unknown', { store: 'mine', driver: 'mongodb' }),
+          ],
+        }),
+      },
+    });
+    await renderPanel('/system', other);
+
+    storage = within(await table('Where data is kept'));
+    expect(storage.getByRole('row', { name: /^Counters/ })).toHaveTextContent('requests spread over the servers slip under the limits');
+    expect(storage.getByRole('row', { name: /^Allows and bans/ })).toHaveTextContent('Database connection —');
+    expect(storage.getByRole('row', { name: /^Copy of the settings/ })).toHaveTextContent('Shieldon does not know the mongodb driver');
   });
 
   it('warns when the configuration or the routes are cached, and says how to re-cache', async () => {

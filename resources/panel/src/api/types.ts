@@ -564,10 +564,35 @@ export interface HealthCheck {
   detail: string;
 }
 
+/**
+ * Whether every server sees a store's data: shared (redis, memcached,
+ * database, dynamodb), single_server (file, apc, octane), per_request
+ * (array, null: counters never trip), uncached (the settings are read on
+ * every request), database, custom (the app's own binding), unknown (a
+ * driver Shieldon does not know) or undefined (no such store or connection).
+ */
+export type StorageStatus = 'shared' | 'single_server' | 'per_request' | 'uncached' | 'database' | 'custom' | 'unknown' | 'undefined';
+
+export type StorageId = 'counters' | 'rules' | 'logs' | 'settings' | 'settings_cache';
+
+/** Where a kind of data is kept: a cache store or the database, or the class the app bound in its place. */
+export interface StorageEntry {
+  id: StorageId;
+  type: 'cache' | 'database';
+  /** The cache store or the database connection. */
+  store: string | null;
+  driver: string | null;
+  table: string | null;
+  class: string | null;
+  status: StorageStatus;
+  config: string;
+}
+
 export interface SystemInfo {
   install: SystemRow[];
   features: SystemRow[];
   variables: SystemRow[];
+  storage: StorageEntry[];
   health: {
     /** Whether the edge firewalls were asked for their lists. */
     network: boolean;

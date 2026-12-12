@@ -8,6 +8,7 @@ import type { HealthCheck, HealthStatus, McpStatus, SystemInfo, SystemPageLink, 
 import { useCan } from '../auth';
 import { mcpHint } from '../components/AgentConnect';
 import { PageHeading } from '../components/Layout';
+import { StorageCard } from '../components/StorageCard';
 import {
   Badge,
   Button,
@@ -334,6 +335,7 @@ export function SystemPage() {
           <Card flush title={t('system.features')} intro={t('system.featuresIntro')}>
             <RowsTable caption={t('system.features')} rows={info.features} />
           </Card>
+          <StorageCard storage={info.storage} />
           <Health info={info} />
           <Card
             flush
