@@ -62,7 +62,7 @@ final readonly class RdnsRule implements DescribedStage
         return new StageDescription(
             id: 'rdns',
             name: 'Reverse DNS',
-            description: 'Denies visitors by the reverse DNS hostname of their address: a listed domain, no hostname, or one that does not resolve back. A DNS lookup for each new address (then cached) with no budget, so a client rotating IPv6 addresses can hold workers in slow lookups: turn it on only behind a CDN or a proxy rate limit.',
+            description: 'Denies visitors by the reverse DNS hostname of their address: a listed domain or one under it (without regard to letter case), and, when those options are on, no hostname or one that does not resolve back. A DNS lookup for each new address (then cached) with no budget, so a client rotating IPv6 addresses can hold workers in slow lookups: turn it on only behind a CDN or a proxy rate limit.',
             kind: StageKind::Rule,
             verdicts: [Action::Deny],
             cost: StageCost::Dns,

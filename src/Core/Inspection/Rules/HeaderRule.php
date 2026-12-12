@@ -65,7 +65,7 @@ final readonly class HeaderRule implements DescribedStage
         return new StageDescription(
             id: 'header',
             name: 'Headers',
-            description: 'Denies requests with a header that contains a listed fragment, or without a header every browser sends, such as Accept. Checked in memory.',
+            description: 'Denies a request when a header on the deny list contains one of its strings, or a required header is missing or blank. Header names and strings are compared without regard to letter case, and a string matches anywhere in the value, as plain text. Both lists are empty by default. Checked in memory.',
             kind: StageKind::Rule,
             verdicts: [Action::Deny],
             cost: StageCost::Memory,

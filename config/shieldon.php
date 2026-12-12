@@ -130,9 +130,13 @@ return [
         ],
 
         // "deny" maps a header name to a fragment or a list of fragments
-        // that deny the request.
-        // "require" lists headers every browser sends; for example
-        // ['Accept', 'Accept-Language', 'Accept-Encoding'] (2.x strict mode).
+        // that deny the request when the header's value contains one, for
+        // example ['X-Forwarded-Host' => ['evil.example']]. "require" lists
+        // headers every browser sends; a request without one, or with it
+        // blank, is denied; for example ['Accept', 'Accept-Language',
+        // 'Accept-Encoding'] (2.x strict mode). Header names and fragments
+        // are compared without regard to letter case, and fragments are
+        // plain text, not regular expressions.
         'header' => [
             'deny' => [],
             'require' => [],
@@ -142,7 +146,10 @@ return [
         // below). Unlike trusted_bots it has no lookup budget: a client that
         // rotates IPv6 addresses misses the cache every time and can hold
         // workers in slow lookups. Enable it only behind something that
-        // bounds that, such as a CDN or a proxy rate limit.
+        // bounds that, such as a CDN or a proxy rate limit. "deny" lists
+        // domains: a hostname that is one of them or under it is denied,
+        // without regard to letter case ("example.com" covers
+        // "crawler.example.com", not "badexample.com").
         'rdns' => [
             'deny' => ['webcrawler.link'],
             'require_hostname' => false,

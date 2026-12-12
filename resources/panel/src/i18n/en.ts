@@ -528,10 +528,9 @@ const en = {
   'stage.user_agent.name': 'User agents',
   'stage.user_agent.description': 'Denies requests whose User-Agent contains a listed fragment (letter case ignored), and an empty one when that is on. Checked in memory.',
   'stage.header.name': 'Headers',
-  'stage.header.description': 'Denies requests with a header that contains a listed fragment, or without a header every browser sends, such as Accept. Checked in memory.',
+  'stage.header.description': 'Denies a request in two cases: a header named in shieldon.rules.header.deny (config/shieldon.php) contains one of its strings, or a header on the Required headers list is missing or blank. Header names and strings are compared without regard to letter case, and a string matches anywhere in the value, as plain text, not a regular expression. Both lists are empty by default, so it denies nothing until you fill one. Checked in memory.',
   'stage.rdns.name': 'Reverse DNS',
-  'stage.rdns.description':
-    'Denies visitors by the reverse DNS hostname of their address. A DNS lookup for each new address with no budget, so a client rotating IPv6 addresses can hold workers in slow lookups: switch it on only behind a CDN or a proxy rate limit.',
+  'stage.rdns.description': 'Denies visitors by the reverse DNS hostname of their address: one that is a listed domain or under it (without regard to letter case; "example.com" covers "crawler.example.com" but not "badexample.com"), and, when those options are on, no hostname or one that does not resolve back to the address. A DNS lookup for each new address with no budget, so a client rotating IPv6 addresses can hold workers in slow lookups: switch it on only behind a CDN or a proxy rate limit.',
   'stage.frequency.name': 'Request frequency',
   'stage.frequency.description':
     'Challenges a client (an IPv4 address or an IPv6 network) that sends more requests a second, a minute, an hour or a day than allowed. One counter write per limit on every request.',
@@ -587,7 +586,7 @@ const en = {
   'setting.rules.user_agent.deny': 'Denied user agent fragments',
   'setting.rules.user_agent.deny_empty': 'Deny an empty user agent',
   'setting.rules.header.require': 'Required headers',
-  'setting.rules.rdns.deny': 'Denied hostname fragments',
+  'setting.rules.rdns.deny': 'Denied domains',
   'setting.rules.rdns.require_hostname': 'Require a reverse DNS hostname',
   'setting.rules.rdns.require_forward_match': 'Require the hostname to resolve back',
   'setting.filters.frequency.per_second': 'Requests per second',
@@ -644,6 +643,9 @@ const en = {
   'setting.edge.providers.azure.match_variable': 'Match variable',
   'setting.edge.providers.azure.ipv6': 'Push IPv6 bans',
 
+  'help.rules.header.require': 'Header names, without regard to letter case, such as Accept, Accept-Language and Accept-Encoding. A request without one of them, or with it blank, is denied. Command-line tools and some API clients send none of these: leave it empty if they must get through.',
+  'help.rules.user_agent.deny': 'Plain text, not regular expressions, compared without regard to letter case; a string matches anywhere in the User-Agent.',
+  'help.rules.rdns.deny': 'A hostname that is one of these domains or under it is denied, without regard to letter case: "example.com" covers "crawler.example.com" but not "badexample.com".',
   'help.edge.dry_run': 'Every sync, scheduled or queued, only reports.',
   'help.edge.sync_on_change': 'Otherwise only the scheduled shieldon:edge-sync pushes changes.',
   'help.edge.skip_trusted_bots': 'Crawlers TrustedBotRule verified, such as Googlebot.',
