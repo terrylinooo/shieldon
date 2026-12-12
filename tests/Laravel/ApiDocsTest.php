@@ -175,3 +175,44 @@ describe('the REST API\'s state', function () {
         // With cached routes the cache decides: see SystemTest.
     });
 });
+
+describe('the account menu in gate mode', function () {
+    beforeEach(function () {
+        config()->set('shieldon.panel.auth', 'gate');
+    });
+
+    it('names the app\'s user, with the e-mail address under the name', function () {
+        Gate::define('viewShieldon', fn (GenericUser $user): bool => true);
+
+        $this->actingAs(new GenericUser(['id' => 7, 'name' => ' Grace Hopper ', 'email' => 'grace@example.com']))
+            ->getJson('/shieldon/api/auth/session')
+            ->assertJsonPath('app_user', ['name' => 'Grace Hopper', 'detail' => 'grace@example.com']);
+
+        $this->actingAs(new GenericUser(['id' => 8, 'username' => 'grace']))
+            ->getJson('/shieldon/api/auth/session')
+            ->assertJsonPath('app_user', ['name' => 'grace', 'detail' => null]);
+
+        $this->actingAs(new GenericUser(['id' => 9, 'email' => 'ops@example.com']))
+            ->getJson('/shieldon/api/auth/session')
+            ->assertJsonPath('app_user', ['name' => 'ops@example.com', 'detail' => null]);
+
+        $this->actingAs(new GenericUser(['id' => 10]))
+            ->getJson('/shieldon/api/auth/session')
+            ->assertJsonPath('app_user', ['name' => '#10', 'detail' => null]);
+    });
+
+    it('names no one for a guest the gate lets in, or a guest it refuses', function () {
+        $this->getJson('/shieldon/api/auth/session')->assertJsonPath('state', 'guest')->assertJsonPath('app_user', null);
+
+        Gate::define('viewShieldon', fn (?GenericUser $user): bool => true);
+
+        $this->getJson('/shieldon/api/auth/session')->assertJsonPath('state', 'signed_in')->assertJsonPath('app_user', null);
+    });
+
+    it('is the panel\'s own account outside gate mode', function () {
+        config()->set('shieldon.panel.auth', 'shieldon');
+        docsSignIn($this);
+
+        $this->getJson('/shieldon/api/auth/session')->assertJsonPath('app_user', null)->assertJsonPath('user.username', 'admin');
+    });
+});

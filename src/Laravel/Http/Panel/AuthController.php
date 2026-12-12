@@ -210,12 +210,40 @@ final readonly class AuthController
             'mode' => $mode->value,
             'state' => $state,
             'user' => $actor?->account === null ? null : Json::account($actor->account),
+            // Gate mode: the app's user, for the account menu.
+            'app_user' => $mode === PanelAuthMode::Gate && $actor !== null ? $this->appUser($request) : null,
             'permissions' => $actor?->permissions->toArray() ?? [],
             // No Owner yet: the login page explains shieldon:admin create.
             'setup_required' => $mode === PanelAuthMode::Shieldon && $actor === null && ! $this->hasOwner(),
             'session_minutes' => $this->auth->sessionMinutes(),
             'csrf_token' => $request->hasSession() ? $request->session()->token() : null,
         ];
+    }
+
+    /**
+     * The app's signed-in user as the account menu shows it: a name and,
+     * under it, the e-mail address or username; null when the gate lets
+     * in someone the app has not signed in.
+     *
+     * @return array{name: string, detail: string|null}|null
+     */
+    private function appUser(Request $request): ?array
+    {
+        $user = $request->user();
+
+        if ($user === null) {
+            return null;
+        }
+
+        $read = static function (string $attribute) use ($user): ?string {
+            $value = data_get($user, $attribute);
+
+            return is_string($value) && trim($value) !== '' ? trim($value) : null;
+        };
+        $name = $read('name') ?? $read('username') ?? AuditActor::appUser($user)->name;
+        $detail = $read('email') ?? $read('username');
+
+        return ['name' => $name, 'detail' => $detail === $name ? null : $detail];
     }
 
     private function hasOwner(): bool
