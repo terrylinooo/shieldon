@@ -38,8 +38,9 @@ use Throwable;
  *
  * Secrets never leave: a credential, APP_KEY, a token, a webhook URL or
  * a URL with a password in it is only "set" or "not set", and as a
- * second line the health checks' details are scrubbed of the secret
- * values the configuration and the stored credentials hold.
+ * second line the text the health checks quote from outside (exception
+ * messages, providers' errors) is scrubbed of the secret values the
+ * configuration and the stored credentials hold.
  */
 final readonly class SystemReport
 {
@@ -79,7 +80,8 @@ final readonly class SystemReport
     {
         $env = $this->variables->map();
         $settings = $this->settings();
-        $health = $this->doctor->run($network);
+        $secrets = $this->secretValues($settings);
+        $health = $this->doctor->run($network, static fn (string $text): string => str_replace($secrets, self::HIDDEN, $text));
 
         $report = [
             'install' => $this->install($env),
@@ -93,7 +95,7 @@ final readonly class SystemReport
             'config_file' => $this->configFile(),
         ];
 
-        return $this->scrub($report, $settings);
+        return $this->scrub($report, $secrets);
     }
 
     /**
@@ -450,32 +452,28 @@ final readonly class SystemReport
     }
 
     /**
-     * The second line behind the rows, which never carry a secret: the
-     * free text of the report, each health check's detail (an exception
-     * or a provider's error may quote a credential), has every secret
-     * value replaced; a row's value is replaced only when it is one as a
-     * whole. The structure (ids, kinds, config keys, variables, pages,
-     * commands) is left alone, so a password that is an ordinary word
+     * The second line behind the rows, which never carry a secret: a
+     * row's value is replaced when it is a secret as a whole. The free
+     * text, each health check's detail, was redacted by the doctor as it
+     * ran, and only where it quotes something from outside (an exception
+     * or a provider's error may quote a credential). The structure (ids,
+     * kinds, config keys, variables, pages, commands) and the doctor's
+     * own words are left alone, so a password that is an ordinary word
      * ("secret", "shieldon") breaks neither the page nor gives itself
      * away by where it was replaced.
      *
      * @param  array<string, mixed>  $report
+     * @param  list<string>  $secrets
      * @return array<string, mixed>
      */
-    private function scrub(array $report, ?Settings $settings): array
+    private function scrub(array $report, array $secrets): array
     {
-        $secrets = $this->secretValues($settings);
-
         foreach (['install', 'features', 'variables'] as $section) {
             foreach ($report[$section] as $i => $row) {
                 if (is_string($row['value']) && in_array($row['value'], $secrets, true)) {
                     $report[$section][$i]['value'] = self::HIDDEN;
                 }
             }
-        }
-
-        foreach ($report['health']['checks'] as $i => $check) {
-            $report['health']['checks'][$i]['detail'] = str_replace($secrets, self::HIDDEN, $check['detail']);
         }
 
         return $report;

@@ -485,9 +485,11 @@ the install is set up and whether it is healthy, so you need not open
 
 The page only reads. A credential, `APP_KEY`, a token, a webhook URL, an
 alert address or a URL with a password in it is only "set" or "not set",
-and each check's detail is scrubbed of the secret values held in the
+and the text a check quotes from outside (an exception's message, a
+provider's error) is scrubbed of the secret values held in the
 configuration and of the credentials stored from the Edge firewalls page,
-so a provider's error that quotes one shows `[hidden]`.
+so a provider's error that quotes one shows `[hidden]`. The doctor's own
+wording is never touched.
 
 ### Using your app's users instead
 

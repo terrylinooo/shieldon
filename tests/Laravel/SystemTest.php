@@ -5,10 +5,13 @@ declare(strict_types=1);
 use Illuminate\Auth\GenericUser;
 use Illuminate\Routing\Router;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
+use RuntimeException;
 use Shieldon\Core\Access\Permissions;
 use Shieldon\Core\Actions\UpdateSettings;
+use Shieldon\Core\Contracts\CounterStore;
 use Shieldon\Core\Contracts\EdgeHttp;
 use Shieldon\Core\Contracts\EdgeStateRepository;
 use Shieldon\Core\Contracts\SecretBox;
@@ -296,6 +299,34 @@ describe('the System page', function () {
             ->and($details)->toContain('refused '.SystemReport::HIDDEN)
             ->and($details)->not->toContain('refused '.$password);
     })->with(['secret', 'shieldon']);
+
+    it('leaves the doctor\'s own words alone when the password is "shieldon", and hides it where outside text quotes it', function () {
+        config()->set('database.connections.testing.password', 'shieldon');
+        config()->set('shieldon.edge.drivers', 'cloudflare');
+        config()->set('shieldon.edge.dry_run', true);
+        config()->set('shieldon.notifications.routes.telegram', ['token' => '123456:telegram-token-value', 'chat_id' => '-100123']);
+        config()->set('shieldon.edge.providers.cloudflare', ['api_token' => FakeCloudflare::TOKEN, 'account_id' => FakeCloudflare::ACCOUNT, 'list_id' => FakeCloudflare::LIST]);
+        app(EdgeStateRepository::class)->record(new EdgeSyncResult('cloudflare', 'Cloudflare', false, error: 'refused shieldon'), Carbon::now()->toDateTimeImmutable());
+        DB::table('shieldon_users')->delete();
+        // A check whose exception quotes the password.
+        app()->bind(CounterStore::class, fn () => throw new RuntimeException('cannot reach the store as shieldon'));
+
+        $checks = app(SystemReport::class)->toArray()['health']['checks'];
+        $details = implode("\n", array_column($checks, 'detail'));
+
+        expect($details)->toContain('shieldon.edge.dry_run is on')
+            ->and($details)->toContain('php artisan shieldon:admin create')
+            ->and($details)->toContain('php artisan shieldon:alert-test')
+            ->and($details)->toContain('refused '.SystemReport::HIDDEN)
+            ->and($details)->toContain('cannot reach the store as '.SystemReport::HIDDEN)
+            ->and($details)->not->toContain('refused shieldon')
+            ->and($details)->not->toContain('store as shieldon');
+    });
+
+    it('quotes outside text as it is when no redaction is set, as the doctor command runs', function () {
+        expect((new HealthReport)->quote('refused shieldon'))->toBe('refused shieldon')
+            ->and((new HealthReport(fn (string $text): string => strtoupper($text)))->quote('refused'))->toBe('REFUSED');
+    });
 
     it('hides a row whose whole value is a secret, and leaves out a stored credential that cannot be opened', function () {
         config()->set('database.connections.testing.password', 'database-password-value');

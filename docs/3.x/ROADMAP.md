@@ -497,10 +497,13 @@ Decisions:
   copy first, so the list follows the file and is never a copy kept by
   hand. The file is never included, and no environment variable is read.
 - Secrets never leave: a key that names a credential, the alert routes,
-  `APP_KEY` and any URL with a password are "set" or "not set", and every
-  string of the report is scrubbed of the secret values the
-  configuration holds (the database, Redis and cache passwords too), so a
-  check's detail that quotes one cannot leak it.
+  `APP_KEY` and any URL with a password are "set" or "not set", a row
+  whose whole value is a secret shows `[hidden]`, and the text a check
+  quotes from outside (exception messages, providers' errors) is
+  scrubbed of the secret values the configuration holds (the database,
+  Redis and cache passwords and the stored credentials too), so it
+  cannot leak one. The doctor's own wording is left as is, so a password
+  that is an ordinary word neither garbles it nor shows where it is.
 - With cached routes, whether `/mcp` and the REST API are there is read
   from the route collection, not the configuration, since the cache
   decides.

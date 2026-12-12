@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Shieldon\Laravel\System;
 
+use Closure;
 use DateTimeImmutable;
 use Illuminate\Contracts\Auth\Access\Gate;
 use Illuminate\Contracts\Config\Repository as Config;
@@ -88,10 +89,12 @@ final readonly class Doctor
 
     /**
      * @param  bool  $network  Also ask each edge firewall for its list (network calls).
+     * @param  (Closure(string): string)|null  $redact  Applied to the text that comes from outside
+     *                                                  (exception messages, providers' errors), never to the doctor's own.
      */
-    public function run(bool $network = false): HealthReport
+    public function run(bool $network = false, ?Closure $redact = null): HealthReport
     {
-        $out = new HealthReport;
+        $out = new HealthReport($redact);
         $app = $this->app;
         $config = $this->config;
 
@@ -146,7 +149,7 @@ final readonly class Doctor
         try {
             $database = DatabaseOptions::from($config);
         } catch (Throwable $e) {
-            $out->add('Database configuration', HealthStatus::Fail, $e->getMessage());
+            $out->add('Database configuration', HealthStatus::Fail, $out->quote($e->getMessage()));
 
             return [];
         }
@@ -198,7 +201,7 @@ final readonly class Doctor
     private function assertMigrated(Builder $schema, string $key, string $table): void
     {
         if (! $schema->hasTable($table)) {
-            throw new RuntimeException('missing: run "php artisan migrate" (publish the migrations first with shieldon:install)');
+            throw new HealthFailure('missing: run "php artisan migrate" (publish the migrations first with shieldon:install)');
         }
 
         $missing = [];
@@ -210,7 +213,7 @@ final readonly class Doctor
         }
 
         if ($missing !== []) {
-            throw new RuntimeException(sprintf('not migrated: columns %s are missing', implode(', ', $missing)));
+            throw new HealthFailure(sprintf('not migrated: columns %s are missing', implode(', ', $missing)));
         }
     }
 
@@ -227,7 +230,7 @@ final readonly class Doctor
             $counters->forget($key);
 
             if ($value !== 1) {
-                throw new RuntimeException(sprintf('a new counter started at %d instead of 1', $value));
+                throw new HealthFailure(sprintf('a new counter started at %d instead of 1', $value));
             }
 
             return get_debug_type($counters);
@@ -381,7 +384,7 @@ final readonly class Doctor
             }
 
             foreach ($failures as $channel => $e) {
-                $out->add(sprintf('Alert route %s', $channel), HealthStatus::Fail, AlertRoutes::describe($e));
+                $out->add(sprintf('Alert route %s', $channel), HealthStatus::Fail, $out->quote(AlertRoutes::describe($e)));
             }
         }
 
@@ -437,7 +440,7 @@ final readonly class Doctor
             }
 
             if ($unreadable !== []) {
-                throw new RuntimeException(sprintf(
+                throw new HealthFailure(sprintf(
                     'cannot be decrypted, so APP_KEY changed since they were stored: %s. Enter them again on the panel\'s Edge firewalls page, or list the old key in APP_PREVIOUS_KEYS',
                     implode(', ', $unreadable),
                 ));
@@ -471,13 +474,13 @@ final readonly class Doctor
         try {
             [$built, $failed] = $setup->providers();
         } catch (Throwable $e) {
-            $out->add('Edge providers', HealthStatus::Fail, $e->getMessage());
+            $out->add('Edge providers', HealthStatus::Fail, $out->quote($e->getMessage()));
 
             return;
         }
 
         foreach ($failed as $name => $message) {
-            $out->add(sprintf('Edge %s', $name), HealthStatus::Fail, $message);
+            $out->add(sprintf('Edge %s', $name), HealthStatus::Fail, $out->quote($message));
         }
 
         foreach ($built as $name => $edge) {
@@ -528,7 +531,7 @@ final readonly class Doctor
             $out->add(
                 sprintf('Edge last sync %s', $sync->name),
                 $sync->succeeded() ? HealthStatus::Ok : HealthStatus::Warn,
-                sprintf('%s UTC%s', $sync->syncedAt->format('Y-m-d H:i:s'), $sync->error === null ? '' : ': '.$sync->error),
+                sprintf('%s UTC%s', $sync->syncedAt->format('Y-m-d H:i:s'), $sync->error === null ? '' : ': '.$out->quote($sync->error)),
             );
         }
     }
@@ -568,7 +571,7 @@ final readonly class Doctor
         }
 
         if ($ranges->problem !== null) {
-            $out->add('Trusted proxy ranges', HealthStatus::Warn, $ranges->problem);
+            $out->add('Trusted proxy ranges', HealthStatus::Warn, $out->quote($ranges->problem));
         }
 
         $published = DateTimeImmutable::createFromFormat('!Y-m-d', $ranges->updated);
@@ -591,7 +594,7 @@ final readonly class Doctor
             $days = Options::from($config, 'panel')->int('dashboard_days', 7);
 
             if ($days < 1 || $days > Dashboard::MAX_DAYS) {
-                throw new InvalidArgumentException(sprintf('shieldon.panel.dashboard_days must be between 1 and %d, %d given', Dashboard::MAX_DAYS, $days));
+                throw new HealthFailure(sprintf('shieldon.panel.dashboard_days must be between 1 and %d, %d given', Dashboard::MAX_DAYS, $days));
             }
 
             return sprintf('counts %d %s', $days, $days === 1 ? 'day' : 'days');
@@ -620,7 +623,7 @@ final readonly class Doctor
         try {
             $mode = PanelAuth::modeOf($config);
         } catch (InvalidArgumentException $e) {
-            $out->add('Admin panel sign-in', HealthStatus::Fail, $e->getMessage());
+            $out->add('Admin panel sign-in', HealthStatus::Fail, $out->quote($e->getMessage()));
 
             return;
         }

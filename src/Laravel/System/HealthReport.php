@@ -10,11 +10,31 @@ use Throwable;
 
 /**
  * The lines of one run of the doctor, in the order they were checked.
+ *
+ * Text from outside (an exception's message, a provider's error) can
+ * quote a credential, so it goes through quote(): with a redaction set,
+ * the secrets in it are replaced. The doctor's own words (fixed text,
+ * names, numbers and HealthFailure messages) are never touched, so a
+ * password that is an ordinary word ("shieldon") neither garbles them
+ * nor gives itself away by where it was replaced.
  */
 final class HealthReport
 {
     /** @var list<HealthCheck> */
     private array $checks = [];
+
+    /**
+     * @param  (Closure(string): string)|null  $redact
+     */
+    public function __construct(private readonly ?Closure $redact = null) {}
+
+    /**
+     * Text from outside the doctor, redacted when a redaction is set.
+     */
+    public function quote(string $text): string
+    {
+        return $this->redact === null ? $text : ($this->redact)($text);
+    }
 
     public function add(string $label, HealthStatus $status, string $detail): void
     {
@@ -23,7 +43,8 @@ final class HealthReport
 
     /**
      * Run a check and add its line. A check that needs something already
-     * failed is skipped with $skip as the reason.
+     * failed is skipped with $skip as the reason. A failure's message is
+     * quoted, unless it is a HealthFailure (the doctor's own words).
      *
      * @param  Closure(): string  $check  Returns a short detail; throws on failure.
      */
@@ -40,7 +61,7 @@ final class HealthReport
 
             return true;
         } catch (Throwable $e) {
-            $this->add($label, HealthStatus::Fail, $e->getMessage());
+            $this->add($label, HealthStatus::Fail, $e instanceof HealthFailure ? $e->getMessage() : $this->quote($e->getMessage()));
 
             return false;
         }
