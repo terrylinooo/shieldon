@@ -109,6 +109,7 @@ describe('access', function () {
             'store', 'policy', 'update', 'password', 'resetTwoFactor', 'destroy',
             'store', 'destroy',
             'approve', 'reject',
+            'network',
         ])
             ->and($routes->every(fn ($route) => in_array('web', $route->gatherMiddleware(), true)))->toBeTrue();
     });
