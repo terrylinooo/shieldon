@@ -491,3 +491,13 @@ it('serves the panel shell with the sign-in mode to someone signed in', function
     $this->get('/shieldon/users')->assertOk()->assertSee('"auth":"shieldon"', false);
     $this->get('/shieldon/account')->assertOk();
 });
+
+it('serves the panel shell on the pages\' tabs, so a reload or a shared link opens them', function () {
+    signIn($this);
+    (new Filesystem)->ensureDirectoryExists(public_path(PanelAssets::PUBLIC_PATH));
+
+    $this->get('/shieldon/edge/cloudflare')->assertOk();
+    $this->get('/shieldon/edge/azure')->assertOk();
+    $this->get('/shieldon/components/about')->assertOk();
+    $this->get('/shieldon/components/nope')->assertNotFound();
+});
