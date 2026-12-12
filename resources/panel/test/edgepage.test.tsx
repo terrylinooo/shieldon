@@ -76,6 +76,14 @@ async function card(name: string): Promise<HTMLElement> {
   return (await screen.findByRole('heading', { name })).closest('section') as HTMLElement;
 }
 
+/** Open a tab of the page and return the card of the same name. */
+async function tab(name: string): Promise<HTMLElement> {
+  const tabs = await screen.findByRole('navigation', { name: 'Edge firewall sections' });
+  await userEvent.click(within(tabs).getByRole('link', { name: new RegExp(`^${name}`) }));
+
+  return card(name);
+}
+
 describe('EdgePage', () => {
   it('is in the menu and shows the options, one card per provider with its guide, and the status', async () => {
     const { fetcher } = api();
@@ -96,7 +104,22 @@ describe('EdgePage', () => {
     // Settings that are not the edge's stay on the Settings page.
     expect(screen.queryByRole('checkbox', { name: 'Deny every address not allowed' })).not.toBeInTheDocument();
 
-    const aws = await card('AWS WAF');
+    const tabs = screen.getByRole('navigation', { name: 'Edge firewall sections' });
+    expect(within(tabs).getAllByRole('link').map((link) => link.textContent)).toEqual([
+      'Overview',
+      'Cloudflare(on)',
+      'AWS WAF',
+      'Google Cloud Armor',
+      'Azure WAF',
+    ]);
+    expect(within(tabs).getByRole('link', { name: 'Overview' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('heading', { name: 'Edge network ranges' })).toBeInTheDocument();
+    // Each provider is on its own tab.
+    expect(screen.queryByRole('heading', { name: 'AWS WAF' })).not.toBeInTheDocument();
+
+    const aws = await tab('AWS WAF');
+    expect(screen.queryByRole('heading', { name: 'All providers' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Sync status' })).not.toBeInTheDocument();
     expect(within(aws).getByRole('link', { name: 'How to set up AWS WAF with the least permissions' })).toHaveAttribute(
       'href',
       `${EDGE_DOCS}#aws-waf-p2-done`,
@@ -105,21 +128,22 @@ describe('EdgePage', () => {
     expect(within(aws).getByRole('combobox', { name: 'Scope' })).toHaveValue('REGIONAL');
     expect(within(aws).getByText('Region')).toBeInTheDocument();
 
-    const cloudflare = await card('Cloudflare');
+    expect(within(aws).getAllByText(/Write-only: stored encrypted and never shown again\./).length).toBeGreaterThan(0);
+
+    const cloudflare = await tab('Cloudflare');
     expect(within(cloudflare).getByRole('checkbox', { name: 'Push bans to Cloudflare' })).toBeChecked();
     expect(within(cloudflare).getByText('from config')).toBeInTheDocument();
     expect(within(cloudflare).getByRole('textbox', { name: 'Account ID' })).toHaveValue('0123456789abcdef0123456789abcdef');
     // The token comes from .env: the panel did not encrypt it, a new one it would.
     expect(within(cloudflare).getByText(/Comes from \.env or config\/shieldon\.php, not stored here\./)).toBeInTheDocument();
     expect(within(cloudflare).queryByText(/^Write-only/)).not.toBeInTheDocument();
-    expect(within(aws).getAllByText(/Write-only: stored encrypted and never shown again\./).length).toBeGreaterThan(0);
   });
 
   it('switches providers on and off and saves the fields and credentials typed', async () => {
     const { fetcher, calls } = api();
     await renderPanel('/edge', fetcher);
 
-    const aws = await card('AWS WAF');
+    const aws = await tab('AWS WAF');
     await userEvent.click(within(aws).getByRole('checkbox', { name: 'Push bans to AWS WAF' }));
     await userEvent.type(within(aws).getByRole('textbox', { name: 'Access key ID' }), 'AKIDEXAMPLE');
     await userEvent.type(within(aws).getByRole('textbox', { name: 'Region' }), 'eu-west-1');
@@ -128,8 +152,10 @@ describe('EdgePage', () => {
     expect(sessionToken).toHaveAttribute('type', 'password');
     expect(sessionToken).toHaveAttribute('autocomplete', 'new-password');
     await userEvent.type(sessionToken, 'session-secret');
+    expect(screen.getByRole('link', { name: /^AWS WAF/ })).toHaveTextContent('AWS WAF(on)');
 
-    const cloudflare = await card('Cloudflare');
+    // The changes on one tab are kept while another is open, and saved with the rest.
+    const cloudflare = await tab('Cloudflare');
     await userEvent.click(within(cloudflare).getByRole('checkbox', { name: 'Push bans to Cloudflare' }));
     await userEvent.click(within(cloudflare).getByRole('button', { name: 'Replace' }));
     await userEvent.type(within(cloudflare).getByLabelText('New value for API token'), 'new-token');
@@ -152,7 +178,7 @@ describe('EdgePage', () => {
 
   it('clears a credential, or puts the configured one back', async () => {
     const { fetcher, calls } = api();
-    await renderPanel('/edge', fetcher);
+    await renderPanel('/edge/cloudflare', fetcher);
 
     const cloudflare = await card('Cloudflare');
     await userEvent.click(within(cloudflare).getByRole('button', { name: 'Clear' }));
@@ -162,7 +188,7 @@ describe('EdgePage', () => {
     await userEvent.click(within(cloudflare).getByRole('button', { name: 'Clear' }));
 
     // Stored here, not in the configuration: "Use config value" leaves it unset.
-    const aws = await card('AWS WAF');
+    const aws = await tab('AWS WAF');
     const stored = within(aws).getByText('Secret access key').parentElement as HTMLElement;
     expect(within(stored).getByText('Set')).toBeInTheDocument();
     await userEvent.click(within(stored).getByRole('button', { name: 'Use config value' }));
@@ -183,7 +209,7 @@ describe('EdgePage', () => {
 
   it('cancels a replacement', async () => {
     const { fetcher } = api();
-    await renderPanel('/edge', fetcher);
+    await renderPanel('/edge/cloudflare', fetcher);
 
     const cloudflare = await card('Cloudflare');
     await userEvent.click(within(cloudflare).getByRole('button', { name: 'Replace' }));
@@ -196,7 +222,7 @@ describe('EdgePage', () => {
 
   it('takes the Google key typed or from its file', async () => {
     const { fetcher, calls } = api();
-    await renderPanel('/edge', fetcher);
+    await renderPanel('/edge/google', fetcher);
 
     const google = await card('Google Cloud Armor');
     await userEvent.click(within(google).getByRole('button', { name: 'Enter' }));
@@ -233,7 +259,9 @@ describe('EdgePage', () => {
 
     // The configuration lists "gcp", read as Google.
     expect(within(general).getByText('Google Cloud Armor', { selector: 'p' })).toBeInTheDocument();
-    expect(screen.getByRole('checkbox', { name: 'Push bans to Google Cloud Armor' })).toBeDisabled();
+    expect(screen.getByRole('link', { name: /^Google Cloud Armor/ })).toHaveTextContent('Google Cloud Armor(on)');
+    const google = await tab('Google Cloud Armor');
+    expect(within(google).getByRole('checkbox', { name: 'Push bans to Google Cloud Armor' })).toBeDisabled();
 
     await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
@@ -266,13 +294,12 @@ describe('EdgePage', () => {
     expect(within(general).getByText('None: nothing is pushed.')).toBeInTheDocument();
     expect(await within(general).findByText('Cloudflare', { selector: 'p' })).toBeInTheDocument();
 
-    const cloudflare = await card('Cloudflare');
+    const cloudflare = await tab('Cloudflare');
     await userEvent.click(within(cloudflare).getByRole('checkbox', { name: 'Push bans to Cloudflare' }));
     await userEvent.type(within(cloudflare).getByRole('textbox', { name: 'IP list ID' }), 'nope');
     await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('"akamai" is not an edge driver.');
-    expect(within(general).getByText('"akamai" is not an edge driver.', { selector: 'p.text-bad' })).toBeInTheDocument();
     expect(within(cloudflare).getByRole('textbox', { name: 'IP list ID' })).toHaveAccessibleDescription(
       /must be 32 hexadecimal characters/,
     );
@@ -281,6 +308,10 @@ describe('EdgePage', () => {
     expect(within(cloudflare).getByLabelText('New value for API token')).toHaveAccessibleDescription(/The token was refused\./);
     // A problem the server reports for a provider that is on.
     expect(within(cloudflare).getByText('Not used.')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('link', { name: 'Overview' }));
+    const overviewCard = await card('All providers');
+    expect(within(overviewCard).getByText('"akamai" is not an edge driver.', { selector: 'p.text-bad' })).toBeInTheDocument();
   });
 
   it('names a provider it does not know as it is listed', async () => {
@@ -316,7 +347,7 @@ describe('EdgePage', () => {
       { status: 429, body: { message: 'Too Many Attempts.' } },
     ];
     const { fetcher, calls } = api({ 'POST /shieldon/api/edge/test/cloudflare': () => results.shift() });
-    await renderPanel('/edge', fetcher);
+    await renderPanel('/edge/cloudflare', fetcher);
 
     const cloudflare = await card('Cloudflare');
     expect(within(cloudflare).getByText(/Reads the list with the saved settings/)).toBeInTheDocument();
@@ -361,7 +392,7 @@ describe('EdgePage', () => {
   it('says why the settings did not load, and shows the providers a server without the settings has', async () => {
     let answer: { status: number; body: unknown } = { status: 500, body: { message: 'Server Error' } };
     const { fetcher } = api({ 'GET /shieldon/api/settings': () => answer });
-    await renderPanel('/edge', fetcher);
+    await renderPanel('/edge/cloudflare', fetcher);
 
     expect(await screen.findByText('Something went wrong: Server Error', {}, { timeout: 3000 })).toBeInTheDocument();
 
@@ -371,6 +402,14 @@ describe('EdgePage', () => {
     const cloudflare = await card('Cloudflare');
     expect(within(cloudflare).getByRole('checkbox', { name: 'Push bans to Cloudflare' })).toBeDisabled();
     expect(within(cloudflare).queryByRole('textbox')).not.toBeInTheDocument();
+  });
+
+  it('goes back to the first tab for a provider it does not know', async () => {
+    const { fetcher } = api();
+    await renderPanel('/edge/akamai', fetcher);
+
+    expect(await card('All providers')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Overview' })).toHaveAttribute('aria-current', 'page');
   });
 
   it('names the edge in front in every language', async () => {
@@ -416,7 +455,7 @@ describe('credentials and names on the Settings page', () => {
 
   it('shows a Viewer the options without a way to change them, sync or test', async () => {
     const { fetcher } = api({ 'GET /shieldon/api/auth/session': { body: viewer() } });
-    await renderPanel('/edge', fetcher);
+    await renderPanel('/edge/cloudflare', fetcher);
 
     const cloudflare = await card('Cloudflare');
     expect(screen.getByText('You can see the settings, but not change them.')).toBeInTheDocument();
@@ -430,7 +469,7 @@ describe('credentials and names on the Settings page', () => {
   it('keeps the credentials closed to someone who may change settings but not credentials', async () => {
     const permissions = ['dashboard:view', 'edge:view', 'settings:view', 'settings:update', 'edge_credentials:view'];
     const { fetcher } = api({ 'GET /shieldon/api/auth/session': { body: session({ user: account({ role: 'operator', permissions }) }) } });
-    await renderPanel('/edge', fetcher);
+    await renderPanel('/edge/cloudflare', fetcher);
 
     const cloudflare = await card('Cloudflare');
     expect(within(cloudflare).getByLabelText('Account ID')).toBeEnabled();

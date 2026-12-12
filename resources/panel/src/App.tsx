@@ -90,7 +90,7 @@ export function Pages() {
         <Route index element={<Home />} />
         <Route path="rules" element={<Allowed permission="rules:view"><RulesPage /></Allowed>} />
         <Route path="logs" element={<Allowed permission="logs:view"><LogsPage /></Allowed>} />
-        <Route path="edge" element={<Allowed permission="edge:view"><EdgePage /></Allowed>} />
+        <Route path="edge/:tab?" element={<Allowed permission="edge:view"><EdgePage /></Allowed>} />
         <Route path="edge/blocklist/:provider" element={<Allowed permission="edge:view"><EdgeBlocklistPage /></Allowed>} />
         <Route path="edge/ranges/:edge" element={<Allowed permission="edge:view"><EdgeRangesPage /></Allowed>} />
         <Route path="settings" element={<Allowed permission="settings:view"><SettingsPage /></Allowed>} />

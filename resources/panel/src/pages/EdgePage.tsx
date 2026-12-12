@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useId, useState, type SyntheticEvent } from 'react';
+import { Navigate, NavLink, useParams } from 'react-router';
 import { ApiError } from '../api/client';
 import { useApi } from '../api/context';
 import { useCan } from '../auth';
@@ -66,6 +67,11 @@ const PROVIDERS = [
 
 type Provider = (typeof PROVIDERS)[number];
 
+const tabClass = ({ isActive }: { isActive: boolean }) =>
+  `-mb-px inline-flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-semibold transition-colors ${
+    isActive ? 'border-accent text-accent-ink' : 'border-transparent text-muted hover:border-line hover:text-ink'
+  }`;
+
 /** The values a field takes, offered as suggestions; the server takes them in any case. */
 const SUGGESTIONS: Record<string, string[]> = {
   'edge.providers.aws.scope': ['REGIONAL', 'CLOUDFRONT'],
@@ -121,7 +127,20 @@ function TestConnection({ provider }: { provider: Provider }) {
   );
 }
 
+/**
+ * The edge firewalls, in tabs: the first (/edge) has the sync status, the
+ * ranges of the edge networks and the options for every provider; each
+ * provider has its own (/edge/cloudflare...). The tabs share one form, so
+ * a change on one is kept while another is open and saved with the rest.
+ */
 export function EdgePage() {
+  const { tab } = useParams();
+  const current = PROVIDERS.find((provider) => provider.name === tab);
+
+  return tab !== undefined && current === undefined ? <Navigate to="/edge" replace /> : <EdgeTabs provider={current} />;
+}
+
+function EdgeTabs({ provider: current }: { provider: Provider | undefined }) {
   const i18n = useI18n();
   const { t } = i18n;
   const can = useCan();
@@ -255,7 +274,27 @@ export function EdgePage() {
       <div className="mb-5 empty:mb-0" aria-live="polite">
         {syncMessage !== null && <Notice tone={syncMessage.tone}>{syncMessage.text}</Notice>}
       </div>
-      <EdgeCard className="mb-5" title={t('edgePage.status')} />
+      <nav aria-label={t('edgePage.tabs')} className="mb-6 flex gap-1 overflow-x-auto border-b border-line">
+        <NavLink to="/edge" end className={tabClass}>
+          {t('edgePage.tab.overview')}
+        </NavLink>
+        {PROVIDERS.map((provider) => (
+          <NavLink key={provider.name} to={`/edge/${provider.name}`} className={tabClass}>
+            {provider.title}
+            {switchedOn.includes(provider.name) && (
+              <span className="size-2 rounded-full bg-good" title={t('dashboard.on')}>
+                <span className="sr-only">{t('edgePage.tabOn')}</span>
+              </span>
+            )}
+          </NavLink>
+        ))}
+      </nav>
+      {current === undefined && (
+        <>
+          <EdgeCard className="mb-5" title={t('edgePage.status')} />
+          <EdgeRangesCard className="mb-5" />
+        </>
+      )}
       {!canSave && (
         <div className="mb-5">
           <Notice tone="success">{t('settings.readOnly')}</Notice>
@@ -276,45 +315,47 @@ export function EdgePage() {
             {message !== null && <Notice tone={message.tone}>{message.text}</Notice>}
           </div>
           <div className="grid gap-5 lg:grid-cols-2">
-            <Card title={t('edgePage.general')} intro={t('edgePage.generalIntro')} className="lg:col-span-2">
-              <div className="grid gap-5 md:grid-cols-2">
-                <div className="grid content-start gap-5">{GENERAL.slice(0, 3).map(field)}</div>
-                <div className="grid content-start gap-5">{GENERAL.slice(3).map(field)}</div>
-              </div>
-              <div className="mt-5 grid gap-5 border-t border-line pt-5 md:grid-cols-2">
-                {drivers !== undefined && (
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold text-ink">{t('edgePage.drivers')}</p>
-                    <p className="mt-1 text-sm text-ink">
-                      {switchedOn.length === 0
-                        ? t('edgePage.driversNone')
-                        : switchedOn.map((name) => PROVIDERS.find((provider) => provider.name === name)?.title ?? name).join(', ')}
-                    </p>
-                    <p className="mt-1.5 text-xs text-muted">{t('edgePage.driversHint')}</p>
-                    <fieldset disabled={!canSave}>
-                      <SourceActions
-                        stored={drivers.stored}
-                        forgotten={driversForgotten}
-                        onForget={(yes) => {
-                          toggleForget(DRIVERS, yes);
-                        }}
-                      />
-                    </fieldset>
-                    {invalid?.field(DRIVERS) !== undefined && (
-                      <p className="mt-1.5 text-sm font-medium text-bad">{invalid.field(DRIVERS)}</p>
-                    )}
-                  </div>
-                )}
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-ink">{t('edgePage.proxy')}</p>
-                  <p className="mt-1 text-sm text-ink">
-                    {proxy === null ? t('edgePage.proxyNone') : (i18n.maybe(`proxy.${proxy}`) ?? proxy)}
-                  </p>
-                  <p className="mt-1.5 text-xs text-muted">{t('edgePage.proxyHint')}</p>
+            {current === undefined && (
+              <Card title={t('edgePage.general')} intro={t('edgePage.generalIntro')} className="lg:col-span-2">
+                <div className="grid gap-5 md:grid-cols-2">
+                  <div className="grid content-start gap-5">{GENERAL.slice(0, 3).map(field)}</div>
+                  <div className="grid content-start gap-5">{GENERAL.slice(3).map(field)}</div>
                 </div>
-              </div>
-            </Card>
-            {PROVIDERS.map((provider) => {
+                <div className="mt-5 grid gap-5 border-t border-line pt-5 md:grid-cols-2">
+                  {drivers !== undefined && (
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-ink">{t('edgePage.drivers')}</p>
+                      <p className="mt-1 text-sm text-ink">
+                        {switchedOn.length === 0
+                          ? t('edgePage.driversNone')
+                          : switchedOn.map((name) => PROVIDERS.find((provider) => provider.name === name)?.title ?? name).join(', ')}
+                      </p>
+                      <p className="mt-1.5 text-xs text-muted">{t('edgePage.driversHint')}</p>
+                      <fieldset disabled={!canSave}>
+                        <SourceActions
+                          stored={drivers.stored}
+                          forgotten={driversForgotten}
+                          onForget={(yes) => {
+                            toggleForget(DRIVERS, yes);
+                          }}
+                        />
+                      </fieldset>
+                      {invalid?.field(DRIVERS) !== undefined && (
+                        <p className="mt-1.5 text-sm font-medium text-bad">{invalid.field(DRIVERS)}</p>
+                      )}
+                    </div>
+                  )}
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-ink">{t('edgePage.proxy')}</p>
+                    <p className="mt-1 text-sm text-ink">
+                      {proxy === null ? t('edgePage.proxyNone') : (i18n.maybe(`proxy.${proxy}`) ?? proxy)}
+                    </p>
+                    <p className="mt-1.5 text-xs text-muted">{t('edgePage.proxyHint')}</p>
+                  </div>
+                </div>
+              </Card>
+            )}
+            {PROVIDERS.filter((provider) => provider === current).map((provider) => {
               const on = switchedOn.includes(provider.name);
               const problem = on ? edge.data?.problems[provider.name] : undefined;
 
@@ -373,7 +414,6 @@ export function EdgePage() {
           )}
         </form>
       )}
-      <EdgeRangesCard className="mt-6" />
     </>
   );
 }
