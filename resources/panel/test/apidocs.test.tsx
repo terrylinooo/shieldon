@@ -186,9 +186,20 @@ describe('the REST API tab', () => {
     // A shared answer points to the Errors card rather than spelling the shape out again.
     expect(within(create).getByRole('link', { name: 'Conflict' })).toHaveAttribute('href', '#api-errors');
     expect(document.getElementById('api-errors')).toHaveTextContent('Errors');
+    // The document's own examples: the request curl sends, and the answer.
     expect(within(create).getByLabelText('Example (curl)')).toHaveTextContent(
-      `curl -X POST '${BASE}/rules' \\ -H 'Authorization: Bearer shd_YOUR_KEY' \\ -H 'Accept: application/json' \\ -H 'Content-Type: application/json' \\ -d '{"ip":"203.0.113.7","type":"allow"}'`,
+      `curl -X POST '${BASE}/rules' \\ -H 'Authorization: Bearer shd_YOUR_KEY' \\ -H 'Accept: application/json' \\ -H 'Content-Type: application/json' \\ -d '{"ip":"203.0.113.7","type":"deny","seconds":86400}'`,
     );
+    expect(JSON.parse(within(create).getByLabelText('Request example').textContent)).toEqual({ ip: '203.0.113.7', type: 'deny', seconds: 86400 });
+    const created = within(create).getByLabelText('Response example (201)');
+    expect(created.textContent).toContain('\n  "data": {\n    "ip": "203.0.113.7",');
+    expect(JSON.parse(created.textContent)).toMatchObject({ data: { type: 'deny', reason: 'manual_ban', expires_at: '2026-12-02T08:30:00+00:00', seconds_left: 86400 } });
+    expect(within(create).getByRole('button', { name: 'Copy: Response example (201)' })).toBeInTheDocument();
+    // A shared error has no example of its own here, only its link.
+    expect(within(create).queryByLabelText('Response example (409)')).toBeNull();
+    expect(JSON.parse(within(errors).getByLabelText('Example: Conflict').textContent)).toEqual({ error: { code: 'conflict', message: '203.0.113.7 already has a rule.' } });
+    expect(JSON.parse(within(errors).getByLabelText('Example: Invalid').textContent)).toHaveProperty('error.fields.type', ['The selected type is invalid.']);
+    expect(within(errors).getAllByRole('button', { name: /^Copy: Example: / })).toHaveLength(6);
 
     // A path parameter shared by the path's methods, from the components.
     const show = endpoint('GET', '/rules/{ip}');
@@ -235,11 +246,18 @@ describe('the REST API tab', () => {
             tags: ['things'],
             requestBody: { content: { 'application/json': { schema: { type: 'object', description: 'A new thing.', properties: { name: { type: 'string' }, tree: { $ref: '#/components/schemas/Tree' } } } } } },
             parameters: [{ $ref: '#/components/parameters/Missing' }, { name: 'q', in: 'query' }],
+            // Answers without an example: one is made from the schema, or null without one.
+            responses: { '200': { description: 'Made.', content: { 'application/json': { schema: { type: 'object', properties: { id: { type: 'integer', minimum: 7 } } } } } }, '202': { description: 'Queued.', content: { 'application/json': {} } } },
           },
         },
-        '/other': { put: { tags: ['other'], summary: 'Under a tag the document does not declare.' }, delete: { tags: [], summary: 'Under no tag.' }, patch: { summary: 'Under none either.' } },
+        '/other': {
+          put: { tags: ['other'], summary: 'Under a tag the document does not declare.', requestBody: { content: { 'application/json': {} } } },
+          delete: { tags: [], summary: 'Under no tag.' },
+          patch: { summary: 'Under none either.' },
+        },
       },
       components: {
+        responses: { Missing: { description: 'Not there.' }, Teapot: { description: 'Short and stout.', content: { 'application/json': { schema: { type: 'object', properties: { tea: { type: 'boolean' } } } } } } },
         schemas: {
           Tree: { type: 'object', description: 'A tree.', properties: { children: { type: 'array', items: { $ref: '#/components/schemas/Tree' } }, gone: { $ref: '#/components/schemas/Gone' }, any: {} } },
         },
@@ -276,6 +294,15 @@ describe('the REST API tab', () => {
     expect(within(post).getByText('q').closest('tr')).toHaveTextContent('qqueryany');
     expect(within(post).getByLabelText('Example (curl)')).toHaveTextContent(`-d '{}'`);
     expect(within(post).getByText('A new thing.')).toBeInTheDocument();
+    expect(JSON.parse(within(post).getByLabelText('Request example').textContent)).toEqual({ name: 'name', tree: { children: [null], gone: null, any: null } });
+    expect(JSON.parse(within(post).getByLabelText('Response example (200)').textContent)).toEqual({ id: 7 });
+    expect(within(post).getByLabelText('Response example (202)')).toHaveTextContent('null');
+    expect(within(endpoint('PUT', '/other')).getByLabelText('Request example')).toHaveTextContent('null');
+    // A shared answer with a body has its example in the Errors card; one without, its words.
+    const errors = document.getElementById('api-errors') as HTMLElement;
+    expect(JSON.parse(within(errors).getByLabelText('Example: Teapot').textContent)).toEqual({ tea: false });
+    expect(within(errors).getByText('Not there.')).toBeInTheDocument();
+    expect(within(errors).queryByLabelText('Example: Missing')).toBeNull();
   });
 
   it('reads a document with nothing but an operation', async () => {
@@ -418,6 +445,31 @@ describe('the examples', () => {
     expect(sample({ type: 'array' }, 'list')).toEqual([null]);
     expect(sample({ type: 'string' }, 'name')).toBe('name');
     expect(sample({}, 'thing')).toBeNull();
+    // The schema's own words first: its example, its examples, its default, then a value it allows.
+    expect(sample({ type: 'string', example: 'given', examples: ['listed'], default: 'fallback' }, 'x')).toBe('given');
+    expect(sample({ type: 'string', examples: ['listed'], default: 'fallback' }, 'x')).toBe('listed');
+    expect(sample({ type: 'string', enum: ['held', 'pending'], default: 'pending' }, 'view')).toBe('pending');
+    expect(sample({ type: ['string', 'null'], enum: [null, 'synced'] }, 'state')).toBe('synced');
+    expect(sample({ type: ['null'], enum: [null] }, 'nothing')).toBeNull();
+    // A string by its format, or the address the examples use.
+    expect(sample({ type: ['string', 'null'], format: 'date-time' }, 'expires_at')).toBe('2026-12-01T08:30:00+00:00');
+    expect(sample({ type: 'string', format: 'ipv6' }, 'address')).toBe('2001:db8::1');
+    expect(sample({ type: 'string', format: 'unheard-of' }, 'thing')).toBe('thing');
+    expect(sample({ type: 'string' }, 'ip')).toBe('203.0.113.7');
+    // Every property, the schemas named followed, a tree ended, a missing schema null.
+    const schemas = {
+      Rule: { type: 'object', properties: { ip: { type: 'string' }, type: { type: 'string', enum: ['allow', 'deny'] }, seconds_left: { type: ['integer', 'null'] } } },
+      Tree: { properties: { name: { type: 'string' }, children: { type: 'array', items: { $ref: '#/components/schemas/Tree' } } } },
+    };
+    expect(sample({ type: 'object', properties: { data: { $ref: '#/components/schemas/Rule' }, gone: { $ref: '#/components/schemas/Gone' } } }, '', schemas)).toEqual({
+      data: { ip: '203.0.113.7', type: 'allow', seconds_left: 1 },
+      gone: null,
+    });
+    expect(sample({ $ref: '#/components/schemas/Tree' }, '', schemas)).toEqual({ name: 'name', children: [null] });
+    // A map, as one entry; an object with nothing known of it, empty.
+    expect(sample({ type: 'object', additionalProperties: { type: 'integer' } }, 'counts')).toEqual({ key: 1 });
+    expect(sample({ type: 'object', additionalProperties: true }, 'open')).toEqual({});
+    expect(sample({ type: 'object', properties: [] }, 'empty')).toEqual({});
     expect(typeLabel({ type: ['string', 'null'], format: 'date-time' })).toBe('string | null (date-time)');
     expect(typeLabel({ type: 'array' })).toBe('array');
   });
@@ -426,7 +478,10 @@ describe('the examples', () => {
     expect(curlExample(BASE, 'delete', '/rules/{ip}', [{ name: 'ip', in: 'path', schema: { type: 'string' } }, { in: 'path' }], undefined)).toBe(
       `curl -X DELETE '${BASE}/rules/203.0.113.7' \\\n  -H 'Authorization: Bearer shd_YOUR_KEY' \\\n  -H 'Accept: application/json'`,
     );
-    expect(curlExample(BASE, 'put', '/x/{id}', [{ name: 'id', in: 'path' }], { type: 'object', required: ['seconds'] })).toContain(`/x/null' \\`);
+    expect(curlExample(BASE, 'put', '/x/{id}', [{ name: 'id', in: 'path' }], { schema: { type: 'object', required: ['seconds'] } })).toContain(`/x/null' \\`);
+    // Without an example, the required fields; without a schema, nothing.
+    expect(curlExample(BASE, 'post', '/rules', [], { schema: { type: 'object', required: ['ip'], properties: { ip: { type: 'string' } } } })).toContain(`-d '{"ip":"203.0.113.7"}'`);
+    expect(curlExample(BASE, 'post', '/x', [], {})).toContain(`-d '{}'`);
     expect(listToolsExample('https://a.example/mcp')).toContain(`curl -X POST 'https://a.example/mcp'`);
   });
 });

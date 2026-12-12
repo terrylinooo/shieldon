@@ -1,10 +1,10 @@
 import { Fragment, useId, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import type { ApiDocs, ApiStatus, JsonSchema, OpenApiDocument, OpenApiOperation, OpenApiParameter, OpenApiResponse } from '../api/types';
+import type { ApiDocs, ApiStatus, JsonSchema, OpenApiDocument, OpenApiMedia, OpenApiOperation, OpenApiParameter, OpenApiResponse } from '../api/types';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/en';
 import { CodeBlock, CopyButton, KEY_PLACEHOLDER } from './AgentConnect';
-import { propertiesOf, refName, SchemaView, typeLabel, useConstraints } from './SchemaView';
+import { propertiesOf, refName, SchemaView, typeLabel, useConstraints, type Schemas } from './SchemaView';
 import { Badge, Card, labelClass, linkClass, rowClass, tableClass, tdClass, thClass, type Tone } from './ui';
 
 export const METHODS = ['get', 'post', 'put', 'patch', 'delete'] as const;
@@ -28,27 +28,71 @@ const UNTAGGED = 'default';
 /** An address the examples use: one of those set aside for documentation (RFC 5737). */
 export const EXAMPLE_IP = '203.0.113.7';
 
-/** A value that fits the schema, for an example. */
-export function sample(schema: JsonSchema, name: string): unknown {
-  if (schema.enum !== undefined) {
-    return schema.enum[0];
+/** A value for a string of each format, where the name says nothing better. */
+const FORMATS: Record<string, string> = {
+  'date-time': '2026-12-01T08:30:00+00:00',
+  date: '2026-12-01',
+  email: 'admin@example.com',
+  uri: 'https://example.com/',
+  ipv4: EXAMPLE_IP,
+  ipv6: '2001:db8::1',
+  uuid: '3f2b8c1e-6d4a-4f7b-9c2e-1a5d7e9b0c34',
+};
+
+/**
+ * A value that fits the schema, for an example where the document gives
+ * none: the schema's own example, then its default, then the first value
+ * it allows, then one for its type and format, the schemas it names
+ * followed. An object has all its properties; a type that may be null is
+ * given as its other type; a schema already being filled in further up
+ * is null, so a tree ends.
+ */
+export function sample(schema: JsonSchema, name: string, schemas: Schemas = {}, seen: string[] = []): unknown {
+  if (schema.$ref !== undefined) {
+    const ref = refName(schema.$ref);
+    const target = schemas[ref];
+
+    return target === undefined || seen.includes(ref) ? null : sample(target, name, schemas, [...seen, ref]);
   }
 
-  const type = Array.isArray(schema.type) ? schema.type[0] : schema.type;
+  const given = schema.example ?? schema.examples?.[0] ?? schema.default ?? schema.enum?.find((value) => value !== null);
+
+  if (given !== undefined) {
+    return given;
+  }
+
+  const types = schema.type === undefined ? [] : Array.isArray(schema.type) ? schema.type : [schema.type];
+  const type = types.find((candidate) => candidate !== 'null') ?? (schema.properties === undefined ? undefined : 'object');
 
   switch (type) {
+    case 'object': {
+      const properties = Object.entries(propertiesOf(schema)).map(([key, property]) => [key, sample(property, key, schemas, seen)]);
+      const more = schema.additionalProperties;
+
+      // A map: one entry of it.
+      return Object.fromEntries(properties.length === 0 && typeof more === 'object' ? [['key', sample(more, 'value', schemas, seen)]] : properties);
+    }
     case 'array':
-      return [sample(schema.items ?? {}, name)];
+      return [sample(schema.items ?? {}, name, schemas, seen)];
     case 'integer':
     case 'number':
       return schema.minimum ?? 1;
     case 'boolean':
       return false;
     case 'string':
-      return name === 'ip' || /\bIP/.test(schema.description ?? '') ? EXAMPLE_IP : name;
+      if (name === 'ip' || /\bIP/.test(schema.description ?? '')) {
+        return EXAMPLE_IP;
+      }
+
+      return (schema.format === undefined ? undefined : FORMATS[schema.format]) ?? name;
     default:
       return null;
   }
+}
+
+/** The document's example of a body, or one made from its schema. */
+export function example(media: OpenApiMedia, schemas: Schemas): string {
+  return JSON.stringify(media.example ?? sample(media.schema ?? {}, '', schemas), null, 2);
 }
 
 /** A parameter or response by its $ref to the components, or as it is. */
@@ -56,26 +100,30 @@ function component<T extends { $ref?: string }>(item: T, from: Record<string, T>
   return item.$ref === undefined ? item : (from?.[refName(item.$ref)] ?? item);
 }
 
-function jsonSchema(content: Record<string, { schema?: JsonSchema }> | undefined): JsonSchema | undefined {
-  return content?.['application/json']?.schema;
+function jsonMedia(content: Record<string, OpenApiMedia> | undefined): OpenApiMedia | undefined {
+  return content?.['application/json'];
 }
 
-/** The curl command for an operation: the key's placeholder, and a body of its required fields. */
-export function curlExample(base: string, method: Method, path: string, parameters: OpenApiParameter[], body: JsonSchema | undefined): string {
+/**
+ * The curl command for an operation: the key's placeholder, and the body
+ * the document gives as an example, or one of its required fields.
+ */
+export function curlExample(base: string, method: Method, path: string, parameters: OpenApiParameter[], body: OpenApiMedia | undefined, schemas: Schemas = {}): string {
   let url = `${base}${path}`;
 
   for (const parameter of parameters) {
     if (parameter.in === 'path' && parameter.name !== undefined) {
-      url = url.replace(`{${parameter.name}}`, String(sample(parameter.schema ?? {}, parameter.name)));
+      url = url.replace(`{${parameter.name}}`, String(sample(parameter.schema ?? {}, parameter.name, schemas)));
     }
   }
 
   const lines = [`curl${method === 'get' ? '' : ` -X ${method.toUpperCase()}`} '${url}'`, `-H 'Authorization: Bearer ${KEY_PLACEHOLDER}'`, `-H 'Accept: application/json'`];
 
   if (body !== undefined) {
-    const properties = propertiesOf(body);
-    const example = Object.fromEntries((body.required ?? []).map((name) => [name, sample(properties[name] ?? {}, name)]));
-    lines.push(`-H 'Content-Type: application/json'`, `-d '${JSON.stringify(example)}'`);
+    const schema = body.schema ?? {};
+    const properties = propertiesOf(schema);
+    const data = body.example ?? Object.fromEntries((schema.required ?? []).map((name) => [name, sample(properties[name] ?? {}, name, schemas)]));
+    lines.push(`-H 'Content-Type: application/json'`, `-d '${JSON.stringify(data)}'`);
   }
 
   return lines.join(' \\\n  ');
@@ -164,7 +212,7 @@ function Operation({ doc, base, method, path, operation, shared }: { doc: OpenAp
   const { t } = useI18n();
   const schemas = doc.components?.schemas ?? {};
   const parameters = [...shared, ...(operation.parameters ?? [])].map((parameter) => component(parameter, doc.components?.parameters));
-  const body = jsonSchema(operation.requestBody?.content);
+  const body = jsonMedia(operation.requestBody?.content);
   const permission = operation['x-shieldon-permission'];
   const responses = Object.entries(operation.responses ?? {});
 
@@ -195,14 +243,15 @@ function Operation({ doc, base, method, path, operation, shared }: { doc: OpenAp
         )}
         {body !== undefined && (
           <Section title={t('apiDocs.requestBody')}>
-            <SchemaView schema={body} schemas={schemas} />
+            <SchemaView schema={body.schema ?? {}} schemas={schemas} />
+            <CodeBlock title={t('apiDocs.requestExample')} code={example(body, schemas)} />
           </Section>
         )}
         <Section title={t('apiDocs.responses')}>
           <ul className="grid gap-3">
             {responses.map(([status, given]) => {
               const response: OpenApiResponse = component(given, doc.components?.responses);
-              const schema = jsonSchema(response.content);
+              const media = jsonMedia(response.content);
 
               return (
                 <li key={status} className="grid gap-1.5">
@@ -216,14 +265,19 @@ function Operation({ doc, base, method, path, operation, shared }: { doc: OpenAp
                       {refName(given.$ref)}
                     </a>
                   ) : (
-                    schema !== undefined && <SchemaView schema={schema} schemas={schemas} />
+                    media !== undefined && (
+                      <div className="grid gap-3">
+                        <SchemaView schema={media.schema ?? {}} schemas={schemas} />
+                        <CodeBlock title={t('apiDocs.responseExample', { status })} code={example(media, schemas)} />
+                      </div>
+                    )
                   )}
                 </li>
               );
             })}
           </ul>
         </Section>
-        <CodeBlock title={t('apiDocs.example')} code={curlExample(base, method, path, parameters, body)} />
+        <CodeBlock title={t('apiDocs.example')} code={curlExample(base, method, path, parameters, body, schemas)} />
       </div>
     </details>
   );
@@ -324,13 +378,20 @@ export function OpenApiView({ doc, api, downloadUrl }: { doc: OpenApiDocument; a
         <Card title={t('apiDocs.errors')} intro={t('apiDocs.errorsIntro')}>
           <div className="grid gap-4">
             {schemas.Error !== undefined && <SchemaView schema={{ $ref: '#/components/schemas/Error' }} schemas={schemas} />}
-            <dl className="grid gap-2 text-sm sm:grid-cols-[max-content_1fr] sm:gap-x-4">
-              {Object.entries(doc.components?.responses ?? {}).map(([name, response]) => (
-                <Fragment key={name}>
-                  <dt className="font-mono text-xs font-semibold text-ink sm:pt-0.5">{name}</dt>
-                  <dd className="text-muted">{response.description}</dd>
-                </Fragment>
-              ))}
+            <dl className="grid gap-4 text-sm">
+              {Object.entries(doc.components?.responses ?? {}).map(([name, response]) => {
+                const media = jsonMedia(response.content);
+
+                return (
+                  <div key={name} className="grid gap-1.5">
+                    <dt className="font-mono text-xs font-semibold text-ink">{name}</dt>
+                    <dd className="grid gap-2 text-muted">
+                      {response.description}
+                      {media !== undefined && <CodeBlock title={t('apiDocs.exampleOf', { name })} code={example(media, schemas)} />}
+                    </dd>
+                  </div>
+                );
+              })}
             </dl>
         </div>
       </Card>

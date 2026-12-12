@@ -618,6 +618,7 @@ export interface JsonSchema {
   enum?: unknown[];
   default?: unknown;
   format?: string;
+  example?: unknown;
   examples?: unknown[];
   items?: JsonSchema;
   properties?: Record<string, JsonSchema> | [];
@@ -669,10 +670,16 @@ export interface OpenApiParameter {
   schema?: JsonSchema;
 }
 
+/** A body of one media type, with an answer or request as the API gives it. */
+export interface OpenApiMedia {
+  schema?: JsonSchema;
+  example?: unknown;
+}
+
 export interface OpenApiResponse {
   $ref?: string;
   description?: string;
-  content?: Record<string, { schema?: JsonSchema }>;
+  content?: Record<string, OpenApiMedia>;
 }
 
 export interface OpenApiOperation {
@@ -682,7 +689,7 @@ export interface OpenApiOperation {
   description?: string;
   'x-shieldon-permission'?: string;
   parameters?: OpenApiParameter[];
-  requestBody?: { required?: boolean; content?: Record<string, { schema?: JsonSchema }> };
+  requestBody?: { required?: boolean; content?: Record<string, OpenApiMedia> };
   responses?: Record<string, OpenApiResponse>;
 }
 
