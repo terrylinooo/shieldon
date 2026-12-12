@@ -240,7 +240,9 @@ permanent; an admin panel; notifications) on a new code base. See
 - API docs in the panel, from a link at the top right (`api_keys:view`):
   the REST API's OpenAPI document read in the panel (this install's base
   URL, sign-in, errors, pages, each endpoint with its scope, parameters,
-  body, answers and a curl example, and a download of `openapi.json`) and
+  body, answers and a curl example, and a download of `openapi.json`;
+  every answer, shared error and request body with a JSON example, which
+  the tests hold to its schema and to what the endpoint answers) and
   the MCP server's tools from their own definitions (parameters, scopes,
   writes, `dry_run`, approval), served to the panel's session at
   `{panel.path}/api/docs`.

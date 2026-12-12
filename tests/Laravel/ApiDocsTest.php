@@ -16,7 +16,9 @@ use Shieldon\Laravel\Enums\BanRefusal;
 use Shieldon\Laravel\Enums\McpTool;
 use Shieldon\Laravel\Http\Api\ApiEndpoint;
 use Shieldon\Laravel\Http\Api\OpenApi;
+use Shieldon\Laravel\Http\Api\OpenApiExamples;
 use Shieldon\Laravel\Http\Panel\DocsTranslator;
+use Shieldon\Tests\Laravel\Fixtures\JsonSchemaSubset;
 
 beforeEach(function () {
     Carbon::setTestNow(Carbon::createFromTimestamp(1_700_000_000));
@@ -90,6 +92,120 @@ describe('the REST API\'s document', function () {
         config()->set('shieldon.api.enabled', false);
 
         $this->getJson('/shieldon/api/docs')->assertJsonPath('api.status', 'disabled');
+    });
+});
+
+describe('the REST API\'s examples', function () {
+    /**
+     * Each JSON body of the document, the shared errors and the requests
+     * included: where it is, its schema and its example (null for none).
+     *
+     * @return array<string, array{schema: array<string, mixed>, example: mixed, success: bool}>
+     */
+    function documentBodies(array $document): array
+    {
+        $bodies = [];
+        $add = function (string $where, ?array $content, bool $success) use (&$bodies): void {
+            $json = $content['application/json'] ?? null;
+
+            if ($json !== null) {
+                $bodies[$where] = ['schema' => $json['schema'], 'example' => $json['example'] ?? null, 'success' => $success];
+            }
+        };
+
+        foreach ($document['components']['responses'] as $name => $response) {
+            $add('responses.'.$name, $response['content'] ?? null, false);
+        }
+
+        foreach ($document['paths'] as $path => $item) {
+            foreach ($item as $method => $operation) {
+                if ($method === 'parameters') {
+                    continue;
+                }
+
+                $add(strtoupper($method).' '.$path.' body', $operation['requestBody']['content'] ?? null, true);
+
+                foreach ($operation['responses'] as $status => $response) {
+                    $add(strtoupper($method).' '.$path.' '.$status, $response['content'] ?? null, str_starts_with((string) $status, '2'));
+                }
+            }
+        }
+
+        return $bodies;
+    }
+
+    it('gives every answer with a body, every shared error and every request an example that fits its schema', function () {
+        $document = OpenApi::document();
+        $schema = new JsonSchemaSubset($document);
+        $bodies = documentBodies($document);
+
+        expect(count($bodies))->toBeGreaterThan(25);
+
+        foreach ($bodies as $where => $body) {
+            expect($body['example'])->not->toBeNull($where)
+                ->and($schema->errors($body['example'], $body['schema']))->toBe([], $where);
+        }
+
+        // Each shared error once, in the shape ApiResponses gives it.
+        expect(array_keys($document['components']['responses']))->toBe(['Unauthenticated', 'Forbidden', 'NotFound', 'Conflict', 'Invalid', 'Throttled']);
+    });
+
+    it('uses no keyword the check does not know', function () {
+        $document = OpenApi::document();
+        $schemas = [
+            ...array_values($document['components']['schemas']),
+            ...array_column(documentBodies($document), 'schema'),
+            ...array_column(array_values($document['components']['parameters']), 'schema'),
+        ];
+
+        foreach ($schemas as $schema) {
+            expect(array_diff(JsonSchemaSubset::keywords($schema), JsonSchemaSubset::KEYWORDS))->toBe([]);
+        }
+    });
+
+    it('catches an example that breaks its schema', function () {
+        $document = OpenApi::document();
+        $schema = new JsonSchemaSubset($document);
+        $rule = ['$ref' => '#/components/schemas/Rule'];
+        $good = OpenApiExamples::ban();
+
+        expect($schema->errors($good, $rule))->toBe([])
+            ->and($schema->errors([...$good, 'type' => 'block'], $rule))->toBe(['$.type: "block" is not one of the enum'])
+            ->and($schema->errors([...$good, 'created_at' => '2026-12-01 08:30'], $rule))->toBe(['$.created_at: "2026-12-01 08:30" is not an ISO 8601 date-time'])
+            ->and($schema->errors([...$good, 'created_at' => '2026-02-30T08:30:00+00:00'], $rule))->toHaveCount(1)
+            ->and($schema->errors([...$good, 'seconds_left' => '60'], $rule))->toBe(['$.seconds_left: string is not integer|null'])
+            ->and($schema->errors([...$good, 'colour' => 'red'], $rule))->toBe(['$.colour: not in the schema'])
+            ->and($schema->errors(['error' => ['message' => 'x']], ['$ref' => '#/components/schemas/Error']))->toBe(['$.error: "code" is required'])
+            ->and($schema->errors(['error' => ['code' => 'invalid', 'message' => 'x', 'fields' => ['ip' => [1]]]], ['$ref' => '#/components/schemas/Error']))->toBe(['$.error.fields.ip[0]: integer is not string'])
+            ->and($schema->errors(['addresses' => [], 'keep_ban' => true], $document['paths']['/edge/blocklist/remove']['post']['requestBody']['content']['application/json']['schema']))->toBe(['$.addresses: fewer than 1 items'])
+            ->and($schema->errors(['type' => 'deny', 'seconds' => 0], $document['paths']['/rules/{ip}']['put']['requestBody']['content']['application/json']['schema']))->toBe(['$.seconds: 0 is below 1'])
+            ->and($schema->errors(1.5, ['type' => 'number', 'maximum' => 1]))->toBe(['$: 1.5 is above 1'])
+            ->and($schema->errors(str_repeat('a', 65), ['type' => 'string', 'maxLength' => 64]))->toBe(['$: longer than 64'])
+            ->and($schema->errors(['a', 'b'], ['type' => 'array', 'maxItems' => 1]))->toBe(['$: more than 1 items'])
+            ->and($schema->errors(['x' => 1], ['type' => 'object', 'additionalProperties' => false]))->toBe(['$.x: not in the schema'])
+            ->and($schema->errors(['x' => 1], ['type' => 'object']))->toBe([])
+            ->and($schema->errors(3, ['type' => 'number']))->toBe([]);
+    });
+
+    it('catches an answer whose shape is not the example\'s', function () {
+        $schema = new JsonSchemaSubset(OpenApi::document());
+        $page = OpenApi::document()['paths']['/rules']['get']['responses']['200']['content']['application/json']['schema'];
+        $example = OpenApiExamples::rules();
+        $answer = $example;
+        unset($answer['data'][0]['attempts']);
+        $answer['data'][0]['note'] = 'new';
+        $answer['meta']['total'] = '57';
+
+        expect($schema->shapeErrors($example, $example, $page))->toBe([])
+            ->and($schema->shapeErrors($answer, $example, $page))->toBe([
+                '$.data[0].note: in the answer, not in the example',
+                '$.data[0].attempts: in the example, not in the answer',
+            ])
+            ->and($schema->shapeErrors(['data' => 'x', 'meta' => []], $example, $page))->toBe(['$.data: string in the answer, array in the example'])
+            // A map's keys, an open object's, null and an empty list are data.
+            ->and($schema->shapeErrors(['problems' => ['aws' => 'x']], ['problems' => ['azure' => 'y']], ['type' => 'object', 'properties' => ['problems' => ['type' => 'object', 'additionalProperties' => ['type' => 'string']]]]))->toBe([])
+            ->and($schema->shapeErrors(['edge' => null, 'list' => []], ['edge' => ['state' => 'pending'], 'list' => [1]], ['type' => 'object', 'properties' => ['edge' => [], 'list' => []]]))->toBe([])
+            ->and($schema->shapeErrors(['value' => 3600], ['value' => ['a']], ['type' => 'object', 'properties' => ['value' => ['type' => ['integer', 'array', 'null']]]]))->toBe([]);
     });
 });
 

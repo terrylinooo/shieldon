@@ -74,6 +74,38 @@
                                             "$ref": "#/components/schemas/Key"
                                         }
                                     }
+                                },
+                                "example": {
+                                    "data": {
+                                        "id": "k3v9x2m8q4w7p1z6",
+                                        "name": "deploy-bot",
+                                        "account": {
+                                            "id": 1,
+                                            "username": "admin"
+                                        },
+                                        "scopes": [
+                                            "dashboard:view",
+                                            "rules:view",
+                                            "rules:create",
+                                            "logs:view",
+                                            "edge:view"
+                                        ],
+                                        "permissions": [
+                                            "dashboard:view",
+                                            "rules:view",
+                                            "rules:create",
+                                            "logs:view",
+                                            "edge:view"
+                                        ],
+                                        "allowed_ips": [
+                                            "198.51.100.0/24"
+                                        ],
+                                        "rate_limit": 60,
+                                        "requires_approval": false,
+                                        "bans_per_hour": 20,
+                                        "expires_at": "2027-01-31T09:15:00+00:00",
+                                        "created_at": "2026-11-02T09:15:00+00:00"
+                                    }
                                 }
                             }
                         }
@@ -100,7 +132,85 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "type": "object"
+                                    "type": "object",
+                                    "properties": {
+                                        "openapi": {
+                                            "type": "string"
+                                        },
+                                        "info": {
+                                            "type": "object"
+                                        },
+                                        "servers": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "url": {
+                                                        "type": "string"
+                                                    }
+                                                }
+                                            }
+                                        },
+                                        "security": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object"
+                                            }
+                                        },
+                                        "tags": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object"
+                                            }
+                                        },
+                                        "paths": {
+                                            "type": "object"
+                                        },
+                                        "components": {
+                                            "type": "object"
+                                        }
+                                    }
+                                },
+                                "example": {
+                                    "openapi": "3.1.0",
+                                    "info": {
+                                        "title": "Shieldon REST API",
+                                        "version": "1.0.0"
+                                    },
+                                    "servers": [
+                                        {
+                                            "url": "https://example.com/shieldon/api/v1"
+                                        }
+                                    ],
+                                    "security": [
+                                        {
+                                            "apiKey": []
+                                        }
+                                    ],
+                                    "tags": [
+                                        {
+                                            "name": "key",
+                                            "description": "The key in use."
+                                        }
+                                    ],
+                                    "paths": {
+                                        "/key": {
+                                            "get": {
+                                                "tags": [
+                                                    "key"
+                                                ],
+                                                "operationId": "getKey"
+                                            }
+                                        }
+                                    },
+                                    "components": {
+                                        "securitySchemes": {
+                                            "apiKey": {
+                                                "type": "http",
+                                                "scheme": "bearer"
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -134,8 +244,107 @@
                                             "$ref": "#/components/schemas/Stats"
                                         },
                                         "status": {
-                                            "type": "object"
+                                            "type": "object",
+                                            "properties": {
+                                                "enabled": {
+                                                    "type": "boolean",
+                                                    "description": "The firewall is switched on (shieldon.enabled)."
+                                                },
+                                                "stages": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "string"
+                                                    },
+                                                    "description": "The inspection stages in force, in order, by class name."
+                                                },
+                                                "captcha_driver": {
+                                                    "type": "string"
+                                                },
+                                                "temporary_ban_seconds": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "description": "How long a challenged visitor stays banned; null when the challenge lasts only as long as the window that tripped."
+                                                },
+                                                "escalation": {
+                                                    "type": "boolean",
+                                                    "description": "Repeated attempts while banned turn a temporary ban into a permanent one."
+                                                },
+                                                "logs": {
+                                                    "type": "boolean",
+                                                    "description": "Blocked and challenged requests are logged (shieldon.logs.enabled)."
+                                                }
+                                            }
                                         }
+                                    }
+                                },
+                                "example": {
+                                    "stats": {
+                                        "generated_at": "2026-12-01T08:30:00+00:00",
+                                        "days": 7,
+                                        "rules": {
+                                            "allow": 4,
+                                            "deny": 41,
+                                            "temporary_deny": 12
+                                        },
+                                        "last_day": {
+                                            "allow": 0,
+                                            "deny": 38,
+                                            "challenge": 214,
+                                            "queue": 0
+                                        },
+                                        "period": {
+                                            "allow": 0,
+                                            "deny": 263,
+                                            "challenge": 1517,
+                                            "queue": 0
+                                        },
+                                        "daily": [
+                                            {
+                                                "since": "2026-11-24T08:30:01+00:00",
+                                                "count": 198
+                                            },
+                                            {
+                                                "since": "2026-11-25T08:30:01+00:00",
+                                                "count": 241
+                                            },
+                                            {
+                                                "since": "2026-11-26T08:30:01+00:00",
+                                                "count": 305
+                                            },
+                                            {
+                                                "since": "2026-11-27T08:30:01+00:00",
+                                                "count": 276
+                                            },
+                                            {
+                                                "since": "2026-11-28T08:30:01+00:00",
+                                                "count": 233
+                                            },
+                                            {
+                                                "since": "2026-11-29T08:30:01+00:00",
+                                                "count": 275
+                                            },
+                                            {
+                                                "since": "2026-11-30T08:30:01+00:00",
+                                                "count": 252
+                                            }
+                                        ]
+                                    },
+                                    "status": {
+                                        "enabled": true,
+                                        "stages": [
+                                            "IpRule",
+                                            "RuleListRule",
+                                            "TrustedBotRule",
+                                            "UserAgentRule",
+                                            "HeaderRule",
+                                            "FrequencyFilter"
+                                        ],
+                                        "captcha_driver": "image",
+                                        "temporary_ban_seconds": 3600,
+                                        "escalation": true,
+                                        "logs": true
                                     }
                                 }
                             }
@@ -206,6 +415,56 @@
                                             "$ref": "#/components/schemas/Meta"
                                         }
                                     }
+                                },
+                                "example": {
+                                    "data": [
+                                        {
+                                            "ip": "203.0.113.7",
+                                            "type": "deny",
+                                            "reason": "manual_ban",
+                                            "created_at": "2026-12-01T08:30:00+00:00",
+                                            "expires_at": null,
+                                            "seconds_left": null,
+                                            "attempts": 0,
+                                            "last_attempt_at": null,
+                                            "edge": {
+                                                "state": "pending",
+                                                "reason": null,
+                                                "providers": {
+                                                    "cloudflare": "pending",
+                                                    "azure": "pending"
+                                                }
+                                            }
+                                        },
+                                        {
+                                            "ip": "198.51.100.24",
+                                            "type": "temporary_deny",
+                                            "reason": "minutely_limit",
+                                            "created_at": "2026-12-01T08:12:40+00:00",
+                                            "expires_at": "2026-12-01T09:12:40+00:00",
+                                            "seconds_left": 2560,
+                                            "attempts": 3,
+                                            "last_attempt_at": "2026-12-01T08:27:15+00:00",
+                                            "edge": null
+                                        },
+                                        {
+                                            "ip": "2001:db8::1",
+                                            "type": "allow",
+                                            "reason": "ip_allowed",
+                                            "created_at": "2026-11-18T03:05:00+00:00",
+                                            "expires_at": null,
+                                            "seconds_left": null,
+                                            "attempts": 0,
+                                            "last_attempt_at": null,
+                                            "edge": null
+                                        }
+                                    ],
+                                    "meta": {
+                                        "total": 57,
+                                        "page": 1,
+                                        "per_page": 3,
+                                        "last_page": 19
+                                    }
                                 }
                             }
                         }
@@ -263,6 +522,11 @@
                                         "description": "For how long; null or left out for good."
                                     }
                                 }
+                            },
+                            "example": {
+                                "ip": "203.0.113.7",
+                                "type": "deny",
+                                "seconds": 86400
                             }
                         }
                     }
@@ -278,6 +542,18 @@
                                         "data": {
                                             "$ref": "#/components/schemas/Rule"
                                         }
+                                    }
+                                },
+                                "example": {
+                                    "data": {
+                                        "ip": "203.0.113.7",
+                                        "type": "deny",
+                                        "reason": "manual_ban",
+                                        "created_at": "2026-12-01T08:30:00+00:00",
+                                        "expires_at": "2026-12-02T08:30:00+00:00",
+                                        "seconds_left": 86400,
+                                        "attempts": 0,
+                                        "last_attempt_at": null
                                     }
                                 }
                             }
@@ -325,6 +601,18 @@
                                         "data": {
                                             "$ref": "#/components/schemas/Rule"
                                         }
+                                    }
+                                },
+                                "example": {
+                                    "data": {
+                                        "ip": "203.0.113.7",
+                                        "type": "deny",
+                                        "reason": "manual_ban",
+                                        "created_at": "2026-12-01T08:30:00+00:00",
+                                        "expires_at": null,
+                                        "seconds_left": null,
+                                        "attempts": 0,
+                                        "last_attempt_at": null
                                     }
                                 }
                             }
@@ -378,6 +666,10 @@
                                         "description": "For how long; null or left out for good."
                                     }
                                 }
+                            },
+                            "example": {
+                                "type": "deny",
+                                "seconds": null
                             }
                         }
                     }
@@ -393,6 +685,18 @@
                                         "data": {
                                             "$ref": "#/components/schemas/Rule"
                                         }
+                                    }
+                                },
+                                "example": {
+                                    "data": {
+                                        "ip": "203.0.113.7",
+                                        "type": "deny",
+                                        "reason": "manual_ban",
+                                        "created_at": "2026-12-01T08:30:00+00:00",
+                                        "expires_at": null,
+                                        "seconds_left": null,
+                                        "attempts": 0,
+                                        "last_attempt_at": null
                                     }
                                 }
                             }
@@ -540,6 +844,38 @@
                                             "$ref": "#/components/schemas/Meta"
                                         }
                                     }
+                                },
+                                "example": {
+                                    "data": [
+                                        {
+                                            "id": 48213,
+                                            "ip": "198.51.100.24",
+                                            "action": "challenge",
+                                            "reason": "minutely_limit",
+                                            "detail": null,
+                                            "method": "GET",
+                                            "path": "/search",
+                                            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0",
+                                            "occurred_at": "2026-12-01T08:12:40+00:00"
+                                        },
+                                        {
+                                            "id": 48212,
+                                            "ip": "203.0.113.7",
+                                            "action": "deny",
+                                            "reason": "user_agent_denied",
+                                            "detail": "sqlmap",
+                                            "method": "POST",
+                                            "path": "/login",
+                                            "user_agent": "sqlmap/1.8.11#stable (https://sqlmap.org)",
+                                            "occurred_at": "2026-12-01T08:05:31+00:00"
+                                        }
+                                    ],
+                                    "meta": {
+                                        "total": 1284,
+                                        "page": 1,
+                                        "per_page": 2,
+                                        "last_page": 642
+                                    }
                                 }
                             }
                         }
@@ -573,7 +909,78 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "type": "object"
+                                    "type": "object",
+                                    "properties": {
+                                        "drivers": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "string"
+                                            },
+                                            "description": "The providers switched on (edge.drivers)."
+                                        },
+                                        "dry_run": {
+                                            "type": "boolean",
+                                            "description": "A sync only logs what it would change."
+                                        },
+                                        "max_entries": {
+                                            "type": "integer",
+                                            "description": "The most bans pushed, the most recent first."
+                                        },
+                                        "problems": {
+                                            "type": "object",
+                                            "additionalProperties": {
+                                                "type": "string"
+                                            },
+                                            "description": "Why a provider cannot be used, by its name."
+                                        },
+                                        "syncs": {
+                                            "type": [
+                                                "array",
+                                                "null"
+                                            ],
+                                            "items": {
+                                                "$ref": "#/components/schemas/EdgeSync"
+                                            },
+                                            "description": "The last sync of each provider; null when they cannot be read."
+                                        },
+                                        "trusted_proxy": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ],
+                                            "description": "The trusted proxy preset (shieldon.trusted_proxies.preset)."
+                                        }
+                                    }
+                                },
+                                "example": {
+                                    "drivers": [
+                                        "cloudflare",
+                                        "azure"
+                                    ],
+                                    "dry_run": false,
+                                    "max_entries": 1000,
+                                    "problems": {
+                                        "azure": "The Azure subscription id must be a GUID. (shieldon.edge.providers.azure.subscription_id)"
+                                    },
+                                    "syncs": [
+                                        {
+                                            "name": "cloudflare",
+                                            "provider": "Cloudflare",
+                                            "synced_at": "2026-12-01T08:00:12+00:00",
+                                            "succeeded": true,
+                                            "added": 2,
+                                            "removed": 1,
+                                            "unchanged": 38,
+                                            "duplicates": 0,
+                                            "excluded": {
+                                                "never_block": 1
+                                            },
+                                            "over_cap": 0,
+                                            "held": 40,
+                                            "error": null
+                                        }
+                                    ],
+                                    "trusted_proxy": "cloudflare"
                                 }
                             }
                         }
@@ -613,6 +1020,10 @@
                                             "type": "boolean"
                                         }
                                     }
+                                },
+                                "example": {
+                                    "queued": true,
+                                    "dry_run": false
                                 }
                             }
                         }
@@ -666,6 +1077,11 @@
                                             "type": "string"
                                         }
                                     }
+                                },
+                                "example": {
+                                    "ok": true,
+                                    "provider": "Cloudflare",
+                                    "held": 40
                                 }
                             }
                         }
@@ -738,11 +1154,201 @@
                                         "data": {
                                             "type": "array",
                                             "items": {
-                                                "type": "object"
+                                                "$ref": "#/components/schemas/BlocklistEntry"
                                             }
                                         },
                                         "meta": {
-                                            "type": "object"
+                                            "type": "object",
+                                            "properties": {
+                                                "total": {
+                                                    "type": "integer"
+                                                },
+                                                "page": {
+                                                    "type": "integer"
+                                                },
+                                                "per_page": {
+                                                    "type": "integer"
+                                                },
+                                                "last_page": {
+                                                    "type": "integer"
+                                                },
+                                                "name": {
+                                                    "type": "string"
+                                                },
+                                                "provider": {
+                                                    "type": "string"
+                                                },
+                                                "view": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                        "held",
+                                                        "pending",
+                                                        "excluded"
+                                                    ]
+                                                },
+                                                "counts": {
+                                                    "type": "object",
+                                                    "description": "Entries held, bans pending and kept off, and held entries the next sync takes off.",
+                                                    "properties": {
+                                                        "held": {
+                                                            "type": "integer"
+                                                        },
+                                                        "pending": {
+                                                            "type": "integer"
+                                                        },
+                                                        "excluded": {
+                                                            "type": "integer"
+                                                        },
+                                                        "removing": {
+                                                            "type": "integer"
+                                                        }
+                                                    }
+                                                },
+                                                "over_cap": {
+                                                    "type": "integer",
+                                                    "description": "Bans past max_entries, which are not pushed."
+                                                },
+                                                "max_entries": {
+                                                    "type": "integer"
+                                                },
+                                                "dry_run": {
+                                                    "type": "boolean"
+                                                },
+                                                "sync_on_change": {
+                                                    "type": "boolean"
+                                                },
+                                                "sync_queued": {
+                                                    "type": "boolean",
+                                                    "description": "A sync is queued and has not started."
+                                                },
+                                                "sync": {
+                                                    "type": [
+                                                        "object",
+                                                        "null"
+                                                    ],
+                                                    "properties": {
+                                                        "name": {
+                                                            "type": "string",
+                                                            "enum": [
+                                                                "cloudflare",
+                                                                "aws",
+                                                                "google",
+                                                                "azure"
+                                                            ]
+                                                        },
+                                                        "provider": {
+                                                            "type": "string"
+                                                        },
+                                                        "synced_at": {
+                                                            "type": "string",
+                                                            "format": "date-time"
+                                                        },
+                                                        "succeeded": {
+                                                            "type": "boolean"
+                                                        },
+                                                        "added": {
+                                                            "type": "integer"
+                                                        },
+                                                        "removed": {
+                                                            "type": "integer"
+                                                        },
+                                                        "unchanged": {
+                                                            "type": "integer"
+                                                        },
+                                                        "duplicates": {
+                                                            "type": "integer"
+                                                        },
+                                                        "excluded": {
+                                                            "type": "object",
+                                                            "additionalProperties": {
+                                                                "type": "integer"
+                                                            },
+                                                            "description": "Bans left out, by why."
+                                                        },
+                                                        "over_cap": {
+                                                            "type": "integer"
+                                                        },
+                                                        "held": {
+                                                            "type": [
+                                                                "integer",
+                                                                "null"
+                                                            ],
+                                                            "description": "Entries the provider holds after the sync; null when its list could not be read."
+                                                        },
+                                                        "error": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ],
+                                                            "description": "Why the sync failed; null when it succeeded."
+                                                        }
+                                                    },
+                                                    "description": "The provider's last sync; null before the first."
+                                                }
+                                            }
+                                        }
+                                    }
+                                },
+                                "example": {
+                                    "data": [
+                                        {
+                                            "cidr": "198.51.100.77/32",
+                                            "address": "198.51.100.77",
+                                            "status": "kept",
+                                            "reason": null,
+                                            "rule": {
+                                                "ip": "198.51.100.77",
+                                                "type": "deny",
+                                                "reason": "manual_ban",
+                                                "created_at": "2026-11-28T16:41:09+00:00",
+                                                "expires_at": null,
+                                                "seconds_left": null,
+                                                "attempts": 0,
+                                                "last_attempt_at": null
+                                            }
+                                        },
+                                        {
+                                            "cidr": "192.0.2.15/32",
+                                            "address": "192.0.2.15",
+                                            "status": "removing",
+                                            "reason": "no_ban",
+                                            "rule": null
+                                        }
+                                    ],
+                                    "meta": {
+                                        "total": 40,
+                                        "page": 1,
+                                        "per_page": 2,
+                                        "last_page": 20,
+                                        "name": "cloudflare",
+                                        "provider": "Cloudflare",
+                                        "view": "held",
+                                        "counts": {
+                                            "held": 40,
+                                            "pending": 1,
+                                            "excluded": 1,
+                                            "removing": 1
+                                        },
+                                        "over_cap": 0,
+                                        "max_entries": 1000,
+                                        "dry_run": false,
+                                        "sync_on_change": true,
+                                        "sync_queued": false,
+                                        "sync": {
+                                            "name": "cloudflare",
+                                            "provider": "Cloudflare",
+                                            "synced_at": "2026-12-01T08:00:12+00:00",
+                                            "succeeded": true,
+                                            "added": 2,
+                                            "removed": 1,
+                                            "unchanged": 38,
+                                            "duplicates": 0,
+                                            "excluded": {
+                                                "never_block": 1
+                                            },
+                                            "over_cap": 0,
+                                            "held": 40,
+                                            "error": null
                                         }
                                     }
                                 }
@@ -790,6 +1396,9 @@
                                         "description": "An IPv4 or IPv6 address."
                                     }
                                 }
+                            },
+                            "example": {
+                                "ip": "203.0.113.7"
                             }
                         }
                     }
@@ -809,6 +1418,19 @@
                                             "type": "boolean"
                                         }
                                     }
+                                },
+                                "example": {
+                                    "data": {
+                                        "ip": "203.0.113.7",
+                                        "type": "deny",
+                                        "reason": "manual_ban",
+                                        "created_at": "2026-12-01T08:30:00+00:00",
+                                        "expires_at": null,
+                                        "seconds_left": null,
+                                        "attempts": 0,
+                                        "last_attempt_at": null
+                                    },
+                                    "sync_on_change": true
                                 }
                             }
                         }
@@ -863,6 +1485,13 @@
                                         "type": "boolean"
                                     }
                                 }
+                            },
+                            "example": {
+                                "addresses": [
+                                    "198.51.100.77",
+                                    "192.0.2.15"
+                                ],
+                                "keep_ban": false
                             }
                         }
                     }
@@ -873,7 +1502,49 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "type": "object"
+                                    "type": "object",
+                                    "properties": {
+                                        "lifted": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "string"
+                                            },
+                                            "description": "Without keep_ban: the addresses whose bans were lifted."
+                                        },
+                                        "missing": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "string"
+                                            },
+                                            "description": "Without keep_ban: the addresses that had no ban."
+                                        },
+                                        "kept_off": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "string"
+                                            },
+                                            "description": "With keep_ban: the addresses added to never_block."
+                                        },
+                                        "never_block": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "string"
+                                            },
+                                            "description": "With keep_ban: never_block as it is now."
+                                        },
+                                        "sync_on_change": {
+                                            "type": "boolean"
+                                        }
+                                    }
+                                },
+                                "example": {
+                                    "lifted": [
+                                        "198.51.100.77"
+                                    ],
+                                    "missing": [
+                                        "192.0.2.15"
+                                    ],
+                                    "sync_on_change": true
                                 }
                             }
                         }
@@ -912,10 +1583,74 @@
                                         "settings": {
                                             "type": "array",
                                             "items": {
-                                                "type": "object"
+                                                "$ref": "#/components/schemas/Setting"
                                             }
                                         }
                                     }
+                                },
+                                "example": {
+                                    "settings": [
+                                        {
+                                            "key": "bans.temporary_seconds",
+                                            "type": "nullable_int",
+                                            "min": 1,
+                                            "max": null,
+                                            "choices": [],
+                                            "suggestions": [],
+                                            "value": 3600,
+                                            "default": 3600,
+                                            "stored": false
+                                        },
+                                        {
+                                            "key": "captcha.driver",
+                                            "type": "string",
+                                            "min": null,
+                                            "max": null,
+                                            "choices": [
+                                                "image",
+                                                "pow",
+                                                "recaptcha",
+                                                "recaptcha_v3",
+                                                "turnstile"
+                                            ],
+                                            "suggestions": [],
+                                            "value": "image",
+                                            "default": "image",
+                                            "stored": false
+                                        },
+                                        {
+                                            "key": "edge.drivers",
+                                            "type": "names",
+                                            "min": null,
+                                            "max": null,
+                                            "choices": [],
+                                            "suggestions": [
+                                                "cloudflare",
+                                                "aws",
+                                                "google",
+                                                "azure"
+                                            ],
+                                            "value": [
+                                                "cloudflare",
+                                                "azure"
+                                            ],
+                                            "default": [],
+                                            "stored": true
+                                        },
+                                        {
+                                            "key": "rules.ip.allow",
+                                            "type": "ip_ranges",
+                                            "min": null,
+                                            "max": null,
+                                            "choices": [],
+                                            "suggestions": [],
+                                            "value": [
+                                                "198.51.100.0/24"
+                                            ],
+                                            "default": [],
+                                            "stored": true
+                                        }
+                                    ]
                                 }
                             }
                         }
@@ -1046,6 +1781,61 @@
                                             "$ref": "#/components/schemas/Meta"
                                         }
                                     }
+                                },
+                                "example": {
+                                    "data": [
+                                        {
+                                            "id": 312,
+                                            "actor": {
+                                                "type": "api_key",
+                                                "id": "k3v9x2m8q4w7p1z6",
+                                                "name": "deploy-bot (admin)"
+                                            },
+                                            "event": "rules.create",
+                                            "resource": "rules",
+                                            "target": "203.0.113.7",
+                                            "before": null,
+                                            "after": {
+                                                "type": "deny",
+                                                "reason": "manual_ban",
+                                                "expires_at": null
+                                            },
+                                            "ip": "198.51.100.4",
+                                            "user_agent": "curl/8.11.1",
+                                            "created_at": "2026-12-01T08:30:00+00:00"
+                                        },
+                                        {
+                                            "id": 311,
+                                            "actor": {
+                                                "type": "account",
+                                                "id": "1",
+                                                "name": "admin"
+                                            },
+                                            "event": "settings.update",
+                                            "resource": "settings",
+                                            "target": "edge.drivers",
+                                            "before": {
+                                                "edge.drivers": [
+                                                    "cloudflare"
+                                                ]
+                                            },
+                                            "after": {
+                                                "edge.drivers": [
+                                                    "cloudflare",
+                                                    "azure"
+                                                ]
+                                            },
+                                            "ip": "192.0.2.44",
+                                            "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15",
+                                            "created_at": "2026-12-01T07:58:02+00:00"
+                                        }
+                                    ],
+                                    "meta": {
+                                        "total": 312,
+                                        "page": 1,
+                                        "per_page": 2,
+                                        "last_page": 156
+                                    }
                                 }
                             }
                         }
@@ -1080,6 +1870,158 @@
                             "application/json": {
                                 "schema": {
                                     "$ref": "#/components/schemas/System"
+                                },
+                                "example": {
+                                    "install": [
+                                        {
+                                            "id": "shieldon",
+                                            "value": "3.0.0",
+                                            "kind": "text",
+                                            "config": null,
+                                            "env": null,
+                                            "page": null,
+                                            "stored": false,
+                                            "command": null
+                                        },
+                                        {
+                                            "id": "php",
+                                            "value": "8.4.15",
+                                            "kind": "text",
+                                            "config": null,
+                                            "env": null,
+                                            "page": null,
+                                            "stored": false,
+                                            "command": null
+                                        },
+                                        {
+                                            "id": "app_key",
+                                            "value": true,
+                                            "kind": "secret",
+                                            "config": "app.key",
+                                            "env": "APP_KEY",
+                                            "page": null,
+                                            "stored": false,
+                                            "command": null
+                                        },
+                                        {
+                                            "id": "routes_cached",
+                                            "value": true,
+                                            "kind": "bool",
+                                            "config": null,
+                                            "env": null,
+                                            "page": null,
+                                            "stored": false,
+                                            "command": "php artisan route:cache"
+                                        }
+                                    ],
+                                    "features": [
+                                        {
+                                            "id": "rest_api",
+                                            "value": "available",
+                                            "kind": "status",
+                                            "config": "shieldon.api.enabled",
+                                            "env": "SHIELDON_API_ENABLED",
+                                            "page": null,
+                                            "stored": false,
+                                            "command": null
+                                        },
+                                        {
+                                            "id": "captcha_driver",
+                                            "value": "image",
+                                            "kind": "text",
+                                            "config": "shieldon.captcha.driver",
+                                            "env": "SHIELDON_CAPTCHA_DRIVER",
+                                            "page": "settings",
+                                            "stored": false,
+                                            "command": null
+                                        },
+                                        {
+                                            "id": "edge_azure",
+                                            "value": "incomplete",
+                                            "kind": "status",
+                                            "config": null,
+                                            "env": null,
+                                            "page": "edge",
+                                            "stored": false,
+                                            "command": null
+                                        }
+                                    ],
+                                    "variables": [
+                                        {
+                                            "id": "SHIELDON_EDGE_DRIVERS",
+                                            "value": "cloudflare, azure",
+                                            "kind": "text",
+                                            "config": "shieldon.edge.drivers",
+                                            "env": "SHIELDON_EDGE_DRIVERS",
+                                            "page": "edge",
+                                            "stored": true,
+                                            "command": null
+                                        },
+                                        {
+                                            "id": "SHIELDON_EDGE_CLOUDFLARE_API_TOKEN",
+                                            "value": true,
+                                            "kind": "secret",
+                                            "config": "shieldon.edge.providers.cloudflare.api_token",
+                                            "env": "SHIELDON_EDGE_CLOUDFLARE_API_TOKEN",
+                                            "page": "edge",
+                                            "stored": true,
+                                            "command": null
+                                        }
+                                    ],
+                                    "storage": [
+                                        {
+                                            "id": "counters",
+                                            "type": "cache",
+                                            "store": "redis",
+                                            "driver": "redis",
+                                            "table": null,
+                                            "class": null,
+                                            "status": "shared",
+                                            "config": "shieldon.counters.cache_store"
+                                        },
+                                        {
+                                            "id": "rules",
+                                            "type": "database",
+                                            "store": "mysql",
+                                            "driver": "mysql",
+                                            "table": "shieldon_rules",
+                                            "class": null,
+                                            "status": "database",
+                                            "config": "shieldon.database.connection"
+                                        }
+                                    ],
+                                    "health": {
+                                        "network": false,
+                                        "counts": {
+                                            "ok": 14,
+                                            "warn": 0,
+                                            "fail": 1,
+                                            "skip": 2
+                                        },
+                                        "checks": [
+                                            {
+                                                "label": "Settings (config/shieldon.php and stored settings)",
+                                                "status": "ok",
+                                                "detail": "valid"
+                                            },
+                                            {
+                                                "label": "Table shieldon_rules (rules)",
+                                                "status": "ok",
+                                                "detail": "ready"
+                                            },
+                                            {
+                                                "label": "Edge firewalls",
+                                                "status": "ok",
+                                                "detail": "cloudflare, azure"
+                                            },
+                                            {
+                                                "label": "Edge azure",
+                                                "status": "fail",
+                                                "detail": "The Azure subscription id must be a GUID. (shieldon.edge.providers.azure.subscription_id)"
+                                            }
+                                        ]
+                                    },
+                                    "config_file": "config/shieldon.php"
                                 }
                             }
                         }
@@ -1175,6 +2117,12 @@
                     "application/json": {
                         "schema": {
                             "$ref": "#/components/schemas/Error"
+                        },
+                        "example": {
+                            "error": {
+                                "code": "unauthenticated",
+                                "message": "A valid API key is needed: \"Authorization: Bearer shd_...\"."
+                            }
                         }
                     }
                 }
@@ -1185,6 +2133,13 @@
                     "application/json": {
                         "schema": {
                             "$ref": "#/components/schemas/Error"
+                        },
+                        "example": {
+                            "error": {
+                                "code": "forbidden",
+                                "message": "You do not have permission to do this.",
+                                "permission": "audit:view"
+                            }
                         }
                     }
                 }
@@ -1195,6 +2150,12 @@
                     "application/json": {
                         "schema": {
                             "$ref": "#/components/schemas/Error"
+                        },
+                        "example": {
+                            "error": {
+                                "code": "not_found",
+                                "message": "Not Found"
+                            }
                         }
                     }
                 }
@@ -1205,6 +2166,12 @@
                     "application/json": {
                         "schema": {
                             "$ref": "#/components/schemas/Error"
+                        },
+                        "example": {
+                            "error": {
+                                "code": "conflict",
+                                "message": "203.0.113.7 already has a rule."
+                            }
                         }
                     }
                 }
@@ -1215,6 +2182,20 @@
                     "application/json": {
                         "schema": {
                             "$ref": "#/components/schemas/Error"
+                        },
+                        "example": {
+                            "error": {
+                                "code": "invalid",
+                                "message": "The selected type is invalid. (and 1 more error)",
+                                "fields": {
+                                    "type": [
+                                        "The selected type is invalid."
+                                    ],
+                                    "seconds": [
+                                        "The seconds field must be at least 1."
+                                    ]
+                                }
+                            }
                         }
                     }
                 }
@@ -1225,6 +2206,13 @@
                     "application/json": {
                         "schema": {
                             "$ref": "#/components/schemas/Error"
+                        },
+                        "example": {
+                            "error": {
+                                "code": "throttled",
+                                "message": "Too many requests. Try again in 42 seconds.",
+                                "retry_after": 42
+                            }
                         }
                     }
                 }
@@ -1616,13 +2604,55 @@
                         "type": "integer"
                     },
                     "rules": {
-                        "type": "object"
+                        "type": "object",
+                        "properties": {
+                            "allow": {
+                                "type": "integer"
+                            },
+                            "deny": {
+                                "type": "integer"
+                            },
+                            "temporary_deny": {
+                                "type": "integer"
+                            }
+                        },
+                        "description": "Active rules by type."
                     },
                     "last_day": {
-                        "type": "object"
+                        "type": "object",
+                        "properties": {
+                            "allow": {
+                                "type": "integer"
+                            },
+                            "deny": {
+                                "type": "integer"
+                            },
+                            "challenge": {
+                                "type": "integer"
+                            },
+                            "queue": {
+                                "type": "integer"
+                            }
+                        },
+                        "description": "Logged requests of the last 24 hours by action."
                     },
                     "period": {
-                        "type": "object"
+                        "type": "object",
+                        "properties": {
+                            "allow": {
+                                "type": "integer"
+                            },
+                            "deny": {
+                                "type": "integer"
+                            },
+                            "challenge": {
+                                "type": "integer"
+                            },
+                            "queue": {
+                                "type": "integer"
+                            }
+                        },
+                        "description": "Logged requests of the last \"days\" days by action."
                     },
                     "daily": {
                         "type": "array",
@@ -1656,7 +2686,26 @@
                         ]
                     },
                     "reason": {
-                        "type": "string"
+                        "type": "string",
+                        "enum": [
+                            "ip_allowed",
+                            "trusted_bot",
+                            "ip_denied",
+                            "user_agent_denied",
+                            "header_denied",
+                            "rdns_denied",
+                            "fake_trusted_bot",
+                            "manual_ban",
+                            "secondly_limit",
+                            "minutely_limit",
+                            "hourly_limit",
+                            "daily_limit",
+                            "missing_js_cookie",
+                            "missing_referer",
+                            "too_many_sessions",
+                            "online_limit_reached",
+                            "custom_rule"
+                        ]
                     },
                     "created_at": {
                         "type": "string",
@@ -1673,10 +2722,12 @@
                         "type": [
                             "integer",
                             "null"
-                        ]
+                        ],
+                        "description": "Until it expires; null when it never does."
                     },
                     "attempts": {
-                        "type": "integer"
+                        "type": "integer",
+                        "description": "Requests the address kept sending while banned."
                     },
                     "last_attempt_at": {
                         "type": [
@@ -1690,7 +2741,46 @@
                             "object",
                             "null"
                         ],
-                        "description": "Where the rule stands at the edge firewalls; null for a rule never pushed."
+                        "description": "Where the rule stands at the edge firewalls; null for a rule never pushed. Only in the list.",
+                        "properties": {
+                            "state": {
+                                "type": "string",
+                                "enum": [
+                                    "synced",
+                                    "partial",
+                                    "excluded",
+                                    "pending"
+                                ],
+                                "description": "Held by every provider, by some, kept off all of them, or not pushed yet."
+                            },
+                            "reason": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "enum": [
+                                    "reserved",
+                                    "never_block",
+                                    "allowed",
+                                    "trusted_bot",
+                                    "unsupported",
+                                    null
+                                ],
+                                "description": "Why it is kept off a provider."
+                            },
+                            "providers": {
+                                "type": "object",
+                                "additionalProperties": {
+                                    "type": "string",
+                                    "enum": [
+                                        "synced",
+                                        "excluded",
+                                        "pending"
+                                    ]
+                                },
+                                "description": "Where it stands with each provider, by its name."
+                            }
+                        }
                     }
                 }
             },
@@ -1704,12 +2794,38 @@
                         "type": "string"
                     },
                     "action": {
-                        "type": "string"
+                        "type": "string",
+                        "enum": [
+                            "allow",
+                            "deny",
+                            "challenge",
+                            "queue"
+                        ]
                     },
                     "reason": {
                         "type": [
                             "string",
                             "null"
+                        ],
+                        "enum": [
+                            "ip_allowed",
+                            "trusted_bot",
+                            "ip_denied",
+                            "user_agent_denied",
+                            "header_denied",
+                            "rdns_denied",
+                            "fake_trusted_bot",
+                            "manual_ban",
+                            "secondly_limit",
+                            "minutely_limit",
+                            "hourly_limit",
+                            "daily_limit",
+                            "missing_js_cookie",
+                            "missing_referer",
+                            "too_many_sessions",
+                            "online_limit_reached",
+                            "custom_rule",
+                            null
                         ]
                     },
                     "detail": {
@@ -1773,10 +2889,62 @@
                         }
                     },
                     "event": {
-                        "type": "string"
+                        "type": "string",
+                        "enum": [
+                            "session.login",
+                            "session.login_failed",
+                            "session.two_factor_failed",
+                            "session.confirm",
+                            "session.confirm_failed",
+                            "session.logout",
+                            "account.password",
+                            "account.two_factor_enabled",
+                            "account.two_factor_setup_failed",
+                            "account.two_factor_disabled",
+                            "account.recovery_codes",
+                            "users.create",
+                            "users.update",
+                            "users.password",
+                            "users.two_factor_reset",
+                            "users.delete",
+                            "users.two_factor_policy",
+                            "api_keys.create",
+                            "api_keys.delete",
+                            "api_keys.refused",
+                            "approvals.request",
+                            "approvals.approve",
+                            "approvals.reject",
+                            "approvals.approve_failed",
+                            "rules.create",
+                            "rules.update",
+                            "rules.delete",
+                            "rules.ban_refused",
+                            "settings.update",
+                            "settings.logo_update",
+                            "settings.logo_delete",
+                            "edge_credentials.update",
+                            "edge.sync",
+                            "edge.blocklist_add",
+                            "edge.blocklist_remove",
+                            "edge.ranges_add",
+                            "edge.ranges_remove",
+                            "edge.ranges_reset",
+                            "edge.ranges_refresh"
+                        ]
                     },
                     "resource": {
-                        "type": "string"
+                        "type": "string",
+                        "enum": [
+                            "session",
+                            "account",
+                            "users",
+                            "api_keys",
+                            "approvals",
+                            "rules",
+                            "settings",
+                            "edge_credentials",
+                            "edge"
+                        ]
                     },
                     "target": {
                         "type": [
@@ -1813,6 +2981,248 @@
                     "created_at": {
                         "type": "string",
                         "format": "date-time"
+                    }
+                }
+            },
+            "EdgeSync": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "enum": [
+                            "cloudflare",
+                            "aws",
+                            "google",
+                            "azure"
+                        ]
+                    },
+                    "provider": {
+                        "type": "string"
+                    },
+                    "synced_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "succeeded": {
+                        "type": "boolean"
+                    },
+                    "added": {
+                        "type": "integer"
+                    },
+                    "removed": {
+                        "type": "integer"
+                    },
+                    "unchanged": {
+                        "type": "integer"
+                    },
+                    "duplicates": {
+                        "type": "integer"
+                    },
+                    "excluded": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "integer"
+                        },
+                        "description": "Bans left out, by why."
+                    },
+                    "over_cap": {
+                        "type": "integer"
+                    },
+                    "held": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "description": "Entries the provider holds after the sync; null when its list could not be read."
+                    },
+                    "error": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "Why the sync failed; null when it succeeded."
+                    }
+                }
+            },
+            "BlocklistEntry": {
+                "type": "object",
+                "properties": {
+                    "cidr": {
+                        "type": "string",
+                        "description": "The entry as the provider holds it."
+                    },
+                    "address": {
+                        "type": "string"
+                    },
+                    "status": {
+                        "type": "string",
+                        "enum": [
+                            "kept",
+                            "removing",
+                            "pending",
+                            "excluded"
+                        ],
+                        "description": "Held and kept by the next sync, held and taken off by it, added by it, or kept off."
+                    },
+                    "reason": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "enum": [
+                            "reserved",
+                            "never_block",
+                            "allowed",
+                            "trusted_bot",
+                            "unsupported",
+                            "over_cap",
+                            "no_ban",
+                            null
+                        ],
+                        "description": "Why it is kept off or taken off."
+                    },
+                    "rule": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "properties": {
+                            "ip": {
+                                "type": "string"
+                            },
+                            "type": {
+                                "type": "string",
+                                "enum": [
+                                    "allow",
+                                    "deny",
+                                    "temporary_deny"
+                                ]
+                            },
+                            "reason": {
+                                "type": "string",
+                                "enum": [
+                                    "ip_allowed",
+                                    "trusted_bot",
+                                    "ip_denied",
+                                    "user_agent_denied",
+                                    "header_denied",
+                                    "rdns_denied",
+                                    "fake_trusted_bot",
+                                    "manual_ban",
+                                    "secondly_limit",
+                                    "minutely_limit",
+                                    "hourly_limit",
+                                    "daily_limit",
+                                    "missing_js_cookie",
+                                    "missing_referer",
+                                    "too_many_sessions",
+                                    "online_limit_reached",
+                                    "custom_rule"
+                                ]
+                            },
+                            "created_at": {
+                                "type": "string",
+                                "format": "date-time"
+                            },
+                            "expires_at": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "format": "date-time"
+                            },
+                            "seconds_left": {
+                                "type": [
+                                    "integer",
+                                    "null"
+                                ],
+                                "description": "Until it expires; null when it never does."
+                            },
+                            "attempts": {
+                                "type": "integer",
+                                "description": "Requests the address kept sending while banned."
+                            },
+                            "last_attempt_at": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "format": "date-time"
+                            }
+                        },
+                        "description": "The ban it stands for; null when there is none."
+                    }
+                }
+            },
+            "Setting": {
+                "type": "object",
+                "properties": {
+                    "key": {
+                        "type": "string"
+                    },
+                    "type": {
+                        "type": "string",
+                        "enum": [
+                            "bool",
+                            "int",
+                            "nullable_int",
+                            "string",
+                            "nullable_string",
+                            "strings",
+                            "ip_ranges",
+                            "names",
+                            "secret"
+                        ]
+                    },
+                    "min": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "max": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "choices": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "description": "The values it takes, when it takes only some."
+                    },
+                    "suggestions": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "description": "Values it is likely to take; others are accepted."
+                    },
+                    "value": {
+                        "type": [
+                            "string",
+                            "integer",
+                            "boolean",
+                            "array",
+                            "null"
+                        ],
+                        "description": "The value in force."
+                    },
+                    "default": {
+                        "type": [
+                            "string",
+                            "integer",
+                            "boolean",
+                            "array",
+                            "null"
+                        ],
+                        "description": "The value config/shieldon.php gives it, which forgetting the stored value brings back."
+                    },
+                    "stored": {
+                        "type": "boolean",
+                        "description": "A value stored from the panel is in force over the configuration."
                     }
                 }
             }

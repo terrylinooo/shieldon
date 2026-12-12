@@ -6,11 +6,20 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Router;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Shieldon\Core\Access\Permissions;
+use Shieldon\Core\Contracts\EdgeHttp;
+use Shieldon\Core\Contracts\EdgeStateRepository;
+use Shieldon\Core\Contracts\LogRepository;
 use Shieldon\Core\Contracts\RuleRepository;
+use Shieldon\Core\Edge\EdgeSyncResult;
+use Shieldon\Core\Enums\Action;
+use Shieldon\Core\Enums\Reason;
 use Shieldon\Core\Enums\Role;
+use Shieldon\Core\Logs\LogEntry;
+use Shieldon\Core\Rules\Rule;
 use Shieldon\Laravel\Auth\Accounts;
 use Shieldon\Laravel\Auth\ApiKeys;
 use Shieldon\Laravel\Auth\TwoFactorPolicy;
@@ -18,8 +27,11 @@ use Shieldon\Laravel\Http\Api\KeyController;
 use Shieldon\Laravel\Http\Api\OpenApi;
 use Shieldon\Laravel\Http\Middleware\ApiResponses;
 use Shieldon\Laravel\Http\Middleware\AuthenticateApiKey;
+use Shieldon\Laravel\Jobs\SyncEdgeFirewall;
 use Shieldon\Laravel\ShieldonServiceProvider;
 use Shieldon\Laravel\Storage\AccountStore;
+use Shieldon\Tests\Core\Fakes\FakeCloudflare;
+use Shieldon\Tests\Laravel\Fixtures\JsonSchemaSubset;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\UnauthorizedHttpException;
 
@@ -325,6 +337,103 @@ describe('the endpoints', function () {
 
         expect($router->getRoutes()->getByName('shieldon.api.v1.key'))->toBeNull()
             ->and($router->getRoutes()->getByName('shieldon.panel.api.api-keys.index'))->not->toBeNull();
+    });
+});
+
+describe('the document\'s examples', function () {
+    beforeEach(function () {
+        app()->instance(EdgeHttp::class, new FakeCloudflare);
+        config()->set('shieldon.edge.drivers', 'cloudflare');
+        config()->set('shieldon.edge.providers.cloudflare', ['api_token' => FakeCloudflare::TOKEN, 'account_id' => FakeCloudflare::ACCOUNT, 'list_id' => FakeCloudflare::LIST]);
+        Bus::fake([SyncEdgeFirewall::class]);
+        $this->document = OpenApi::document();
+        $this->schema = new JsonSchemaSubset($this->document);
+    });
+
+    it('have the shape of what each endpoint answers', function () {
+        [, $token] = $this->keys->create($this->owner, 'deploy-bot', Permissions::of(ApiKeys::SCOPES), 30);
+        $now = Carbon::now()->toDateTimeImmutable();
+        $rules = app(RuleRepository::class);
+        // Public addresses: a key may not ban documentation ones.
+        $rules->save(Rule::allow('9.9.9.1', $now->modify('-3 hours')));
+        $rules->save(Rule::temporaryDeny('9.9.9.2', Reason::MinutelyLimit, $now->modify('-1 hour'), $now->modify('+1 hour')));
+        $rules->save(Rule::deny('9.9.9.3', Reason::ManualBan, $now->modify('-1 minute')));
+        app(LogRepository::class)->append(new LogEntry('9.9.9.2', Action::Challenge, Reason::MinutelyLimit, $now, null, 'GET', '/search', 'Mozilla/5.0'));
+        app(EdgeStateRepository::class)->record(new EdgeSyncResult('cloudflare', 'Cloudflare', false, added: 1, excluded: ['never_block' => 1], held: ['9.9.9.3/32', '9.9.9.9/32']), $now);
+        $api = api($token);
+
+        // The writes first, so the audit log has entries to list.
+        $answers = [
+            'createRule' => $this->postJson('/shieldon/api/v1/rules', ['ip' => '9.9.9.4', 'type' => 'deny', 'seconds' => 86400], $api),
+            'putRule' => $this->putJson('/shieldon/api/v1/rules/9.9.9.4', ['type' => 'deny', 'seconds' => null], $api),
+            'banOnEdge' => $this->postJson('/shieldon/api/v1/edge/blocklist', ['ip' => '9.9.9.5'], $api),
+            'removeFromEdge' => $this->postJson('/shieldon/api/v1/edge/blocklist/remove', ['addresses' => ['9.9.9.5', '9.9.9.6'], 'keep_ban' => false], $api),
+            'syncEdge' => $this->postJson('/shieldon/api/v1/edge/sync', [], $api),
+            'testEdge' => $this->postJson('/shieldon/api/v1/edge/test/cloudflare', [], $api),
+            'getKey' => $this->getJson('/shieldon/api/v1/key', $api),
+            'getOpenApi' => $this->getJson('/shieldon/api/v1/openapi.json', $api),
+            'getDashboard' => $this->getJson('/shieldon/api/v1/dashboard', $api),
+            'listRules' => $this->getJson('/shieldon/api/v1/rules', $api),
+            'getRule' => $this->getJson('/shieldon/api/v1/rules/9.9.9.3', $api),
+            'listLogs' => $this->getJson('/shieldon/api/v1/logs', $api),
+            'getEdge' => $this->getJson('/shieldon/api/v1/edge', $api),
+            'getBlocklist' => $this->getJson('/shieldon/api/v1/edge/blocklist/cloudflare', $api),
+            'getSettings' => $this->getJson('/shieldon/api/v1/settings', $api),
+            'listAudit' => $this->getJson('/shieldon/api/v1/audit', $api),
+            'getSystem' => $this->getJson('/shieldon/api/v1/system', $api),
+        ];
+        $checked = [];
+
+        foreach ($this->document['paths'] as $item) {
+            foreach ($item as $method => $operation) {
+                foreach ($method === 'parameters' ? [] : $operation['responses'] as $status => $response) {
+                    $json = $response['content']['application/json'] ?? null;
+
+                    if (! str_starts_with((string) $status, '2') || $json === null) {
+                        continue;
+                    }
+
+                    $id = $operation['operationId'];
+                    $answer = $answers[$id] ?? null;
+                    expect($answer)->not->toBeNull("{$id} is not called");
+                    $answer->assertStatus((int) $status);
+                    $body = $answer->json();
+
+                    // The answer fits the schema, and has the example's keys.
+                    expect($this->schema->errors($body, $json['schema']))->toBe([], $id)
+                        ->and($this->schema->shapeErrors($body, $json['example'], $json['schema']))->toBe([], $id);
+                    $checked[] = $id;
+                }
+            }
+        }
+
+        expect($checked)->toEqualCanonicalizing(array_keys($answers))
+            // The lists were not empty, so their items were compared.
+            ->and($answers['listRules']->json('data.0.edge.state'))->toBe('pending')
+            ->and($answers['listLogs']->json('meta.total'))->toBe(1)
+            ->and($answers['listAudit']->json('meta.total'))->toBeGreaterThan(1)
+            ->and($answers['getBlocklist']->json('data'))->toHaveCount(2)
+            ->and($answers['getEdge']->json('syncs'))->toHaveCount(1);
+    });
+
+    it('give each shared error as the API answers it', function () {
+        $errors = array_map(fn (array $response): array => $response['content']['application/json'], $this->document['components']['responses']);
+        $api = api($this->token);
+        app(RuleRepository::class)->save(Rule::deny('203.0.113.7', Reason::ManualBan, Carbon::now()->toDateTimeImmutable()));
+
+        $this->getJson('/shieldon/api/v1/rules')->assertExactJson($errors['Unauthenticated']['example']);
+        $this->getJson('/shieldon/api/v1/audit', $api)->assertExactJson($errors['Forbidden']['example']);
+        $this->getJson('/shieldon/api/v1/rules/192.0.2.9', $api)->assertExactJson($errors['NotFound']['example']);
+        $this->postJson('/shieldon/api/v1/rules', ['ip' => '203.0.113.7', 'type' => 'deny'], $api)->assertExactJson($errors['Conflict']['example']);
+        $this->postJson('/shieldon/api/v1/rules', ['ip' => '203.0.113.7', 'type' => 'block', 'seconds' => 0], $api)->assertExactJson($errors['Invalid']['example']);
+
+        // The wait differs: the shape is the example's.
+        [, $slow] = $this->keys->create($this->owner, 'slow', Permissions::of(['rules:view']), 30, [], 1);
+        $this->getJson('/shieldon/api/v1/rules', api($slow))->assertOk();
+        $throttled = $this->getJson('/shieldon/api/v1/rules', api($slow))->assertStatus(429)->json();
+
+        expect($this->schema->errors($throttled, $errors['Throttled']['schema']))->toBe([])
+            ->and($this->schema->shapeErrors($throttled, $errors['Throttled']['example'], $errors['Throttled']['schema']))->toBe([]);
     });
 });
 
