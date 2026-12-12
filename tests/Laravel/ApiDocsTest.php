@@ -16,6 +16,7 @@ use Shieldon\Laravel\Enums\BanRefusal;
 use Shieldon\Laravel\Enums\McpTool;
 use Shieldon\Laravel\Http\Api\ApiEndpoint;
 use Shieldon\Laravel\Http\Api\OpenApi;
+use Shieldon\Laravel\Http\Panel\DocsTranslator;
 
 beforeEach(function () {
     Carbon::setTestNow(Carbon::createFromTimestamp(1_700_000_000));
@@ -90,6 +91,73 @@ describe('the REST API\'s document', function () {
 
         $this->getJson('/shieldon/api/docs')->assertJsonPath('api.status', 'disabled');
     });
+});
+
+describe('the docs in the panel\'s language', function () {
+    it('has every text of the document and the tools in each language, and nothing else', function () {
+        $catalog = app(McpCatalog::class)->toArray();
+        $texts = array_values(array_unique([
+            ...DocsTranslator::texts(OpenApi::document('http://localhost/shieldon/api/v1')),
+            ...DocsTranslator::texts($catalog),
+        ]));
+        $translator = app(DocsTranslator::class);
+
+        expect($texts)->toContain('Ban an IP address', McpTool::INSTRUCTIONS, 'The key in use.');
+
+        foreach (array_diff(DocsTranslator::LOCALES, ['en']) as $locale) {
+            $dictionary = $translator->dictionary($locale);
+
+            // Without the JSON Schema builder (before Laravel 12.41) the
+            // inputs' texts are not served, but are still translated.
+            expect($catalog['schemas'] ? array_keys($dictionary) : array_intersect(array_keys($dictionary), $texts))
+                ->toEqualCanonicalizing($texts, $locale);
+
+            foreach ($dictionary as $english => $translation) {
+                // The `code` and the paragraphs come through.
+                expect(substr_count($translation, '`'))->toBe(substr_count($english, '`'), "{$locale}: {$english}")
+                    ->and(substr_count($translation, "\n\n"))->toBe(substr_count($english, "\n\n"), "{$locale}: {$english}");
+            }
+        }
+
+        // English is the docs' own.
+        expect($translator->dictionary('en'))->toBe([]);
+    });
+
+    it('serves the document and the tools with their prose in the language asked for', function () {
+        docsSignIn($this);
+        $english = OpenApi::document('http://localhost/shieldon/api/v1');
+
+        $document = $this->getJson('/shieldon/api/docs/openapi.json?locale=zh_TW')->assertOk()->json();
+
+        expect($document['info']['description'])->toStartWith('每個請求都要帶上')
+            ->and($document['paths']['/rules']['post']['summary'] ?? null)->not->toBe($english['paths']['/rules']['post']['summary'] ?? null)
+            ->and(array_keys($document['paths']))->toBe(array_keys($english['paths']))
+            ->and($document['servers'])->toBe($english['servers'])
+            ->and(DocsTranslator::texts($document))->not->toContain('The key in use.');
+
+        $mcp = $this->getJson('/shieldon/api/docs?locale=ja')->assertOk()->json('mcp');
+
+        expect($mcp['tools'][0]['name'])->toBe('get_dashboard')
+            ->and($mcp['tools'][0]['title'])->toBe('ダッシュボードを取得')
+            ->and($mcp['tools'][0]['scopes'])->toBe(['dashboard:view'])
+            ->and($mcp['instructions'])->not->toBe(McpTool::INSTRUCTIONS)
+            ->and($mcp['url'])->toBe('http://localhost/shieldon/mcp');
+    });
+
+    it('serves English for English, a language it does not speak, or no language', function (mixed $locale) {
+        docsSignIn($this);
+        $query = $locale === null ? '' : '?'.http_build_query(['locale' => $locale]);
+
+        expect($this->getJson('/shieldon/api/docs/openapi.json'.$query)->assertOk()->json())
+            ->toBe(OpenApi::document('http://localhost/shieldon/api/v1'))
+            ->and($this->getJson('/shieldon/api/docs'.$query)->assertOk()->json('mcp.instructions'))->toBe(McpTool::INSTRUCTIONS);
+    })->with([
+        'English' => 'en',
+        'unknown' => 'klingon',
+        'a path' => '../en',
+        'a list' => [['zh_TW']],
+        'none' => null,
+    ]);
 });
 
 describe('the MCP server\'s tools', function () {
