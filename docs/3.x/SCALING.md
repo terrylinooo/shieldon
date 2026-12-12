@@ -21,6 +21,14 @@ would break once a second server joins.
 | Session id (the multi-session and session-limit filters count by it) | the visitor's session cookie, encrypted with `APP_KEY`; the counts are in the counter store | the same `APP_KEY` on every server (any session driver) |
 | CAPTCHA tokens | the visitor's form, signed with `APP_KEY` (or `SHIELDON_CAPTCHA_SECRET`) | the same key on every server |
 
+The panel's System page shows the first rows of this table for the
+install at hand, under "Where data is kept": the counters' and the
+settings' cache store with its driver, the database connection and table
+of the rules, logs and settings, or the class bound in place of
+Shieldon's store, and whether every server shares each (`file` is marked
+"one server only", `array` "counts nothing"). The REST API serves it as
+`storage` in `GET /system`.
+
 The image CAPTCHA keeps nothing in the session: its token is signed for
 the visitor's IP and marked as used in the counter store, so a token
 issued by one server is accepted by another only when every server has
