@@ -274,6 +274,22 @@ describe('the System page', function () {
             ->and(systemRow(json_decode($body, true)['variables'], 'SHIELDON_NOTIFY_MAIL'))->toMatchArray(['value' => true, 'kind' => 'secret']);
     });
 
+    it('shows the alert throttle in force, as an environment variable sets it', function (string $window, ?int $seconds) {
+        config()->set('shieldon.notifications.throttle.window', $window);
+
+        expect(systemRow(app(SystemReport::class)->toArray()['features'], 'alert_throttle')['value'])->toBe($seconds);
+    })->with([
+        'off' => ['0', null],
+        'seconds' => ['300', 300],
+        'empty, the default' => ['', 600],
+    ]);
+
+    it('shows the alert throttle as it is when it cannot be read', function () {
+        config()->set('shieldon.notifications.throttle.window', 'soon');
+
+        expect(systemRow(app(SystemReport::class)->toArray()['features'], 'alert_throttle')['value'])->toBe('soon');
+    });
+
     it('lists no Owners\' 2FA policy in gate mode, where the API is not served', function () {
         config()->set('shieldon.panel.auth', 'gate');
         Gate::define('viewShieldon', fn (GenericUser $user): bool => true);

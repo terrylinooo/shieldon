@@ -20,6 +20,7 @@ use Shieldon\Laravel\Auth\PanelAuth;
 use Shieldon\Laravel\Auth\TwoFactorPolicy;
 use Shieldon\Laravel\Edge\EdgeSetup;
 use Shieldon\Laravel\Enums\PanelAuthMode;
+use Shieldon\Laravel\Notifications\AlertNotifier;
 use Shieldon\Laravel\Settings\SettingsLoader;
 use Throwable;
 
@@ -143,7 +144,7 @@ final readonly class SystemReport
             ...$this->edgeProviders(),
             $this->setting('edge_dry_run', 'edge.dry_run', 'bool', $env, $settings),
             ...$this->alertRoutes($env),
-            self::row('alert_throttle', $this->config->get('shieldon.notifications.throttle.window'), 'number', ...$this->source('notifications.throttle.window', $env)),
+            self::row('alert_throttle', $this->alertThrottle(), 'number', ...$this->source('notifications.throttle.window', $env)),
             self::row('two_factor', $this->twoFactor(), 'text', page: self::PAGE_USERS),
             self::row('queue', $this->connection('shieldon.logs.queue.connection', 'queue.default'), ...$this->source('logs.queue.connection', $env)),
             self::row('counter_store', $this->connection('shieldon.counters.cache_store', 'cache.default'), config: 'shieldon.counters.cache_store'),
@@ -240,6 +241,21 @@ final readonly class SystemReport
         }
 
         return $rows;
+    }
+
+    /**
+     * The throttle window in force, in seconds, as AlertNotifier reads it
+     * (an environment variable is a string: "0" turns it off, "" is the
+     * default), or null when every alert is sent. The value as it is
+     * when it cannot be read: the health checks say why.
+     */
+    private function alertThrottle(): mixed
+    {
+        try {
+            return $this->app->make(AlertNotifier::class)->throttle()?->window;
+        } catch (Throwable) {
+            return self::plain($this->config->get('shieldon.notifications.throttle.window'));
+        }
     }
 
     private function apiStatus(): string
