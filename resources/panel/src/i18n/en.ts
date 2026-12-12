@@ -104,7 +104,7 @@ const en = {
   'edgePage.tabOn': '(on)',
   'edgePage.drivers': 'Switched on',
   'edgePage.driversNone': 'None: nothing is pushed.',
-  'edgePage.driversHint': 'Switch each provider on or off on its card below.',
+  'edgePage.driversHint': 'Switch each provider on or off on its own tab.',
   'edgePage.switch': 'Push bans to {provider}',
   'edgePage.proxy': 'Edge in front of this site',
   'edgePage.proxyNone': 'None: Laravel’s TrustProxies decides the client IP.',

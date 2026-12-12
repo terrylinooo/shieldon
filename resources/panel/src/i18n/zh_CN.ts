@@ -105,7 +105,7 @@ const zhCN: Messages = {
   'edgePage.tabOn': '（已开启）',
   'edgePage.drivers': '已开启',
   'edgePage.driversNone': '无：不会推送任何封禁。',
-  'edgePage.driversHint': '在下方各提供商的卡片上开启或关闭。',
+  'edgePage.driversHint': '在各提供商的分页上开启或关闭。',
   'edgePage.switch': '推送封禁到 {provider}',
   'edgePage.proxy': '网站前面的边缘网络',
   'edgePage.proxyNone': '无：由 Laravel 的 TrustProxies 决定客户端 IP。',

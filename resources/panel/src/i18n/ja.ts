@@ -105,7 +105,7 @@ const ja: Messages = {
   'edgePage.tabOn': '（オン）',
   'edgePage.drivers': 'オンのプロバイダー',
   'edgePage.driversNone': 'なし：何も送りません。',
-  'edgePage.driversHint': '下の各プロバイダーのカードでオン・オフを切り替えます。',
+  'edgePage.driversHint': '各プロバイダーのタブでオン・オフを切り替えます。',
   'edgePage.switch': '{provider} にブロックを送る',
   'edgePage.proxy': 'このサイトの前にあるエッジ',
   'edgePage.proxyNone': 'なし：Laravel の TrustProxies がクライアント IP を決めます。',

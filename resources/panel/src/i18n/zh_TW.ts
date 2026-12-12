@@ -105,7 +105,7 @@ const zhTW: Messages = {
   'edgePage.tabOn': '（已開啟）',
   'edgePage.drivers': '已開啟',
   'edgePage.driversNone': '無：不會推送任何封鎖。',
-  'edgePage.driversHint': '在下方各供應商的卡片上開啟或關閉。',
+  'edgePage.driversHint': '在各供應商的分頁上開啟或關閉。',
   'edgePage.switch': '推送封鎖到 {provider}',
   'edgePage.proxy': '網站前方的邊緣網路',
   'edgePage.proxyNone': '無：由 Laravel 的 TrustProxies 決定用戶端 IP。',
