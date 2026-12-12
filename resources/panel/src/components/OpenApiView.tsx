@@ -94,23 +94,23 @@ export function sample(schema: JsonSchema, name: string, schemas: Schemas = {}, 
  * The document's examples of a body, pretty-printed: each named one with
  * its summary (or name), else its one example, else one made from its schema.
  */
-export function examples(media: OpenApiMedia, schemas: Schemas): { label: string | null; code: string }[] {
+export function examples(media: OpenApiMedia, schemas: Schemas): { name: string; label: string | null; code: string }[] {
   const print = (value: unknown) => JSON.stringify(value, null, 2);
   const named = Object.entries(media.examples ?? {});
 
   if (named.length > 0) {
-    return named.map(([name, given]) => ({ label: given.summary ?? name, code: print(given.value ?? null) }));
+    return named.map(([name, given]) => ({ name, label: given.summary ?? name, code: print(given.value ?? null) }));
   }
 
-  return [{ label: null, code: print(media.example ?? sample(media.schema ?? {}, '', schemas)) }];
+  return [{ name: '', label: null, code: print(media.example ?? sample(media.schema ?? {}, '', schemas)) }];
 }
 
 /** A body's examples as code blocks, titled by what they are and, when named, by name. */
 function Examples({ media, schemas, title }: { media: OpenApiMedia; schemas: Schemas; title: string }) {
   return (
     <>
-      {examples(media, schemas).map(({ label, code }) => (
-        <CodeBlock key={label ?? ''} title={label === null ? title : `${title} · ${label}`} code={code} />
+      {examples(media, schemas).map(({ name, label, code }) => (
+        <CodeBlock key={name} title={label === null ? title : `${title} · ${label}`} code={code} />
       ))}
     </>
   );

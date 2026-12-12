@@ -152,6 +152,11 @@ describe('the REST API\'s examples', function () {
         expect(count($bodies))->toBeGreaterThan(25);
 
         foreach ($bodies as $where => $body) {
+            // An answer's example is never an empty object or list.
+            if ($body['success']) {
+                expect($body['example'])->toBeArray($where)->not->toBe([], $where);
+            }
+
             expect($body['example'])->not->toBeNull($where)
                 ->and($schema->errors($body['example'], $body['schema']))->toBe([], $where);
         }
