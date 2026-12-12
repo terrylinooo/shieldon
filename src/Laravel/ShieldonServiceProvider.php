@@ -16,6 +16,7 @@ use Illuminate\Contracts\Routing\UrlGenerator;
 use Illuminate\Database\ConnectionResolverInterface;
 use Illuminate\Foundation\Console\AboutCommand;
 use Illuminate\Http\Client\Factory as HttpFactory;
+use Illuminate\JsonSchema\JsonSchema;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Routing\Router;
 use Illuminate\Support\ServiceProvider;
@@ -69,6 +70,7 @@ use Shieldon\Core\Queries\Dashboard;
 use Shieldon\Core\Rules\TemporaryBans;
 use Shieldon\Core\Settings\Settings;
 use Shieldon\Core\Settings\SettingsSchema;
+use Shieldon\Laravel\Agents\McpCatalog;
 use Shieldon\Laravel\Agents\McpEndpoint;
 use Shieldon\Laravel\Auth\ClosedGate;
 use Shieldon\Laravel\Auth\TwoFactor;
@@ -378,6 +380,13 @@ final class ShieldonServiceProvider extends ServiceProvider
                 : null,
         ));
 
+        // The API docs list the MCP tools with their input schemas, built
+        // with Illuminate's JSON Schema builder, missing before Laravel 12.41.
+        $this->app->bind(McpCatalog::class, static fn (Application $app): McpCatalog => new McpCatalog(
+            $app->make(McpEndpoint::class),
+            class_exists(JsonSchema::class),
+        ));
+
         // The System page reads the app's published config/shieldon.php, the package's without one.
         $this->app->singleton(ConfigVariables::class, fn (Application $app): ConfigVariables => new ConfigVariables([
             $app->configPath('shieldon.php'),
@@ -584,6 +593,12 @@ final class ShieldonServiceProvider extends ServiceProvider
                         $router->delete('{id}', [Panel\ApiKeyController::class, 'destroy'])->where('id', '[0-9]+')->middleware($can('api_keys:delete'))->name('destroy');
                     });
 
+                    // The API docs: the REST API's OpenAPI document and the MCP server's tools.
+                    $router->middleware([$accounts, $can('api_keys:view')])->prefix('docs')->name('docs.')->group(static function (Router $router): void {
+                        $router->get('/', [Panel\ApiDocsController::class, 'show'])->name('show');
+                        $router->get('openapi.json', [Panel\ApiDocsController::class, 'openApi'])->name('openapi');
+                    });
+
                     // What AI agents asked to change, waiting for a person's approval.
                     $router->middleware($accounts)->prefix('approvals')->name('approvals.')->group(static function (Router $router) use ($can): void {
                         $router->get('/', [Panel\ApprovalController::class, 'index'])->middleware($can('approvals:view'))->name('index');
@@ -616,7 +631,7 @@ final class ShieldonServiceProvider extends ServiceProvider
 
                 // The SPA's own pages; React Router takes over in the browser.
                 $router->get('{page?}', Panel\ShellController::class)
-                    ->where('page', 'rules|logs|edge|edge/blocklist/[a-z]+|edge/ranges/[a-z]+|settings|system|users|api-keys|approvals|audit|account')
+                    ->where('page', 'rules|logs|edge|edge/blocklist/[a-z]+|edge/ranges/[a-z]+|settings|system|users|api-keys|api-docs|api-docs/mcp|approvals|audit|account')
                     ->name('shell');
             });
         });

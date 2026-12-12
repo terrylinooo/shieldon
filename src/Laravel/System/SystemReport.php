@@ -8,8 +8,6 @@ use Illuminate\Contracts\Config\Repository as Config;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Contracts\Foundation\CachesConfiguration;
 use Illuminate\Contracts\Foundation\CachesRoutes;
-use Illuminate\Contracts\Routing\UrlGenerator;
-use Illuminate\Routing\Router;
 use Shieldon\Core\Contracts\SecretBox;
 use Shieldon\Core\Enums\Role;
 use Shieldon\Core\Enums\SettingType;
@@ -21,6 +19,7 @@ use Shieldon\Laravel\Auth\PanelAuth;
 use Shieldon\Laravel\Auth\TwoFactorPolicy;
 use Shieldon\Laravel\Edge\EdgeSetup;
 use Shieldon\Laravel\Enums\PanelAuthMode;
+use Shieldon\Laravel\Http\Api\ApiEndpoint;
 use Shieldon\Laravel\Notifications\AlertNotifier;
 use Shieldon\Laravel\Settings\SettingsLoader;
 use Throwable;
@@ -68,8 +67,8 @@ final readonly class SystemReport
         private ConfigVariables $variables,
         private Doctor $doctor,
         private McpEndpoint $mcp,
+        private ApiEndpoint $api,
         private SettingsSchema $schema,
-        private UrlGenerator $urls,
     ) {}
 
     /**
@@ -135,8 +134,8 @@ final readonly class SystemReport
             self::row('logs', (bool) $this->config->get('shieldon.logs.enabled', true), 'bool', ...$this->source('logs.enabled', $env)),
             $this->setting('log_retention', 'logs.retention_days', 'number', $env, $settings),
             self::row('audit_retention', $this->config->get('shieldon.audit.retention_days'), 'number', config: 'shieldon.audit.retention_days'),
-            self::row('rest_api', $this->apiStatus(), 'status', ...$this->source('api.enabled', $env)),
-            self::row('rest_api_url', $this->panelUrl().'/api/v1'),
+            self::row('rest_api', $this->api->status()->value, 'status', ...$this->source('api.enabled', $env)),
+            self::row('rest_api_url', $this->api->url()),
             self::row('mcp', $this->mcp->status()->value, 'status', ...$this->source('mcp.enabled', $env), page: self::PAGE_API_KEYS),
             self::row('mcp_enabled', (bool) $this->config->get('shieldon.mcp.enabled', true), 'bool', ...$this->source('mcp.enabled', $env)),
             self::row('mcp_package', $this->mcp->installed(), 'bool', command: $this->mcp->installed() ? null : 'composer require laravel/mcp'),
@@ -261,23 +260,6 @@ final readonly class SystemReport
         }
     }
 
-    private function apiStatus(): string
-    {
-        if ($this->authMode() === PanelAuthMode::Gate) {
-            return 'gate';
-        }
-
-        if ($this->app instanceof CachesRoutes && $this->app->routesAreCached()) {
-            if ($this->app->make(Router::class)->has('shieldon.api.v1.key')) {
-                return 'available';
-            }
-
-            return (bool) $this->config->get('shieldon.api.enabled', true) ? 'not_routed' : 'disabled';
-        }
-
-        return (bool) $this->config->get('shieldon.api.enabled', true) ? 'available' : 'disabled';
-    }
-
     private function twoFactor(): ?string
     {
         if ($this->authMode() !== PanelAuthMode::Shieldon) {
@@ -310,11 +292,6 @@ final readonly class SystemReport
             // The health checks say why.
             return null;
         }
-    }
-
-    private function panelUrl(): string
-    {
-        return rtrim($this->urls->route('shieldon.panel.shell'), '/');
     }
 
     /**
