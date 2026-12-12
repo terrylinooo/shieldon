@@ -9,9 +9,13 @@ use Illuminate\View\Component;
 use Shieldon\Core\Inspection\Filters\CookieFilter;
 
 /**
- * <x-shieldon::cookie-script /> prints the script the cookie filter checks
- * for. Put it in the layout of every page the filter protects. Pass a CSP
- * nonce when the site uses one: <x-shieldon::cookie-script :nonce="Vite::cspNonce()" />.
+ * <x-shieldon::cookie-script /> prints the inline <script> that sets the
+ * cookie CookieFilter checks for (by default ssjd=1, 30 days). Put it in
+ * the <head> of the layout every protected page uses, before @vite and the
+ * page's own scripts. Pass a CSP nonce when the site uses one:
+ * <x-shieldon::cookie-script :nonce="Vite::cspNonce()" />.
+ *
+ * It does nothing unless Filters\CookieFilter is in shieldon.stages.
  */
 final class CookieScript extends Component
 {

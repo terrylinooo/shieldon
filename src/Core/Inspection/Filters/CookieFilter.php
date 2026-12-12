@@ -17,13 +17,27 @@ use Shieldon\Core\Net\IpAddress;
 /**
  * Challenges clients that do not run JavaScript.
  *
- * Pages include script() (Laravel: <x-shieldon::cookie-script />), which
- * sets a cookie in the browser. Requests without that cookie are counted
- * per client; more than $limit of them within $window seconds are
- * challenged. A first visit has no cookie yet, which is why there is a limit.
+ * How it works:
+ *
+ * 1. Every HTML page prints script() (Laravel: <x-shieldon::cookie-script />
+ *    in the layout's <head>). A browser runs it and stores the cookie
+ *    $name=$value for 30 days. The server never sets this cookie itself.
+ * 2. Every later request from that browser to the same host carries the
+ *    cookie, AJAX/fetch from the page included, and passes this filter.
+ * 3. A request without it is counted per client (an IPv4 address or an
+ *    IPv6 prefix). Up to $limit of them within $window seconds pass: a
+ *    first visit has no cookie yet. The next one is challenged (the
+ *    CAPTCHA; JSON clients get a 403 with "action": "challenge").
+ *
+ * So a client that never loads a page with the script (curl, a mobile app,
+ * a webhook, another server, a front-end on another host) is challenged
+ * after $limit requests. Keep such routes out of the middleware, or leave
+ * this filter off.
  *
  * The cookie is written by JavaScript, so it cannot be HttpOnly; it carries
- * no secret. It is SameSite=Lax, and Secure on HTTPS pages.
+ * no secret, and a bot that sets it by hand passes: the filter only weeds
+ * out clients that run no script at all. It is SameSite=Lax, Secure on
+ * HTTPS pages, and set for the current host only (no Domain attribute).
  */
 final readonly class CookieFilter implements Resettable, Stage
 {
@@ -81,7 +95,11 @@ final readonly class CookieFilter implements Resettable, Stage
     }
 
     /**
-     * The <script> element that sets the cookie for 30 days.
+     * The <script> element that sets the cookie for 30 days. Print it on
+     * every page the filter protects, before the page's own scripts, so the
+     * cookie is there for the page's first AJAX request. A front-end that
+     * is not rendered by PHP sets the same cookie itself:
+     * document.cookie = "<name>=<value>; path=/; max-age=2592000; SameSite=Lax".
      *
      * @param  string|null  $nonce  A Content-Security-Policy nonce, if the page uses one.
      */

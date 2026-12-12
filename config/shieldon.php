@@ -46,7 +46,7 @@ return [
         Rules\HeaderRule::class,
         // Rules\RdnsRule::class,
         Filters\FrequencyFilter::class,
-        // Filters\CookieFilter::class,
+        // Filters\CookieFilter::class,          // needs <x-shieldon::cookie-script /> in your layout
         // Filters\RefererFilter::class,
         // Filters\MultiSessionFilter::class,
         // Filters\SessionLimitFilter::class,
@@ -166,7 +166,13 @@ return [
             'per_day' => 5000,
         ],
 
-        // Pages must include <x-shieldon::cookie-script />.
+        // The JavaScript cookie (Filters\CookieFilter in 'stages'). Put
+        // <x-shieldon::cookie-script /> in the <head> of your layout: it
+        // sets the cookie name=value in the browser, which then sends it
+        // with every request, AJAX included. A client without it (no
+        // JavaScript: curl, scripts, apps) is challenged after 'limit'
+        // requests within 'window' seconds. Keep API routes for such
+        // clients out of the shieldon middleware. See the README.
         'cookie' => [
             'name' => 'ssjd',
             'value' => '1',
