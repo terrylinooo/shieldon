@@ -23,9 +23,12 @@ function groupOf(key: string): string {
   return key.split('.').slice(0, -1).join('.');
 }
 
-/** The edge firewalls have a page of their own. */
+/**
+ * The edge firewalls have a page of their own, and a stage's options are
+ * on its card of the Components page.
+ */
 function onThisPage(setting: Setting): boolean {
-  return !setting.key.startsWith('edge.');
+  return !setting.key.startsWith('edge.') && (setting.stage ?? null) === null;
 }
 
 export function SettingsPage() {

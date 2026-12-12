@@ -6,9 +6,13 @@ namespace Shieldon\Core\Inspection\Rules;
 
 use Shieldon\Core\Contracts\Clock;
 use Shieldon\Core\Contracts\RuleRepository;
+use Shieldon\Core\Enums\Action;
 use Shieldon\Core\Enums\Reason;
 use Shieldon\Core\Enums\RuleType;
-use Shieldon\Core\Inspection\Stage;
+use Shieldon\Core\Enums\StageCost;
+use Shieldon\Core\Enums\StageKind;
+use Shieldon\Core\Inspection\DescribedStage;
+use Shieldon\Core\Inspection\StageDescription;
 use Shieldon\Core\Inspection\Verdict;
 use Shieldon\Core\Inspection\Visitor;
 use Shieldon\Core\Rules\Escalation;
@@ -30,7 +34,7 @@ use Shieldon\Core\Rules\Rule;
  * deny and challenge, so TemporaryBans knows the visitor already has a
  * rule without looking it up again.
  */
-final readonly class RuleListRule implements Stage
+final readonly class RuleListRule implements DescribedStage
 {
     /**
      * The context key holding the RuleType value of the stored rule that
@@ -54,6 +58,19 @@ final readonly class RuleListRule implements Stage
         private Clock $clock,
         private ?Escalation $escalation = null,
     ) {}
+
+    public static function describe(): StageDescription
+    {
+        return new StageDescription(
+            id: 'rule_list',
+            name: 'Stored rules',
+            description: 'Applies the allows and bans stored in the database: those made on the Rules page, with the API or shieldon:ban, and the temporary bans of challenged visitors. An allowed address skips every later stage, a banned one is denied, and a temporarily banned one is challenged until the ban ends or it passes the CAPTCHA. One database lookup per request.',
+            kind: StageKind::Rule,
+            verdicts: [Action::Allow, Action::Deny, Action::Challenge],
+            cost: StageCost::Database,
+            settings: ['bans.'],
+        );
+    }
 
     public function inspect(Visitor $visitor): ?Verdict
     {

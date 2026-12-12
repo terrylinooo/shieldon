@@ -6,14 +6,18 @@ use Illuminate\Console\Command;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Shieldon\Core\Contracts\CounterStore;
 use Shieldon\Core\Contracts\LogRepository;
 use Shieldon\Core\Contracts\RuleRepository;
+use Shieldon\Core\Contracts\SettingsRepository;
 use Shieldon\Core\Enums\Action;
 use Shieldon\Core\Enums\Reason;
 use Shieldon\Core\Enums\RuleType;
 use Shieldon\Core\Inspection\Filters\FrequencyFilter;
+use Shieldon\Core\Inspection\Rules\IpRule;
 use Shieldon\Core\Inspection\Rules\RuleListRule;
 use Shieldon\Core\Logs\LogEntry;
 use Shieldon\Core\Logs\LogQuery;
@@ -21,8 +25,11 @@ use Shieldon\Core\Rules\Rule;
 use Shieldon\Core\Storage\Pdo\Database;
 use Shieldon\Core\Storage\Pdo\PdoCounterStore;
 use Shieldon\Core\Storage\Pdo\PdoSchema;
+use Shieldon\Laravel\Audit\AuditQuery;
 use Shieldon\Laravel\Facades\Shieldon;
+use Shieldon\Laravel\Inspection\PipelineChanges;
 use Shieldon\Laravel\Shieldon as ShieldonService;
+use Shieldon\Laravel\Storage\AuditStore;
 
 beforeEach(function () {
     Carbon::setTestNow(Carbon::createFromTimestamp(1_700_000_000));
@@ -199,7 +206,7 @@ it('publishes the config, the migrations and the panel on install', function () 
             ->toContain('php artisan shieldon:admin create');
 
         expect(file_exists($config))->toBeTrue()
-            ->and(glob(database_path('migrations/*_shieldon_*.php')))->toHaveCount(8)
+            ->and(glob(database_path('migrations/*_shieldon_*.php')))->toHaveCount(9)
             ->and(file_get_contents($assets.'/manifest.json'))->toBe(file_get_contents(__DIR__.'/../../public/manifest.json'));
     } finally {
         @unlink($config);
@@ -253,4 +260,87 @@ it('reaches the actions through the facade', function () {
         ->and(Shieldon::unban('192.0.2.1'))->toBeNull()
         ->and(Shieldon::revokeAllow('192.0.2.1')?->type)->toBe(RuleType::Allow)
         ->and(Shieldon::rule('192.0.2.1'))->toBeNull();
+});
+
+it('shows the pipeline and where each switch comes from', function () {
+    config()->set('cache.default', 'array');
+    app(SettingsRepository::class)->put(['pipeline.enabled' => ['cookie'], 'pipeline.disabled' => ['frequency']]);
+    DB::table('shieldon_components')->insert(['id' => 6, 'name' => 'Hand made', 'description' => '', 'match' => 'all', 'action' => 'deny', 'conditions' => '[]', 'created_at' => 0, 'updated_at' => 0]);
+
+    expect(Artisan::call('shieldon:pipeline'))->toBe(0)
+        ->and(Artisan::output())
+        ->toMatch('/\| 1 +\| ip +\| off +\| by shieldon\.stages/')
+        ->toMatch('/\| frequency +\| off +\| on the Rule components page/')
+        ->toMatch('/\| cookie +\| on +\| on the Rule components page/')
+        ->toContain('The order is the one shieldon.stages gives.')
+        ->toContain('component:6 is left out: Component 6 in the components table does not fit');
+});
+
+it('puts the pipeline back to the configuration, audited', function () {
+    config()->set('cache.default', 'array');
+    app(SettingsRepository::class)->put(['pipeline.order' => ['frequency', 'rule_list'], 'pipeline.disabled' => ['frequency'], 'pipeline.enabled' => ['session_limit']]);
+
+    // Asked first, saying what goes off; a no stores nothing.
+    $this->artisan('shieldon:pipeline', ['--reset' => true])
+        ->expectsOutputToContain('This switches off: session_limit.')
+        ->expectsConfirmation('Put the pipeline back to shieldon.stages?', 'no')
+        ->assertSuccessful();
+
+    expect(app(SettingsRepository::class)->all())->toHaveKey('pipeline.order');
+
+    $this->artisan('shieldon:pipeline', ['--reset' => true])
+        ->expectsConfirmation('Put the pipeline back to shieldon.stages?', 'yes')
+        ->expectsOutputToContain('The pipeline follows shieldon.stages again')
+        ->assertSuccessful();
+
+    $entry = app(AuditStore::class)->query(new AuditQuery(limit: 1))[0];
+
+    expect(app(SettingsRepository::class)->all())->toBe([])
+        ->and($entry->event)->toBe('components.reset')
+        ->and($entry->before)->toMatchArray(['disabled' => ['frequency']]);
+
+    $this->artisan('shieldon:pipeline', ['--reset' => true])
+        ->expectsOutputToContain('Nothing was saved over shieldon.stages.')
+        ->assertSuccessful();
+});
+
+it('resets without a terminal only with --force', function () {
+    config()->set('cache.default', 'array');
+    app(SettingsRepository::class)->put(['pipeline.disabled' => ['frequency']]);
+
+    $this->artisan('shieldon:pipeline', ['--reset' => true, '--no-interaction' => true])
+        ->expectsOutputToContain('Run it with --force')
+        ->assertFailed();
+
+    expect(app(SettingsRepository::class)->all())->toHaveKey('pipeline.disabled');
+
+    $this->artisan('shieldon:pipeline', ['--reset' => true, '--force' => true, '--no-interaction' => true])
+        ->expectsOutputToContain('The pipeline follows shieldon.stages again')
+        ->assertSuccessful();
+
+    expect(app(SettingsRepository::class)->all())->toBe([]);
+});
+
+it('says what the order check finds once reset', function () {
+    config()->set('cache.default', 'array');
+    config()->set('shieldon.stages', [IpRule::class]);
+    app(SettingsRepository::class)->put(['pipeline.enabled' => ['rule_list']]);
+
+    $this->artisan('shieldon:pipeline', ['--reset' => true])
+        ->expectsOutputToContain('Then the order check finds stored_rules_off (rule_list).')
+        ->expectsConfirmation('Put the pipeline back to shieldon.stages?', 'yes')
+        ->assertSuccessful();
+});
+
+it('waits for another change to the pipeline, and gives up', function () {
+    config()->set('cache.default', 'array');
+    app()->when(PipelineChanges::class)->needs('$wait')->give(0);
+    $lock = Cache::lock(PipelineChanges::LOCK, 10);
+    $lock->get();
+
+    $this->artisan('shieldon:pipeline', ['--reset' => true, '--force' => true])
+        ->expectsOutputToContain('Another change to the pipeline is being saved')
+        ->assertFailed();
+
+    $lock->release();
 });

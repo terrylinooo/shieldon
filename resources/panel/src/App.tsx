@@ -14,6 +14,7 @@ import { AccountPage, RequiredSetupPage } from './pages/AccountPage';
 import { ApiKeysPage } from './pages/ApiKeysPage';
 import { ApprovalsPage } from './pages/ApprovalsPage';
 import { AuditPage } from './pages/AuditPage';
+import { ComponentsPage } from './pages/ComponentsPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { EdgeBlocklistPage } from './pages/EdgeBlocklistPage';
 import { EdgePage } from './pages/EdgePage';
@@ -93,6 +94,7 @@ export function Pages() {
         <Route path="edge/:tab?" element={<Allowed permission="edge:view"><EdgePage /></Allowed>} />
         <Route path="edge/blocklist/:provider" element={<Allowed permission="edge:view"><EdgeBlocklistPage /></Allowed>} />
         <Route path="edge/ranges/:edge" element={<Allowed permission="edge:view"><EdgeRangesPage /></Allowed>} />
+        <Route path="components" element={<Allowed permission="components:view"><ComponentsPage /></Allowed>} />
         <Route path="settings" element={<Allowed permission="settings:view"><SettingsPage /></Allowed>} />
         <Route path="system" element={<Allowed permission="system:view"><SystemPage /></Allowed>} />
         <Route path="users" element={<Allowed permission="users:view"><UsersPage /></Allowed>} />

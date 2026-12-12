@@ -6,9 +6,13 @@ namespace Shieldon\Core\Inspection\Filters;
 
 use InvalidArgumentException;
 use Shieldon\Core\Contracts\CounterStore;
+use Shieldon\Core\Enums\Action;
 use Shieldon\Core\Enums\Reason;
+use Shieldon\Core\Enums\StageCost;
+use Shieldon\Core\Enums\StageKind;
+use Shieldon\Core\Inspection\DescribedStage;
 use Shieldon\Core\Inspection\Resettable;
-use Shieldon\Core\Inspection\Stage;
+use Shieldon\Core\Inspection\StageDescription;
 use Shieldon\Core\Inspection\Verdict;
 use Shieldon\Core\Inspection\Visitor;
 use Shieldon\Core\Net\IpAddress;
@@ -29,7 +33,7 @@ use Shieldon\Core\Net\IpAddress;
  * first, and a client that keeps dropping its cookie is challenged again
  * after $limit more sessions.
  */
-final readonly class MultiSessionFilter implements Resettable, Stage
+final readonly class MultiSessionFilter implements DescribedStage, Resettable
 {
     /**
      * @throws InvalidArgumentException when a number is below one.
@@ -45,6 +49,19 @@ final readonly class MultiSessionFilter implements Resettable, Stage
         if ($limit < 1 || $window < 1) {
             throw new InvalidArgumentException('The session limit and window must be at least 1.');
         }
+    }
+
+    public static function describe(): StageDescription
+    {
+        return new StageDescription(
+            id: 'multi_session',
+            name: 'Sessions per client',
+            description: 'Challenges a client that opens more sessions than allowed, as bots dropping their cookies do. Needs the session middleware to run before Shieldon\'s; people behind one shared address share the limit. One counter write per request with a session.',
+            kind: StageKind::Filter,
+            verdicts: [Action::Challenge],
+            cost: StageCost::Counters,
+            settings: ['filters.multi_session.'],
+        );
     }
 
     public function inspect(Visitor $visitor): ?Verdict

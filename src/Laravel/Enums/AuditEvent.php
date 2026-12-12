@@ -46,6 +46,12 @@ enum AuditEvent: string
     case RuleDeleted = 'rules.delete';
     case BanRefused = 'rules.ban_refused';
 
+    case ComponentCreated = 'components.create';
+    case ComponentUpdated = 'components.update';
+    case ComponentDeleted = 'components.delete';
+    case PipelineArranged = 'components.arrange';
+    case PipelineReset = 'components.reset';
+
     case SettingsUpdated = 'settings.update';
     case LogoUpdated = 'settings.logo_update';
     case LogoDeleted = 'settings.logo_delete';

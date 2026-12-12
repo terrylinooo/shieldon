@@ -6,8 +6,12 @@ namespace Shieldon\Core\Inspection\Filters;
 
 use InvalidArgumentException;
 use Shieldon\Core\Contracts\CounterStore;
+use Shieldon\Core\Enums\Action;
 use Shieldon\Core\Enums\Reason;
-use Shieldon\Core\Inspection\Stage;
+use Shieldon\Core\Enums\StageCost;
+use Shieldon\Core\Enums\StageKind;
+use Shieldon\Core\Inspection\DescribedStage;
+use Shieldon\Core\Inspection\StageDescription;
 use Shieldon\Core\Inspection\Verdict;
 use Shieldon\Core\Inspection\Visitor;
 use Shieldon\Core\Net\IpAddress;
@@ -34,7 +38,7 @@ use Shieldon\Core\Net\IpAddress;
  *
  * 2.x let in only $limit - 1 visitors; this filter lets in exactly $limit.
  */
-final readonly class SessionLimitFilter implements Stage
+final readonly class SessionLimitFilter implements DescribedStage
 {
     /**
      * @throws InvalidArgumentException when a number is below one.
@@ -50,6 +54,19 @@ final readonly class SessionLimitFilter implements Stage
         if ($limit < 1 || $period < 1) {
             throw new InvalidArgumentException('The online limit and period must be at least 1.');
         }
+    }
+
+    public static function describe(): StageDescription
+    {
+        return new StageDescription(
+            id: 'session_limit',
+            name: 'Online visitors',
+            description: 'Lets a set number of visitors be online at once; the others wait in a queue and move up as visitors leave. Keep the frequency filter in front: a bot that drops its cookie takes a seat per request. One counter write per request.',
+            kind: StageKind::Filter,
+            verdicts: [Action::Queue],
+            cost: StageCost::Counters,
+            settings: ['filters.session_limit.'],
+        );
     }
 
     public function inspect(Visitor $visitor): ?Verdict

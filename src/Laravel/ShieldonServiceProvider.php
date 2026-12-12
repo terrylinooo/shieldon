@@ -23,6 +23,7 @@ use Illuminate\Support\ServiceProvider;
 use Illuminate\View\Compilers\BladeCompiler;
 use Laravel\Mcp\Server\Registrar as McpRegistrar;
 use Shieldon\Core\Actions\AllowIp;
+use Shieldon\Core\Actions\ArrangePipeline;
 use Shieldon\Core\Actions\BanIp;
 use Shieldon\Core\Actions\KeepOffEdge;
 use Shieldon\Core\Actions\PruneExpired;
@@ -31,7 +32,9 @@ use Shieldon\Core\Actions\ResolveChallenge;
 use Shieldon\Core\Actions\RevokeAllow;
 use Shieldon\Core\Actions\UnbanIp;
 use Shieldon\Core\Actions\UpdateSettings;
+use Shieldon\Core\Components\ComponentStage;
 use Shieldon\Core\Contracts\Clock;
+use Shieldon\Core\Contracts\ComponentRepository;
 use Shieldon\Core\Contracts\CounterStore;
 use Shieldon\Core\Contracts\EdgeHttp;
 use Shieldon\Core\Contracts\EdgeStateRepository;
@@ -66,6 +69,8 @@ use Shieldon\Core\Inspection\Rules\RuleListRule;
 use Shieldon\Core\Inspection\Rules\TrustedBotRule;
 use Shieldon\Core\Inspection\Rules\UserAgentRule;
 use Shieldon\Core\Inspection\Stage;
+use Shieldon\Core\Pipeline\PipelineEntry;
+use Shieldon\Core\Pipeline\PipelineLayout;
 use Shieldon\Core\Queries\Dashboard;
 use Shieldon\Core\Rules\TemporaryBans;
 use Shieldon\Core\Settings\Settings;
@@ -86,6 +91,7 @@ use Shieldon\Laravel\Console\EdgeSyncCommand;
 use Shieldon\Laravel\Console\InstallCommand;
 use Shieldon\Laravel\Console\ListCommand;
 use Shieldon\Laravel\Console\MigrateConfigCommand;
+use Shieldon\Laravel\Console\PipelineCommand;
 use Shieldon\Laravel\Console\PruneCommand;
 use Shieldon\Laravel\Console\UnbanCommand;
 use Shieldon\Laravel\Edge\EdgeSetup;
@@ -104,6 +110,7 @@ use Shieldon\Laravel\Http\Middleware\RequireConfirmation;
 use Shieldon\Laravel\Http\Middleware\RequirePermission;
 use Shieldon\Laravel\Http\Panel;
 use Shieldon\Laravel\Http\VisitorFactory;
+use Shieldon\Laravel\Inspection\PipelineCatalog;
 use Shieldon\Laravel\Inspection\StageFactory;
 use Shieldon\Laravel\Listeners\QueueEdgeSync;
 use Shieldon\Laravel\Listeners\QueueLogEntry;
@@ -119,6 +126,7 @@ use Shieldon\Laravel\Storage\ApiKeyStore;
 use Shieldon\Laravel\Storage\ApprovalStore;
 use Shieldon\Laravel\Storage\AuditStore;
 use Shieldon\Laravel\Storage\CacheCounterStore;
+use Shieldon\Laravel\Storage\ComponentStore;
 use Shieldon\Laravel\Storage\DatabaseEdgeStateRepository;
 use Shieldon\Laravel\Storage\DatabaseOptions;
 use Shieldon\Laravel\Storage\EdgeRangesStore;
@@ -141,24 +149,35 @@ final class ShieldonServiceProvider extends ServiceProvider
         $this->registerInfrastructure();
         $this->registerStages();
 
-        $this->app->singleton(InspectionPipeline::class, function (Application $app): InspectionPipeline {
-            $classes = $app->make(Config::class)->get('shieldon.stages', []);
+        // The stages in force: shieldon.stages, Shieldon's own stages and
+        // the components built in the panel, in the order and with the
+        // switches stored from the Rule components page (PipelineCatalog).
+        $this->app->singleton(PipelineCatalog::class, static fn (Application $app): PipelineCatalog => new PipelineCatalog(
+            $app->make(Config::class),
+            static fn (): ComponentRepository => $app->make(ComponentRepository::class),
+        ));
+        // The layout of this request: what the firewall runs (components
+        // are read only when one is switched on).
+        $this->app->singleton(PipelineLayout::class, static fn (Application $app): PipelineLayout => $app->make(PipelineCatalog::class)->running(
+            $app->make(Settings::class),
+        ));
 
-            if (! is_array($classes)) {
-                throw new UnexpectedValueException('shieldon.stages must be a list of class names.');
-            }
+        $this->app->singleton(InspectionPipeline::class, static function (Application $app): InspectionPipeline {
+            $stages = array_map(static function (PipelineEntry $entry) use ($app): Stage {
+                if ($entry->component !== null) {
+                    return new ComponentStage($entry->component);
+                }
 
-            $stages = array_map(static function (mixed $class) use ($app): Stage {
-                $stage = is_string($class) ? $app->make($class) : null;
+                $stage = $app->make((string) $entry->class);
 
                 if (! $stage instanceof Stage) {
                     throw new UnexpectedValueException(sprintf(
-                        'shieldon.stages: %s must implement %s.', get_debug_type($stage ?? $class), Stage::class,
+                        'shieldon.stages: %s must implement %s.', get_debug_type($stage), Stage::class,
                     ));
                 }
 
                 return $stage;
-            }, array_values($classes));
+            }, $app->make(PipelineLayout::class)->enabled());
 
             return new InspectionPipeline($stages);
         });
@@ -241,6 +260,7 @@ final class ShieldonServiceProvider extends ServiceProvider
                 AlertTestCommand::class,
                 EdgeSyncCommand::class,
                 EdgeRangesCommand::class,
+                PipelineCommand::class,
             ]);
         }
     }
@@ -362,6 +382,10 @@ final class ShieldonServiceProvider extends ServiceProvider
             // Resolved only when a credential is stored, so a site without
             // APP_KEY can still change the other settings.
             new LazySecretBox(static fn (): SecretBox => $app->make(SecretBox::class)),
+        ));
+
+        $this->app->singleton(ArrangePipeline::class, fn (Application $app): ArrangePipeline => new ArrangePipeline(
+            $app->make(UpdateSettings::class),
         ));
 
         $this->app->singleton(Panel\PanelAssets::class, fn (Application $app): Panel\PanelAssets => new Panel\PanelAssets(
@@ -563,6 +587,22 @@ final class ShieldonServiceProvider extends ServiceProvider
                         ->whereIn('edge', $edges)
                         ->middleware([$can('edge:update'), ThrottleRequests::class.':6,1,shieldon-edge-refresh'])
                         ->name('edge.ranges.refresh');
+                    // The inspection pipeline and the components built in the panel.
+                    $router->prefix('components')->name('components.')->group(static function (Router $router) use ($can): void {
+                        $router->get('/', [Panel\ComponentController::class, 'index'])->middleware($can('components:view'))->name('index');
+                        $router->put('pipeline', [Panel\ComponentController::class, 'arrange'])->middleware($can('components:update'))->name('arrange');
+                        $router->delete('pipeline', [Panel\ComponentController::class, 'reset'])->middleware($can('components:update'))->name('reset');
+                        $router->post('pipeline/check', [Panel\ComponentController::class, 'check'])
+                            ->middleware([$can('components:view'), ThrottleRequests::class.':120,1,shieldon-components-check'])
+                            ->name('check');
+                        // A dry run of a sample request: cheap, but a few a second is plenty.
+                        $router->post('trial', [Panel\ComponentController::class, 'trial'])
+                            ->middleware([$can('components:view'), ThrottleRequests::class.':60,1,shieldon-components-trial'])
+                            ->name('trial');
+                        $router->post('/', [Panel\ComponentController::class, 'store'])->middleware($can('components:create'))->name('store');
+                        $router->put('{id}', [Panel\ComponentController::class, 'update'])->where('id', '[0-9]+')->middleware($can('components:update'))->name('update');
+                        $router->delete('{id}', [Panel\ComponentController::class, 'destroy'])->where('id', '[0-9]+')->middleware($can('components:delete'))->name('destroy');
+                    });
                     // The edge credentials are checked inside: edge_credentials:update and sudo.
                     $router->get('settings', [Panel\SettingsController::class, 'show'])->middleware($can('settings:view'))->name('settings.show');
                     // How the install is set up and the doctor's checks; the network
@@ -631,7 +671,7 @@ final class ShieldonServiceProvider extends ServiceProvider
 
                 // The SPA's own pages; React Router takes over in the browser.
                 $router->get('{page?}', Panel\ShellController::class)
-                    ->where('page', 'rules|logs|edge|edge/blocklist/[a-z]+|edge/ranges/[a-z]+|settings|system|users|api-keys|api-docs|api-docs/mcp|approvals|audit|account')
+                    ->where('page', 'rules|logs|components|edge|edge/blocklist/[a-z]+|edge/ranges/[a-z]+|settings|system|users|api-keys|api-docs|api-docs/mcp|approvals|audit|account')
                     ->name('shell');
             });
         });
@@ -760,6 +800,25 @@ final class ShieldonServiceProvider extends ServiceProvider
             $database = DatabaseOptions::from($app->make(Config::class));
 
             return new EloquentSettingsRepository($database->connection, $database->table('settings'));
+        });
+
+        // The components built in the panel: read on every request, from the
+        // settings cache store, like the settings (ComponentStore).
+        $this->app->singletonIf(ComponentRepository::class, static function (Application $app): ComponentRepository {
+            $config = $app->make(Config::class);
+            $database = DatabaseOptions::from($config);
+            $settings = Options::from($config, 'settings');
+            $ttl = $settings->int('cache_ttl', 3600);
+            $store = $settings->nullableString('cache_store');
+
+            return new ComponentStore(
+                $app->make(ConnectionResolverInterface::class),
+                $app->make(Clock::class),
+                $ttl < 1 ? null : $app->make(CacheFactory::class)->store($store === '' ? null : $store),
+                $ttl,
+                $database->connection,
+                $database->table('components'),
+            );
         });
 
         $this->app->singletonIf(LogoStore::class, function (Application $app): LogoStore {

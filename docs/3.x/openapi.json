@@ -255,7 +255,7 @@
                                                     "items": {
                                                         "type": "string"
                                                     },
-                                                    "description": "The inspection stages in force, in order, by class name."
+                                                    "description": "The inspection stages switched on, in the order they run: a stage by its class name, a component built in the panel as component:<id>."
                                                 },
                                                 "captcha_driver": {
                                                     "type": "string"
@@ -1630,7 +1630,8 @@
                                             "suggestions": [],
                                             "value": 3600,
                                             "default": 3600,
-                                            "stored": false
+                                            "stored": false,
+                                            "stage": "rule_list"
                                         },
                                         {
                                             "key": "captcha.driver",
@@ -1648,7 +1649,8 @@
                                             "suggestions": [],
                                             "value": "image",
                                             "default": "image",
-                                            "stored": false
+                                            "stored": false,
+                                            "stage": null
                                         },
                                         {
                                             "key": "edge.drivers",
@@ -1667,7 +1669,8 @@
                                                 "azure"
                                             ],
                                             "default": [],
-                                            "stored": true
+                                            "stored": true,
+                                            "stage": null
                                         },
                                         {
                                             "key": "rules.ip.allow",
@@ -1680,7 +1683,8 @@
                                                 "2001:db8:1::/48"
                                             ],
                                             "default": [],
-                                            "stored": true
+                                            "stored": true,
+                                            "stage": "ip"
                                         }
                                     ]
                                 }
@@ -1728,6 +1732,7 @@
                                 "api_keys",
                                 "approvals",
                                 "rules",
+                                "components",
                                 "settings",
                                 "edge_credentials",
                                 "edge"
@@ -1768,6 +1773,11 @@
                                 "rules.update",
                                 "rules.delete",
                                 "rules.ban_refused",
+                                "components.create",
+                                "components.update",
+                                "components.delete",
+                                "components.arrange",
+                                "components.reset",
                                 "settings.update",
                                 "settings.logo_update",
                                 "settings.logo_delete",
@@ -1966,6 +1976,26 @@
                                             "page": "settings",
                                             "stored": false,
                                             "command": null
+                                        },
+                                        {
+                                            "id": "pipeline",
+                                            "value": "6 of 11",
+                                            "kind": "text",
+                                            "config": "shieldon.stages",
+                                            "env": null,
+                                            "page": "components",
+                                            "stored": true,
+                                            "command": null
+                                        },
+                                        {
+                                            "id": "pipeline_overrides",
+                                            "value": "on: session_limit; off: rdns",
+                                            "kind": "text",
+                                            "config": "shieldon.stages",
+                                            "env": null,
+                                            "page": "components",
+                                            "stored": true,
+                                            "command": "php artisan shieldon:pipeline --reset"
                                         },
                                         {
                                             "id": "edge_azure",
@@ -2372,12 +2402,13 @@
                         ],
                         "enum": [
                             "settings",
+                            "components",
                             "edge",
                             "users",
                             "api_keys",
                             null
                         ],
-                        "description": "The panel page it can be changed on."
+                        "description": "The panel page it can be changed on: a stage's options are changed on its card of the Rule components page."
                     },
                     "stored": {
                         "type": "boolean",
@@ -2951,6 +2982,11 @@
                             "rules.update",
                             "rules.delete",
                             "rules.ban_refused",
+                            "components.create",
+                            "components.update",
+                            "components.delete",
+                            "components.arrange",
+                            "components.reset",
                             "settings.update",
                             "settings.logo_update",
                             "settings.logo_delete",
@@ -2973,6 +3009,7 @@
                             "api_keys",
                             "approvals",
                             "rules",
+                            "components",
                             "settings",
                             "edge_credentials",
                             "edge"
@@ -3263,6 +3300,13 @@
                     "default_set": {
                         "type": "boolean",
                         "description": "For a credential: whether config/shieldon.php gives one."
+                    },
+                    "stage": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "The inspection stage whose option it is (ip, frequency...), shown on that stage's card of the Rule components page; null for the others."
                     }
                 }
             }

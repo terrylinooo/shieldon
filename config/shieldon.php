@@ -36,6 +36,17 @@ return [
     | RuleListRule applies the rules stored in the database (manual allows
     | and bans, temporary bans); see "bans" and "database" below.
     |
+    | This list is the default order. The panel's Rule components page can
+    | reorder the stages, switch them on and off (a built-in stage left out
+    | here is listed there switched off) and add components built without
+    | code. It stores only what differs from this list: the order once it
+    | moved (pipeline.order) and the stages switched there
+    | (pipeline.enabled, pipeline.disabled). A stage added here later takes
+    | its place after the stage before it and runs, and one taken out
+    | stops, unless the page switched it. `php artisan shieldon:pipeline
+    | --reset` forgets what the page stored. A stage that is off is never
+    | built.
+    |
     */
 
     'stages' => [
@@ -869,7 +880,8 @@ return [
     | Stored rules, logs and settings live in these tables, the admin
     | panel's accounts in "users", its audit log in "audit", its API keys
     | in "api_keys", the agents' requests waiting for approval in
-    | "approvals", and its custom logo, its two-factor policy and the
+    | "approvals", the components built on its Rule components page in
+    | "components", and its custom logo, its two-factor policy and the
     | refreshed edge ranges in "files". Create them before enabling the middleware, and again after
     | upgrading Shieldon:
     |
@@ -898,6 +910,7 @@ return [
             'audit' => 'shieldon_audit',
             'api_keys' => 'shieldon_api_keys',
             'approvals' => 'shieldon_approvals',
+            'components' => 'shieldon_components',
         ],
     ],
 

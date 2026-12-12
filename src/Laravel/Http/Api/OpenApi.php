@@ -138,7 +138,7 @@ final class OpenApi
                         'stats' => ['$ref' => '#/components/schemas/Stats'],
                         'status' => ['type' => 'object', 'properties' => [
                             'enabled' => ['type' => 'boolean', 'description' => 'The firewall is switched on (shieldon.enabled).'],
-                            'stages' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'The inspection stages in force, in order, by class name.'],
+                            'stages' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'The inspection stages switched on, in the order they run: a stage by its class name, a component built in the panel as component:<id>.'],
                             'captcha_driver' => ['type' => 'string'],
                             'temporary_ban_seconds' => ['type' => ['integer', 'null'], 'description' => 'How long a challenged visitor stays banned; null when the challenge lasts only as long as the window that tripped.'],
                             'escalation' => ['type' => 'boolean', 'description' => 'Repeated attempts while banned turn a temporary ban into a permanent one.'],
@@ -346,7 +346,7 @@ final class OpenApi
                     'kind' => ['type' => 'string', 'enum' => ['text', 'number', 'bool', 'status', 'secret']],
                     'config' => ['type' => ['string', 'null'], 'description' => 'The config key, such as shieldon.mcp.enabled.'],
                     'env' => ['type' => ['string', 'null'], 'description' => 'The environment variable config/shieldon.php reads it from.'],
-                    'page' => ['type' => ['string', 'null'], 'enum' => ['settings', 'edge', 'users', 'api_keys', null], 'description' => 'The panel page it can be changed on.'],
+                    'page' => ['type' => ['string', 'null'], 'enum' => ['settings', 'components', 'edge', 'users', 'api_keys', null], 'description' => 'The panel page it can be changed on: a stage\'s options are changed on its card of the Rule components page.'],
                     'stored' => ['type' => 'boolean', 'description' => 'A value stored from the panel is in force over the configuration.'],
                     'command' => ['type' => ['string', 'null'], 'description' => 'The command that changes it.'],
                 ],
@@ -490,6 +490,7 @@ final class OpenApi
                     'stored' => ['type' => 'boolean', 'description' => 'A value stored from the panel is in force over the configuration.'],
                     'set' => ['type' => 'boolean', 'description' => 'For a credential, whose value and default are always null: whether one is in force.'],
                     'default_set' => ['type' => 'boolean', 'description' => 'For a credential: whether config/shieldon.php gives one.'],
+                    'stage' => ['type' => ['string', 'null'], 'description' => 'The inspection stage whose option it is (ip, frequency...), shown on that stage\'s card of the Rule components page; null for the others.'],
                 ],
             ],
         ];

@@ -28,6 +28,8 @@ use Shieldon\Core\Edge\GoogleAddressGroups;
 use Shieldon\Core\Edge\InvalidEdgeSetting;
 use Shieldon\Core\Enums\SettingType;
 use Shieldon\Core\Inspection\Rules\TrustedBotRule;
+use Shieldon\Core\Pipeline\BuiltinStages;
+use Shieldon\Core\Pipeline\PipelineLayout;
 use Shieldon\Core\Settings\InvalidSetting;
 use Shieldon\Core\Settings\Settings;
 use Shieldon\Core\Settings\SettingsSchema;
@@ -359,7 +361,7 @@ final class EdgeSetup
 
     /**
      * The exclusions: special-purpose ranges, "never_block", the allow
-     * list in force and, when TrustedBotRule is a stage, the crawlers it
+     * list in force and, when TrustedBotRule is switched on, the crawlers it
      * verified.
      *
      * @throws InvalidEdgeSetting when an address of never_block or the allow list is malformed.
@@ -368,8 +370,7 @@ final class EdgeSetup
     {
         $settings ??= $this->settings();
         $options = $this->options($settings);
-        $stages = $this->config->get('shieldon.stages', []);
-        $bots = is_array($stages) && in_array(TrustedBotRule::class, $stages, true)
+        $bots = $this->app->make(PipelineLayout::class)->isEnabled(BuiltinStages::TRUSTED_BOTS)
             ? $this->app->make(TrustedBotRule::class)->isVerified(...)
             : null;
 

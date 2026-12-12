@@ -234,6 +234,7 @@ describe('permissions', () => {
       'Rules',
       'Logs',
       'Edge firewalls',
+      'Rule components',
       'Settings',
     ]);
 

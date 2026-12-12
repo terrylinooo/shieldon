@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Shieldon\Core\Inspection;
 
 use InvalidArgumentException;
+use Shieldon\Core\Http\RequestPath;
 use Shieldon\Core\Net\IpAddress;
 
 /**
@@ -28,7 +29,22 @@ final readonly class Visitor
     public array $headers;
 
     /**
+     * $path as Laravel's router matches it (RequestPath::routed()): its
+     * trailing "/" trimmed, then decoded once; a leading "//", "." and
+     * ".." segments and encoded "/" left as they are.
+     */
+    public string $routerPath;
+
+    /**
+     * $path resolved (RequestPath::normalize()): decoded once, without
+     * "//", "." and ".." segments or a trailing "/", so "/x/../admin" is
+     * "/admin". Components compare both readings (Component::matches()).
+     */
+    public string $normalizedPath;
+
+    /**
      * @param  array<string, string>  $headers
+     * @param  string  $path  The path as requested, still percent-encoded, without the query string.
      */
     public function __construct(
         string $ip,
@@ -42,6 +58,8 @@ final readonly class Visitor
             ?? throw new InvalidArgumentException(sprintf('"%s" is not a valid IP address.', $ip));
 
         $this->headers = array_change_key_case($headers, CASE_LOWER);
+        $this->routerPath = RequestPath::routed($path);
+        $this->normalizedPath = RequestPath::normalize($path);
     }
 
     public function header(string $name): ?string

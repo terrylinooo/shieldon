@@ -7,9 +7,13 @@ namespace Shieldon\Core\Inspection\Filters;
 use InvalidArgumentException;
 use Shieldon\Core\Contracts\Clock;
 use Shieldon\Core\Contracts\CounterStore;
+use Shieldon\Core\Enums\Action;
 use Shieldon\Core\Enums\Reason;
+use Shieldon\Core\Enums\StageCost;
+use Shieldon\Core\Enums\StageKind;
+use Shieldon\Core\Inspection\DescribedStage;
 use Shieldon\Core\Inspection\Resettable;
-use Shieldon\Core\Inspection\Stage;
+use Shieldon\Core\Inspection\StageDescription;
 use Shieldon\Core\Inspection\Verdict;
 use Shieldon\Core\Inspection\Visitor;
 use Shieldon\Core\Net\IpAddress;
@@ -28,7 +32,7 @@ use Shieldon\Core\Net\IpAddress;
  * tripped window. Context: `limit`, `period` (seconds) and `retry_after`
  * (seconds until that window closes).
  */
-final readonly class FrequencyFilter implements Resettable, Stage
+final readonly class FrequencyFilter implements DescribedStage, Resettable
 {
     /**
      * @var list<array{Window, int, Reason}>
@@ -69,6 +73,19 @@ final readonly class FrequencyFilter implements Resettable, Stage
         }
 
         $this->limits = $limits;
+    }
+
+    public static function describe(): StageDescription
+    {
+        return new StageDescription(
+            id: 'frequency',
+            name: 'Request frequency',
+            description: 'Challenges a client (an IPv4 address or an IPv6 network) that sends more requests a second, a minute, an hour or a day than allowed. One counter write per limit on every request.',
+            kind: StageKind::Filter,
+            verdicts: [Action::Challenge],
+            cost: StageCost::Counters,
+            settings: ['filters.frequency.'],
+        );
     }
 
     public function inspect(Visitor $visitor): ?Verdict

@@ -48,7 +48,8 @@ describe('the Users screen', function () {
             ])
             ->and($response->json('data.0.last_login_at'))->toBe('2023-11-14T22:13:20+00:00')
             ->and($response->json('matrix.0'))->toBe(['resource' => 'dashboard', 'actions' => ['view'], 'owner_only' => false])
-            ->and($response->json('matrix.6'))->toBe(['resource' => 'users', 'actions' => ['view', 'create', 'update', 'delete'], 'owner_only' => true])
+            ->and($response->json('matrix.6'))->toBe(['resource' => 'components', 'actions' => ['view', 'create', 'update', 'delete'], 'owner_only' => false])
+            ->and($response->json('matrix.7'))->toBe(['resource' => 'users', 'actions' => ['view', 'create', 'update', 'delete'], 'owner_only' => true])
             ->and($response->json('roles.viewer'))->toBe(Role::Viewer->preset()->toArray())
             ->and($response->json('roles.owner'))->toBe(Permissions::matrix())
             ->and($response->json('policy'))->toBe(['roles' => []]);

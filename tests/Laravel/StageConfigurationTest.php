@@ -138,6 +138,7 @@ function requestFromFreshApp(TestCase $test, string $cachePath, array $config, a
 
     // The fresh application has a fresh in-memory database.
     (require __DIR__.'/../../database/migrations/2026_12_11_000000_create_shieldon_tables.php')->up();
+    (require __DIR__.'/../../database/migrations/2026_12_12_000005_create_shieldon_components_table.php')->up();
 
     Route::middleware('shieldon')->get('/page', fn () => 'page');
 

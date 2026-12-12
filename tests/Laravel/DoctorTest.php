@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 use Illuminate\Cache\ArrayStore;
 use Illuminate\Filesystem\Filesystem;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
 use Shieldon\Core\Branding\Logo;
 use Shieldon\Core\Contracts\CounterStore;
 use Shieldon\Core\Contracts\RuleRepository;
+use Shieldon\Core\Contracts\SettingsRepository;
 use Shieldon\Core\Enums\Role;
 use Shieldon\Core\Inspection\Filters\MultiSessionFilter;
 use Shieldon\Core\Inspection\Filters\SessionLimitFilter;
@@ -19,6 +22,7 @@ use Shieldon\Core\Storage\InMemoryRuleRepository;
 use Shieldon\Laravel\Auth\Accounts;
 use Shieldon\Laravel\Captcha\CaptchaManager;
 use Shieldon\Laravel\Enums\HealthStatus;
+use Shieldon\Laravel\Storage\ComponentStore;
 use Shieldon\Laravel\Storage\LogoStore;
 use Shieldon\Laravel\System\Doctor;
 use Shieldon\Laravel\System\HealthCheck;
@@ -120,6 +124,89 @@ it('reports a notification class that is not a FirewallAlert', function () {
         ->assertFailed();
 });
 
+it('describes the pipeline\'s order, the stages switched against the configuration, those gone and what the judge finds', function () {
+    // The file cache outlives the test: the stored order must not reach the next one.
+    config()->set('cache.default', 'array');
+    app(SettingsRepository::class)->put([
+        'pipeline.order' => ['frequency', 'ip', 'rule_list', 'trusted_bots', 'user_agent', 'header', 'rdns', 'cookie', 'referer', 'multi_session', 'session_limit', 'component:9', 'App\\Gone'],
+        'pipeline.enabled' => ['cookie'],
+        'pipeline.disabled' => ['header'],
+    ]);
+
+    // One write of the output satisfies one expectation only: read it whole.
+    expect(Artisan::call('shieldon:doctor'))->toBe(0)
+        ->and(Artisan::output())
+        ->toContain('6 of 11 on, built')
+        ->toContain('the order was saved on the Rule components page; it differs from shieldon.stages')
+        ->toContain('switched on against shieldon.stages on the Rule components page: cookie')
+        ->toContain('switched off against shieldon.stages on the Rule components page: header')
+        ->toContain('name stages that are gone (component:9, App\\Gone)')
+        ->toContain('order problem: allow_after_filter (ip, frequency)');
+});
+
+it('says the pipeline runs as configured until the Rule components page stores an order', function () {
+    $this->artisan('shieldon:doctor')
+        ->expectsOutputToContain('the order is the one shieldon.stages gives')
+        ->assertSuccessful();
+});
+
+it('only warns of the components\' table missing while no component is switched on', function () {
+    Schema::drop('shieldon_components');
+
+    expect(Artisan::call('shieldon:doctor'))->toBe(0)
+        ->and(Artisan::output())
+        ->toContain('Table shieldon_components (components)')
+        ->toContain('no component is switched on, so requests do not read this table yet')
+        ->toContain('6 of 11 on, built')
+        ->toContain('Components built in the panel')
+        ->toContain('needs the components table')
+        ->toContain('the order is the one shieldon.stages gives');
+});
+
+it('fails on the components\' table missing while a component is switched on', function () {
+    config()->set('cache.default', 'array');
+    app(SettingsRepository::class)->put(['pipeline.enabled' => ['component:3']]);
+    Schema::drop('shieldon_components');
+
+    expect(Artisan::call('shieldon:doctor'))->toBe(1)
+        ->and(Artisan::output())
+        ->toContain('a component built in the panel is switched on, so every request through the shieldon middleware reads this table and fails')
+        // Unread, not gone.
+        ->not->toContain('stages that are gone');
+});
+
+it('says how far the lock on changes to the components holds, once there are any', function (string $driver, string $says) {
+    config()->set('cache.default', $driver);
+    // The file store outlives a test: start from the table.
+    Cache::forget(ComponentStore::CACHE_KEY);
+
+    expect(Artisan::call('shieldon:doctor'))->toBe(0)
+        ->and(Artisan::output())->not->toContain('changes on the Rule components page lock');
+
+    DB::table('shieldon_components')->insert(['id' => 4, 'name' => 'Admin', 'description' => '', 'match' => 'all', 'action' => 'deny', 'conditions' => '[{"field":"path","operator":"prefix","value":"/admin"}]', 'created_at' => 0, 'updated_at' => 0]);
+    Cache::forget(ComponentStore::CACHE_KEY);
+
+    expect(Artisan::call('shieldon:doctor'))->toBe(0)
+        ->and(Artisan::output())->toContain($says);
+})->with([
+    'array' => ['array', 'whose array driver holds no lock from one request to the next'],
+    'file' => ['file', 'whose file driver locks on one server only'],
+]);
+
+it('checks every stored component, failing on one that does not fit while it is switched on', function (bool $on, int $exit, string $says) {
+    config()->set('cache.default', 'array');
+    DB::table('shieldon_components')->insert(['id' => 4, 'name' => 'Hand made', 'description' => '', 'match' => 'all', 'action' => 'deny', 'conditions' => '[]', 'created_at' => 0, 'updated_at' => 0]);
+    app(SettingsRepository::class)->put($on ? ['pipeline.enabled' => ['component:4']] : []);
+
+    expect(Artisan::call('shieldon:doctor'))->toBe($exit)
+        ->and(Artisan::output())
+        ->toContain('Component 4 in the components table does not fit')
+        ->toContain($says);
+})->with([
+    'switched off' => [false, 0, 'it is switched off, so it does not run'],
+    'switched on' => [true, 1, 'it is switched on, so every request through the shieldon middleware fails'],
+]);
+
 it('reports a table that is not fully migrated', function () {
     config()->set('shieldon.stages', [RuleListRule::class]);
     Schema::table('shieldon_logs', fn ($table) => $table->dropColumn('user_agent'));
@@ -127,7 +214,7 @@ it('reports a table that is not fully migrated', function () {
     // The settings table works, so what depends on it is still checked.
     $this->artisan('shieldon:doctor')
         ->expectsOutputToContain('not migrated: columns user_agent are missing')
-        ->expectsOutputToContain('1 built')
+        ->expectsOutputToContain('1 of 11 on, built')
         ->assertFailed();
 });
 

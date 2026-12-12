@@ -17,6 +17,7 @@ export const keys = {
   logs: (filters: LogFilters) => ['logs', filters] as const,
   audit: (filters: AuditFilters) => ['audit', filters] as const,
   settings: ['settings'] as const,
+  pipeline: ['pipeline'] as const,
   system: ['system'] as const,
   apiDocs: ['api-docs'] as const,
   openApi: ['openapi'] as const,
@@ -73,6 +74,12 @@ export function useSettings() {
   const api = useApi();
 
   return useQuery({ queryKey: keys.settings, queryFn: () => api.settings() });
+}
+
+export function usePipeline() {
+  const api = useApi();
+
+  return useQuery({ queryKey: keys.pipeline, queryFn: () => api.pipeline() });
 }
 
 export function useSystem() {

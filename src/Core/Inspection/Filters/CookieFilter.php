@@ -7,9 +7,13 @@ namespace Shieldon\Core\Inspection\Filters;
 use InvalidArgumentException;
 use Shieldon\Core\Contracts\Clock;
 use Shieldon\Core\Contracts\CounterStore;
+use Shieldon\Core\Enums\Action;
 use Shieldon\Core\Enums\Reason;
+use Shieldon\Core\Enums\StageCost;
+use Shieldon\Core\Enums\StageKind;
+use Shieldon\Core\Inspection\DescribedStage;
 use Shieldon\Core\Inspection\Resettable;
-use Shieldon\Core\Inspection\Stage;
+use Shieldon\Core\Inspection\StageDescription;
 use Shieldon\Core\Inspection\Verdict;
 use Shieldon\Core\Inspection\Visitor;
 use Shieldon\Core\Net\IpAddress;
@@ -39,7 +43,7 @@ use Shieldon\Core\Net\IpAddress;
  * out clients that run no script at all. It is SameSite=Lax, Secure on
  * HTTPS pages, and set for the current host only (no Domain attribute).
  */
-final readonly class CookieFilter implements Resettable, Stage
+final readonly class CookieFilter implements DescribedStage, Resettable
 {
     private const TOKEN = '/^[A-Za-z0-9_-]{1,64}\z/';
 
@@ -68,6 +72,19 @@ final readonly class CookieFilter implements Resettable, Stage
         }
 
         $this->window = new Window($counters, $clock, $window);
+    }
+
+    public static function describe(): StageDescription
+    {
+        return new StageDescription(
+            id: 'cookie',
+            name: 'JavaScript cookie',
+            description: 'Challenges clients that keep requesting pages without the cookie a script sets in the browser: clients that run no JavaScript. Needs <x-shieldon::cookie-script /> in your layout, or every visitor is challenged after a few requests; keep routes for scripts and apps out of the middleware. One counter write per request without the cookie.',
+            kind: StageKind::Filter,
+            verdicts: [Action::Challenge],
+            cost: StageCost::Counters,
+            settings: ['filters.cookie.'],
+        );
     }
 
     public function inspect(Visitor $visitor): ?Verdict

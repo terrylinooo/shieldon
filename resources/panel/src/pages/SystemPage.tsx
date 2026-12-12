@@ -34,6 +34,7 @@ const HEALTH_TONE: Record<HealthStatus, Tone> = { ok: 'good', warn: 'warn', fail
 /** Where each page a row links to lives, and what it takes to see it. */
 const PAGES: Record<SystemPageLink, { to: string; label: MessageKey; permission: string }> = {
   settings: { to: '/settings', label: 'nav.settings', permission: 'settings:view' },
+  components: { to: '/components', label: 'nav.components', permission: 'components:view' },
   edge: { to: '/edge', label: 'nav.edge', permission: 'edge:view' },
   users: { to: '/users', label: 'nav.users', permission: 'users:view' },
   api_keys: { to: '/api-keys', label: 'nav.apiKeys', permission: 'api_keys:view' },

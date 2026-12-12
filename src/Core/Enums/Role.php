@@ -35,7 +35,7 @@ enum Role: string
             self::Owner => Permissions::all(),
             self::Admin => Permissions::all()->without(AccessResource::Users),
             self::Operator => Permissions::of([
-                ...$view(AccessResource::Dashboard, AccessResource::Logs, AccessResource::EdgeCredentials, AccessResource::Settings, AccessResource::ApiKeys),
+                ...$view(AccessResource::Dashboard, AccessResource::Logs, AccessResource::EdgeCredentials, AccessResource::Settings, AccessResource::Components, AccessResource::ApiKeys),
                 'rules:create', 'rules:update', 'rules:delete', 'rules:view',
                 'logs:export',
                 'edge:view', 'edge:create', 'edge:update', 'edge:delete', 'edge:sync', 'edge:test',
@@ -49,6 +49,7 @@ enum Role: string
                 AccessResource::Edge,
                 AccessResource::EdgeCredentials,
                 AccessResource::Settings,
+                AccessResource::Components,
                 AccessResource::Approvals,
             )),
         };

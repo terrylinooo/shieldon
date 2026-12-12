@@ -5,8 +5,12 @@ declare(strict_types=1);
 namespace Shieldon\Core\Inspection\Rules;
 
 use InvalidArgumentException;
+use Shieldon\Core\Enums\Action;
 use Shieldon\Core\Enums\Reason;
-use Shieldon\Core\Inspection\Stage;
+use Shieldon\Core\Enums\StageCost;
+use Shieldon\Core\Enums\StageKind;
+use Shieldon\Core\Inspection\DescribedStage;
+use Shieldon\Core\Inspection\StageDescription;
 use Shieldon\Core\Inspection\Verdict;
 use Shieldon\Core\Inspection\Visitor;
 
@@ -19,7 +23,7 @@ use Shieldon\Core\Inspection\Visitor;
  *   Accept-Language and Accept-Encoding (2.x strict mode); a request that
  *   lacks one of them, or sends it blank, is denied.
  */
-final readonly class HeaderRule implements Stage
+final readonly class HeaderRule implements DescribedStage
 {
     /**
      * @var array<string, list<string>> Lower-cased header name => fragments.
@@ -54,6 +58,19 @@ final readonly class HeaderRule implements Stage
         }
 
         $this->require = $names;
+    }
+
+    public static function describe(): StageDescription
+    {
+        return new StageDescription(
+            id: 'header',
+            name: 'Headers',
+            description: 'Denies requests with a header that contains a listed fragment, or without a header every browser sends, such as Accept. Checked in memory.',
+            kind: StageKind::Rule,
+            verdicts: [Action::Deny],
+            cost: StageCost::Memory,
+            settings: ['rules.header.'],
+        );
     }
 
     public function inspect(Visitor $visitor): ?Verdict

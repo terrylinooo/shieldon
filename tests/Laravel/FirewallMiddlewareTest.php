@@ -10,6 +10,7 @@ use Shieldon\Core\Events\VisitorBlocked;
 use Shieldon\Core\Inspection\Stage;
 use Shieldon\Laravel\Http\VerdictResponder;
 use Shieldon\Laravel\Settings\SettingsLoader;
+use Shieldon\Laravel\Support\InvalidConfig;
 use Shieldon\Tests\Laravel\Fixtures\DenyEveryone;
 
 beforeEach(function () {
@@ -63,13 +64,13 @@ it('rejects a configured stage that does not implement Stage', function () {
     config()->set('shieldon.stages', [stdClass::class]);
 
     $this->withoutExceptionHandling()->get('/protected');
-})->throws(UnexpectedValueException::class, 'shieldon.stages: stdClass must implement '.Stage::class.'.');
+})->throws(InvalidConfig::class, 'shieldon.stages: stdClass must be the name of a class implementing '.Stage::class.'.');
 
 it('rejects a stage list that is not a list', function () {
     config()->set('shieldon.stages', DenyEveryone::class);
 
     $this->withoutExceptionHandling()->get('/protected');
-})->throws(UnexpectedValueException::class, 'shieldon.stages must be a list of class names.');
+})->throws(InvalidConfig::class, 'shieldon.stages must be a list of class names.');
 
 it('builds the responder only for a request it blocks', function () {
     $this->app->bind(VerdictResponder::class, fn () => throw new LogicException('The responder was built.'));

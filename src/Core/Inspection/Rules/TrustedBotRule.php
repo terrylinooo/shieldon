@@ -9,9 +9,13 @@ use Shieldon\Core\Contracts\Clock;
 use Shieldon\Core\Contracts\CounterStore;
 use Shieldon\Core\Contracts\HostnameResolver;
 use Shieldon\Core\Dns\ForwardConfirmation;
+use Shieldon\Core\Enums\Action;
 use Shieldon\Core\Enums\Reason;
+use Shieldon\Core\Enums\StageCost;
+use Shieldon\Core\Enums\StageKind;
+use Shieldon\Core\Inspection\DescribedStage;
 use Shieldon\Core\Inspection\Filters\Window;
-use Shieldon\Core\Inspection\Stage;
+use Shieldon\Core\Inspection\StageDescription;
 use Shieldon\Core\Inspection\Verdict;
 use Shieldon\Core\Inspection\Visitor;
 use Shieldon\Core\Net\IpAddress;
@@ -48,7 +52,7 @@ use Shieldon\Core\Net\IpAddress;
  * as InMemoryCounterStore there) every request starts a fresh budget and a
  * client rotating addresses gets a lookup per request.
  */
-final readonly class TrustedBotRule implements Stage
+final readonly class TrustedBotRule implements DescribedStage
 {
     /**
      * @var list<TrustedBot>
@@ -96,6 +100,19 @@ final readonly class TrustedBotRule implements Stage
 
         $this->bots = $list;
         $this->minute = new Window($counters, $clock, 60);
+    }
+
+    public static function describe(): StageDescription
+    {
+        return new StageDescription(
+            id: 'trusted_bots',
+            name: 'Trusted crawlers',
+            description: 'Lets search engine and social network crawlers through once reverse and forward DNS confirm them, and they skip every later stage; a client that only borrows a crawler\'s user agent is denied. Only clients claiming to be a crawler cost a DNS lookup, rationed per client and in all, and each outcome is remembered in the counter store.',
+            kind: StageKind::Rule,
+            verdicts: [Action::Allow, Action::Deny],
+            cost: StageCost::Dns,
+            settings: ['rules.trusted_bots.'],
+        );
     }
 
     public function inspect(Visitor $visitor): ?Verdict

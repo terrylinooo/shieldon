@@ -127,6 +127,7 @@ describe('settings API', function () {
             'stored' => false,
             'set' => true,
             'default_set' => true,
+            'stage' => null,
         ])
             ->and($settings['edge.drivers']['type'])->toBe('names')
             ->and($settings['edge.drivers']['suggestions'])->toBe(['cloudflare', 'aws', 'google', 'azure'])

@@ -111,6 +111,7 @@ describe('access', function () {
             'store', 'destroy',
             'approve', 'reject',
             'network',
+            'arrange', 'reset', 'check', 'trial', 'store', 'update', 'destroy',
         ])
             ->and($routes->every(fn ($route) => in_array('web', $route->gatherMiddleware(), true)))->toBeTrue();
     });
@@ -465,7 +466,12 @@ describe('settings', function () {
             'value' => 30,
             'default' => 60,
             'stored' => true,
+            'stage' => 'frequency',
         ])
+            ->and($settings['bans.temporary_seconds']['stage'])->toBe('rule_list')
+            ->and($settings['captcha.driver']['stage'])->toBeNull()
+            // The pipeline's order changes on the Rule components page only.
+            ->and($settings)->not->toHaveKey('pipeline.order')
             ->and($settings['notifications.events']['choices'])->toBe(['ban_escalated', 'temporary_ban', 'manual_ban'])
             ->and($settings['captcha.driver']['choices'])->toBe(['image', 'pow', 'slider', 'recaptcha', 'recaptcha_v3', 'turnstile'])
             ->and($settings['captcha.driver']['suggestions'])->toBe([])
@@ -473,6 +479,15 @@ describe('settings', function () {
             ->and($settings)->not->toHaveKey('stages')
             ->and($settings)->not->toHaveKey('captcha.drivers.recaptcha.secret_key');
     });
+
+    it('refuses the pipeline\'s order and switches, which change on the Rule components page', function (string $key) {
+        $this->actingAs($this->admin)->putJson('/shieldon/api/settings', [
+            'values' => $key === 'forget' ? [] : [$key => []],
+            'forget' => $key === 'forget' ? ['pipeline.order'] : [],
+        ])->assertUnprocessable()->assertJsonValidationErrors([$key === 'forget' ? 'pipeline.order' : $key]);
+
+        expect(app(SettingsRepository::class)->all())->toBe([]);
+    })->with(['pipeline.order', 'pipeline.disabled', 'forget']);
 
     it('stores and forgets settings in one change, which the firewall uses next', function () {
         app(SettingsRepository::class)->put(['filters.frequency.per_hour' => 10]);

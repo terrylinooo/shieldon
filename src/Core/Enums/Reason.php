@@ -64,8 +64,9 @@ enum Reason: string
 
     /**
      * A stage of your own reached the verdict; its `detail` says which rule
-     * matched. New in 3.x, for the stages you add to shieldon.stages, so
-     * their blocks are not mistaken for one of the built-in reasons.
+     * matched. New in 3.x, for the stages you add to shieldon.stages and
+     * the components built in the panel (whose `detail` is the component's
+     * name), so their blocks are not mistaken for a built-in reason.
      */
     case CustomRule = 'custom_rule';
 }

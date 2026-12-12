@@ -20,6 +20,7 @@ use Shieldon\Laravel\Captcha\CaptchaManager;
 use Shieldon\Laravel\Edge\EdgeSetup;
 use Shieldon\Laravel\Enums\AuditEvent;
 use Shieldon\Laravel\Http\Middleware\RequireConfirmation;
+use Shieldon\Laravel\Inspection\PipelineCatalog;
 use Shieldon\Laravel\Settings\SettingsLoader;
 
 /**
@@ -37,6 +38,12 @@ use Shieldon\Laravel\Settings\SettingsLoader;
  * to see whether each is set, edge_credentials:update (and a recent
  * confirmation, sudo mode) to change one, on top of settings:update.
  *
+ * Each setting names the stage whose option it is ("stage", by the
+ * prefixes the stage declares), which the panel shows on the Components
+ * page; null for the rest. The order and switches of the pipeline
+ * (pipeline.*) are not listed nor taken here: they change on the
+ * Rule components page only (components:update), judged first.
+ *
  * The audit log records each change: the settings that changed, with
  * their values before and after, and apart from them the credentials,
  * by key only, as set, cleared or forgotten.
@@ -49,6 +56,7 @@ final readonly class SettingsController
         private PanelAuth $auth,
         private AuditTrail $audit,
         private CaptchaManager $captchas,
+        private PipelineCatalog $catalog,
     ) {}
 
     /**
@@ -77,6 +85,12 @@ final readonly class SettingsController
         $values = $input['values'];
         /** @var list<string> $forget */
         $forget = array_values($input['forget']);
+
+        foreach ([...array_map(strval(...), array_keys($values)), ...$forget] as $key) {
+            if (self::isPipeline($key)) {
+                throw ValidationException::withMessages([$key => 'The order and switches of the pipeline change on the Rule components page.']);
+            }
+        }
         $secrets = array_filter(
             [...array_map(strval(...), array_keys($values)), ...$forget],
             fn (string $key): bool => $this->schema->has($key) && $this->schema->setting($key)->type === SettingType::Secret,
@@ -154,6 +168,10 @@ final readonly class SettingsController
         $list = [];
 
         foreach ($this->schema->all() as $key => $setting) {
+            if (self::isPipeline($key)) {
+                continue;
+            }
+
             if ($setting->type === SettingType::Secret) {
                 if (! $credentials) {
                     continue;
@@ -171,6 +189,7 @@ final readonly class SettingsController
                     'stored' => $settings->isStored($key),
                     'set' => $settings->get($key) !== null,
                     'default_set' => $defaults->get($key) !== null,
+                    'stage' => null,
                 ];
 
                 continue;
@@ -189,9 +208,15 @@ final readonly class SettingsController
                 'value' => $settings->get($key),
                 'default' => $defaults->get($key),
                 'stored' => $settings->isStored($key),
+                'stage' => $this->catalog->stageOf($key),
             ];
         }
 
         return ['settings' => $list];
+    }
+
+    private static function isPipeline(string $key): bool
+    {
+        return str_starts_with($key, 'pipeline.');
     }
 }

@@ -25,6 +25,23 @@ function api(update: Parameters<typeof fakeFetch>[0][string] = { body: { setting
 }
 
 describe('SettingsPage', () => {
+  it('leaves a stage\'s options to its card on the Rule components page', async () => {
+    const { fetcher } = fakeFetch({
+      'GET /shieldon/api/settings': {
+        body: {
+          settings: [
+            setting({ key: 'filters.frequency.per_minute', type: 'nullable_int', value: 60, default: 60, stage: 'frequency' }),
+            setting({ key: 'captcha.driver', type: 'string', value: 'image', default: 'image', stage: null }),
+          ],
+        },
+      },
+    });
+    await renderPanel('/settings', fetcher);
+
+    expect(await screen.findByRole('textbox', { name: 'Driver' })).toBeInTheDocument();
+    expect(screen.queryByRole('spinbutton', { name: 'Requests per minute' })).toBeNull();
+  });
+
   it('gives a group of four or more numbers a whole row, its fields side by side', async () => {
     const limits = ['per_second', 'per_minute', 'per_hour', 'per_day'].map((name) =>
       setting({ key: `filters.frequency.${name}`, type: 'nullable_int', min: 1, value: 10, default: 10 }),

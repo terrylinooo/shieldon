@@ -8,6 +8,7 @@ use Illuminate\Contracts\Config\Repository as Config;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Contracts\Foundation\CachesConfiguration;
 use Illuminate\Contracts\Foundation\CachesRoutes;
+use Shieldon\Core\Contracts\ComponentRepository;
 use Shieldon\Core\Contracts\CounterStore;
 use Shieldon\Core\Contracts\LogRepository;
 use Shieldon\Core\Contracts\RuleRepository;
@@ -25,6 +26,7 @@ use Shieldon\Laravel\Edge\EdgeSetup;
 use Shieldon\Laravel\Enums\PanelAuthMode;
 use Shieldon\Laravel\Enums\StorageStatus;
 use Shieldon\Laravel\Http\Api\ApiEndpoint;
+use Shieldon\Laravel\Inspection\PipelineCatalog;
 use Shieldon\Laravel\Notifications\AlertNotifier;
 use Shieldon\Laravel\Settings\SettingsLoader;
 use Shieldon\Laravel\Storage\CacheCounterStore;
@@ -71,6 +73,8 @@ final readonly class SystemReport
 
     public const PAGE_API_KEYS = 'api_keys';
 
+    public const PAGE_COMPONENTS = 'components';
+
     public function __construct(
         private Application $app,
         private Config $config,
@@ -79,6 +83,7 @@ final readonly class SystemReport
         private McpEndpoint $mcp,
         private ApiEndpoint $api,
         private SettingsSchema $schema,
+        private PipelineCatalog $catalog,
     ) {}
 
     /**
@@ -152,6 +157,7 @@ final readonly class SystemReport
             self::row('mcp_package', $this->mcp->installed(), 'bool', command: $this->mcp->installed() ? null : 'composer require laravel/mcp'),
             self::row('mcp_url', $this->mcp->url()),
             $this->setting('captcha_driver', 'captcha.driver', 'text', $env, $settings),
+            ...$this->pipeline($settings),
             self::row('trusted_proxy', $this->text('shieldon.trusted_proxies.preset'), ...$this->source('trusted_proxies.preset', $env)),
             $this->setting('edge_drivers', 'edge.drivers', 'text', $env, $settings),
             ...$this->edgeProviders(),
@@ -284,6 +290,56 @@ final readonly class SystemReport
         }
 
         return $rows;
+    }
+
+    /**
+     * The inspection pipeline: how many of its stages are switched on
+     * ("9 of 12"), stored when the order or a switch was saved on the
+     * Rule components page; and which stages that page switched against
+     * shieldon.stages ("on: header; off: cookie"), null when none. Null
+     * values when it cannot be read (a malformed shieldon.stages), which
+     * the doctor reports.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function pipeline(?Settings $settings): array
+    {
+        try {
+            // A missing components table leaves the components out, as a request does.
+            $components = $this->app->make(ComponentRepository::class)->survey()[0];
+        } catch (Throwable) {
+            $components = [];
+        }
+
+        try {
+            $layout = $settings !== null ? $this->catalog->layout($settings, $components) : null;
+        } catch (Throwable) {
+            $layout = null;
+        }
+
+        $overrides = $layout?->overrides();
+        $switched = $overrides === null ? [] : array_filter([
+            $overrides['enabled'] === [] ? null : 'on: '.implode(', ', $overrides['enabled']),
+            $overrides['disabled'] === [] ? null : 'off: '.implode(', ', $overrides['disabled']),
+        ]);
+
+        return [
+            self::row(
+                'pipeline',
+                $layout === null ? null : sprintf('%d of %d', count($layout->enabled()), count($layout->entries)),
+                config: 'shieldon.stages',
+                page: self::PAGE_COMPONENTS,
+                stored: $layout !== null && $layout->stored,
+            ),
+            self::row(
+                'pipeline_overrides',
+                $switched === [] ? null : implode('; ', $switched),
+                config: 'shieldon.stages',
+                page: self::PAGE_COMPONENTS,
+                stored: $switched !== [],
+                command: $switched === [] ? null : 'php artisan shieldon:pipeline --reset',
+            ),
+        ];
     }
 
     /**
@@ -466,7 +522,8 @@ final readonly class SystemReport
 
     /**
      * The panel page a stored setting is edited on: the edge firewalls'
-     * own page for edge.*, Settings for the rest.
+     * own page for edge.*, the Rule components page for a stage's options and
+     * the pipeline's order, Settings for the rest.
      */
     private function page(string $key): ?string
     {
@@ -474,7 +531,24 @@ final readonly class SystemReport
             return null;
         }
 
-        return str_starts_with($key, 'edge.') ? self::PAGE_EDGE : self::PAGE_SETTINGS;
+        return match (true) {
+            str_starts_with($key, 'edge.') => self::PAGE_EDGE,
+            str_starts_with($key, 'pipeline.'), $this->stageOf($key) !== null => self::PAGE_COMPONENTS,
+            default => self::PAGE_SETTINGS,
+        };
+    }
+
+    /**
+     * The stage whose option a setting is; null when shieldon.stages is
+     * malformed, which the doctor reports.
+     */
+    private function stageOf(string $key): ?string
+    {
+        try {
+            return $this->catalog->stageOf($key);
+        } catch (Throwable) {
+            return null;
+        }
     }
 
     /**

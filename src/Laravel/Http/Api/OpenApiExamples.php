@@ -279,7 +279,7 @@ final class OpenApiExamples
      */
     public static function settings(): array
     {
-        $setting = static fn (string $key, string $type, mixed $value, mixed $default, bool $stored, ?int $min = null, array $choices = [], array $suggestions = []): array => [
+        $setting = static fn (string $key, string $type, mixed $value, mixed $default, bool $stored, ?int $min = null, array $choices = [], array $suggestions = [], ?string $stage = null): array => [
             'key' => $key,
             'type' => $type,
             'min' => $min,
@@ -289,13 +289,14 @@ final class OpenApiExamples
             'value' => $value,
             'default' => $default,
             'stored' => $stored,
+            'stage' => $stage,
         ];
 
         return ['settings' => [
-            $setting('bans.temporary_seconds', 'nullable_int', 3600, 3600, false, 1),
+            $setting('bans.temporary_seconds', 'nullable_int', 3600, 3600, false, 1, stage: 'rule_list'),
             $setting('captcha.driver', 'string', 'image', 'image', false, null, CaptchaManager::BUILT_IN),
             $setting('edge.drivers', 'names', ['cloudflare', 'azure'], [], true, null, [], array_keys(EdgeSetup::DRIVERS)),
-            $setting('rules.ip.allow', 'ip_ranges', ['2001:db8:1::/48'], [], true),
+            $setting('rules.ip.allow', 'ip_ranges', ['2001:db8:1::/48'], [], true, stage: 'ip'),
         ]];
     }
 
@@ -363,6 +364,8 @@ final class OpenApiExamples
             'features' => [
                 $row('rest_api', 'available', 'status', 'shieldon.api.enabled', 'SHIELDON_API_ENABLED'),
                 $row('captcha_driver', 'image', 'text', 'shieldon.captcha.driver', 'SHIELDON_CAPTCHA_DRIVER', 'settings'),
+                $row('pipeline', '6 of 11', 'text', 'shieldon.stages', page: 'components', stored: true),
+                $row('pipeline_overrides', 'on: session_limit; off: rdns', 'text', 'shieldon.stages', page: 'components', stored: true, command: 'php artisan shieldon:pipeline --reset'),
                 $row('edge_azure', 'incomplete', 'status', page: 'edge'),
             ],
             'variables' => [

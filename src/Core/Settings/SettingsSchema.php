@@ -6,6 +6,7 @@ namespace Shieldon\Core\Settings;
 
 use Shieldon\Core\Actions\PruneExpired;
 use Shieldon\Core\Enums\SettingType;
+use Shieldon\Core\Inspection\StageDescription;
 
 /**
  * Which settings may be edited at run time (stored in a SettingsRepository,
@@ -142,6 +143,13 @@ final readonly class SettingsSchema
             new Setting('edge.never_block', SettingType::IpRanges),
             $bool('edge.skip_trusted_bots'),
             $bool('edge.sync_on_change'),
+            // The pipeline's order and the stages switched on or off against
+            // the configuration (Pipeline\PipelineLayout), stored by the
+            // Rule components page. An id only picks among the stages the
+            // configuration and the panel offer: none is loaded by its name.
+            new Setting('pipeline.order', SettingType::Strings, pattern: StageDescription::ANY_ID),
+            new Setting('pipeline.enabled', SettingType::Strings, pattern: StageDescription::ANY_ID),
+            new Setting('pipeline.disabled', SettingType::Strings, pattern: StageDescription::ANY_ID),
             ...self::edgeProviders(),
         ], [
             ['bans.escalation.within', 'bans.escalation.reset_after'],

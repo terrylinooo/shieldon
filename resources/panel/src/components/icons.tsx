@@ -10,6 +10,9 @@ export type IconName =
   | 'rules'
   | 'logs'
   | 'settings'
+  | 'components'
+  | 'up'
+  | 'down'
   | 'edge'
   | 'deny'
   | 'challenge'
@@ -159,6 +162,15 @@ const paths: Record<IconName, ReactNode> = {
   ),
   chevrons: <path d="m8 9.5 4-4 4 4M8 14.5l4 4 4-4" />,
   chevron: <path d="m9 6 6 6-6 6" />,
+  up: <path d="m6 15 6-6 6 6" />,
+  down: <path d="m6 9 6 6 6-6" />,
+  components: (
+    <>
+      <path d="m12 3.5 8.5 4.25L12 12 3.5 7.75 12 3.5Z" />
+      <path d="m3.5 12 8.5 4.25L20.5 12" />
+      <path d="m3.5 16.25 8.5 4.25 8.5-4.25" />
+    </>
+  ),
   language: (
     <>
       <circle cx="12" cy="12" r="8.5" />

@@ -5,8 +5,12 @@ declare(strict_types=1);
 namespace Shieldon\Core\Inspection\Rules;
 
 use InvalidArgumentException;
+use Shieldon\Core\Enums\Action;
 use Shieldon\Core\Enums\Reason;
-use Shieldon\Core\Inspection\Stage;
+use Shieldon\Core\Enums\StageCost;
+use Shieldon\Core\Enums\StageKind;
+use Shieldon\Core\Inspection\DescribedStage;
+use Shieldon\Core\Inspection\StageDescription;
 use Shieldon\Core\Inspection\Verdict;
 use Shieldon\Core\Inspection\Visitor;
 use Shieldon\Core\Net\IpSet;
@@ -17,7 +21,7 @@ use Shieldon\Core\Net\IpSet;
  * The allow list wins: an allowed visitor skips every later stage. With
  * $denyAll, every visitor not on the allow list is denied (2.x strict mode).
  */
-final readonly class IpRule implements Stage
+final readonly class IpRule implements DescribedStage
 {
     private IpSet $allow;
 
@@ -33,6 +37,19 @@ final readonly class IpRule implements Stage
     {
         $this->allow = IpSet::from($allow);
         $this->deny = IpSet::from($deny);
+    }
+
+    public static function describe(): StageDescription
+    {
+        return new StageDescription(
+            id: 'ip',
+            name: 'IP addresses',
+            description: 'Allows the addresses and ranges on its allow list, which then skip every later stage, and denies those on its deny list, or every address not allowed when that is on. Checked in memory.',
+            kind: StageKind::Rule,
+            verdicts: [Action::Allow, Action::Deny],
+            cost: StageCost::Memory,
+            settings: ['rules.ip.'],
+        );
     }
 
     public function inspect(Visitor $visitor): ?Verdict

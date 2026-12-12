@@ -7,8 +7,12 @@ namespace Shieldon\Core\Inspection\Rules;
 use InvalidArgumentException;
 use Shieldon\Core\Contracts\HostnameResolver;
 use Shieldon\Core\Dns\ForwardConfirmation;
+use Shieldon\Core\Enums\Action;
 use Shieldon\Core\Enums\Reason;
-use Shieldon\Core\Inspection\Stage;
+use Shieldon\Core\Enums\StageCost;
+use Shieldon\Core\Enums\StageKind;
+use Shieldon\Core\Inspection\DescribedStage;
+use Shieldon\Core\Inspection\StageDescription;
 use Shieldon\Core\Inspection\Verdict;
 use Shieldon\Core\Inspection\Visitor;
 use Shieldon\Core\Net\Hostname;
@@ -32,7 +36,7 @@ use Shieldon\Core\Net\Hostname;
  * on sites reachable over IPv6 unless something in front of it (a CDN, a
  * proxy rule) bounds how many new addresses one network can bring.
  */
-final readonly class RdnsRule implements Stage
+final readonly class RdnsRule implements DescribedStage
 {
     /**
      * @var list<string>
@@ -51,6 +55,19 @@ final readonly class RdnsRule implements Stage
         private bool $requireForwardMatch = false,
     ) {
         $this->deny = Fragments::from($deny, 'rDNS domain');
+    }
+
+    public static function describe(): StageDescription
+    {
+        return new StageDescription(
+            id: 'rdns',
+            name: 'Reverse DNS',
+            description: 'Denies visitors by the reverse DNS hostname of their address: a listed domain, no hostname, or one that does not resolve back. A DNS lookup for each new address (then cached) with no budget, so a client rotating IPv6 addresses can hold workers in slow lookups: turn it on only behind a CDN or a proxy rate limit.',
+            kind: StageKind::Rule,
+            verdicts: [Action::Deny],
+            cost: StageCost::Dns,
+            settings: ['rules.rdns.'],
+        );
     }
 
     public function inspect(Visitor $visitor): ?Verdict

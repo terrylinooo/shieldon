@@ -14,6 +14,48 @@ permanent; an admin panel; notifications) on a new code base. See
 
 ### Added
 
+- A Rule components page in the panel (`components:view`): every
+  inspection stage as a card in the order it runs, with what it decides
+  and costs, its options (moved from the Settings page), a switch and up
+  and down buttons that a screen reader announces. Only what differs
+  from `shieldon.stages`, which stays the default, is stored: the order
+  once it moved (`pipeline.order`) and the switches set against the
+  configuration (`pipeline.enabled`, `pipeline.disabled`)
+  (`components:update`). "Back to the configuration" on the page, and
+  the new `shieldon:pipeline [--reset] [--force]` command, forget them.
+  An order the server's order check finds an error in is refused, with
+  the findings; a change that loosens the firewall (everything off, the
+  stored rules off while temporary bans are on, a component allowing
+  above the stored rules or the IP rule) asks for the password again.
+  Changes run one at a time under a cache lock, and one made against a
+  pipeline someone else has changed since is refused (409). Shieldon's own stages left out of
+  `shieldon.stages` are listed switched off. A stage that is off is never
+  built.
+- Components built in the panel without code (`components:create`,
+  `components:update`, `components:delete`): conditions on the path,
+  method, headers, user agent or address, all or any, then allow, deny or
+  challenge; no regular expressions. The path is read as the router
+  matches it and resolved; a deny matches on either reading, an allow
+  only on both, so dot segments cannot walk around a rule. "Starts
+  with" stops at a segment, and `GET` also matches `HEAD`. Logged as `custom_rule` with the
+  component's name; created, changed, deleted and reordered in the audit
+  log. A dry run on the page says which stage would decide a sample
+  request without counting or storing anything. **Run `php artisan
+  migrate`**: they live in the new `shieldon_components` table
+  (`shieldon.database.tables.components`).
+- The path a visitor is logged with is the request's own path as the
+  router reads it, so a trailing slash or a doubled one stays
+  (`/admin/` is no longer logged as `/admin`); searches by path match it
+  as sent.
+- `DescribedStage`: a stage that says its id, name, description, kind,
+  verdicts, cost and options (`StageDescription`), read statically. The
+  built-in stages implement it. A plain `Stage` still works, listed by
+  its class name.
+- `shieldon:doctor` and the System page report the pipeline: how many
+  stages are on, whether the stored order differs from
+  `shieldon.stages`, the stages switched on the page, the stages it
+  names that are gone, the stored components that no longer fit, and
+  what the order check finds. The settings API gives each setting its `stage`.
 - `Shieldon\Core`: a framework-agnostic firewall that depends only on PHP
   8.2 and `psr/*` interfaces. A `Firewall` runs an `InspectionPipeline` of
   `Stage`s and returns a `Verdict` (allow, deny, challenge or queue); it never

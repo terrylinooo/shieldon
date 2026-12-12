@@ -84,7 +84,8 @@ final class VisitorFactory
             headers: $headers,
             sessionId: $request->hasSession() ? $request->session()->getId() : null,
             method: $request->getMethod(),
-            path: '/'.ltrim($request->path(), '/'),
+            // Raw, as the router reads it: RequestPath derives both readings.
+            path: $request->getPathInfo(),
         );
     }
 

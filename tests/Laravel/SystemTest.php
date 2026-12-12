@@ -18,6 +18,7 @@ use Shieldon\Core\Contracts\EdgeHttp;
 use Shieldon\Core\Contracts\EdgeStateRepository;
 use Shieldon\Core\Contracts\RuleRepository;
 use Shieldon\Core\Contracts\SecretBox;
+use Shieldon\Core\Contracts\SettingsRepository;
 use Shieldon\Core\Edge\EdgeResponse;
 use Shieldon\Core\Edge\EdgeSyncFailed;
 use Shieldon\Core\Edge\EdgeSyncResult;
@@ -101,6 +102,31 @@ function whileCached(string $what, Closure $run): mixed
 }
 
 describe('the System page', function () {
+    it('says how much of the pipeline is on, stored from the Rule components page, and sends a stage\'s option there', function () {
+        systemSignIn($this, 'ops', Role::Admin);
+        app(SettingsRepository::class)->put([
+            'pipeline.enabled' => ['rdns', 'cookie'],
+            'pipeline.disabled' => ['header'],
+        ]);
+
+        $response = $this->getJson('/shieldon/api/system')->assertOk();
+
+        expect(systemRow($response->json('features'), 'pipeline'))->toMatchArray(['value' => '7 of 11', 'page' => 'components', 'stored' => true])
+            ->and(systemRow($response->json('features'), 'pipeline_overrides'))->toMatchArray([
+                'value' => 'on: rdns, cookie; off: header',
+                'page' => 'components',
+                'stored' => true,
+                'command' => 'php artisan shieldon:pipeline --reset',
+            ]);
+    });
+
+    it('leaves the pipeline\'s count out while its stages cannot be read', function () {
+        systemSignIn($this, 'ops', Role::Admin);
+        config()->set('shieldon.stages', 'not a list');
+
+        expect(systemRow($this->getJson('/shieldon/api/system')->assertOk()->json('features'), 'pipeline')['value'])->toBeNull();
+    });
+
     it('shows the versions, the environment, the panel and what is cached', function () {
         systemSignIn($this, 'ops', Role::Admin);
         config()->set('app.env', 'staging');
@@ -141,6 +167,8 @@ describe('the System page', function () {
             ->and(systemRow($features, 'log_retention'))->toMatchArray(['value' => 30, 'page' => 'settings', 'stored' => false, 'env' => null])
             ->and(systemRow($features, 'audit_retention')['value'])->toBe(365)
             ->and(systemRow($features, 'captcha_driver'))->toMatchArray(['value' => 'image', 'env' => 'SHIELDON_CAPTCHA_DRIVER', 'page' => 'settings'])
+            ->and(systemRow($features, 'pipeline'))->toMatchArray(['value' => '6 of 11', 'config' => 'shieldon.stages', 'page' => 'components', 'stored' => false])
+            ->and(systemRow($features, 'pipeline_overrides'))->toMatchArray(['value' => null, 'stored' => false, 'command' => null])
             ->and(systemRow($features, 'trusted_proxy'))->toMatchArray(['value' => 'cloudflare', 'env' => 'SHIELDON_TRUSTED_PROXY_PRESET'])
             ->and(systemRow($features, 'edge_drivers'))->toMatchArray(['value' => '', 'page' => 'edge', 'env' => 'SHIELDON_EDGE_DRIVERS'])
             ->and(systemRow($features, 'edge_cloudflare')['value'])->toBe('off')

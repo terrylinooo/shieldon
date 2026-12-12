@@ -13,7 +13,9 @@ use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Database\ConnectionResolverInterface;
 use Illuminate\Database\Schema\Builder;
 use Shieldon\Core\Captcha\FormOptions;
+use Shieldon\Core\Components\Component;
 use Shieldon\Core\Contracts\Clock;
+use Shieldon\Core\Contracts\ComponentRepository;
 use Shieldon\Core\Contracts\CounterStore;
 use Shieldon\Core\Contracts\EdgeStateRepository;
 use Shieldon\Core\Contracts\LogRepository;
@@ -27,7 +29,11 @@ use Shieldon\Core\Inspection\InspectionPipeline;
 use Shieldon\Core\Inspection\Rules\RuleListRule;
 use Shieldon\Core\Inspection\Visitor;
 use Shieldon\Core\Logs\LogQuery;
+use Shieldon\Core\Pipeline\BuiltinStages;
+use Shieldon\Core\Pipeline\OrderJudge;
+use Shieldon\Core\Pipeline\PipelineLayout;
 use Shieldon\Core\Queries\Dashboard;
+use Shieldon\Core\Settings\Settings;
 use Shieldon\Core\Settings\SettingsSchema;
 use Shieldon\Core\Settings\UnreadableSecret;
 use Shieldon\Laravel\Auth\Accounts;
@@ -40,11 +46,14 @@ use Shieldon\Laravel\Enums\PanelAuthMode;
 use Shieldon\Laravel\Http\Panel\PanelAssets;
 use Shieldon\Laravel\Http\Panel\PanelLogo;
 use Shieldon\Laravel\Http\VisitorFactory;
+use Shieldon\Laravel\Inspection\PipelineCatalog;
+use Shieldon\Laravel\Inspection\PipelineChanges;
 use Shieldon\Laravel\Notifications\AlertNotifier;
 use Shieldon\Laravel\Notifications\AlertRoutes;
 use Shieldon\Laravel\Notifications\FirewallAlert;
 use Shieldon\Laravel\Settings\SettingsLoader;
 use Shieldon\Laravel\Storage\CacheCounterStore;
+use Shieldon\Laravel\Storage\ComponentStore;
 use Shieldon\Laravel\Storage\DatabaseOptions;
 use Shieldon\Laravel\Storage\EdgeRangesStore;
 use Shieldon\Laravel\Storage\EloquentLogRepository;
@@ -76,6 +85,7 @@ final readonly class Doctor
         'rules' => ['ip', 'type', 'reason', 'created_at', 'expires_at', 'attempts', 'last_attempt_at'],
         'logs' => ['id', 'ip', 'action', 'reason', 'detail', 'method', 'path', 'user_agent', 'occurred_at'],
         'settings' => ['name', 'value'],
+        'components' => ['id', 'name', 'description', 'match', 'action', 'conditions', 'created_at', 'updated_at'],
     ];
 
     /**
@@ -111,12 +121,18 @@ final readonly class Doctor
 
         $this->checkStoredSecrets($out, $app, $skip);
 
-        $out->check('Inspection stages', function () use ($app, $config): string {
+        // Built as a request builds it: the components are read only when
+        // one is switched on, so a missing components table fails this
+        // only then.
+        $out->check('Inspection stages', function () use ($app): string {
             $app->make(InspectionPipeline::class);
-            $stages = $config->get('shieldon.stages');
+            $layout = $app->make(PipelineLayout::class);
 
-            return sprintf('%d built', is_array($stages) ? count($stages) : 0);
+            return sprintf('%d of %d on, built', count($layout->enabled()), count($layout->entries));
         }, $skip);
+
+        $broken = $this->checkComponents($out, $app, $config, $skip ?? (($tables['components'] ?? false) ? null : 'needs the components table'));
+        $this->checkPipeline($out, $app, $skip, ($tables['components'] ?? false) ? $broken : null);
 
         $this->checkCounters($out, $app, $config);
         $this->checkCaptcha($out, $app, $config, $skip);
@@ -154,20 +170,43 @@ final readonly class Doctor
             return [];
         }
 
-        $failsClosed = in_array(RuleListRule::class, (array) $config->get('shieldon.stages', []), true);
+        try {
+            $failsClosed = $app->make(PipelineLayout::class)->isEnabled(BuiltinStages::RULE_LIST);
+        } catch (Throwable) {
+            // The layout needs the settings and the components; without
+            // them, go by the configuration.
+            $failsClosed = in_array(RuleListRule::class, (array) $config->get('shieldon.stages', []), true);
+        }
+
+        try {
+            $componentsOn = $app->make(PipelineCatalog::class)->componentsOn($app->make(Settings::class)) !== [];
+        } catch (Throwable) {
+            // Without the settings, the settings table's check says why.
+            $componentsOn = false;
+        }
 
         foreach (array_keys(self::COLUMNS) as $key) {
             $table = $database->table($key);
+
+            if ($key === 'components' && ! $componentsOn) {
+                // No component is switched on, so no request reads this
+                // table: a missing one is a warning, not a failure.
+                $ok[$key] = $this->checkComponentsTable($out, $app, $database, $table);
+
+                continue;
+            }
 
             $ok[$key] = $out->check(sprintf('Table %s (%s)', $table, $key), function () use ($app, $database, $key, $table): string {
                 $repository = match ($key) {
                     'rules' => $app->make(RuleRepository::class),
                     'logs' => $app->make(LogRepository::class),
                     'settings' => $app->make(SettingsRepository::class),
+                    'components' => $app->make(ComponentRepository::class),
                 };
                 $eloquent = $repository instanceof EloquentRuleRepository
                     || $repository instanceof EloquentLogRepository
-                    || $repository instanceof EloquentSettingsRepository;
+                    || $repository instanceof EloquentSettingsRepository
+                    || $repository instanceof ComponentStore;
 
                 if ($eloquent) {
                     $this->assertMigrated($app->make(ConnectionResolverInterface::class)->connection($database->connection)->getSchemaBuilder(), $key, $table);
@@ -177,6 +216,7 @@ final readonly class Doctor
                 match (true) {
                     $repository instanceof RuleRepository => $repository->count(),
                     $repository instanceof LogRepository => $repository->count(new LogQuery(limit: 1)),
+                    $repository instanceof ComponentRepository => $repository->survey(),
                     default => $repository->all(),
                 };
 
@@ -185,6 +225,10 @@ final readonly class Doctor
 
             if (! $ok[$key] && $key === 'rules' && $failsClosed) {
                 $out->add('', HealthStatus::Fail, 'RuleListRule is in shieldon.stages, so every request fails with a database error until this is fixed');
+            }
+
+            if (! $ok[$key] && $key === 'components') {
+                $out->add('', HealthStatus::Fail, 'a component built in the panel is switched on, so every request through the shieldon middleware reads this table and fails until this is fixed');
             }
 
             if (! $ok[$key] && $key === 'settings') {
@@ -214,6 +258,161 @@ final readonly class Doctor
 
         if ($missing !== []) {
             throw new HealthFailure(sprintf('not migrated: columns %s are missing', implode(', ', $missing)));
+        }
+    }
+
+    /**
+     * The components table when no component is switched on: a problem
+     * is a warning, since no request reads the table until one is.
+     */
+    private function checkComponentsTable(HealthReport $out, Container $app, DatabaseOptions $database, string $table): bool
+    {
+        $label = sprintf('Table %s (components)', $table);
+
+        try {
+            $repository = $app->make(ComponentRepository::class);
+
+            if ($repository instanceof ComponentStore) {
+                $this->assertMigrated($app->make(ConnectionResolverInterface::class)->connection($database->connection)->getSchemaBuilder(), 'components', $table);
+            }
+
+            $repository->survey();
+            $out->add($label, HealthStatus::Ok, $repository instanceof ComponentStore ? 'ready' : sprintf('custom %s, readable', get_debug_type($repository)));
+
+            return true;
+        } catch (Throwable $e) {
+            $out->add($label, HealthStatus::Warn, $out->says($e).'; no component is switched on, so requests do not read this table yet, but the Rule components page cannot build one until it works');
+
+            return false;
+        }
+    }
+
+    /**
+     * Every stored component, checked as the firewall would build it: a
+     * row edited by hand that does not fit fails when the component is
+     * switched on (every request fails), and warns otherwise.
+     *
+     * @return array<int, string> Why each component that does not fit is left out, by id.
+     */
+    private function checkComponents(HealthReport $out, Container $app, Config $config, ?string $skip): array
+    {
+        $broken = [];
+        $on = [];
+        $stored = 0;
+
+        $out->check('Components built in the panel', function () use ($app, &$broken, &$on, &$stored): string {
+            [$components, $broken] = $app->make(ComponentRepository::class)->survey();
+            $stored = count($components) + count($broken);
+            $on = array_flip($app->make(PipelineCatalog::class)->componentsOn($app->make(Settings::class)));
+            $running = count(array_filter($components, static fn (Component $component): bool => isset($on[(int) $component->id])));
+
+            return sprintf('%d stored, %d switched on', count($components) + count($broken), $running + count(array_intersect_key($broken, $on)));
+        }, $skip);
+
+        foreach ($broken as $id => $message) {
+            $out->add('', isset($on[$id]) ? HealthStatus::Fail : HealthStatus::Warn, sprintf(
+                isset($on[$id])
+                    ? '%s; it is switched on, so every request through the shieldon middleware fails until it is deleted on the Rule components page'
+                    : '%s; it is switched off, so it does not run: delete it on the Rule components page',
+                $out->quote($message),
+            ));
+        }
+
+        if ($stored > 0) {
+            $this->noteChangeLock($out, $config);
+        }
+
+        return $broken;
+    }
+
+    /**
+     * Whether the lock every change to the pipeline and the components
+     * takes (PipelineChanges) holds across requests and servers: it is in
+     * the settings cache store, so a store without locks, or a "null" or
+     * "array" one, locks nothing between two requests, and a "file" or
+     * "apc" one locks on one server only.
+     */
+    private function noteChangeLock(HealthReport $out, Config $config): void
+    {
+        [$store, $driver] = self::cacheDriver($config, Options::from($config, 'settings')->nullableString('cache_store'));
+
+        match ($driver) {
+            'null', 'array' => $out->add('', HealthStatus::Warn, sprintf(
+                'changes on the Rule components page lock in "%s", whose %s driver holds no lock from one request to the next: two people saving at once may store what neither check allowed. Use a store every server shares (%s)',
+                $store,
+                $driver,
+                self::SCALING,
+            )),
+            'file', 'apc' => $out->add('', HealthStatus::Ok, sprintf(
+                'note: changes on the Rule components page lock in "%s", whose %s driver locks on one server only. Fine on a single server (%s)',
+                $store,
+                $driver,
+                self::SCALING,
+            )),
+            default => null,
+        };
+    }
+
+    /**
+     * The order and switches stored from the Rule components page: which
+     * stages they switch against shieldon.stages, stages they name that
+     * are gone, and what the order judge finds now (the configuration may
+     * have changed under them).
+     *
+     * @param  array<int, string>|null  $broken  The components that do not fit, or null when the components cannot be read.
+     */
+    private function checkPipeline(HealthReport $out, Container $app, ?string $skip, ?array $broken): void
+    {
+        $layout = null;
+
+        $out->check('Inspection pipeline order', function () use ($app, $broken, &$layout): string {
+            // Every component that fits, so one the stored order names is not taken for a stage that is gone.
+            $components = $broken === null ? [] : $app->make(ComponentRepository::class)->survey()[0];
+            $layout = $app->make(PipelineCatalog::class)->layout($app->make(Settings::class), $components);
+
+            return $layout->moved()
+                ? 'the order was saved on the Rule components page; it differs from shieldon.stages'
+                : 'the order is the one shieldon.stages gives';
+        }, $skip);
+
+        if (! $layout instanceof PipelineLayout) {
+            return;
+        }
+
+        $overrides = $layout->overrides();
+
+        foreach (['enabled' => 'switched on', 'disabled' => 'switched off'] as $key => $what) {
+            if ($overrides[$key] !== []) {
+                $out->add('', HealthStatus::Ok, sprintf(
+                    '%s against shieldon.stages on the Rule components page: %s (shieldon:pipeline --reset puts them back)',
+                    $what,
+                    implode(', ', $overrides[$key]),
+                ));
+            }
+        }
+
+        // Without the components table, every component is unknown, not gone.
+        $gone = $broken === null
+            ? array_values(array_filter($layout->unknown, static fn (string $id): bool => ! str_starts_with($id, Component::ID_PREFIX)))
+            : array_values(array_diff($layout->unknown, array_map(static fn (int $id): string => Component::ID_PREFIX.$id, array_keys($broken))));
+
+        if ($gone !== []) {
+            $out->add('', HealthStatus::Warn, sprintf(
+                'the stored order or switches name stages that are gone (%s): they are left out; save the order on the Rule components page to forget them',
+                implode(', ', $gone),
+            ));
+        }
+
+        $settings = $app->make(Settings::class);
+        $findings = (new OrderJudge)->judge($layout, PipelineChanges::temporaryBans($settings));
+
+        foreach ($findings as $finding) {
+            $out->add('', $finding->isError() ? HealthStatus::Warn : HealthStatus::Ok, sprintf(
+                '%s: %s%s',
+                $finding->isError() ? 'order problem' : 'order note',
+                $finding->problem->value,
+                $finding->stage === null ? '' : ' ('.$finding->stage.($finding->other === null ? '' : ', '.$finding->other).')',
+            ));
         }
     }
 

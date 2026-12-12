@@ -52,8 +52,10 @@ The core never reads superglobals, never sends headers, never exits.
 
 | Concern | Pattern | Notes |
 |---|---|---|
-| Inspection | Pipeline / chain of responsibility | `Stage::inspect(Visitor): ?Verdict`. Order comes from config. Users can add their own stages. |
-| Allow/deny components (IP, UA, header, rDNS, trusted bot) | Rule objects implementing `Stage` | One class per component, unit-testable alone. |
+| Inspection | Pipeline / chain of responsibility | `Stage::inspect(Visitor): ?Verdict`. The default order comes from config; the panel's order and switches go over it (`Pipeline\PipelineLayout`). Users can add their own stages (PHP) and build components (panel). |
+| Pipeline order | Layout value object + judge | `PipelineLayout::arrange()` merges config, Shieldon's own stages, the panel's components and the stored `pipeline.order`/`pipeline.disabled`; `OrderJudge` returns errors (refuse) and warnings from each stage's `StageDescription` (kind, verdicts, cost); `ArrangePipeline` stores an order only when the judge finds no error. A `DescribedStage` describes itself statically, so a stage that is off is never built. |
+| Panel components | Data-defined `Stage` | `Components\Component` (conditions, all/any, allow/deny/challenge) run by `ComponentStage`; no regular expressions: `Glob` matches `*` in linear time. Stored in `shieldon_components` behind `ComponentRepository` and cached with the settings. |
+| Allow/deny rules (IP, UA, header, rDNS, trusted bot) | Rule objects implementing `Stage` | One class per rule, unit-testable alone. |
 | Behaviour filters (frequency, JS cookie, referer, session) | Strategy implementing `Stage` | State through `CounterStore`, never through globals. |
 | CAPTCHA | Driver manager | Core: `CaptchaInterface` + drivers (reCAPTCHA, Turnstile, image, proof of work, slider puzzle); a driver whose form needs styles also implements `HasStyles`. Laravel: `CaptchaManager extends Illuminate\Support\Manager` so apps can `extend()`. |
 | Results | Value objects + enums | `Visitor`, `Verdict`, `Rule` etc. are `readonly`. `Action`, `Reason` are backed enums. |
@@ -183,17 +185,19 @@ reading superglobals in Core (except in an explicit `fromGlobals()` factory),
 ```
 src/Core/
   Firewall.php
-  Inspection/   Visitor, Verdict, Stage, InspectionPipeline
+  Inspection/   Visitor, Verdict, Stage, DescribedStage, StageDescription, InspectionPipeline
   Inspection/Rules/     IpRule, RuleListRule, UserAgentRule, HeaderRule, RdnsRule, TrustedBotRule
   Inspection/Filters/   FrequencyFilter, CookieFilter, RefererFilter, SessionLimitFilter
-  Http/         Visitor factories: fromGlobals() with trusted proxies, from PSR-7, forEdge() presets; EdgeRanges/ (shipped edge ranges)
+  Http/         Visitor factories: fromGlobals() with trusted proxies, from PSR-7, forEdge() presets; RequestPath (the path as the router matches it, and resolved: the two readings components compare); EdgeRanges/ (shipped edge ranges)
   Captcha/      CaptchaInterface, drivers
   Contracts/    RuleRepository, CounterStore, LogRepository, SettingsRepository, Clock, FormPoster, AlertSender, AlertWriter, WebhookPoster, EdgeBlocklist, EdgeHttp, EdgeStateRepository, SecretBox, ...
+  Pipeline/     BuiltinStages, PipelineEntry, PipelineLayout (config, plus the stored order and the switches set against it), OrderJudge, OrderFinding, PipelineRefused, PipelineTrial (dry run), TrialStep
+  Components/   Component, Condition, Glob, ComponentStage, InvalidComponent: rules built in the panel
   Rules/        Rule (stored decisions), Escalation, TemporaryBans
   Logs/         LogEntry, LogQuery
   Storage/      in-memory fakes; Pdo/ (MySQL, PostgreSQL, SQLite), SimpleCache/ (PSR-16)
-  Actions/      BanIp, UnbanIp, UpdateSettings, SyncEdge, KeepOffEdge, ...
-  Enums/        every enum: Action, Reason, RuleType, SettingType, ChallengeOutcome, Dialect, AlertKind, LogoFormat, LogoProblem, IpFamily, EdgeExclusion, AwsWafScope, AzureWafPolicyType, AzureMatchVariable, TrustedEdge, AccessResource, AccessAction, Role
+  Actions/      BanIp, UnbanIp, UpdateSettings, ArrangePipeline, SyncEdge, KeepOffEdge, ...
+  Enums/        every enum: Action, Reason, RuleType, SettingType, ChallengeOutcome, Dialect, AlertKind, LogoFormat, LogoProblem, IpFamily, EdgeExclusion, AwsWafScope, AzureWafPolicyType, AzureMatchVariable, TrustedEdge, AccessResource, AccessAction, Role, StageKind, StageCost, StageSource, FindingSeverity, OrderProblem, ComponentAction, ComponentMatch, ConditionField, ConditionOperator, TrialOutcome
   Access/       Permissions: the panel's permission matrix (area x action) as an immutable set
   Auth/         Totp (RFC 6238), Base32, RecoveryCodes: the second factor, with no framework
   Branding/     Logo, InvalidLogo: a panel logo checked by its content
@@ -209,8 +213,9 @@ src/Laravel/
   Auth/         PanelAuth (session, gate or API key), Accounts, TwoFactor, TwoFactorPolicy, LoginThrottle, PanelActor, PermissionDenied, ClosedGate, ApiKeys, ApiKey, ApiKeyCheck
   Audit/        AuditTrail (writes the audit log, redacts secrets), AuditActor, AuditEntry, AuditQuery, AuditedValues (what an entry keeps of a rule or an account)
   Enums/        Laravel-only enums: PanelAuthMode, AuditEvent, AuditActorType, TwoFactorMethod, McpStatus, HealthStatus, ...
-  Storage/      Eloquent models + repositories, DatabaseEdgeStateRepository, cache counter store, LogoStore, EdgeRangesStore, AccountStore, AuditStore, ApiKeyStore
+  Storage/      Eloquent models + repositories, DatabaseEdgeStateRepository, cache counter store, LogoStore, EdgeRangesStore, AccountStore, AuditStore, ApiKeyStore, ComponentStore
   Edge/         EdgeSetup (shieldon.edge to drivers), EdgeRunner (one locked run), HttpEdgeHttp, EdgeRangesEditor
+  Inspection/   PipelineCatalog: shieldon.stages, Shieldon's stages and the components as a PipelineLayout; PipelineChanges: the lock every change to the order or the components runs under, and the reset
   System/       Doctor (the checks of shieldon:doctor and the System page), HealthReport, HealthCheck, SystemReport (the System page: switches, variables, secrets only set or not), ConfigVariables (env() names read from config/shieldon.php)
   Console/      Artisan commands
   Listeners/    SendFirewallAlert, QueueLogEntry, RefreshCachedSettings, QueueEdgeSync
@@ -352,6 +357,11 @@ tests/Core  tests/Laravel  tests/ArchTest.php
   in the middleware.
 - The settings in force are one cache read per request (the settings table
   on a miss) and are resolved over the static configuration once per request.
+- The pipeline's order and switches are settings, read with them. The
+  panel's components are one more cache read, and only while one of them
+  is switched on (`PipelineCatalog::running()`); a stage that is off is
+  never built. A component's conditions are compared in memory, without
+  regular expressions.
 - The panel's logo is not a setting: it lives in its own table
   (`shieldon_files`, `LogoStore`) and is read only by the panel, so a
   256 KB image never reaches the settings cache on the request path.

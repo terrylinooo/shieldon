@@ -729,3 +729,85 @@ Decisions:
   so keyboard users are not turned away; a bot can claim the same, which
   the docs say: the checks raise the cost of a script, no more.
 
+
+## Rule components (done)
+
+The inspection stages moved from the Settings page to a Rule components
+page of their own: each stage a card that says what it decides and costs,
+with its options, a switch and its place, and components built in the
+panel without code.
+
+Decisions:
+
+- `shieldon.stages` stays the default order. The page stores only what
+  differs from it: the order once it moved (`pipeline.order`, positions
+  only) and the switches set against the configuration
+  (`pipeline.enabled`, `pipeline.disabled`), only through
+  `PUT components/pipeline` (`components:update`); the settings endpoint
+  refuses them, so `settings:update` cannot go round the order check.
+  Storing overrides rather than a whole switch list keeps a later change
+  to `shieldon.stages` working after a save, both ways. `PipelineLayout`
+  merges them with the configuration (README, "Rule components").
+  `DELETE components/pipeline` and `shieldon:pipeline --reset` forget
+  them; the Doctor and the System page name the stages switched there.
+- Every change to the order or to the components runs under one cache
+  lock and is judged against the state read inside it, so two saves at
+  once cannot add up to what neither check allows; the lock holds only
+  as far as the settings store does (the Doctor says when it does not).
+  Each change also sends back the version it was made against (a hash of
+  the stored settings and components), so a change made meanwhile by
+  someone else is a 409, not a lost update.
+- A change that loosens the firewall (everything off, the stored rules
+  off while bans are on, a component or app stage allowing above the
+  stored rules or the IP rule) asks for the password again (423), from
+  an order, a component change or the reset; the CLI reset asks, or
+  needs `--force`.
+- Components read the path two ways (`RequestPath`): as the router
+  matches it (decoded, outer `/` trimmed, `//`, `.` and `..` kept) and
+  resolved. A deny or challenge matches on either, an allow only on
+  both, so neither `/x/../admin` nor `/x/../webhooks` can walk around a
+  rule. "Starts with" stops at a segment, and `GET` also matches `HEAD`.
+- A stored component that no longer fits keeps the request path failing
+  closed while it is switched on; the page lists it and can delete it,
+  and the Doctor fails on it.
+- Shieldon's own stages that the configuration leaves out are listed,
+  switched off, so they can be switched on from the page; an app's own
+  PHP stages still come only from `shieldon.stages`.
+- `DescribedStage::describe()` is static: a stage is described by its
+  class, so a stage that is off is never built and a broken option of
+  one cannot break the page or a request. A plain `Stage` is listed by
+  its class name and never judged.
+- The order judge (`OrderJudge`) works from each stage's kind, verdicts
+  and cost, not from its class, so an app's described stage is judged
+  like Shieldon's, plus rules that name Shieldon's own stages by id (the
+  stored rules, the IP rule, the trusted crawlers). Errors refuse the
+  order; warnings only say so. A component or an app stage gets a
+  warning where Shieldon's own would get an error, since it may mean it.
+- Components live in their own table, not in a setting: the settings'
+  value column is TEXT (64 KB), and a component is a row with an id
+  that the order names. They are cached with the settings, and read on a
+  request only while one is switched on. A new component starts
+  switched off; a change to one that is on is judged like an order.
+- Conditions have no regular expressions, so none can be made slow
+  (ReDoS): path is, starts with, or a pattern whose `*` is matched in
+  linear time (at most 8); header is sent, is, contains; user agent
+  contains, is; address in a range; each can be negated. At most 20
+  conditions a component and 100 components.
+- The dry run runs only the stages checked in memory, and says which it
+  skipped, so trying a request counts, stores and looks up nothing.
+
+Later:
+
+- The REST API and the MCP server neither read nor change the pipeline.
+  A read-only `GET /api/v1/components` (`components:view`) and MCP tools
+  to build a component, held for approval like a ban, are the next step;
+  writes need the order check's 422 findings in the REST error shape
+  first.
+- Conditions on the query string and on cookies need `Visitor` to carry
+  them.
+- Export and import of the components and the stored order, to move them
+  from staging to production (a JSON file, judged on import like a
+  save).
+- A component for rate limits of its own (a counter per component) would
+  make it a filter: the judge already reads the kind, but the dry run
+  would have to skip it.

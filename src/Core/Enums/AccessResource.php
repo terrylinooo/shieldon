@@ -25,6 +25,13 @@ enum AccessResource: string
 
     case Settings = 'settings';
 
+    /**
+     * The inspection pipeline: the order and switches of its stages
+     * (update), and the components built in the panel (create, update,
+     * delete). A stage's options stay settings:update.
+     */
+    case Components = 'components';
+
     /** The panel's own accounts; only Owners ever manage them. */
     case Users = 'users';
 
@@ -45,7 +52,7 @@ enum AccessResource: string
     {
         return match ($this) {
             self::Dashboard, self::Audit, self::System => [AccessAction::View],
-            self::Rules, self::Users, self::ApiKeys => [AccessAction::View, AccessAction::Create, AccessAction::Update, AccessAction::Delete],
+            self::Rules, self::Components, self::Users, self::ApiKeys => [AccessAction::View, AccessAction::Create, AccessAction::Update, AccessAction::Delete],
             self::Logs => [AccessAction::View, AccessAction::Export],
             self::Edge => [AccessAction::View, AccessAction::Create, AccessAction::Update, AccessAction::Delete, AccessAction::Sync, AccessAction::Test],
             self::EdgeCredentials, self::Settings, self::Approvals => [AccessAction::View, AccessAction::Update],

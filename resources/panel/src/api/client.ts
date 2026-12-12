@@ -1,5 +1,7 @@
 import type {
   Account,
+  Arrangement,
+  ComponentInput,
   AccountDetails,
   ApiKeyInput,
   ApiKeysOverview,
@@ -25,7 +27,10 @@ import type {
   LogoState,
   NewApiKey,
   OpenApiDocument,
+  OrderFinding,
   Page,
+  Pipeline,
+  PipelineComponent,
   Rule,
   RuleInput,
   Role,
@@ -34,6 +39,8 @@ import type {
   Setting,
   SettingValue,
   SystemInfo,
+  TrialInput,
+  TrialResult,
   TwoFactorSecret,
   UsersOverview,
 } from './types';
@@ -47,6 +54,8 @@ export class ApiError extends Error {
     public readonly status: number,
     message: string,
     public readonly errors: Record<string, string[]> = {},
+    /** The whole answer, for what an endpoint adds to it (the pipeline's findings). */
+    public readonly payload: unknown = null,
   ) {
     super(message);
     this.name = 'ApiError';
@@ -319,6 +328,47 @@ export class ApiClient {
     return this.request('PUT', '/settings', { body: { values, forget } });
   }
 
+  /** The inspection pipeline: every stage in order, the components built here and what the order judge finds. */
+  pipeline(): Promise<Pipeline> {
+    return this.request('GET', '/components');
+  }
+
+  /**
+   * Save the order and the switches; one the judge refuses answers 422 with its findings.
+   * `version` is the pipeline's as loaded: when someone has changed it since, 409.
+   */
+  arrangePipeline(arrangement: Arrangement, version: string): Promise<Pipeline> {
+    return this.request('PUT', '/components/pipeline', { body: { ...arrangement, version } });
+  }
+
+  /** Forget the order and switches saved here: config/shieldon.php decides again. */
+  resetPipeline(version: string): Promise<Pipeline> {
+    return this.request('DELETE', '/components/pipeline', { body: { version } });
+  }
+
+  /** What the judge finds in an order being edited; nothing is saved. */
+  checkPipeline(arrangement: Arrangement): Promise<{ findings: OrderFinding[] }> {
+    return this.request('POST', '/components/pipeline/check', { body: arrangement });
+  }
+
+  /** A new component starts switched off. */
+  createComponent(input: ComponentInput): Promise<{ data: PipelineComponent }> {
+    return this.request('POST', '/components', { body: input });
+  }
+
+  updateComponent(id: number, input: ComponentInput, version: string): Promise<{ data: PipelineComponent }> {
+    return this.request('PUT', `/components/${id}`, { body: { ...input, version } });
+  }
+
+  deleteComponent(id: number, version: string): Promise<null> {
+    return this.request('DELETE', `/components/${id}`, { body: { version } });
+  }
+
+  /** A dry run of a request: which stage would decide it. Nothing is counted, stored or looked up. */
+  trialPipeline(input: TrialInput): Promise<TrialResult> {
+    return this.request('POST', '/components/trial', { body: input });
+  }
+
   /** Upload a logo; the server judges it by its content. */
   uploadLogo(file: File): Promise<LogoState> {
     const body = new FormData();
@@ -389,6 +439,7 @@ export class ApiClient {
         response.status,
         typeof body.message === 'string' ? body.message : response.statusText,
         typeof body.errors === 'object' && body.errors !== null ? (body.errors as Record<string, string[]>) : {},
+        payload,
       );
     }
 

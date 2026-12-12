@@ -464,7 +464,7 @@ describe('the trail', function () {
     });
 
     it('lists the resources in order, each the part of its events before the dot', function () {
-        expect(AuditEvent::resources())->toBe(['session', 'account', 'users', 'api_keys', 'approvals', 'rules', 'settings', 'edge_credentials', 'edge'])
+        expect(AuditEvent::resources())->toBe(['session', 'account', 'users', 'api_keys', 'approvals', 'rules', 'components', 'settings', 'edge_credentials', 'edge'])
             ->and(AuditEvent::CredentialsUpdated->resource())->toBe('edge_credentials');
     });
 });

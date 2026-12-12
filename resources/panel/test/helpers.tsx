@@ -88,6 +88,10 @@ export const ALL_PERMISSIONS = [
   'edge_credentials:update',
   'settings:view',
   'settings:update',
+  'components:view',
+  'components:create',
+  'components:update',
+  'components:delete',
   'users:view',
   'users:create',
   'users:update',
@@ -102,7 +106,15 @@ export const ALL_PERMISSIONS = [
   'system:view',
 ];
 
-export const VIEWER_PERMISSIONS = ['dashboard:view', 'rules:view', 'logs:view', 'edge:view', 'edge_credentials:view', 'settings:view'];
+export const VIEWER_PERMISSIONS = [
+  'dashboard:view',
+  'rules:view',
+  'logs:view',
+  'edge:view',
+  'edge_credentials:view',
+  'settings:view',
+  'components:view',
+];
 
 export function account(overrides: Partial<Account> = {}): Account {
   return {

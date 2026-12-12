@@ -229,6 +229,8 @@ export interface Setting {
   set?: boolean;
   /** A credential only: whether the configuration's value holds one. */
   default_set?: boolean;
+  /** The inspection stage whose option it is: shown on that stage's card of the Components page. */
+  stage?: string | null;
 }
 
 export interface RuleInput {
@@ -275,6 +277,11 @@ export const AUDIT_EVENTS = [
   'rules.update',
   'rules.delete',
   'rules.ban_refused',
+  'components.create',
+  'components.update',
+  'components.delete',
+  'components.arrange',
+  'components.reset',
   'settings.update',
   'settings.logo_update',
   'settings.logo_delete',
@@ -383,6 +390,7 @@ export type AccessResource =
   | 'edge'
   | 'edge_credentials'
   | 'settings'
+  | 'components'
   | 'users'
   | 'api_keys'
   | 'approvals'
@@ -533,7 +541,7 @@ export interface ApprovalsPage {
 }
 
 /** The panel pages a row of the System page can be changed on. */
-export type SystemPageLink = 'settings' | 'edge' | 'users' | 'api_keys';
+export type SystemPageLink = 'settings' | 'components' | 'edge' | 'users' | 'api_keys';
 
 /**
  * A row of the System page. kind "secret": value is only whether it is
@@ -709,4 +717,152 @@ export interface OpenApiDocument {
     responses?: Record<string, OpenApiResponse>;
     schemas?: Record<string, JsonSchema>;
   };
+}
+
+/** What a stage of the inspection pipeline is: a rule decides from what is known, a filter counts. */
+export type StageKind = 'rule' | 'filter' | 'custom';
+
+/** Where a stage comes from: Shieldon, the app's own PHP, or built in the panel. */
+export type StageSource = 'builtin' | 'app' | 'panel';
+
+/** What a stage costs on a request, cheapest first. */
+export type StageCost = 'memory' | 'database' | 'counters' | 'dns';
+
+/** One stage of the inspection pipeline, in the order it runs. */
+export interface PipelineStage {
+  /** "ip", an app stage's own id or its class name, "component:12". */
+  id: string;
+  name: string;
+  description: string;
+  kind: StageKind;
+  source: StageSource;
+  class: string | null;
+  component: number | null;
+  enabled: boolean;
+  /** Whether the stage says what it is (DescribedStage); one that does not is never judged. */
+  described: boolean;
+  verdicts: LogAction[];
+  cost: StageCost | null;
+  /** The keys of the settings that are its options. */
+  settings: string[];
+  /** An app stage's own name and description in other languages. */
+  translations: Record<string, { name?: string; description?: string }>;
+}
+
+export type ConditionField = 'path' | 'method' | 'header' | 'user_agent' | 'ip';
+
+export type ConditionOperator = 'equals' | 'prefix' | 'glob' | 'contains' | 'present' | 'in_range';
+
+export interface ComponentCondition {
+  field: ConditionField;
+  operator: ConditionOperator;
+  value: string;
+  /** The header's name, for a header condition only. */
+  header: string | null;
+  negate: boolean;
+}
+
+export type ComponentMatch = 'all' | 'any';
+
+export type ComponentAction = 'allow' | 'deny' | 'challenge';
+
+export interface ComponentInput {
+  name: string;
+  description: string;
+  match: ComponentMatch;
+  action: ComponentAction;
+  conditions: ComponentCondition[];
+}
+
+/** A component built in the panel; its place and switch are the pipeline's. */
+export interface PipelineComponent extends ComponentInput {
+  id: number;
+  /** Its id in the pipeline: "component:<id>". */
+  stage: string;
+  enabled: boolean;
+}
+
+export type OrderProblem =
+  | 'allow_after_filter'
+  | 'custom_allow_after_filter'
+  | 'manual_rules_shadowed'
+  | 'bans_skipped'
+  | 'custom_bans_skipped'
+  | 'allow_list_shadowed'
+  | 'bans_over_allow_list'
+  | 'custom_allow_before_ip'
+  | 'crawlers_blocked'
+  | 'deny_after_filter'
+  | 'costly_before_cheap'
+  | 'session_limit_unguarded'
+  | 'stored_rules_off'
+  | 'nothing_enabled';
+
+/** What the order judge finds: an error refuses the order, a warning only says so. */
+export interface OrderFinding {
+  problem: OrderProblem;
+  severity: 'error' | 'warning';
+  stage: string | null;
+  other: string | null;
+}
+
+export interface ConditionRules {
+  fields: Record<ConditionField, ConditionOperator[]>;
+  methods: string[];
+  limits: { name: number; description: number; conditions: number; value: number; stars: number; components: number };
+}
+
+export interface Pipeline {
+  stages: PipelineStage[];
+  components: PipelineComponent[];
+  findings: OrderFinding[];
+  /** Whether anything was saved on this page over config/shieldon.php. */
+  stored: boolean;
+  /** Whether the order or a switch differs from config/shieldon.php. */
+  differs: boolean;
+  /** Whether the order differs from the configuration's. */
+  moved: boolean;
+  /** The stages switched on or off here, against the configuration. */
+  overrides: { enabled: string[]; disabled: string[] };
+  /** Stages the saved order or switches name that are gone. */
+  unknown: string[];
+  /** Stored components that do not fit (a row edited by hand), left out until deleted. */
+  broken: BrokenComponent[];
+  conditions: ConditionRules;
+  /** What a change is sent back with: when someone has changed the pipeline since, it answers 409. */
+  version: string;
+}
+
+export interface BrokenComponent {
+  id: number;
+  stage: string;
+  message: string;
+  /** Whether it is switched on: then every request fails until it is deleted. */
+  enabled: boolean;
+}
+
+/** The order and the switches being edited. */
+export interface Arrangement {
+  order: string[];
+  disabled: string[];
+}
+
+export interface TrialInput {
+  ip: string;
+  method: string;
+  path: string;
+  user_agent: string;
+  headers: Record<string, string>;
+  order?: string[];
+  disabled?: string[];
+}
+
+export type TrialOutcome = 'off' | 'skipped' | 'passed' | 'decided' | 'not_reached';
+
+export interface TrialResult {
+  verdict: { action: LogAction; reason: Reason | null; detail: string | null };
+  /** The stage that decided; null when every stage let the request through. */
+  stage: string | null;
+  skipped: string[];
+  steps: { stage: string; outcome: TrialOutcome; action: LogAction | null; reason: Reason | null; detail: string | null }[];
 }
