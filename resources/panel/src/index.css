@@ -1,6 +1,14 @@
 @import 'tailwindcss';
 
 /*
+ * Tailwind looks for class names across the whole repository. The panel's
+ * tests and the CAPTCHA drivers' browser scripts are not panel markup:
+ * words in them would only add unused utilities.
+ */
+@source not '../test';
+@source not '../../../src/Core/Captcha/scripts';
+
+/*
  * The panel's palette: light and airy, white cards on a cool grey canvas,
  * with a teal-to-blue accent used sparingly. Components use these names
  * (bg-surface, text-muted, border-line…) rather than raw colours. The

@@ -44,7 +44,7 @@ it('renders a labelled image and a signed token', function () {
 });
 
 it('escapes the translated texts', function () {
-    $html = $this->captcha->form($this->visitor, new FormOptions('ja', null, ['image_label' => '<b>"x"</b>', 'image_alt' => 'a&b']));
+    $html = $this->captcha->form($this->visitor, new FormOptions('ja', null, ['image.label' => '<b>"x"</b>', 'image.alt' => 'a&b']));
 
     expect($html)->toContain('&lt;b&gt;&quot;x&quot;&lt;/b&gt;')
         ->toContain('alt="a&amp;b"');
@@ -79,6 +79,17 @@ it('refuses an expired token', function () {
 
     expect($this->captcha->verify($this->visitor, ['shieldon_captcha' => 'AAAA', 'shieldon_captcha_token' => $token]))->toBeFalse();
 });
+
+it('allows a few seconds of clock skew between servers, no more', function (int $ahead, bool $passes) {
+    // Issued by a server whose clock runs ahead of this one.
+    $other = new ImageCaptcha(IMAGE_CAPTCHA_SECRET, $this->counters, new FrozenClock(1_728_000_000 + $ahead), length: 4, ttl: 600, alphabet: 'A');
+    $token = imageToken($other->form($this->visitor, new FormOptions));
+
+    expect($this->captcha->verify($this->visitor, ['shieldon_captcha' => 'AAAA', 'shieldon_captcha_token' => $token]))->toBe($passes);
+})->with([
+    'the most skew allowed' => [ImageCaptcha::CLOCK_SKEW, true],
+    'one second more' => [ImageCaptcha::CLOCK_SKEW + 1, false],
+]);
 
 it('refuses a token signed with another secret or tampered with', function () {
     $other = new ImageCaptcha(str_repeat('x', 32), $this->counters, $this->clock, length: 4, alphabet: 'A');

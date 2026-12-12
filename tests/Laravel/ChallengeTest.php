@@ -150,6 +150,37 @@ it('passes the image CAPTCHA end to end', function () {
     $this->get('/protected')->assertOk();
 });
 
+it('passes the proof-of-work CAPTCHA end to end', function () {
+    config()->set('shieldon.captcha.driver', 'pow');
+    config()->set('shieldon.captcha.drivers.pow.max_number', 1_000);
+
+    $this->get('/protected');
+    $this->get('/protected');
+    $page = $this->get('/protected')->assertForbidden()
+        ->assertSee('data-submit="auto"', false)
+        ->assertSee('<p class="shieldon-pow-status" role="status" aria-live="polite">', false)
+        ->assertSee('})(document.currentScript.previousElementSibling);', false)
+        ->getContent();
+
+    preg_match('/data-salt="([a-f0-9]{32})" data-challenge="([a-f0-9]{64})" data-max="1000"/', $page, $challenge);
+    preg_match('/name="shieldon_pow_token" value="([^"]+)"/', $page, $token);
+    // The browser's work, done here.
+    $answer = (string) collect(range(0, 1_000))->first(fn (int $n) => hash('sha256', $challenge[1].$n) === $challenge[2]);
+
+    $this->post('/shieldon/challenge', ['shieldon_pow' => $answer, 'shieldon_pow_token' => $token[1], 'return' => '/protected'])
+        ->assertStatus(303)
+        ->assertHeader('Location', '/protected');
+    $this->get('/protected')->assertOk()->assertSee('welcome');
+
+    // The token is spent: sent again, it shows a new challenge, which
+    // waits for the visitor instead of sending itself, so a check that
+    // keeps failing does not loop.
+    $this->post('/shieldon/challenge', ['shieldon_pow' => $answer, 'shieldon_pow_token' => $token[1], 'return' => '/protected'])
+        ->assertUnprocessable()
+        ->assertSee('data-submit="manual"', false)
+        ->assertDontSee($token[1], false);
+});
+
 it('throttles the challenge route', function () {
     for ($i = 0; $i < 10; $i++) {
         $this->post('/shieldon/challenge', ['answer' => 'bot'])->assertUnprocessable();

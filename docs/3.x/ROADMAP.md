@@ -592,3 +592,63 @@ Decisions:
   one `APP_KEY` and the shared counter store. The CAPTCHA
   needs no session (its token is signed and its use recorded in the
   counter store), so it needs the shared counter store and key instead.
+
+## Self-hosted CAPTCHAs
+
+Two more drivers that need no third party, written here without outside
+packages.
+
+1. **Proof of work (`pow`, done).** `ProofOfWorkCaptcha`, in the spirit
+   of ALTCHA: the form publishes a salt (the token's nonce), a maximum and
+   `sha256(salt . n)` for a secret n; an inlined script finds n and
+   submits the form; the server checks it with one hash.
+2. **Slider puzzle (`slider`, next).** A GD background with a jigsaw hole
+   and a piece to drag into it, after the UX of rc-slider-captcha; the
+   server checks the x position within a tolerance and that the drag's
+   duration and trail look like a hand.
+
+Decisions:
+
+- Stateless like the image CAPTCHA: the token is
+  `nonce.expires.max.challenge.mac`, one HMAC over every value and the
+  visitor's IP, refused before the counter store is touched when forged,
+  and spent on the first answer, right or wrong, so the server cannot be
+  asked whether a number is right.
+- A driver's browser script is a readable file next to the class
+  (`src/Core/Captcha/scripts/`) that sets
+  `module.exports.start(element, lib)`. `Html::script()` fills the
+  template `inline.js` with the shared `challenge-form.js` (lib: block
+  sending until done, switch the submit buttons, submit) and the driver,
+  each in a module scope of its own, inlines it with the CSP nonce and
+  starts it on the element before the `<script>` once the page is
+  parsed: no file to serve, no global names, no `blob:` worker for a CSP
+  to refuse. The panel's Vitest suite tests the scripts in jsdom, in
+  parse order too, and counts them in its coverage. The slider uses the
+  same path and the same lib.
+- The search yields through a MessageChannel, which background tabs do
+  not throttle as they do timers: every 40 ms while the page is shown,
+  every second while it is hidden, so it neither outlasts its token nor
+  freezes the page.
+- SHA-256 runs in plain JavaScript rather than `crypto.subtle`, which is
+  missing on HTTP pages and, measured in Chromium, about three times
+  slower for inputs this short (a promise per digest).
+- The default maximum, 250,000: worst case about 0.3 seconds in desktop
+  Chrome (measured), 1 to 1.5 seconds on a mid-range phone and about 3 on
+  an old low-end one (estimated); the average is half of that.
+- Proof of work proves the client runs JavaScript, no more. A native
+  solver pays milliseconds, and a solved challenge starts the counts
+  over, so the challenge route's throttle is what holds a scripted client
+  back; the docs say so and point scraper-heavy sites to the throttle or
+  another driver.
+- The wrapper starts a script once the page is parsed, since the form's
+  button comes after the CAPTCHA. The buttons stay off while the form is
+  sent; after a failed try the driver waits for the visitor rather than
+  sending itself, so a check that keeps failing (a changed IP address,
+  servers with different keys) does not loop.
+- Translated texts are keyed by driver (`pow.working`, `image.label`,
+  later `slider.*`); the Laravel layer passes every string under
+  `shieldon::pages.challenge.captcha`, so a driver, an app's own
+  included, needs only language-file entries.
+- Tokens may be dated up to five seconds beyond their lifetime, for
+  servers whose clocks differ (image and proof of work).
+

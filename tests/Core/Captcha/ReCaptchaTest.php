@@ -32,6 +32,18 @@ it('renders the reCAPTCHA v3 token script with safe literals', function () {
         ->not->toContain('nonce=');
 });
 
+it('waits for the visitor on every page, so a failed try cannot loop', function () {
+    // The reCAPTCHA v3 script only asks Google for a token when the
+    // visitor sends the form; it never sends the form by itself, so the
+    // page after a failed try (retry) needs nothing different.
+    $captcha = new ReCaptchaV3($this->poster, 'key', 'secret');
+    $html = $captcha->form($this->visitor, new FormOptions('en'));
+
+    expect($captcha->form($this->visitor, new FormOptions('en', retry: true)))->toBe($html)
+        ->and(substr_count($html, 'form.submit()'))->toBe(1)
+        ->and(strpos($html, "form.addEventListener('submit'"))->toBeLessThan(strpos($html, 'form.submit()'));
+});
+
 it('renders the Turnstile widget', function () {
     $html = (new Turnstile($this->poster, 'key', 'secret'))->form($this->visitor, new FormOptions('zh-TW', 'abc'));
 

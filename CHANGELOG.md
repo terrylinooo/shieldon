@@ -30,8 +30,9 @@ permanent; an admin panel; notifications) on a new code base. See
   `SettingsRepository`) with PDO implementations for MySQL, PostgreSQL and
   SQLite, a PSR-16 counter store and in-memory stores, all checked by one
   contract test suite.
-- CAPTCHA drivers: an image CAPTCHA (GD, no third party), reCAPTCHA v2 and
-  v3, Cloudflare Turnstile. Solving one lifts the temporary ban and starts
+- CAPTCHA drivers: an image CAPTCHA (GD, no third party), a proof-of-work
+  check (`pow`: the browser finds a number by hashing, no third party, no
+  typing), reCAPTCHA v2 and v3, Cloudflare Turnstile. Solving one lifts the temporary ban and starts
   the visitor's counts over.
 - Actions shared by every platform: `BanIp`, `UnbanIp`, `AllowIp`,
   `RevokeAllow`, `ResetCounters`, `ResolveChallenge`, `UpdateSettings`,

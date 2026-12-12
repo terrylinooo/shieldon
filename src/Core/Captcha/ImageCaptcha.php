@@ -22,7 +22,9 @@ use Shieldon\Core\Inspection\Visitor;
  * with it spends it in the CounterStore, right or wrong, so an image
  * cannot be guessed at repeatedly or replayed. Forged tokens are refused
  * before the store is written. The store must be shared by every worker,
- * as for the filters.
+ * as for the filters. A token dated up to CLOCK_SKEW seconds beyond the
+ * lifetime passes, for servers whose clocks differ a little; the expiry
+ * is signed, so this cannot lengthen a token.
  *
  * Answers are case-insensitive and ignore spaces. The default alphabet
  * leaves out look-alikes (0/O, 1/I). An image is no use to visitors who
@@ -40,6 +42,9 @@ final readonly class ImageCaptcha implements CaptchaInterface
     public const ANSWER = 'shieldon_captcha';
 
     public const TOKEN = 'shieldon_captcha_token';
+
+    /** Seconds a token may be dated beyond the lifetime, for servers whose clocks differ. */
+    public const CLOCK_SKEW = 5;
 
     private const TOKEN_PATTERN = '/^([a-f0-9]{32})\.(\d{1,12})\.([A-Za-z0-9_-]{43})\.([A-Za-z0-9_-]{43})\z/';
 
@@ -120,10 +125,10 @@ final readonly class ImageCaptcha implements CaptchaInterface
             .'<input type="hidden" name="%s" value="%s">'
             .'</div>',
             base64_encode($this->draw($code)),
-            Html::escape($options->text('image_alt', 'Distorted characters to type into the field below')),
+            Html::escape($options->text('image.alt', 'Distorted characters to type into the field below')),
             $this->width,
             $this->height,
-            Html::escape($options->text('image_label', 'Type the characters shown in the image')),
+            Html::escape($options->text('image.label', 'Type the characters shown in the image')),
             self::ANSWER,
             $this->length * 2,
             self::TOKEN,
@@ -143,7 +148,7 @@ final readonly class ImageCaptcha implements CaptchaInterface
         [, $nonce, $expires, $tokenMac, $answerMac] = $parts;
         $left = (int) $expires - $this->clock->now()->getTimestamp();
 
-        if ($left <= 0 || $left > $this->ttl || ! hash_equals($this->mac('token', $nonce, $expires, $visitor->ip), $tokenMac)) {
+        if ($left <= 0 || $left > $this->ttl + self::CLOCK_SKEW || ! hash_equals($this->mac('token', $nonce, $expires, $visitor->ip), $tokenMac)) {
             return false;
         }
 

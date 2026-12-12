@@ -10,6 +10,7 @@ use Illuminate\Contracts\View\Factory as ViewFactory;
 use Illuminate\Foundation\Vite;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\HtmlString;
 use Psr\Log\LoggerInterface;
 use Shieldon\Core\Captcha\FormOptions;
@@ -99,11 +100,8 @@ final readonly class VerdictResponder
         $form = $this->captchas->captcha()->form($this->visitors->fromRequest($request), new FormOptions(
             $this->translator->getLocale(),
             $nonce,
-            [
-                'image_label' => $this->text('challenge.image_label'),
-                'image_alt' => $this->text('challenge.image_alt'),
-                'noscript' => $this->text('challenge.noscript'),
-            ],
+            $this->captchaTexts(),
+            retry: $failed,
         ));
 
         return $this->html('challenge', $status, $verdict, [
@@ -196,6 +194,27 @@ final readonly class VerdictResponder
         $text = $this->translator->get('shieldon::pages.'.$key);
 
         return is_string($text) ? $text : $key;
+    }
+
+    /**
+     * Every string under shieldon::pages.challenge.captcha by dot key
+     * ("noscript", "image.label", "pow.working"), so a driver's texts,
+     * an app's own driver's included, need only language-file entries.
+     *
+     * @return array<string, string>
+     */
+    private function captchaTexts(): array
+    {
+        $texts = $this->translator->get('shieldon::pages.challenge.captcha');
+        $flat = [];
+
+        foreach (is_array($texts) ? Arr::dot($texts) : [] as $key => $value) {
+            if (is_string($value)) {
+                $flat[(string) $key] = $value;
+            }
+        }
+
+        return $flat;
     }
 
     private function showReason(): bool

@@ -10,9 +10,22 @@ return [
         'submit' => 'Continue',
         'failed' => 'That did not work, or the check expired. Please try again.',
         'reload' => 'Get a new check',
-        'image_label' => 'Type the characters shown in the image',
-        'image_alt' => 'Distorted characters to type into the field below',
-        'noscript' => 'This check needs JavaScript. Please turn it on and reload the page.',
+        // The CAPTCHA's own texts, by driver (see FormOptions). Add a
+        // driver of your own under its name.
+        'captcha' => [
+            'noscript' => 'This check needs JavaScript. Please turn it on and reload the page.',
+            'image' => [
+                'label' => 'Type the characters shown in the image',
+                'alt' => 'Distorted characters to type into the field below',
+            ],
+            'pow' => [
+                'blocked' => 'This check runs a script in your browser. If this message stays, JavaScript is off or blocked: turn it on and reload the page, or, if it is on, the site\'s security settings are blocking the check; please contact the site.',
+                'working' => 'Checking your browser…',
+                'done' => 'Done. Continuing…',
+                'ready' => 'Done. Press the button to continue.',
+                'failed' => 'Your browser could not finish the check. Send the form to try a new one.',
+            ],
+        ],
     ],
     'rejection' => [
         'title' => 'Access denied',

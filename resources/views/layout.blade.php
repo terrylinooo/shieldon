@@ -60,6 +60,7 @@
             font: inherit; font-weight: 600; text-decoration: none; cursor: pointer;
             background: var(--accent); color: var(--accent-text);
         }
+        .button:disabled { opacity: 0.6; cursor: progress; }
         code { font-size: 0.875rem; }
     </style>
 </head>

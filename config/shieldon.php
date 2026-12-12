@@ -257,7 +257,14 @@ return [
     | back to the page they asked for.
     |
     | Drivers: "image" (drawn with the GD extension; no third party, keys
-    | derived from APP_KEY), "recaptcha" (Google reCAPTCHA v2 checkbox),
+    | derived from APP_KEY), "pow" (proof of work: a script in the browser
+    | finds a number and submits the form; no third party, nothing to type.
+    | It proves the client runs JavaScript, no more: a scripted solver
+    | pays almost nothing, and a solved challenge starts the counts over,
+    | so only "route.middleware"'s throttle holds such a client back. To
+    | stop scrapers, tighten that throttle or use another driver. With a
+    | Content-Security-Policy it needs the nonce from
+    | Vite::useCspNonce()), "recaptcha" (Google reCAPTCHA v2 checkbox),
     | "recaptcha_v3" (Google's invisible score; a visitor scored under
     | "min_score" has no puzzle to fall back on and keeps seeing "the check
     | failed" until the ban expires, so do not rely on it alone for pages
@@ -272,9 +279,9 @@ return [
     | The route runs outside the "web" middleware group: it needs no session
     | or CSRF token, and middleware that sets the locale from the session or
     | the user does not run for it, so a page shown after a wrong answer is
-    | in the app's default locale. The image CAPTCHA allows one
-    | try per image; "throttle" keeps clients from flooding the providers
-    | with verification requests through this route.
+    | in the app's default locale. The image and proof-of-work CAPTCHAs
+    | allow one try per challenge; "throttle" keeps clients from flooding
+    | the providers with verification requests through this route.
     |
     */
 
@@ -298,6 +305,18 @@ return [
                 'ttl' => 600,
                 'width' => 200,
                 'height' => 64,
+            ],
+            'pow' => [
+                // Null derives a key from APP_KEY for this driver alone. Set,
+                // the image driver shares it; each signs with its own label.
+                'secret' => env('SHIELDON_CAPTCHA_SECRET'),
+                // The difficulty, 1000 to 10000000: the browser tries up to
+                // this many numbers. Worst case at 250000: about 0.3 seconds
+                // in desktop Chrome, 1 to 1.5 on a mid-range phone, about 3
+                // on an old low-end one; the average is half of that.
+                'max_number' => 250000,
+                // Seconds the browser has to solve it and send the form.
+                'ttl' => 300,
             ],
             'recaptcha' => [
                 'site_key' => env('RECAPTCHA_SITE_KEY'),

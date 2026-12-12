@@ -486,6 +486,7 @@ const ja: Messages = {
   'choice.recaptcha': 'Google reCAPTCHA v2（recaptcha）',
   'choice.recaptcha_v3': 'Google reCAPTCHA v3（recaptcha_v3）',
   'choice.turnstile': 'Cloudflare Turnstile（turnstile）',
+  'choice.pow': 'プルーフ・オブ・ワーク（pow）',
 
   'auth.title': 'サインイン',
   'auth.intro': 'Shieldon アカウントでサインインして、ファイアウォールを管理します。',

@@ -10,9 +10,22 @@ return [
         'submit' => '繼續',
         'failed' => '驗證沒有通過，或已經逾時。請再試一次。',
         'reload' => '換一個驗證',
-        'image_label' => '請輸入圖片中的字元',
-        'image_alt' => '扭曲的字元，請輸入到下方的欄位',
-        'noscript' => '這項驗證需要 JavaScript。請開啟後重新載入頁面。',
+        // The CAPTCHA's own texts, by driver (see FormOptions). Add a
+        // driver of your own under its name.
+        'captcha' => [
+            'noscript' => '這項驗證需要 JavaScript。請開啟後重新載入頁面。',
+            'image' => [
+                'label' => '請輸入圖片中的字元',
+                'alt' => '扭曲的字元，請輸入到下方的欄位',
+            ],
+            'pow' => [
+                'blocked' => '這項驗證會在您的瀏覽器執行一段程式。如果這段訊息一直沒有消失，表示 JavaScript 已關閉或被擋住：請開啟後重新載入頁面；如果已經開啟，就是網站的安全設定擋住了驗證，請與網站聯絡。',
+                'working' => '正在檢查您的瀏覽器…',
+                'done' => '完成，正在繼續…',
+                'ready' => '完成。請按下按鈕繼續。',
+                'failed' => '您的瀏覽器無法完成這項驗證。請送出表單，換一個新的驗證。',
+            ],
+        ],
     ],
     'rejection' => [
         'title' => '拒絕存取',

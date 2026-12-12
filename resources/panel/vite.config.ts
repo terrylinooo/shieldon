@@ -26,7 +26,13 @@ export default defineConfig({
     restoreMocks: true,
     coverage: {
       provider: 'v8',
-      include: ['src/**'],
+      // The CAPTCHA drivers' browser scripts ship with the PHP package,
+      // outside this directory, but are tested here (jsdom). inline.js is
+      // a template Html::script() fills in: the tests run it in a page of
+      // its own, where coverage cannot follow.
+      include: ['src/**', '../../src/Core/Captcha/scripts/**'],
+      exclude: ['../../src/Core/Captcha/scripts/inline.js'],
+      allowExternal: true,
       reporter: ['text', 'html'],
       reportsDirectory: './coverage',
       thresholds: {

@@ -7,9 +7,12 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\ServiceProvider;
+use Shieldon\Core\Captcha\CaptchaInterface;
+use Shieldon\Core\Captcha\FormOptions;
 use Shieldon\Core\Enums\Reason;
 use Shieldon\Core\Inspection\Rules\RuleListRule;
 use Shieldon\Core\Inspection\Verdict;
+use Shieldon\Core\Inspection\Visitor;
 use Shieldon\Laravel\Captcha\CaptchaManager;
 use Shieldon\Laravel\Http\VerdictResponder;
 use Shieldon\Laravel\ShieldonServiceProvider;
@@ -165,6 +168,53 @@ it('uses the CSP nonce of the app', function () {
     ($this->verdict)(Verdict::deny(Reason::IpDenied));
 
     $this->get('/protected')->assertSee('nonce="n0nce"', false);
+});
+
+it('inlines the proof-of-work script with the CSP nonce, in the language of the app', function () {
+    Vite::useCspNonce('n0nce');
+    app()->setLocale('zh_TW');
+    config()->set('shieldon.captcha.driver', 'pow');
+    ($this->verdict)(Verdict::challenge(Reason::MinutelyLimit));
+
+    $this->get('/protected')
+        ->assertForbidden()
+        ->assertSee('<script nonce="n0nce">/*', false)
+        ->assertSee('data-working="正在檢查您的瀏覽器…" data-done="完成，正在繼續…" data-ready="完成。請按下按鈕繼續。"', false)
+        ->assertSee('data-failed="您的瀏覽器無法完成這項驗證。請送出表單，換一個新的驗證。"', false)
+        ->assertSee('aria-live="polite">這項驗證會在您的瀏覽器執行一段程式。如果這段訊息一直沒有消失，表示 JavaScript 已關閉或被擋住：請開啟後重新載入頁面；如果已經開啟，就是網站的安全設定擋住了驗證，請與網站聯絡。</p>', false)
+        ->assertDontSee('<noscript>', false);
+});
+
+it('gives every driver the translated texts of its own prefix, an app\'s own driver too', function () {
+    app()->setLocale('ja');
+    // As an app's published language file would add them.
+    __('shieldon::pages.challenge.title');
+    app('translator')->addLines(['pages.challenge.captcha.mine.hint' => 'ヒント'], 'ja', 'shieldon');
+    $this->app->make(CaptchaManager::class)->extend('mine', fn () => new class implements CaptchaInterface
+    {
+        public function form(Visitor $visitor, FormOptions $options): string
+        {
+            return implode('|', [
+                $options->text('mine.hint', 'Hint'),
+                $options->text('image.label', ''),
+                $options->text('pow.working', ''),
+                $options->text('noscript', ''),
+                $options->text('mine.missing', 'English'),
+            ]);
+        }
+
+        public function verify(Visitor $visitor, array $input): bool
+        {
+            return false;
+        }
+    });
+    config()->set('shieldon.captcha.driver', 'mine');
+    ($this->verdict)(Verdict::challenge(Reason::MinutelyLimit));
+
+    $this->get('/protected')->assertSee(
+        'ヒント|画像に表示されている文字を入力してください|ブラウザを確認しています…|この確認には JavaScript が必要です。有効にしてからページを再読み込みしてください。|English',
+        false,
+    );
 });
 
 it('speaks the language of the app', function (string $locale, string $lang, string $heading, string $wait) {

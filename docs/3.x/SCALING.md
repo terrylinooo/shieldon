@@ -29,11 +29,11 @@ Shieldon's store, and whether every server shares each (`file` is marked
 "one server only", `array` "counts nothing"). The REST API serves it as
 `storage` in `GET /system`.
 
-The image CAPTCHA keeps nothing in the session: its token is signed for
-the visitor's IP and marked as used in the counter store, so a token
-issued by one server is accepted by another only when every server has
-the same `APP_KEY` (or `shieldon.captcha.drivers.image.secret`) and the
-same counter store. reCAPTCHA and Turnstile are verified with the
+The image and proof-of-work CAPTCHAs keep nothing in the session: their
+tokens are signed for the visitor's IP and marked as used in the counter
+store, so a token issued by one server is accepted by another only when
+every server has the same `APP_KEY` (or the driver's `secret` under
+`shieldon.captcha.drivers`) and the same counter store. reCAPTCHA and Turnstile are verified with the
 provider.
 
 ## What must be shared
@@ -155,7 +155,8 @@ The same rules hold for a plain PHP site:
   PSR-16 cache such as Redis (read-then-write, so racing requests can
   lose a count). A per-server cache (APCu, files) counts on each server
   apart, as above.
-- Give `ImageCaptcha` the same secret on every server.
+- Give `ImageCaptcha` or `ProofOfWorkCaptcha` the same secret on every
+  server.
 - Run `EdgeSync` and `PruneExpired` from cron on one server, or hold a
   lock of your own around them.
 - `EdgeRanges::load($edge, $directory)` reads files on the local disk:

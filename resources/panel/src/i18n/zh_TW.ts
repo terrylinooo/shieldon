@@ -484,6 +484,7 @@ const zhTW: Messages = {
   'choice.recaptcha': 'Google reCAPTCHA v2（recaptcha）',
   'choice.recaptcha_v3': 'Google reCAPTCHA v3（recaptcha_v3）',
   'choice.turnstile': 'Cloudflare Turnstile（turnstile）',
+  'choice.pow': '工作量證明（pow）',
 
   'auth.title': '登入',
   'auth.intro': '使用 Shieldon 帳號登入以管理防火牆。',

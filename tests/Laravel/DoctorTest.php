@@ -146,6 +146,7 @@ it('builds the CAPTCHA driver, so missing keys show up here and not for the firs
         ->assertFailed();
 })->with([
     'image without APP_KEY' => ['image', null, 'The image CAPTCHA needs APP_KEY'],
+    'proof of work without APP_KEY' => ['pow', null, 'The proof-of-work CAPTCHA needs APP_KEY or shieldon.captcha.drivers.pow.secret.'],
     'reCAPTCHA without keys' => ['recaptcha', 'base64:'.base64_encode(str_repeat('k', 32)), 'The CAPTCHA site key must not be empty.'],
     'unknown driver' => ['nope', 'base64:'.base64_encode(str_repeat('k', 32)), 'Driver [nope] not supported.'],
 ]);

@@ -58,8 +58,9 @@ Shieldon defends in layers, from the inside out:
 - A cache store every worker shares (Redis, Memcached, database; file on a
   single server) for the counters. The `array` store forgets everything
   after each request, so nothing would ever trip.
-- The GD extension for the default image CAPTCHA, or keys for Google
-  reCAPTCHA or Cloudflare Turnstile.
+- The GD extension for the default image CAPTCHA; the proof-of-work
+  CAPTCHA needs nothing; Google reCAPTCHA and Cloudflare Turnstile need
+  their keys.
 
 ## Installation (Laravel)
 
@@ -208,6 +209,50 @@ clients that run no script at all, and the frequency filter still counts
 everyone. Without Laravel, print `$cookieFilter->script($nonce)` instead of
 the component.
 
+### CAPTCHA drivers
+
+`shieldon.captcha.driver` picks what a challenged visitor solves:
+
+| Driver | What the visitor does | Third party |
+|---|---|---|
+| `image` (default) | Types the characters of an image drawn with GD. | None. |
+| `pow` | Nothing: the browser works for a moment and submits the form itself. | None. |
+| `recaptcha`, `recaptcha_v3` | Ticks Google's checkbox, or nothing (v3 scores in the background). | Google. |
+| `turnstile` | Usually nothing; Cloudflare decides. | Cloudflare. |
+
+The two self-hosted drivers keep no session: the form carries a token
+bound to the visitor's IP, good for one try and spent in the counter
+store. It is signed with `SHIELDON_CAPTCHA_SECRET` when set, otherwise
+with a key derived from `APP_KEY`.
+
+**Proof of work** (`pow`) is in the spirit of
+[ALTCHA](https://altcha.org/): the page publishes the SHA-256 of a random
+salt and a secret number, and a script in the browser tries numbers
+until it finds it, then submits the form; the server checks the answer
+with one hash. The script is inlined in the page, on HTTP pages too;
+there is no external file, cookie or tracking.
+
+- What it proves is that the client runs JavaScript; burning CPU is not
+  the point. A scripted solver (the same search in native code) pays a
+  few milliseconds per token, and solving lifts the challenge and starts
+  the filters' counts over, so such a client is held back only by the
+  challenge route's throttle (`captcha.route.middleware`, 10 a minute);
+  escalation does not catch it either. To stop scrapers, tighten that
+  throttle or use `image`, `turnstile` or `recaptcha`.
+- `max_number` sets the difficulty, the most numbers the browser tries.
+  Worst case at the default, 250,000: about 0.3 seconds in desktop Chrome
+  (measured), 1 to 1.5 seconds on a mid-range phone and about 3 on an old
+  low-end one (estimated); the average is half of that. Doubling
+  `max_number` doubles every time.
+- With a Content-Security-Policy, the page must pass its nonce
+  (`Vite::useCspNonce()`; `FormOptions` without Laravel) or the script is
+  blocked. The image CAPTCHA needs no script. Until the script runs, the
+  status line says what to do when it does not: turn JavaScript on, or
+  contact the site if its settings block the check.
+- After a failed try it waits for the visitor to press the button instead
+  of sending the form itself. In a background tab it keeps working, in
+  longer slices.
+
 ## Configuration
 
 Everything is in `config/shieldon.php`, documented section by section:
@@ -218,7 +263,7 @@ Everything is in `config/shieldon.php`, documented section by section:
 | `stages` | The rules and filters to run, in order. Add your own classes. |
 | `rules`, `filters`, `ipv6_prefix` | Lists and limits of each stage. |
 | `bans` | Temporary ban length and escalation. |
-| `captcha` | The CAPTCHA driver (`image`, `recaptcha`, `recaptcha_v3`, `turnstile`), its keys and the challenge route. |
+| `captcha` | The CAPTCHA driver (`image`, `pow`, `recaptcha`, `recaptcha_v3`, `turnstile`; see [CAPTCHA drivers](#captcha-drivers)), its keys and the challenge route. |
 | `pages` | A contact link for people blocked by mistake; whether pages show the reason. |
 | `panel` | The admin panel's path, domain and middleware. |
 | `settings` | How the run-time settings are cached. |
@@ -940,10 +985,12 @@ $visitor = (new VisitorFactory(trustedProxies: []))->fromGlobals();
 $verdict = $firewall->inspect($visitor);
 
 if ($verdict->action === Action::Challenge) {
-    // A random secret of at least 16 bytes.
+    // A random secret of at least 16 bytes. Or ProofOfWorkCaptcha, with
+    // the same arguments, for the proof-of-work check.
     $captcha = new ImageCaptcha($config['captcha_secret'], $counters, $clock);
+    $retry = $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['shieldon_challenge']);
 
-    if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['shieldon_challenge'])) {
+    if ($retry) {
         $outcome = (new ResolveChallenge($rules, $pipeline))($visitor, $captcha, $_POST);
 
         if ($outcome === ChallengeOutcome::Passed) {
@@ -954,7 +1001,9 @@ if ($verdict->action === Action::Challenge) {
 
     http_response_code(403);
     echo '<form method="post"><input type="hidden" name="shieldon_challenge" value="1">',
-        $captcha->form($visitor, new FormOptions('en')),
+        // Also: the CSP nonce, and texts by driver ("image.label",
+        // "pow.working", "noscript"; see FormOptions) instead of English.
+        $captcha->form($visitor, new FormOptions('en', retry: $retry)),
         '<button>Continue</button></form>';
     exit;
 }

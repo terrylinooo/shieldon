@@ -55,7 +55,7 @@ The core never reads superglobals, never sends headers, never exits.
 | Inspection | Pipeline / chain of responsibility | `Stage::inspect(Visitor): ?Verdict`. Order comes from config. Users can add their own stages. |
 | Allow/deny components (IP, UA, header, rDNS, trusted bot) | Rule objects implementing `Stage` | One class per component, unit-testable alone. |
 | Behaviour filters (frequency, JS cookie, referer, session) | Strategy implementing `Stage` | State through `CounterStore`, never through globals. |
-| CAPTCHA | Driver manager | Core: `CaptchaInterface` + drivers (reCAPTCHA, Turnstile, image). Laravel: `CaptchaManager extends Illuminate\Support\Manager` so apps can `extend()`. |
+| CAPTCHA | Driver manager | Core: `CaptchaInterface` + drivers (reCAPTCHA, Turnstile, image, proof of work). Laravel: `CaptchaManager extends Illuminate\Support\Manager` so apps can `extend()`. |
 | Results | Value objects + enums | `Visitor`, `Verdict`, `Rule` etc. are `readonly`. `Action`, `Reason` are backed enums. |
 | Persistence | Repository interfaces in `Shieldon\Core\Contracts` | Core ships PDO implementations of every contract and a PSR-16 `CounterStore`; rules, logs and settings have no PSR-16 store because a cache may evict them. Laravel ships Eloquent repositories (the edge sync state uses the query builder) and a cache `CounterStore`. Repositories return Core DTOs, never Eloquent models. |
 | State-changing use cases | Action classes in `Shieldon\Core\Actions` | One class per use case (`BanIp`, `UnbanIp`, `UpdateSettings`, ...), invokable. Laravel controllers, Artisan commands and a WordPress admin all call the same Action. Actions depend only on Core contracts and PSR interfaces. |
