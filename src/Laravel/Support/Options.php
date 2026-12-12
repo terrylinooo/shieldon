@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Shieldon\Laravel\Support;
 
 use Illuminate\Contracts\Config\Repository as Config;
-use InvalidArgumentException;
 use Shieldon\Core\Settings\Settings;
 
 /**
@@ -28,7 +27,7 @@ final readonly class Options
         $values = $config->get($path, []);
 
         if (! is_array($values)) {
-            throw new InvalidArgumentException(sprintf('%s must be an array.', $path));
+            throw new InvalidConfig(sprintf('%s must be an array.', $path));
         }
 
         return new self($path, $values);
@@ -170,8 +169,8 @@ final readonly class Options
         return $this->values;
     }
 
-    private function invalid(string $key, string $expected): InvalidArgumentException
+    private function invalid(string $key, string $expected): InvalidConfig
     {
-        return new InvalidArgumentException(sprintf('%s.%s must be %s.', $this->path, $key, $expected));
+        return new InvalidConfig(sprintf('%s.%s must be %s.', $this->path, $key, $expected));
     }
 }

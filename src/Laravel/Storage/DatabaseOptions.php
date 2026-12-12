@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Shieldon\Laravel\Storage;
 
 use Illuminate\Contracts\Config\Repository as Config;
-use InvalidArgumentException;
+use Shieldon\Laravel\Support\InvalidConfig;
 use Shieldon\Laravel\Support\Options;
 
 /**
@@ -38,7 +38,7 @@ final readonly class DatabaseOptions
     private function __construct(public ?string $connection, private array $tables) {}
 
     /**
-     * @throws InvalidArgumentException when the connection is not a name or a table name is not an identifier.
+     * @throws InvalidConfig when the connection is not a name or a table name is not an identifier.
      */
     public static function from(Config $config): self
     {
@@ -46,7 +46,7 @@ final readonly class DatabaseOptions
         $connection = $options->all()['connection'] ?? null;
 
         if ($connection !== null && ! is_string($connection)) {
-            throw new InvalidArgumentException('shieldon.database.connection must be a connection name or null.');
+            throw new InvalidConfig('shieldon.database.connection must be a connection name or null.');
         }
 
         $tables = [];
@@ -56,7 +56,7 @@ final readonly class DatabaseOptions
             $name = $section->string($key, $default);
 
             if (preg_match(self::IDENTIFIER, $name) !== 1) {
-                throw new InvalidArgumentException(sprintf(
+                throw new InvalidConfig(sprintf(
                     'shieldon.database.tables.%s must be a table name of letters, digits and underscores, "%s" given.', $key, $name,
                 ));
             }

@@ -11,8 +11,6 @@ use Illuminate\Contracts\Config\Repository as Config;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Database\ConnectionResolverInterface;
 use Illuminate\Database\Schema\Builder;
-use InvalidArgumentException;
-use RuntimeException;
 use Shieldon\Core\Captcha\FormOptions;
 use Shieldon\Core\Contracts\Clock;
 use Shieldon\Core\Contracts\CounterStore;
@@ -52,6 +50,7 @@ use Shieldon\Laravel\Storage\EloquentLogRepository;
 use Shieldon\Laravel\Storage\EloquentRuleRepository;
 use Shieldon\Laravel\Storage\EloquentSettingsRepository;
 use Shieldon\Laravel\Storage\LogoStore;
+use Shieldon\Laravel\Support\InvalidConfig;
 use Shieldon\Laravel\Support\Options;
 use Throwable;
 
@@ -149,7 +148,7 @@ final readonly class Doctor
         try {
             $database = DatabaseOptions::from($config);
         } catch (Throwable $e) {
-            $out->add('Database configuration', HealthStatus::Fail, $out->quote($e->getMessage()));
+            $out->add('Database configuration', HealthStatus::Fail, $out->says($e));
 
             return [];
         }
@@ -384,7 +383,7 @@ final readonly class Doctor
             }
 
             foreach ($failures as $channel => $e) {
-                $out->add(sprintf('Alert route %s', $channel), HealthStatus::Fail, $out->quote(AlertRoutes::describe($e)));
+                $out->add(sprintf('Alert route %s', $channel), HealthStatus::Fail, AlertRoutes::describe($e, $out->quote(...)));
             }
         }
 
@@ -474,13 +473,15 @@ final readonly class Doctor
         try {
             [$built, $failed] = $setup->providers();
         } catch (Throwable $e) {
-            $out->add('Edge providers', HealthStatus::Fail, $out->quote($e->getMessage()));
+            $out->add('Edge providers', HealthStatus::Fail, $out->says($e));
 
             return;
         }
 
+        // Shieldon's own words: building a driver makes no request, so no
+        // provider's error is among them (EdgeSetup::describe()).
         foreach ($failed as $name => $message) {
-            $out->add(sprintf('Edge %s', $name), HealthStatus::Fail, $out->quote($message));
+            $out->add(sprintf('Edge %s', $name), HealthStatus::Fail, $message);
         }
 
         foreach ($built as $name => $edge) {
@@ -490,22 +491,22 @@ final readonly class Doctor
                 continue;
             }
 
-            $out->check(sprintf('Edge %s', $name), static function () use ($edge): string {
+            $out->check(sprintf('Edge %s', $name), static function () use ($edge, $out): string {
                 try {
                     $held = $edge->read()->count();
                 } catch (Throwable $e) {
-                    throw new RuntimeException(EdgeSetup::describe($e));
+                    throw new HealthFailure(EdgeSetup::describe($e, $out->quote(...)));
                 }
 
                 return sprintf('%s answered: %d %s held', $edge->provider(), $held, $held === 1 ? 'entry' : 'entries');
             });
         }
 
-        $out->check('Edge exclusions and cap', function () use ($setup): string {
+        $out->check('Edge exclusions and cap', function () use ($setup, $out): string {
             try {
                 $setup->desired();
             } catch (Throwable $e) {
-                throw new RuntimeException(EdgeSetup::describe($e));
+                throw new HealthFailure(EdgeSetup::describe($e, $out->quote(...)));
             }
 
             return sprintf('at most %d bans per provider', Options::of($setup->settings(), 'edge')->int('max_entries', 1000));
@@ -622,8 +623,8 @@ final readonly class Doctor
     {
         try {
             $mode = PanelAuth::modeOf($config);
-        } catch (InvalidArgumentException $e) {
-            $out->add('Admin panel sign-in', HealthStatus::Fail, $out->quote($e->getMessage()));
+        } catch (InvalidConfig $e) {
+            $out->add('Admin panel sign-in', HealthStatus::Fail, $out->says($e));
 
             return;
         }

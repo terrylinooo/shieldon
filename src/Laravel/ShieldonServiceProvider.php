@@ -20,7 +20,6 @@ use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Routing\Router;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\View\Compilers\BladeCompiler;
-use InvalidArgumentException;
 use Laravel\Mcp\Server\Registrar as McpRegistrar;
 use Shieldon\Core\Actions\AllowIp;
 use Shieldon\Core\Actions\BanIp;
@@ -126,6 +125,7 @@ use Shieldon\Laravel\Storage\EloquentRuleRepository;
 use Shieldon\Laravel\Storage\EloquentSettingsRepository;
 use Shieldon\Laravel\Storage\LogoStore;
 use Shieldon\Laravel\Support\CarbonClock;
+use Shieldon\Laravel\Support\InvalidConfig;
 use Shieldon\Laravel\Support\Options;
 use Shieldon\Laravel\System\ConfigVariables;
 use UnexpectedValueException;
@@ -464,7 +464,7 @@ final class ShieldonServiceProvider extends ServiceProvider
         // An empty path would put the panel on the app's home page and its
         // API under /api.
         if ($prefix === '') {
-            throw new InvalidArgumentException('shieldon.panel.path must not be empty; set shieldon.panel.enabled to false to turn the panel off.');
+            throw new InvalidConfig('shieldon.panel.path must not be empty; set shieldon.panel.enabled to false to turn the panel off.');
         }
 
         $can = static fn (string $permission): string => RequirePermission::class.':'.$permission;
@@ -814,7 +814,7 @@ final class ShieldonServiceProvider extends ServiceProvider
         $store = $options->all()['cache_store'] ?? null;
 
         if ($store !== null && ! is_string($store)) {
-            throw new InvalidArgumentException(sprintf('shieldon.%s.cache_store must be a store name or null.', $section));
+            throw new InvalidConfig(sprintf('shieldon.%s.cache_store must be a store name or null.', $section));
         }
 
         return $store;

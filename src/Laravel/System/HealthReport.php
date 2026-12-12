@@ -5,7 +5,12 @@ declare(strict_types=1);
 namespace Shieldon\Laravel\System;
 
 use Closure;
+use Shieldon\Core\Alerts\InvalidAlertSetting;
+use Shieldon\Core\Edge\InvalidEdgeSetting;
+use Shieldon\Core\Settings\InvalidSetting;
+use Shieldon\Core\Settings\UnreadableSecret;
 use Shieldon\Laravel\Enums\HealthStatus;
+use Shieldon\Laravel\Support\InvalidConfig;
 use Throwable;
 
 /**
@@ -14,7 +19,8 @@ use Throwable;
  * Text from outside (an exception's message, a provider's error) can
  * quote a credential, so it goes through quote(): with a redaction set,
  * the secrets in it are replaced. The doctor's own words (fixed text,
- * names, numbers and HealthFailure messages) are never touched, so a
+ * names, numbers, HealthFailure messages and the messages of a setting
+ * that does not validate) are never touched, so a
  * password that is an ordinary word ("shieldon") neither garbles them
  * nor gives itself away by where it was replaced.
  */
@@ -36,6 +42,25 @@ final class HealthReport
         return $this->redact === null ? $text : ($this->redact)($text);
     }
 
+    /**
+     * What $e says: as is when it is the doctor's own words (a
+     * HealthFailure) or a setting's validation message (InvalidConfig,
+     * InvalidSetting, InvalidEdgeSetting, InvalidAlertSetting,
+     * UnreadableSecret), which names the setting and never quotes a
+     * credential; quoted otherwise.
+     */
+    public function says(Throwable $e): string
+    {
+        $own = $e instanceof HealthFailure
+            || $e instanceof InvalidConfig
+            || $e instanceof InvalidSetting
+            || $e instanceof InvalidEdgeSetting
+            || $e instanceof InvalidAlertSetting
+            || $e instanceof UnreadableSecret;
+
+        return $own ? $e->getMessage() : $this->quote($e->getMessage());
+    }
+
     public function add(string $label, HealthStatus $status, string $detail): void
     {
         $this->checks[] = new HealthCheck($label, $status, $detail);
@@ -44,7 +69,7 @@ final class HealthReport
     /**
      * Run a check and add its line. A check that needs something already
      * failed is skipped with $skip as the reason. A failure's message is
-     * quoted, unless it is a HealthFailure (the doctor's own words).
+     * shown as says() reads it.
      *
      * @param  Closure(): string  $check  Returns a short detail; throws on failure.
      */
@@ -61,7 +86,7 @@ final class HealthReport
 
             return true;
         } catch (Throwable $e) {
-            $this->add($label, HealthStatus::Fail, $e instanceof HealthFailure ? $e->getMessage() : $this->quote($e->getMessage()));
+            $this->add($label, HealthStatus::Fail, $this->says($e));
 
             return false;
         }

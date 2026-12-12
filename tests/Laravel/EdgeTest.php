@@ -488,7 +488,7 @@ describe('panel', function () {
 
         $this->actingAs($this->admin)->getJson('/shieldon/api/edge')
             ->assertOk()
-            ->assertJsonPath('problems.edge', 'InvalidArgumentException');
+            ->assertJsonPath('problems.edge', 'InvalidConfig');
     });
 
     it('still shows the setup when the sync state cannot be read', function () {

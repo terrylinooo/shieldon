@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Shieldon\Laravel\Inspection;
 
-use InvalidArgumentException;
 use Shieldon\Core\Contracts\Clock;
 use Shieldon\Core\Contracts\CounterStore;
 use Shieldon\Core\Contracts\HostnameResolver;
@@ -23,6 +22,7 @@ use Shieldon\Core\Inspection\Rules\TrustedBotRule;
 use Shieldon\Core\Inspection\Rules\UserAgentRule;
 use Shieldon\Core\Rules\Escalation;
 use Shieldon\Core\Settings\Settings;
+use Shieldon\Laravel\Support\InvalidConfig;
 use Shieldon\Laravel\Support\Options;
 
 /**
@@ -64,7 +64,7 @@ final readonly class StageFactory
 
         foreach ($options->section('bots')->all() as $name => $definition) {
             if (! is_string($name) || ! is_array($definition)) {
-                throw new InvalidArgumentException('shieldon.rules.trusted_bots.bots must map bot names to arrays.');
+                throw new InvalidConfig('shieldon.rules.trusted_bots.bots must map bot names to arrays.');
             }
 
             $bot = new Options('shieldon.rules.trusted_bots.bots.'.$name, $definition);
@@ -100,7 +100,7 @@ final readonly class StageFactory
 
         foreach ($section->all() as $name => $fragments) {
             if (! is_string($name)) {
-                throw new InvalidArgumentException('shieldon.rules.header.deny must map header names to fragments.');
+                throw new InvalidConfig('shieldon.rules.header.deny must map header names to fragments.');
             }
 
             // One fragment may be given as a plain string, as HeaderRule accepts.

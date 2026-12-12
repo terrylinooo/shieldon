@@ -11,19 +11,29 @@ use Illuminate\Support\Facades\Schema;
 use RuntimeException;
 use Shieldon\Core\Access\Permissions;
 use Shieldon\Core\Actions\UpdateSettings;
+use Shieldon\Core\Alerts\AlertFailed;
+use Shieldon\Core\Alerts\InvalidAlertSetting;
 use Shieldon\Core\Contracts\CounterStore;
 use Shieldon\Core\Contracts\EdgeHttp;
 use Shieldon\Core\Contracts\EdgeStateRepository;
 use Shieldon\Core\Contracts\SecretBox;
+use Shieldon\Core\Edge\EdgeResponse;
+use Shieldon\Core\Edge\EdgeSyncFailed;
 use Shieldon\Core\Edge\EdgeSyncResult;
+use Shieldon\Core\Edge\InvalidEdgeSetting;
 use Shieldon\Core\Enums\Role;
+use Shieldon\Core\Settings\InvalidSetting;
 use Shieldon\Core\Settings\UnreadableSecret;
 use Shieldon\Laravel\Auth\Accounts;
 use Shieldon\Laravel\Auth\ApiKeys;
 use Shieldon\Laravel\Auth\TwoFactorPolicy;
+use Shieldon\Laravel\Edge\EdgeSetup;
 use Shieldon\Laravel\Enums\HealthStatus;
+use Shieldon\Laravel\Notifications\AlertRoutes;
+use Shieldon\Laravel\Support\InvalidConfig;
 use Shieldon\Laravel\System\ConfigVariables;
 use Shieldon\Laravel\System\Doctor;
+use Shieldon\Laravel\System\HealthFailure;
 use Shieldon\Laravel\System\HealthReport;
 use Shieldon\Laravel\System\SystemReport;
 use Shieldon\Tests\Core\Fakes\FakeCloudflare;
@@ -321,6 +331,75 @@ describe('the System page', function () {
             ->and($details)->toContain('cannot reach the store as '.SystemReport::HIDDEN)
             ->and($details)->not->toContain('refused shieldon')
             ->and($details)->not->toContain('store as shieldon');
+    });
+
+    it('shows the settings\' own messages as they are when the password is "shieldon"', function () {
+        config()->set('database.connections.testing.password', 'shieldon');
+        config()->set('shieldon.panel.auth', 'bogus');
+        config()->set('shieldon.edge.drivers', 'azure,google,akamai');
+        config()->set('shieldon.edge.providers.azure', ['client_id' => 'some-client']);
+        config()->set('shieldon.notifications.routes.telegram', ['chat_id' => '-100123']);
+
+        $checks = app(SystemReport::class)->toArray()['health']['checks'];
+        $details = array_column($checks, 'detail', 'label');
+        $all = implode("\n", $details);
+
+        expect($details['Admin panel sign-in'])->toBe('shieldon.panel.auth must be "shieldon" or "gate", "bogus" given.')
+            ->and($details['Edge azure'])->toContain('(shieldon.edge.providers.azure.')
+            ->and($details['Edge google'])->toContain('shieldon.edge.providers.google')
+            ->and($details['Edge akamai'])->toStartWith('"akamai" is not an edge driver')
+            ->and($details['Alert route telegram'])->toContain('shieldon.notifications.routes.telegram')
+            ->and($all)->not->toContain(SystemReport::HIDDEN);
+    });
+
+    it('shows a malformed database or edge section in its own words when the password is "shieldon"', function () {
+        config()->set('database.connections.testing.password', 'shieldon');
+        config()->set('shieldon.database.tables.rules', 'not a table');
+        config()->set('shieldon.edge.drivers', ['cloudflare' => ['nested']]);
+
+        $details = array_column(app(SystemReport::class)->toArray()['health']['checks'], 'detail', 'label');
+
+        expect($details['Database configuration'])->toStartWith('shieldon.database.tables.rules must be')
+            ->and(implode("\n", $details))->not->toContain(SystemReport::HIDDEN);
+    });
+
+    it('still hides the password where a provider\'s answer quotes it in the network checks', function () {
+        config()->set('database.connections.testing.password', 'shieldon');
+        config()->set('shieldon.edge.drivers', 'cloudflare');
+        config()->set('shieldon.edge.providers.cloudflare', ['api_token' => FakeCloudflare::TOKEN, 'account_id' => FakeCloudflare::ACCOUNT, 'list_id' => FakeCloudflare::LIST]);
+        app()->instance(EdgeHttp::class, new class implements EdgeHttp
+        {
+            public function send(string $provider, string $method, string $url, array $headers = [], string $body = ''): EdgeResponse
+            {
+                return FakeCloudflare::error(403, 10000, 'Authentication error for shieldon');
+            }
+        });
+
+        $details = array_column(app(SystemReport::class)->toArray(network: true)['health']['checks'], 'detail', 'label');
+
+        expect($details['Edge cloudflare'])->toBe('Cloudflare answered with HTTP 403: 10000 Authentication error for '.SystemReport::HIDDEN);
+    });
+
+    it('quotes only a service\'s or a provider\'s error, never a setting\'s message', function () {
+        $quote = fn (string $text): string => str_replace('shieldon', SystemReport::HIDDEN, $text);
+
+        expect(AlertRoutes::describe(AlertFailed::unreachable('Slack', 'shieldon'), $quote))->toBe('Slack could not be reached ('.SystemReport::HIDDEN.').')
+            ->and(AlertRoutes::describe(new InvalidAlertSetting('The token is not set.', 'telegram_token'), $quote))->not->toContain(SystemReport::HIDDEN)
+            ->and(EdgeSetup::describe(EdgeSyncFailed::unreachable('Cloudflare', 'shieldon'), $quote))->toBe('Cloudflare could not be reached ('.SystemReport::HIDDEN.').')
+            ->and(EdgeSetup::describe(new InvalidEdgeSetting('The tenant is not set.', 'azure_tenant_id'), $quote))->toBe('The tenant is not set. (shieldon.edge.providers.azure.tenant_id)');
+    });
+
+    it('shows the doctor\'s and the settings\' own messages as they are, and quotes the rest', function () {
+        $out = new HealthReport(fn (string $text): string => str_replace('shieldon', SystemReport::HIDDEN, $text));
+
+        expect($out->says(new HealthFailure('shieldon table')))->toBe('shieldon table')
+            ->and($out->says(new InvalidSetting('shieldon.x must be set')))->toBe('shieldon.x must be set')
+            ->and($out->says(new InvalidEdgeSetting('shieldon.edge.x')))->toBe('shieldon.edge.x')
+            ->and($out->says(new InvalidAlertSetting('shieldon.notifications.x')))->toBe('shieldon.notifications.x')
+            ->and($out->says(UnreadableSecret::sealedElsewhere('shieldon.secret')))->toContain('shieldon.secret')
+            ->and($out->says(new RuntimeException('refused shieldon')))->toBe('refused '.SystemReport::HIDDEN)
+            ->and($out->says(new InvalidConfig('shieldon.panel.auth')))->toBe('shieldon.panel.auth')
+            ->and($out->says(new InvalidArgumentException('bad shieldon')))->toBe('bad '.SystemReport::HIDDEN);
     });
 
     it('quotes outside text as it is when no redaction is set, as the doctor command runs', function () {

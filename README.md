@@ -489,7 +489,9 @@ and the text a check quotes from outside (an exception's message, a
 provider's error) is scrubbed of the secret values held in the
 configuration and of the credentials stored from the Edge firewalls page,
 so a provider's error that quotes one shows `[hidden]`. The doctor's own
-wording is never touched.
+wording, and Shieldon's own message for a setting that does not fit
+(which names its `shieldon.*` key and never quotes a credential), is
+never touched.
 
 ### Using your app's users instead
 

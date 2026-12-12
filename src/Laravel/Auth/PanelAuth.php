@@ -7,11 +7,11 @@ namespace Shieldon\Laravel\Auth;
 use Illuminate\Contracts\Auth\Access\Gate;
 use Illuminate\Contracts\Config\Repository as Config;
 use Illuminate\Http\Request;
-use InvalidArgumentException;
 use Shieldon\Core\Access\Permissions;
 use Shieldon\Core\Contracts\Clock;
 use Shieldon\Core\Enums\AccessResource;
 use Shieldon\Laravel\Enums\PanelAuthMode;
+use Shieldon\Laravel\Support\InvalidConfig;
 use Shieldon\Laravel\Support\Options;
 
 /**
@@ -57,7 +57,7 @@ final readonly class PanelAuth
     ) {}
 
     /**
-     * @throws InvalidArgumentException when shieldon.panel.auth is neither "shieldon" nor "gate".
+     * @throws InvalidConfig when shieldon.panel.auth is neither "shieldon" nor "gate".
      */
     public function mode(): PanelAuthMode
     {
@@ -65,14 +65,14 @@ final readonly class PanelAuth
     }
 
     /**
-     * @throws InvalidArgumentException when shieldon.panel.auth is neither "shieldon" nor "gate".
+     * @throws InvalidConfig when shieldon.panel.auth is neither "shieldon" nor "gate".
      */
     public static function modeOf(Config $config): PanelAuthMode
     {
         $mode = Options::from($config, 'panel')->string('auth', PanelAuthMode::Shieldon->value);
 
         return PanelAuthMode::tryFrom($mode)
-            ?? throw new InvalidArgumentException(sprintf('shieldon.panel.auth must be "shieldon" or "gate", "%s" given.', $mode));
+            ?? throw new InvalidConfig(sprintf('shieldon.panel.auth must be "shieldon" or "gate", "%s" given.', $mode));
     }
 
     /**

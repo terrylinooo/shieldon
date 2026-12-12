@@ -9,6 +9,7 @@ use Illuminate\Contracts\Config\Repository as Config;
 use SensitiveParameter;
 use Shieldon\Core\Alerts\Alert;
 use Shieldon\Core\Alerts\AlertChannels;
+use Shieldon\Core\Alerts\AlertFailed;
 use Shieldon\Core\Alerts\AlertLog;
 use Shieldon\Core\Alerts\InvalidAlertSetting;
 use Shieldon\Core\Contracts\WebhookPoster;
@@ -184,10 +185,21 @@ final readonly class AlertRoutes
     /**
      * What $e says, safe to show and log (AlertLog::describe()), with the
      * configuration key of the setting at fault when it names one.
+     *
+     * Only a service's error (AlertFailed) carries text from outside;
+     * $quote, when given, is applied to it alone. A setting's message and
+     * the configuration key added here are Shieldon's own words.
+     *
+     * @param  (Closure(string): string)|null  $quote
      */
-    public static function describe(Throwable $e): string
+    public static function describe(Throwable $e, ?Closure $quote = null): string
     {
         $message = AlertLog::describe($e);
+
+        if ($quote !== null && $e instanceof AlertFailed) {
+            return $quote($message);
+        }
+
         $key = $e instanceof InvalidAlertSetting && $e->key !== null ? (self::CONFIG_KEYS[$e->key] ?? null) : null;
 
         return $key === null || str_contains($message, $key) ? $message : sprintf('%s (%s)', $message, $key);

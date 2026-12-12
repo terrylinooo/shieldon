@@ -31,6 +31,7 @@ use Shieldon\Laravel\Notifications\FirewallAlert;
 use Shieldon\Laravel\Notifications\HttpWebhookPoster;
 use Shieldon\Laravel\Notifications\SlackWebhookChannel;
 use Shieldon\Laravel\Notifications\TelegramBotChannel;
+use Shieldon\Laravel\Support\InvalidConfig;
 
 const ALERTS_SLACK_URL = 'https://hooks.slack.test/services/T000/B000/slacksecretpart0001';
 const ALERTS_DISCORD_URL = 'https://discord.test/api/webhooks/123/discordsecretpart0001';
@@ -220,7 +221,7 @@ it('reports a throttle window out of range, naming the setting', function () {
 
     Shieldon::ban('192.0.2.1');
 
-    Exceptions::assertReported(fn (InvalidArgumentException $e) => str_starts_with($e->getMessage(), 'shieldon.notifications.throttle: The alert window must last at least one second'));
+    Exceptions::assertReported(fn (InvalidConfig $e) => str_starts_with($e->getMessage(), 'shieldon.notifications.throttle: The alert window must last at least one second'));
     Notification::assertNothingSent();
 });
 

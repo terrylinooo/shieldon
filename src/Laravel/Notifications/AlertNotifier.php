@@ -22,6 +22,7 @@ use Shieldon\Core\Events\IpBanned;
 use Shieldon\Laravel\Jobs\SendAlertSummaries;
 use Shieldon\Laravel\Listeners\QueueOptions;
 use Shieldon\Laravel\Settings\SettingsLoader;
+use Shieldon\Laravel\Support\InvalidConfig;
 use Shieldon\Laravel\Support\Options;
 use Throwable;
 
@@ -159,7 +160,7 @@ final readonly class AlertNotifier
      * is null or 0, which sends every alert. An empty window (an
      * environment variable set to nothing) is the default.
      *
-     * @throws InvalidArgumentException when the window or the lookback is out of range, naming the setting.
+     * @throws InvalidConfig when the window or the lookback is out of range, naming the setting.
      */
     public function throttle(?Options $options = null): ?AlertThrottle
     {
@@ -175,7 +176,7 @@ final readonly class AlertNotifier
         try {
             return new AlertThrottle($this->counters, $this->clock, $window, $throttle->int('lookback', AlertThrottle::DEFAULT_LOOKBACK), self::SCOPE);
         } catch (InvalidAlertSetting $e) {
-            throw new InvalidArgumentException(sprintf('shieldon.notifications.throttle: %s', $e->getMessage()), 0, $e);
+            throw new InvalidConfig(sprintf('shieldon.notifications.throttle: %s', $e->getMessage()), 0, $e);
         }
     }
 
@@ -264,7 +265,7 @@ final readonly class AlertNotifier
         $class = $options->string('notification', FirewallAlert::class);
 
         if (! is_a($class, FirewallAlert::class, true)) {
-            throw new InvalidArgumentException(sprintf('shieldon.notifications.notification must be %s or a subclass of it.', FirewallAlert::class));
+            throw new InvalidConfig(sprintf('shieldon.notifications.notification must be %s or a subclass of it.', FirewallAlert::class));
         }
 
         return $class;

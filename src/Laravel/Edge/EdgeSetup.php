@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Shieldon\Laravel\Edge;
 
+use Closure;
 use Illuminate\Contracts\Config\Repository as Config;
 use Illuminate\Contracts\Container\Container;
 use InvalidArgumentException;
@@ -22,6 +23,7 @@ use Shieldon\Core\Edge\EdgeLog;
 use Shieldon\Core\Edge\EdgeProviders;
 use Shieldon\Core\Edge\EdgeSafety;
 use Shieldon\Core\Edge\EdgeSync;
+use Shieldon\Core\Edge\EdgeSyncFailed;
 use Shieldon\Core\Edge\GoogleAddressGroups;
 use Shieldon\Core\Edge\InvalidEdgeSetting;
 use Shieldon\Core\Enums\SettingType;
@@ -33,6 +35,7 @@ use Shieldon\Core\Settings\UnreadableSecret;
 use Shieldon\Laravel\Events\LaravelEventDispatcher;
 use Shieldon\Laravel\Listeners\QueueOptions;
 use Shieldon\Laravel\Settings\SettingsLoader;
+use Shieldon\Laravel\Support\InvalidConfig;
 use Shieldon\Laravel\Support\Options;
 use Throwable;
 
@@ -227,7 +230,7 @@ final class EdgeSetup
      * One built-in provider, built from the settings in force whether or
      * not it is listed in "drivers", for a connection test.
      *
-     * @throws InvalidArgumentException when $name is not a built-in driver.
+     * @throws InvalidConfig when $name is not a built-in driver.
      * @throws Throwable what building it threw (InvalidEdgeSetting, UnreadableSecret, ...); describe() words it safely.
      */
     public function provider(string $name, ?Settings $settings = null): EdgeBlocklist
@@ -235,7 +238,7 @@ final class EdgeSetup
         $name = self::ALIASES[$name] ?? $name;
 
         if (! isset(self::DRIVERS[$name])) {
-            throw new InvalidArgumentException(sprintf('"%s" is not an edge driver; use %s.', $name, implode(', ', array_keys(self::DRIVERS))));
+            throw new InvalidConfig(sprintf('"%s" is not an edge driver; use %s.', $name, implode(', ', array_keys(self::DRIVERS))));
         }
 
         $failure = null;
@@ -411,8 +414,14 @@ final class EdgeSetup
      * fault ("cloudflare_api_token" is shieldon.edge.providers.cloudflare.api_token),
      * and the message of a setting that does not fit or a stored
      * credential that cannot be opened.
+     *
+     * Only a provider's error (EdgeSyncFailed) carries text from outside;
+     * $quote, when given, is applied to it alone. The settings' messages
+     * and the configuration key added here are Shieldon's own words.
+     *
+     * @param  (Closure(string): string)|null  $quote
      */
-    public static function describe(Throwable $e): string
+    public static function describe(Throwable $e, ?Closure $quote = null): string
     {
         // Their messages name the setting and never quote a credential.
         if ($e instanceof UnreadableSecret || $e instanceof InvalidSetting) {
@@ -420,6 +429,10 @@ final class EdgeSetup
         }
 
         $message = EdgeLog::describe($e);
+
+        if ($quote !== null && $e instanceof EdgeSyncFailed) {
+            return $quote($message);
+        }
 
         if ($e instanceof InvalidEdgeSetting && $e->key !== null) {
             foreach (array_keys(self::DRIVERS) as $name) {

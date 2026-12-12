@@ -502,8 +502,12 @@ Decisions:
   quotes from outside (exception messages, providers' errors) is
   scrubbed of the secret values the configuration holds (the database,
   Redis and cache passwords and the stored credentials too), so it
-  cannot leak one. The doctor's own wording is left as is, so a password
-  that is an ordinary word neither garbles it nor shows where it is.
+  cannot leak one. The doctor's own wording, and the validation message
+  of a setting that does not fit (`InvalidConfig`, `InvalidSetting`,
+  `InvalidEdgeSetting`, `InvalidAlertSetting`, `UnreadableSecret`, which
+  name the `shieldon.*` key and never a credential), is left as is, so a
+  password that is an ordinary word ("shieldon") neither garbles it nor
+  shows where it is; only a provider's or a service's error is scrubbed.
 - With cached routes, whether `/mcp` and the REST API are there is read
   from the route collection, not the configuration, since the cache
   decides.

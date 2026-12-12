@@ -22,6 +22,7 @@ use Shieldon\Core\Settings\SettingsSchema;
 use Shieldon\Laravel\Facades\Shieldon;
 use Shieldon\Laravel\Notifications\FirewallAlert;
 use Shieldon\Laravel\Notifications\SlackWebhookChannel;
+use Shieldon\Laravel\Support\InvalidConfig;
 
 beforeEach(function () {
     Carbon::setTestNow(Carbon::createFromTimestamp(1_700_000_000));
@@ -113,7 +114,7 @@ it('reports a notification class that is not a FirewallAlert, and bans all the s
 
     Shieldon::ban('192.0.2.1');
 
-    Exceptions::assertReported(fn (InvalidArgumentException $e) => str_contains($e->getMessage(), 'shieldon.notifications.notification'));
+    Exceptions::assertReported(fn (InvalidConfig $e) => str_contains($e->getMessage(), 'shieldon.notifications.notification'));
     expect(Shieldon::rule('192.0.2.1'))->not->toBeNull();
     Notification::assertNothingSent();
 });
@@ -126,7 +127,7 @@ it('still shows the block page when the notification fails', function () {
     $this->get('/page')->assertOk();
     $this->get('/page')->assertForbidden();
 
-    Exceptions::assertReported(InvalidArgumentException::class);
+    Exceptions::assertReported(InvalidConfig::class);
 });
 
 it('posts to a Slack incoming webhook', function () {
