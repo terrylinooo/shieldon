@@ -849,6 +849,8 @@ const en = {
   'system.storage.hint.shared': 'Every server and worker sees the same data.',
   'system.storage.hint.single_server': 'Fine on a single server. Behind a load balancer each server counts on its own, and requests spread over the servers slip under the limits: use redis, memcached or database.',
   'system.storage.hint.settingsSingleServer': 'Fine on a single server. On several, a change on the Settings page reaches the others only when their copy expires.',
+  'system.storage.hint.sqlite': 'An sqlite database is a file on this server, which no other server reads. Fine on a single server. On several, each keeps its own rules, log and settings: use a database server such as MySQL or PostgreSQL.',
+  'system.storage.hint.cacheSqlite': 'The database cache is on an sqlite file, which no other server reads. Fine on a single server. Behind a load balancer each server counts on its own: use redis, memcached, or the database cache on a database server.',
   'system.storage.hint.per_request': 'The {driver} driver forgets everything after each request, so under PHP-FPM no filter ever trips. Set shieldon.counters.cache_store (or the app\'s CACHE_STORE) to redis, memcached, database, or file on a single server.',
   'system.storage.hint.uncached': 'Every request reads the settings table: it works, at the cost of one query a request.',
   'system.storage.hint.database': 'Kept until removed, and the same for every server on this database.',

@@ -14,9 +14,25 @@ const TONE: Record<StorageStatus, Tone> = {
   custom: 'neutral',
 };
 
-/** What the status means for this data: the settings' copy on one server goes stale rather than counting apart. */
+/**
+ * What the status means for this data: the settings' copy on one server
+ * goes stale rather than counting apart, and an sqlite file (the database,
+ * or under the database cache driver) is what keeps it on one server.
+ */
 function hint(entry: StorageEntry): MessageKey {
-  return entry.id === 'settings_cache' && entry.status === 'single_server' ? 'system.storage.hint.settingsSingleServer' : `system.storage.hint.${entry.status}`;
+  if (entry.status !== 'single_server') {
+    return `system.storage.hint.${entry.status}`;
+  }
+
+  if (entry.id === 'settings_cache') {
+    return 'system.storage.hint.settingsSingleServer';
+  }
+
+  if (entry.type === 'database') {
+    return 'system.storage.hint.sqlite';
+  }
+
+  return entry.driver === 'database' ? 'system.storage.hint.cacheSqlite' : 'system.storage.hint.single_server';
 }
 
 function Place({ entry }: { entry: StorageEntry }) {

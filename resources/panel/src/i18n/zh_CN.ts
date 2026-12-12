@@ -844,6 +844,8 @@ const zhCN: Messages = {
   'system.storage.hint.shared': '每台服务器、每个 worker 都看到同一份数据。',
   'system.storage.hint.single_server': '单台服务器没有问题。部署在负载均衡后面时，每台服务器各自计数，请求分散到不同服务器就能绕过限制：请改用 redis、memcached 或 database。',
   'system.storage.hint.settingsSingleServer': '单台服务器没有问题。多台服务器时，在“设置”页的修改要等其他服务器的副本过期才会生效。',
+  'system.storage.hint.sqlite': 'sqlite 数据库是这台服务器上的一个文件，其他服务器读不到。单台服务器没有问题；多台服务器时每台各有自己的规则、日志和设置，请改用 MySQL、PostgreSQL 这类数据库服务器。',
+  'system.storage.hint.cacheSqlite': 'database 缓存连接的是 sqlite 文件，其他服务器读不到。单台服务器没有问题；放在负载均衡后面时每台服务器各自计数，请改用 redis、memcached，或连接数据库服务器的 database 缓存。',
   'system.storage.hint.per_request': '{driver} driver 在每个请求结束后清空，在 PHP-FPM 下过滤器永远不会触发。请把 shieldon.counters.cache_store（或应用的 CACHE_STORE）设为 redis、memcached、database，单台服务器也可以用 file。',
   'system.storage.hint.uncached': '每个请求都会读取设置数据表：可以运行，代价是每个请求多一次查询。',
   'system.storage.hint.database': '删除之前一直保留，连接到该数据库的每台服务器都看到同一份。',

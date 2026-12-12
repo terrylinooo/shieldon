@@ -846,6 +846,8 @@ const ja: Messages = {
   'system.storage.hint.shared': 'すべてのサーバーとワーカーが同じデータを見ます。',
   'system.storage.hint.single_server': '単一サーバーなら問題ありません。ロードバランサー配下では各サーバーが別々に数えるため、リクエストを分散させると上限をすり抜けられます。redis、memcached、database を使ってください。',
   'system.storage.hint.settingsSingleServer': '単一サーバーなら問題ありません。複数台の場合、設定ページでの変更は他のサーバーの写しが期限切れになるまで反映されません。',
+  'system.storage.hint.sqlite': 'sqlite データベースはこのサーバー上のファイルで、他のサーバーからは読めません。単一サーバーなら問題ありません。複数台の場合は各サーバーがそれぞれ別のルール・ログ・設定を持つことになるため、MySQL や PostgreSQL などのデータベースサーバーを使ってください。',
+  'system.storage.hint.cacheSqlite': 'database キャッシュの接続先が sqlite ファイルで、他のサーバーからは読めません。単一サーバーなら問題ありません。ロードバランサーの背後では各サーバーが別々に数えるため、redis、memcached、またはデータベースサーバー上の database キャッシュを使ってください。',
   'system.storage.hint.per_request': '{driver} ドライバーはリクエストごとにすべて消えるため、PHP-FPM ではフィルターが一切作動しません。shieldon.counters.cache_store（またはアプリの CACHE_STORE）を redis、memcached、database に、単一サーバーなら file に設定してください。',
   'system.storage.hint.uncached': 'リクエストごとに設定テーブルを読みます。動作はしますが、リクエストごとにクエリが 1 回増えます。',
   'system.storage.hint.database': '削除するまで保存され、このデータベースにつながるすべてのサーバーで同じです。',

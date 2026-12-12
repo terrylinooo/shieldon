@@ -535,7 +535,7 @@ describe('where data is kept', function () {
             ])
             ->and(systemRow($storage, 'rules'))->toBe([
                 'id' => 'rules', 'type' => 'database', 'store' => $connection, 'driver' => $driver, 'table' => 'shieldon_rules', 'class' => null,
-                'status' => 'database', 'config' => 'shieldon.database.connection',
+                'status' => StorageStatus::ofDatabase($driver)->value, 'config' => 'shieldon.database.connection',
             ])
             ->and(systemRow($storage, 'logs')['table'])->toBe('shieldon_logs')
             ->and(systemRow($storage, 'settings')['table'])->toBe('shieldon_settings')
@@ -566,6 +566,36 @@ describe('where data is kept', function () {
             ->and(systemRow($storage, 'rules'))->toMatchArray(['store' => 'nowhere', 'driver' => null, 'status' => 'undefined']);
     });
 
+    it('says an sqlite file is one server\'s, as the database or under the database cache driver', function () {
+        systemSignIn($this, 'ops', Role::Admin);
+        config()->set('database.connections.lite', ['driver' => 'sqlite', 'database' => ':memory:']);
+        config()->set('database.connections.main', ['driver' => 'mysql']);
+        config()->set('cache.stores.lite_cache', ['driver' => 'database', 'connection' => 'lite']);
+        config()->set('cache.stores.main_cache', ['driver' => 'database', 'connection' => 'main']);
+        config()->set('shieldon.counters.cache_store', 'lite_cache');
+        config()->set('shieldon.settings.cache_store', 'main_cache');
+
+        $storage = $this->getJson('/shieldon/api/system')->json('storage');
+
+        expect(systemRow($storage, 'counters'))->toMatchArray(['driver' => 'database', 'status' => 'single_server'])
+            ->and(systemRow($storage, 'settings_cache'))->toMatchArray(['driver' => 'database', 'status' => 'shared']);
+
+        // Without a connection of its own, the database cache uses the app's default one.
+        config()->set('cache.stores.lite_cache', ['driver' => 'database']);
+        config()->set('database.default', 'lite');
+        config()->set('shieldon.database.connection', 'lite');
+        $this->app->forgetInstance(SystemReport::class);
+
+        $report = app(SystemReport::class)->toArray();
+
+        expect(systemRow($report['storage'], 'counters')['status'])->toBe('single_server')
+            ->and(systemRow($report['storage'], 'rules'))->toMatchArray(['store' => 'lite', 'driver' => 'sqlite', 'status' => 'single_server']);
+
+        config()->set('shieldon.database.connection', 'main');
+
+        expect(systemRow(app(SystemReport::class)->toArray()['storage'], 'rules'))->toMatchArray(['store' => 'main', 'driver' => 'mysql', 'status' => 'database']);
+    });
+
     it('names the class the app bound in place of Shieldon\'s own store', function () {
         systemSignIn($this, 'ops', Role::Admin);
         app()->instance(CounterStore::class, new InMemoryCounterStore);
@@ -575,7 +605,7 @@ describe('where data is kept', function () {
 
         expect(systemRow($storage, 'counters'))->toMatchArray(['store' => 'array', 'driver' => null, 'class' => InMemoryCounterStore::class, 'status' => 'custom'])
             ->and(systemRow($storage, 'rules'))->toMatchArray(['store' => null, 'driver' => null, 'table' => null, 'class' => InMemoryRuleRepository::class, 'status' => 'custom'])
-            ->and(systemRow($storage, 'logs')['status'])->toBe('database');
+            ->and(systemRow($storage, 'logs')['status'])->toBe(StorageStatus::ofDatabase(config('database.connections.'.config('database.default').'.driver'))->value);
     });
 
     it('says the database is not defined when its section is malformed', function () {
@@ -591,9 +621,20 @@ describe('where data is kept', function () {
         ]);
     });
 
-    it('judges a cache driver', function (?string $driver, bool $counts, StorageStatus $status) {
-        expect(StorageStatus::ofCache($driver, $counts))->toBe($status);
+    it('judges a database connection\'s driver', function (?string $driver, StorageStatus $status) {
+        expect(StorageStatus::ofDatabase($driver))->toBe($status);
     })->with([
+        'mysql' => ['mysql', StorageStatus::Database],
+        'pgsql' => ['pgsql', StorageStatus::Database],
+        'sqlite' => ['sqlite', StorageStatus::SingleServer],
+        'none' => [null, StorageStatus::Undefined],
+    ]);
+
+    it('judges a cache driver', function (?string $driver, bool $counts, StorageStatus $status, ?string $connection = null) {
+        expect(StorageStatus::ofCache($driver, $counts, $connection))->toBe($status);
+    })->with([
+        'database on sqlite' => ['database', true, StorageStatus::SingleServer, 'sqlite'],
+        'database on mysql' => ['database', true, StorageStatus::Shared, 'mysql'],
         'redis' => ['redis', true, StorageStatus::Shared],
         'memcached' => ['memcached', true, StorageStatus::Shared],
         'database' => ['database', false, StorageStatus::Shared],

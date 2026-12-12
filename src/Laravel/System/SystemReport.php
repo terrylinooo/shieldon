@@ -189,6 +189,9 @@ final readonly class SystemReport
         $cache = function (string $id, string $section, bool $counts, ?string $class): array {
             $store = $this->connection('shieldon.'.$section.'.cache_store', 'cache.default');
             $driver = $store === null ? null : $this->text('cache.stores.'.$store.'.driver');
+            // The database cache driver's own connection, the app's default when unset.
+            $on = $driver === 'database' ? ($this->text('cache.stores.'.$store.'.connection') ?? $this->text('database.default')) : null;
+            $onDriver = $on === null ? null : $this->text('database.connections.'.$on.'.driver');
 
             return [
                 'id' => $id,
@@ -197,7 +200,7 @@ final readonly class SystemReport
                 'driver' => $class === null ? $driver : null,
                 'table' => null,
                 'class' => $class,
-                'status' => ($class === null ? StorageStatus::ofCache($driver, $counts) : StorageStatus::Custom)->value,
+                'status' => ($class === null ? StorageStatus::ofCache($driver, $counts, $onDriver) : StorageStatus::Custom)->value,
                 'config' => 'shieldon.'.$section.'.cache_store',
             ];
         };
@@ -234,8 +237,8 @@ final readonly class SystemReport
             'class' => $class,
             'status' => (match (true) {
                 $class !== null => StorageStatus::Custom,
-                $database === null || $driver === null => StorageStatus::Undefined,
-                default => StorageStatus::Database,
+                $database === null => StorageStatus::Undefined,
+                default => StorageStatus::ofDatabase($driver),
             })->value,
             'config' => 'shieldon.database.connection',
         ];

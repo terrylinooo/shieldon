@@ -844,6 +844,8 @@ const zhTW: Messages = {
   'system.storage.hint.shared': '每台主機、每個 worker 都看到同一份資料。',
   'system.storage.hint.single_server': '單台主機沒問題。放在負載平衡後面時，每台主機各數各的，請求分散到不同主機就能躲過上限：請改用 redis、memcached 或 database。',
   'system.storage.hint.settingsSingleServer': '單台主機沒問題。多台主機時，在「設定」頁的修改要等其他主機的副本過期才會生效。',
+  'system.storage.hint.sqlite': 'sqlite 資料庫是這台主機上的一個檔案，其他主機讀不到。單台主機沒問題；多台主機時每台各有自己的規則、紀錄和設定，請改用 MySQL、PostgreSQL 這類資料庫伺服器。',
+  'system.storage.hint.cacheSqlite': 'database cache 連到的是 sqlite 檔案，其他主機讀不到。單台主機沒問題；放在負載平衡後面時每台主機各數各的，請改用 redis、memcached，或連到資料庫伺服器的 database cache。',
   'system.storage.hint.per_request': '{driver} driver 每個請求結束就清空，在 PHP-FPM 下過濾器永遠不會觸發。請把 shieldon.counters.cache_store（或 app 的 CACHE_STORE）設成 redis、memcached、database，單台主機也可以用 file。',
   'system.storage.hint.uncached': '每個請求都會讀設定資料表：可以運作，代價是每個請求多一次查詢。',
   'system.storage.hint.database': '刪除之前都會保留，連到這個資料庫的每台主機都看到同一份。',

@@ -190,6 +190,29 @@ describe('SystemPage', () => {
     expect(storage.getByRole('row', { name: /^Copy of the settings/ })).toHaveTextContent('Shieldon does not know the mongodb driver');
   });
 
+  it('says an sqlite file keeps the data on one server', async () => {
+    const { fetcher } = fakeFetch({
+      'GET /shieldon/api/system': {
+        body: info({
+          storage: [
+            store('counters', 'single_server', { store: 'database', driver: 'database' }),
+            store('rules', 'single_server', { store: 'sqlite', driver: 'sqlite' }),
+            store('logs', 'single_server', { store: 'sqlite', driver: 'sqlite' }),
+            store('settings', 'single_server', { store: 'sqlite', driver: 'sqlite' }),
+            store('settings_cache', 'single_server', { store: 'database', driver: 'database' }),
+          ],
+        }),
+      },
+    });
+    await renderPanel('/system', fetcher);
+
+    const storage = within(await table('Where data is kept'));
+    expect(storage.getByRole('row', { name: /^Counters/ })).toHaveTextContent('The database cache is on an sqlite file');
+    expect(storage.getByRole('row', { name: /^Allows and bans/ })).toHaveTextContent('One server only');
+    expect(storage.getByRole('row', { name: /^Allows and bans/ })).toHaveTextContent('An sqlite database is a file on this server');
+    expect(storage.getByRole('row', { name: /^Copy of the settings/ })).toHaveTextContent('reaches the others only when their copy expires');
+  });
+
   it('warns when the configuration or the routes are cached, and says how to re-cache', async () => {
     const cached = info();
     cached.install = cached.install.map((item) =>
