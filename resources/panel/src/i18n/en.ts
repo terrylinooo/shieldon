@@ -482,6 +482,10 @@ const en = {
   'choice.ban_escalated': 'A temporary ban becomes permanent',
   'choice.temporary_ban': 'A visitor is banned for a while',
   'choice.manual_ban': 'An administrator bans an address',
+  'choice.image': 'Image CAPTCHA (image)',
+  'choice.recaptcha': 'Google reCAPTCHA v2 (recaptcha)',
+  'choice.recaptcha_v3': 'Google reCAPTCHA v3 (recaptcha_v3)',
+  'choice.turnstile': 'Cloudflare Turnstile (turnstile)',
 
   'auth.title': 'Sign in',
   'auth.intro': 'Sign in with your Shieldon account to manage the firewall.',

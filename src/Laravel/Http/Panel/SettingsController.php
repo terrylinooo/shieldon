@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Shieldon\Laravel\Http\Panel;
 
-use Illuminate\Contracts\Config\Repository as Config;
 use Illuminate\Contracts\Validation\Factory as Validation;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -17,6 +16,7 @@ use Shieldon\Core\Settings\Settings;
 use Shieldon\Core\Settings\SettingsSchema;
 use Shieldon\Laravel\Audit\AuditTrail;
 use Shieldon\Laravel\Auth\PanelAuth;
+use Shieldon\Laravel\Captcha\CaptchaManager;
 use Shieldon\Laravel\Edge\EdgeSetup;
 use Shieldon\Laravel\Enums\AuditEvent;
 use Shieldon\Laravel\Http\Middleware\RequireConfirmation;
@@ -46,9 +46,9 @@ final readonly class SettingsController
     public function __construct(
         private SettingsSchema $schema,
         private SettingsLoader $loader,
-        private Config $config,
         private PanelAuth $auth,
         private AuditTrail $audit,
+        private CaptchaManager $captchas,
     ) {}
 
     /**
@@ -151,7 +151,6 @@ final readonly class SettingsController
     {
         $credentials = $this->auth->actor($request)?->can('edge_credentials:view') === true;
         $defaults = Settings::resolve($this->loader->static(), [], $this->schema);
-        $drivers = $this->config->get('shieldon.captcha.drivers', []);
         $list = [];
 
         foreach ($this->schema->all() as $key => $setting) {
@@ -182,14 +181,11 @@ final readonly class SettingsController
                 'type' => $setting->type->value,
                 'min' => $setting->min,
                 'max' => $setting->max,
-                'choices' => $setting->choices,
-                // Names a free-text setting is likely to take; the API
-                // accepts others (CaptchaManager::extend() adds drivers).
-                'suggestions' => match (true) {
-                    $key === 'captcha.driver' && is_array($drivers) => array_map(strval(...), array_keys($drivers)),
-                    $key === 'edge.drivers' => array_keys(EdgeSetup::DRIVERS),
-                    default => [],
-                },
+                // The panel offers the CAPTCHA drivers in a select: every
+                // name the manager can build, the app's own included.
+                'choices' => $key === 'captcha.driver' ? $this->captchas->names() : $setting->choices,
+                // Names a free-text setting is likely to take; the API accepts others.
+                'suggestions' => $key === 'edge.drivers' ? array_keys(EdgeSetup::DRIVERS) : [],
                 'value' => $settings->get($key),
                 'default' => $defaults->get($key),
                 'stored' => $settings->isStored($key),

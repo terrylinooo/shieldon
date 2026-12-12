@@ -477,6 +477,10 @@ const zhTW: Messages = {
   'choice.ban_escalated': '暫時封鎖變成永久封鎖',
   'choice.temporary_ban': '訪客被暫時封鎖',
   'choice.manual_ban': '管理員封鎖了位址',
+  'choice.image': '圖片驗證碼（image）',
+  'choice.recaptcha': 'Google reCAPTCHA v2（recaptcha）',
+  'choice.recaptcha_v3': 'Google reCAPTCHA v3（recaptcha_v3）',
+  'choice.turnstile': 'Cloudflare Turnstile（turnstile）',
 
   'auth.title': '登入',
   'auth.intro': '使用 Shieldon 帳號登入以管理防火牆。',

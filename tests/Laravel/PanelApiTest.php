@@ -16,6 +16,7 @@ use Shieldon\Core\Inspection\Filters\FrequencyFilter;
 use Shieldon\Core\Inspection\Rules\RuleListRule;
 use Shieldon\Core\Logs\LogEntry;
 use Shieldon\Core\Rules\Rule;
+use Shieldon\Laravel\Captcha\CaptchaManager;
 use Shieldon\Laravel\Settings\SettingsLoader;
 
 beforeEach(function () {
@@ -438,6 +439,15 @@ describe('settings', function () {
         allowAdmins();
     });
 
+    it('offers every CAPTCHA driver: the built-in, the configured and the app\'s own', function () {
+        config()->set('shieldon.captcha.drivers.image_large', ['length' => 8]);
+        app(CaptchaManager::class)->extend('hcaptcha', fn () => null);
+
+        $settings = collect($this->actingAs($this->admin)->getJson('/shieldon/api/settings')->assertOk()->json('settings'))->keyBy('key');
+
+        expect($settings['captcha.driver']['choices'])->toBe(['image', 'recaptcha', 'recaptcha_v3', 'turnstile', 'image_large', 'hcaptcha']);
+    });
+
     it('lists every editable setting with its type, value and default', function () {
         config()->set('shieldon.filters.frequency.per_minute', 60);
         app(SettingsRepository::class)->put(['filters.frequency.per_minute' => 30]);
@@ -457,7 +467,8 @@ describe('settings', function () {
             'stored' => true,
         ])
             ->and($settings['notifications.events']['choices'])->toBe(['ban_escalated', 'temporary_ban', 'manual_ban'])
-            ->and($settings['captcha.driver']['suggestions'])->toBe(['image', 'recaptcha', 'recaptcha_v3', 'turnstile'])
+            ->and($settings['captcha.driver']['choices'])->toBe(['image', 'recaptcha', 'recaptcha_v3', 'turnstile'])
+            ->and($settings['captcha.driver']['suggestions'])->toBe([])
             ->and($settings['rules.ip.allow']['stored'])->toBeFalse()
             ->and($settings)->not->toHaveKey('stages')
             ->and($settings)->not->toHaveKey('captcha.drivers.recaptcha.secret_key');

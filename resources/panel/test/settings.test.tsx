@@ -9,7 +9,7 @@ const settings: Setting[] = [
   setting({ key: 'rules.ip.deny_all', type: 'bool', value: false, default: false }),
   setting({ key: 'filters.frequency.per_minute', type: 'nullable_int', min: 1, value: 60, default: 60 }),
   setting({ key: 'filters.cookie.limit', type: 'int', min: 1, value: 5, default: 5 }),
-  setting({ key: 'captcha.driver', type: 'string', value: 'image', default: 'image', suggestions: ['image', 'turnstile'] }),
+  setting({ key: 'captcha.driver', type: 'string', value: 'image', default: 'image', choices: ['image', 'recaptcha', 'turnstile'] }),
   setting({
     key: 'notifications.events',
     type: 'strings',
@@ -140,12 +140,33 @@ describe('SettingsPage', () => {
     });
     await renderPanel('/settings', fetcher);
 
-    const driver = await screen.findByRole('combobox', { name: 'Driver' });
-    await userEvent.clear(driver);
-    await userEvent.type(driver, 'hcaptcha');
+    await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'Driver' }), 'turnstile');
     await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('The CAPTCHA driver "hcaptcha" cannot be used.');
+  });
+
+  it('offers the CAPTCHA drivers in a select, keeping one in force that is no longer offered', async () => {
+    const { fetcher } = fakeFetch({
+      'GET /shieldon/api/settings': {
+        body: { settings: settings.map((item) => (item.key === 'captcha.driver' ? { ...item, value: 'hcaptcha', default: 'hcaptcha' } : item)) },
+      },
+    });
+    await renderPanel('/settings', fetcher);
+
+    const driver = await screen.findByRole('combobox', { name: 'Driver' });
+    expect(driver.tagName).toBe('SELECT');
+    expect(driver).toHaveValue('hcaptcha');
+    expect(within(driver).getAllByRole('option').map((option) => option.textContent)).toEqual([
+      'Image CAPTCHA (image)',
+      'Google reCAPTCHA v2 (recaptcha)',
+      'Cloudflare Turnstile (turnstile)',
+      'hcaptcha',
+    ]);
+    expect(screen.getByText(/Config value: hcaptcha/)).toBeInTheDocument();
+
+    await userEvent.selectOptions(driver, 'recaptcha');
+    expect(driver).toHaveValue('recaptcha');
   });
 
   it('says why the settings did not save', async () => {

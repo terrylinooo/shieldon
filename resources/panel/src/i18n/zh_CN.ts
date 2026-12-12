@@ -477,6 +477,10 @@ const zhCN: Messages = {
   'choice.ban_escalated': '临时封禁变为永久封禁',
   'choice.temporary_ban': '访客被临时封禁',
   'choice.manual_ban': '管理员封禁了地址',
+  'choice.image': '图片验证码（image）',
+  'choice.recaptcha': 'Google reCAPTCHA v2（recaptcha）',
+  'choice.recaptcha_v3': 'Google reCAPTCHA v3（recaptcha_v3）',
+  'choice.turnstile': 'Cloudflare Turnstile（turnstile）',
 
   'auth.title': '登录',
   'auth.intro': '使用 Shieldon 账户登录以管理防火墙。',

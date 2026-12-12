@@ -479,6 +479,10 @@ const ja: Messages = {
   'choice.ban_escalated': '一時ブロックが永久ブロックになったとき',
   'choice.temporary_ban': '訪問者が一時ブロックされたとき',
   'choice.manual_ban': '管理者がアドレスをブロックしたとき',
+  'choice.image': '画像 CAPTCHA（image）',
+  'choice.recaptcha': 'Google reCAPTCHA v2（recaptcha）',
+  'choice.recaptcha_v3': 'Google reCAPTCHA v3（recaptcha_v3）',
+  'choice.turnstile': 'Cloudflare Turnstile（turnstile）',
 
   'auth.title': 'サインイン',
   'auth.intro': 'Shieldon アカウントでサインインして、ファイアウォールを管理します。',

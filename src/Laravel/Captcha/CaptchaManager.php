@@ -34,12 +34,33 @@ use UnexpectedValueException;
  */
 final class CaptchaManager extends Manager
 {
+    /** The drivers this manager builds itself. */
+    public const BUILT_IN = ['image', 'recaptcha', 'recaptcha_v3', 'turnstile'];
+
     /**
      * shieldon.captcha.driver, which may be changed at run time.
      */
     public function getDefaultDriver(): string
     {
         return Options::of($this->container->make(Settings::class), 'captcha')->string('driver', 'image');
+    }
+
+    /**
+     * The names shieldon.captcha.driver may take: the built-in drivers,
+     * those configured under shieldon.captcha.drivers and those added
+     * with extend(), in that order.
+     *
+     * @return list<string>
+     */
+    public function names(): array
+    {
+        $configured = $this->config->get('shieldon.captcha.drivers', []);
+
+        return array_values(array_unique([
+            ...self::BUILT_IN,
+            ...(is_array($configured) ? array_map(strval(...), array_keys($configured)) : []),
+            ...array_map(strval(...), array_keys($this->customCreators)),
+        ]));
     }
 
     /**

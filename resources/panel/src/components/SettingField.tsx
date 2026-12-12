@@ -117,7 +117,7 @@ export function describe(setting: Setting, value: SettingValue, i18n: I18n): str
     return value.map((item) => (setting.choices.length > 0 ? (i18n.maybe(`choice.${item}`) ?? item) : item)).join(', ');
   }
 
-  return String(value);
+  return setting.choices.length > 0 ? (i18n.maybe(`choice.${String(value)}`) ?? String(value)) : String(value);
 }
 
 /** A checkbox drawn as an on/off switch; it stays a checkbox for assistive technology. */
@@ -390,6 +390,34 @@ export function SettingField(props: FieldProps) {
           </label>
         ))}
       </fieldset>
+    );
+  } else if (setting.choices.length > 0) {
+    // One of the choices, in a select. A value outside them (a driver
+    // since removed) stays listed, so the select shows what is in force.
+    const value = shown as string;
+    const options = setting.choices.includes(value) || value === '' ? setting.choices : [...setting.choices, value];
+
+    input = (
+      <>
+        <label htmlFor={id} className={labelClass}>
+          {label}
+        </label>
+        <select
+          id={id}
+          className={inputClass}
+          value={value}
+          {...common}
+          onChange={(event) => {
+            onChange(event.target.value);
+          }}
+        >
+          {options.map((choice) => (
+            <option key={choice} value={choice}>
+              {i18n.maybe(`choice.${choice}`) ?? choice}
+            </option>
+          ))}
+        </select>
+      </>
     );
   } else {
     // Any other setting is text in toRaw and in its input.
