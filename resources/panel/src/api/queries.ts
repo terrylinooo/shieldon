@@ -17,6 +17,8 @@ export const keys = {
   audit: (filters: AuditFilters) => ['audit', filters] as const,
   settings: ['settings'] as const,
   system: ['system'] as const,
+  apiDocs: ['api-docs'] as const,
+  openApi: ['openapi'] as const,
   blocklist: (provider: string, filters: { view: BlocklistView; search?: string | undefined; page: number }) =>
     ['edge-blocklist', provider, filters] as const,
   allBlocklists: ['edge-blocklist'] as const,
@@ -130,4 +132,16 @@ export function useApprovals(filters: { status: 'pending' | 'all'; page: number 
     queryFn: () => api.approvals(filters),
     placeholderData: keepPreviousData,
   });
+}
+
+export function useApiDocs() {
+  const api = useApi();
+
+  return useQuery({ queryKey: keys.apiDocs, queryFn: () => api.apiDocs() });
+}
+
+export function useOpenApi() {
+  const api = useApi();
+
+  return useQuery({ queryKey: keys.openApi, queryFn: () => api.openApi(), staleTime: Infinity });
 }

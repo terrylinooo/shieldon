@@ -4,6 +4,7 @@ import type {
   ApiKeyInput,
   ApiKeysOverview,
   AccountInput,
+  ApiDocs,
   Approval,
   ApprovalsPage,
   AuditEntry,
@@ -23,6 +24,7 @@ import type {
   LogFilters,
   LogoState,
   NewApiKey,
+  OpenApiDocument,
   Page,
   Rule,
   RuleInput,
@@ -193,6 +195,21 @@ export class ApiClient {
 
   reject(id: number): Promise<{ data: Approval }> {
     return this.request('POST', `/approvals/${id}/reject`);
+  }
+
+  /** Where the REST API and the MCP server are, and the MCP tools as the server defines them. */
+  apiDocs(): Promise<ApiDocs> {
+    return this.request('GET', '/docs');
+  }
+
+  /** The REST API's OpenAPI document, with this install's URL. */
+  openApi(): Promise<OpenApiDocument> {
+    return this.request('GET', '/docs/openapi.json');
+  }
+
+  /** The URL of a path under the panel's API, for a link the browser opens itself. */
+  url(path: string): string {
+    return `${this.basePath}${path}`;
   }
 
   /** How the install is set up and the doctor's checks, without network calls. */

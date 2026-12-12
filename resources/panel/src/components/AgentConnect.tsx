@@ -1,4 +1,5 @@
 import { useId, useState } from 'react';
+import { Link } from 'react-router';
 import type { McpInfo, McpStatus } from '../api/types';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/en';
@@ -141,9 +142,14 @@ export function ConnectAgentCard({ mcp }: { mcp: McpInfo }) {
         title={t('mcp.title')}
         intro={t('mcp.intro')}
         action={
-          <a href={MCP_DOCS} target="_blank" rel="noreferrer" className={`${linkClass} text-sm whitespace-nowrap`}>
-            {t('mcp.docs')}
-          </a>
+          <span className="flex shrink-0 flex-col items-end gap-1">
+            <Link to="/api-docs/mcp" className={`${linkClass} text-sm whitespace-nowrap`}>
+              {t('mcp.reference')}
+            </Link>
+            <a href={MCP_DOCS} target="_blank" rel="noreferrer" className={`${linkClass} text-sm whitespace-nowrap`}>
+              {t('mcp.docs')}
+            </a>
+          </span>
         }
       >
         <div className="grid gap-6">

@@ -1,13 +1,13 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { useState, type ReactElement } from 'react';
+import { lazy, Suspense, useState, type ReactElement } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router';
 import { ApiClient, ApiError } from './api/client';
 import { ApiContext } from './api/context';
 import { AuthProvider, useAuth } from './auth';
 import { BrandProvider } from './brand';
 import { ConfirmAccessProvider } from './components/ConfirmAccess';
-import { Layout, PAGES } from './components/Layout';
-import { Notice } from './components/ui';
+import { Layout, PageHeading, PAGES } from './components/Layout';
+import { Loading, Notice } from './components/ui';
 import type { PanelConfig } from './config';
 import { I18nProvider, useI18n } from './i18n';
 import { AccountPage, RequiredSetupPage } from './pages/AccountPage';
@@ -24,6 +24,26 @@ import { RulesPage } from './pages/RulesPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { SystemPage } from './pages/SystemPage';
 import { UsersPage } from './pages/UsersPage';
+
+// The API docs are read now and then, and carry their own viewer: a chunk of their own.
+const ApiDocsPage = lazy(() => import('./pages/ApiDocsPage').then((module) => ({ default: module.ApiDocsPage })));
+
+/**
+ * The API docs' heading comes with the panel, so it is there to take the
+ * focus after navigation (Layout) while the rest loads.
+ */
+function ApiDocs() {
+  const { t } = useI18n();
+
+  return (
+    <>
+      <PageHeading title={t('apiDocs.title')} intro={t('apiDocs.intro')} />
+      <Suspense fallback={<Loading />}>
+        <ApiDocsPage />
+      </Suspense>
+    </>
+  );
+}
 
 export function createQueryClient(): QueryClient {
   return new QueryClient({
@@ -77,6 +97,14 @@ export function Pages() {
         <Route path="system" element={<Allowed permission="system:view"><SystemPage /></Allowed>} />
         <Route path="users" element={<Allowed permission="users:view"><UsersPage /></Allowed>} />
         <Route path="api-keys" element={<Allowed permission="api_keys:view"><ApiKeysPage /></Allowed>} />
+        <Route
+          path="api-docs/:tab?"
+          element={
+            <Allowed permission="api_keys:view">
+              <ApiDocs />
+            </Allowed>
+          }
+        />
         <Route path="approvals" element={<Allowed permission="approvals:view"><ApprovalsPage /></Allowed>} />
         <Route path="audit" element={<Allowed permission="audit:view"><AuditPage /></Allowed>} />
         <Route path="account" element={<AccountPage />} />

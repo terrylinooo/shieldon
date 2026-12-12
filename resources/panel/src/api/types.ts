@@ -578,3 +578,101 @@ export interface SystemInfo {
   config_file: string | null;
 }
 
+/**
+ * available: on. disabled: turned off with SHIELDON_API_ENABLED=false.
+ * not_routed: the cached routes were made without it. gate: gate mode,
+ * where there are no keys and so no API.
+ */
+export type ApiStatus = 'available' | 'disabled' | 'not_routed' | 'gate';
+
+/** A JSON Schema, as far as the API docs show one. */
+export interface JsonSchema {
+  $ref?: string;
+  type?: string | string[];
+  description?: string;
+  enum?: unknown[];
+  default?: unknown;
+  format?: string;
+  examples?: unknown[];
+  items?: JsonSchema;
+  properties?: Record<string, JsonSchema> | [];
+  required?: string[];
+  additionalProperties?: JsonSchema | boolean;
+  minimum?: number;
+  maximum?: number;
+  minLength?: number;
+  maxLength?: number;
+  minItems?: number;
+  maxItems?: number;
+}
+
+/** A tool of the MCP server, as the server itself defines it. */
+export interface McpDocTool extends McpToolInfo {
+  title: string;
+  description: string;
+  /** Takes dry_run, to say what it would do. */
+  dry_run: boolean;
+  /** Waits for a person's approval when the key's writes need one. */
+  approval: boolean;
+  /** Null when this Laravel has no JSON Schema builder. */
+  input_schema: JsonSchema | null;
+}
+
+export interface McpDocs extends McpInfo {
+  installed: boolean;
+  transport: string;
+  /** What the server tells an agent when it connects. */
+  instructions: string;
+  /** Whether the input schemas could be built. */
+  schemas: boolean;
+  tools: McpDocTool[];
+  /** What no key may ban (BanRefusal). */
+  hard_limits: string[];
+}
+
+export interface ApiDocs {
+  api: { status: ApiStatus; url: string; version: string };
+  mcp: McpDocs;
+}
+
+export interface OpenApiParameter {
+  $ref?: string;
+  name?: string;
+  in?: string;
+  required?: boolean;
+  description?: string;
+  schema?: JsonSchema;
+}
+
+export interface OpenApiResponse {
+  $ref?: string;
+  description?: string;
+  content?: Record<string, { schema?: JsonSchema }>;
+}
+
+export interface OpenApiOperation {
+  tags?: string[];
+  operationId?: string;
+  summary?: string;
+  description?: string;
+  'x-shieldon-permission'?: string;
+  parameters?: OpenApiParameter[];
+  requestBody?: { required?: boolean; content?: Record<string, { schema?: JsonSchema }> };
+  responses?: Record<string, OpenApiResponse>;
+}
+
+export type OpenApiPathItem = { parameters?: OpenApiParameter[] } & Partial<Record<'get' | 'post' | 'put' | 'patch' | 'delete', OpenApiOperation>>;
+
+/** The REST API's OpenAPI 3.1 document, as far as the docs read it. */
+export interface OpenApiDocument {
+  openapi: string;
+  info: { title: string; version: string; summary?: string; description?: string };
+  servers?: { url: string }[];
+  tags?: { name: string; description?: string }[];
+  paths: Record<string, OpenApiPathItem>;
+  components?: {
+    parameters?: Record<string, OpenApiParameter>;
+    responses?: Record<string, OpenApiResponse>;
+    schemas?: Record<string, JsonSchema>;
+  };
+}

@@ -354,6 +354,7 @@ describe('Connecting an AI agent', () => {
     expect(within(card()).getByText('Ready')).toBeInTheDocument();
     expect(within(card()).getByLabelText('MCP endpoint')).toHaveValue(MCP_URL);
     expect(within(card()).getByRole('link', { name: 'Read the guide' })).toHaveAttribute('href', 'https://github.com/terrylinooo/shieldon/blob/3.x/docs/3.x/AGENTS.md');
+    expect(within(card()).getByRole('link', { name: 'Tool reference' })).toHaveAttribute('href', '/shieldon/api-docs/mcp');
     expect(within(card()).getByText('Recommended setup')).toBeInTheDocument();
     expect(within(card()).getByLabelText('Claude Code')).toHaveTextContent(
       `claude mcp add --transport http shieldon ${MCP_URL} \\ --header "Authorization: Bearer shd_YOUR_KEY"`,

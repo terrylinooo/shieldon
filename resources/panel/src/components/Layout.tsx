@@ -10,7 +10,8 @@ import { Logo } from './Logo';
 /**
  * Each page of the menu, and the permission that shows it. "accounts":
  * only for the panel's own accounts, not the app's users in gate mode.
- * Account and API keys are in the account menu instead (AccountMenu).
+ * Account and API keys are in the account menu instead (AccountMenu),
+ * the API docs at the top right.
  */
 export const PAGES: { to: string; label: MessageKey; icon: IconName; permission: string; end?: boolean; accounts?: boolean }[] = [
   { to: '/', label: 'nav.dashboard', icon: 'dashboard', permission: 'dashboard:view', end: true },
@@ -28,6 +29,7 @@ export const PAGES: { to: string; label: MessageKey; icon: IconName; permission:
 const OTHER_PAGES: { to: string; label: MessageKey; end?: boolean }[] = [
   { to: '/account', label: 'nav.account' },
   { to: '/api-keys', label: 'nav.apiKeys' },
+  { to: '/api-docs', label: 'nav.apiDocs' },
 ];
 
 export function Layout({ children }: { children: ReactNode }) {
@@ -41,6 +43,8 @@ export function Layout({ children }: { children: ReactNode }) {
   const current = [...links, ...OTHER_PAGES].find((link) =>
     link.end === true ? location.pathname === link.to : location.pathname.startsWith(link.to),
   );
+  // The REST API and the MCP server take keys, which only the panel's own accounts have.
+  const docs = session.user !== null && can('api_keys:view');
 
   // After moving to another page, put focus on its heading so screen
   // readers announce it, as a full page load would.
@@ -115,6 +119,19 @@ export function Layout({ children }: { children: ReactNode }) {
                 </>
               )}
             </p>
+            {docs && (
+              <NavLink
+                to="/api-docs"
+                className={({ isActive }) =>
+                  `inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-semibold transition-colors ${
+                    isActive ? 'bg-accent-soft text-accent-ink' : 'text-muted hover:bg-hover hover:text-ink'
+                  }`
+                }
+              >
+                <Glyph name="docs" className="size-4" />
+                {t('nav.apiDocs')}
+              </NavLink>
+            )}
           </div>
         </header>
         <main id="shieldon-main" ref={main} tabIndex={-1} className="mx-auto max-w-7xl px-4 py-8 focus:outline-none sm:px-6 lg:px-10">
