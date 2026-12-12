@@ -73,6 +73,7 @@ use Shieldon\Core\Pipeline\PipelineEntry;
 use Shieldon\Core\Pipeline\PipelineLayout;
 use Shieldon\Core\Queries\Dashboard;
 use Shieldon\Core\Rules\TemporaryBans;
+use Shieldon\Core\Settings\Setting;
 use Shieldon\Core\Settings\Settings;
 use Shieldon\Core\Settings\SettingsSchema;
 use Shieldon\Laravel\Agents\McpCatalog;
@@ -97,6 +98,7 @@ use Shieldon\Laravel\Console\UnbanCommand;
 use Shieldon\Laravel\Edge\EdgeSetup;
 use Shieldon\Laravel\Edge\HttpEdgeHttp;
 use Shieldon\Laravel\Enums\McpStatus;
+use Shieldon\Laravel\Events\ApprovalRequested;
 use Shieldon\Laravel\Events\LaravelEventDispatcher;
 use Shieldon\Laravel\Http\Api;
 use Shieldon\Laravel\Http\Controllers\ChallengeController;
@@ -115,8 +117,10 @@ use Shieldon\Laravel\Inspection\StageFactory;
 use Shieldon\Laravel\Listeners\QueueEdgeSync;
 use Shieldon\Laravel\Listeners\QueueLogEntry;
 use Shieldon\Laravel\Listeners\RefreshCachedSettings;
+use Shieldon\Laravel\Listeners\SendApprovalAlert;
 use Shieldon\Laravel\Listeners\SendFirewallAlert;
 use Shieldon\Laravel\Mcp\ShieldonServer;
+use Shieldon\Laravel\Notifications\AlertNotifier;
 use Shieldon\Laravel\Notifications\HttpWebhookPoster;
 use Shieldon\Laravel\Settings\EncrypterSecretBox;
 use Shieldon\Laravel\Settings\LazySecretBox;
@@ -273,6 +277,7 @@ final class ShieldonServiceProvider extends ServiceProvider
     {
         $events->listen(VisitorBlocked::class, QueueLogEntry::class);
         $events->listen([IpBanned::class, BanEscalated::class], SendFirewallAlert::class);
+        $events->listen(ApprovalRequested::class, SendApprovalAlert::class);
         $events->listen(SettingsUpdated::class, RefreshCachedSettings::class);
         $events->listen([IpBanned::class, IpUnbanned::class, IpAllowed::class, BanEscalated::class, ExpiredPruned::class, SettingsUpdated::class], QueueEdgeSync::class);
     }
@@ -869,6 +874,25 @@ final class ShieldonServiceProvider extends ServiceProvider
         // Bind your own SettingsSchema (SettingsSchema::defaults()->with(...))
         // to add settings.
         $this->app->singletonIf(SettingsSchema::class, static fn (): SettingsSchema => SettingsSchema::defaults());
+        // Whichever schema is bound, its alert events take the panel's own
+        // too: an API key's write waiting for approval, which the
+        // configuration lists by default.
+        $this->app->extend(SettingsSchema::class, static function (SettingsSchema $schema): SettingsSchema {
+            if (! $schema->has('notifications.events')) {
+                return $schema;
+            }
+
+            $events = $schema->setting('notifications.events');
+
+            return in_array(AlertNotifier::APPROVAL_REQUESTED, $events->choices, true) ? $schema : $schema->with(new Setting(
+                $events->key,
+                $events->type,
+                $events->min,
+                $events->max,
+                $events->pattern,
+                [...$events->choices, AlertNotifier::APPROVAL_REQUESTED],
+            ));
+        });
         $this->app->singleton(Settings::class, static fn (Application $app): Settings => $app->make(SettingsLoader::class)->load());
 
         $this->app->singletonIf(HostnameResolver::class, function (Application $app): HostnameResolver {

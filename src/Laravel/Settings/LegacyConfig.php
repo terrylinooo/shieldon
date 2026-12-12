@@ -332,9 +332,10 @@ final class LegacyConfig
 
         // 2.x sent a message only on this event, so the file's choice is
         // the whole list: messenger off stores no events at all, which
-        // also replaces events listed in config/shieldon.php.
+        // also replaces events listed in config/shieldon.php. On, it keeps
+        // 3.x's other default, approval requests, which 2.x did not have.
         if ($this->has("$circle.messenger")) {
-            $this->set('notifications.events', $this->flag("$circle.messenger") ? ['ban_escalated'] : [], "$circle.messenger");
+            $this->set('notifications.events', $this->flag("$circle.messenger") ? ['ban_escalated', 'approval_requested'] : [], "$circle.messenger");
         }
 
         if ($this->flag('events.failed_attempts_in_a_row.system_firewall.enable')) {

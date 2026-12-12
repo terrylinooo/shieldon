@@ -14,7 +14,8 @@ use Shieldon\Core\Enums\AlertKind;
 
 /**
  * Tells administrators that the firewall banned an address, sums up the
- * alerts the throttle held back, or tests the routes.
+ * alerts the throttle held back, tells them an API key's write waits for
+ * their approval, or tests the routes.
  *
  * It goes to the routes of shieldon.notifications: "mail", "slack" (an
  * incoming webhook), "discord" (a webhook) and "telegram" (a bot) are
@@ -44,8 +45,8 @@ class FirewallAlert extends Notification implements ShouldQueue
     public $delay = null;
 
     /**
-     * @param  string  $kind  An AlertKind value for a ban ("ban_escalated"), SUMMARY and one for a summary of held back alerts, TEST for a test.
-     * @param  string  $ip  The banned address; empty for a summary or a test.
+     * @param  string  $kind  An AlertKind value for a ban ("ban_escalated"), SUMMARY and one for a summary of held back alerts, AlertNotifier::APPROVAL_REQUESTED ("approval_requested") for a write waiting for approval, TEST for a test.
+     * @param  string  $ip  The address it is about: banned, or one a write waiting for approval would ban or unban; empty for a summary, a test or an edge sync.
      * @param  array<string, string>  $details  Labels and values, in order.
      * @param  string|null  $connection  The queue connection; null for the default.
      * @param  string|null  $queue  The queue; null for the default.
@@ -109,10 +110,14 @@ class FirewallAlert extends Notification implements ShouldQueue
 
     public function toMail(object $notifiable): MailMessage
     {
-        $message = (new MailMessage)->subject($this->subject)->line($this->intro);
+        // The lines may hold words from outside (an agent's note, a key's
+        // name): escaped as Laravel's secured Markdown does, so they cannot
+        // make a link. Blade escapes the HTML.
+        $escape = static fn (string $line): string => strtr($line, ['\\' => '\\\\', '[' => '\\[']);
+        $message = (new MailMessage)->subject($this->subject)->line($escape($this->intro));
 
         foreach ($this->details as $label => $value) {
-            $message->line($label.': '.$value);
+            $message->line($escape($label.': '.$value));
         }
 
         return $message;

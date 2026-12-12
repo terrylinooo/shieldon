@@ -668,6 +668,7 @@ const ja: Messages = {
   'choice.ban_escalated': '一時ブロックが永久ブロックになったとき',
   'choice.temporary_ban': '訪問者が一時ブロックされたとき',
   'choice.manual_ban': '管理者がアドレスをブロックしたとき',
+  'choice.approval_requested': 'API キーの変更が承認待ち',
   'choice.image': '画像 CAPTCHA（image）',
   'choice.recaptcha': 'Google reCAPTCHA v2（recaptcha）',
   'choice.recaptcha_v3': 'Google reCAPTCHA v3（recaptcha_v3）',

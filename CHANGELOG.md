@@ -278,7 +278,9 @@ permanent; an admin panel; notifications) on a new code base. See
   take `dry_run`; a key can be made so its writes wait for a person on
   the panel's new Approvals page (`approvals:view`, `approvals:update`,
   new `shieldon_approvals` table), where they are approved, rejected or
-  expire. No key, through MCP or the REST API, may ban a private or
+  expire. Each request goes out to the alert routes as it comes in
+  (`approval_requested`, on by default in `shieldon.notifications.events`)
+  with a link to that page. No key, through MCP or the REST API, may ban a private or
   reserved range, an address in `edge.never_block`, an allowed address or
   a verified crawler, or more than its bans an hour
   (`shieldon.api.bans_per_hour`, 20). `shieldon.mcp` configures it; see

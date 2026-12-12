@@ -156,6 +156,22 @@ and the change's own permission, so no one approves what they could not
 do themselves) makes the change at once, recorded under the person who
 approved it; rejecting one does nothing. Each request is decided once.
 
+Nobody has to watch the page: each request is sent to the alert routes
+of `shieldon.notifications` (mail, Slack, Discord, Telegram) as it comes
+in, naming the key, the change, the address and the agent's note, with a
+link to the page. It is the `approval_requested` event, on by default;
+take it out of `notifications.events` (config or the Settings page) to
+stop it. These alerts are not throttled, since each one waits for a
+decision; a key may have 50 requests waiting at once (one decided or
+expired frees its place), counted under a lock so requests sent together
+cannot pass it. The lock is in the settings cache store, which must be
+one every server shares: redis or database (file only on a single host;
+never array). The link is under `app.url`, so include in it any
+subdirectory the app is served from. Each request also dispatches
+`Shieldon\Laravel\Events\ApprovalRequested`, for a listener of your
+own. Without a route set up, nothing is sent and the requests expire
+unseen, so set one up before handing out keys with approval on.
+
 Before an approved request runs it is checked again: the key must still
 exist, not have expired and hold the scope, and the change must still be possible, hard
 limits included. If not, it is marked failed, nothing is done, and the

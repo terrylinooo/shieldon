@@ -18,8 +18,10 @@ use Shieldon\Core\Alerts\SlackWebhookSender;
 use Shieldon\Core\Enums\AlertKind;
 use Shieldon\Core\Inspection\Filters\FrequencyFilter;
 use Shieldon\Core\Inspection\Rules\RuleListRule;
+use Shieldon\Core\Settings\Settings;
 use Shieldon\Core\Settings\SettingsSchema;
 use Shieldon\Laravel\Facades\Shieldon;
+use Shieldon\Laravel\Notifications\AlertNotifier;
 use Shieldon\Laravel\Notifications\FirewallAlert;
 use Shieldon\Laravel\Notifications\SlackWebhookChannel;
 use Shieldon\Laravel\Support\InvalidConfig;
@@ -162,6 +164,9 @@ it('keeps Core\'s English alert messages in step with the translation file', fun
     // Laravel's escalation alert also names the artisan command that lifts the ban.
     $differ = ['intro.ban_escalated'];
 
+    // The approval_requested alert is Laravel's own: Core has no approvals.
+    $translations = array_filter($translations, static fn (string $key): bool => ! str_starts_with($key, 'approval.'), ARRAY_FILTER_USE_KEY);
+
     foreach ($translations as $key => $english) {
         expect(AlertComposer::MESSAGES)->toHaveKey($key);
 
@@ -208,13 +213,33 @@ it('sends the mail through the queue for real', function () {
 });
 
 it('notifies about the kinds Core\'s AlertKind names, so one list of names serves both', function () {
-    expect(config('shieldon.notifications.events'))->toBe([AlertKind::BanEscalated->value])
-        ->and(app(SettingsSchema::class)->setting('notifications.events')->choices)->toBe(array_map(fn (AlertKind $kind) => $kind->value, AlertKind::cases()));
+    // And approval_requested, Laravel's own: Core has no approvals.
+    expect(config('shieldon.notifications.events'))->toBe([AlertKind::BanEscalated->value, AlertNotifier::APPROVAL_REQUESTED])
+        ->and(app(SettingsSchema::class)->setting('notifications.events')->choices)->toBe([...array_map(fn (AlertKind $kind) => $kind->value, AlertKind::cases()), AlertNotifier::APPROVAL_REQUESTED]);
+});
+
+it('adds approval_requested to the alert events of a schema the app binds itself', function () {
+    app()->singleton(SettingsSchema::class, fn (): SettingsSchema => SettingsSchema::defaults());
+    app()->forgetInstance(Settings::class);
+
+    expect(app(SettingsSchema::class)->setting('notifications.events')->choices)->toContain(AlertNotifier::APPROVAL_REQUESTED)
+        // The configuration's default events load with it.
+        ->and(app(Settings::class)->strings('notifications.events'))->toBe(['ban_escalated', AlertNotifier::APPROVAL_REQUESTED]);
+
+    // A schema without the setting is left as it is.
+    app()->singleton(SettingsSchema::class, fn (): SettingsSchema => new SettingsSchema([]));
+    expect(app(SettingsSchema::class)->has('notifications.events'))->toBeFalse();
 });
 
 it('has every message Core\'s composer words, in every locale it ships', function (string $locale) {
     /** @var array<string, mixed> $translations */
     $translations = Arr::dot(require __DIR__.'/../../resources/lang/'.$locale.'/notifications.php');
 
-    expect(array_keys($translations))->toEqualCanonicalizing(array_keys(AlertComposer::MESSAGES));
+    $english = Arr::dot(require __DIR__.'/../../resources/lang/en/notifications.php');
+    $approval = static fn (string $key): bool => str_starts_with($key, 'approval.');
+
+    expect(array_keys(array_filter($translations, fn ($line, string $key) => ! $approval($key), ARRAY_FILTER_USE_BOTH)))->toEqualCanonicalizing(array_keys(AlertComposer::MESSAGES))
+        // The approval_requested alert's own messages, as in English.
+        ->and(array_keys(array_filter($translations, fn ($line, string $key) => $approval($key), ARRAY_FILTER_USE_BOTH)))
+        ->toEqualCanonicalizing(array_keys(array_filter($english, fn ($line, string $key) => $approval($key), ARRAY_FILTER_USE_BOTH)));
 })->with(['en', 'zh_TW', 'zh_CN', 'ja']);

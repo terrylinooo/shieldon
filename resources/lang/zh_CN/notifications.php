@@ -32,4 +32,21 @@ return [
     'from' => '开始',
     'until' => '结束',
     'site' => '网站',
+    'approval' => [
+        'subject' => [
+            'ban_ip' => ':app：有 agent 请求封锁 :ip',
+            'unban_ip' => ':app：有 agent 请求解除 :ip 的封锁',
+            'sync_edge' => ':app：有 agent 请求同步边缘防火墙',
+        ],
+        'intro' => 'API key“:key”通过 MCP 服务器提出这个请求。需要有人在后台的“待审批”页批准后才会执行；无人处理就会过期。',
+        'key' => 'API key',
+        'duration' => '封锁时长',
+        'days' => ':count 天',
+        'hours' => ':count 小时',
+        'minutes' => ':count 分钟',
+        'seconds' => ':count 秒',
+        'permanent' => '永久，直到解除',
+        'note' => 'agent 说明的原因',
+        'decide' => '批准或拒绝',
+    ],
 ];

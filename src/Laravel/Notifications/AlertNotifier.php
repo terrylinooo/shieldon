@@ -19,6 +19,8 @@ use Shieldon\Core\Contracts\CounterStore;
 use Shieldon\Core\Enums\AlertKind;
 use Shieldon\Core\Events\BanEscalated;
 use Shieldon\Core\Events\IpBanned;
+use Shieldon\Laravel\Agents\Approval;
+use Shieldon\Laravel\Agents\ApprovalAlert;
 use Shieldon\Laravel\Jobs\SendAlertSummaries;
 use Shieldon\Laravel\Listeners\QueueOptions;
 use Shieldon\Laravel\Settings\SettingsLoader;
@@ -28,7 +30,8 @@ use Throwable;
 
 /**
  * Turns the firewall's bans into FirewallAlert notifications to the routes
- * of shieldon.notifications, held back by Core's AlertThrottle.
+ * of shieldon.notifications, held back by Core's AlertThrottle, and tells
+ * the same routes of API keys' writes waiting for approval (approval()).
  *
  * The throttle counts in the CounterStore (the shared cache store of
  * shieldon.counters), so every worker shares it: one alert per kind and
@@ -56,6 +59,12 @@ final readonly class AlertNotifier
      */
     public const SUMMARY_DELAY = 5;
 
+    /**
+     * The event name, in shieldon.notifications.events, of an API key's
+     * write held for a person's approval.
+     */
+    public const APPROVAL_REQUESTED = 'approval_requested';
+
     public function __construct(
         private Config $config,
         private SettingsLoader $settings,
@@ -64,6 +73,7 @@ final readonly class AlertNotifier
         private CounterStore $counters,
         private Clock $clock,
         private Bus $bus,
+        private ApprovalAlert $approvalAlert,
     ) {}
 
     /**
@@ -102,6 +112,32 @@ final readonly class AlertNotifier
         } elseif ($throttle !== null) {
             $this->summariseLater($throttle, $connection, $queue);
         }
+    }
+
+    /**
+     * Tell the routes that an API key's write waits for a person's
+     * approval, if approval_requested is one of
+     * shieldon.notifications.events. Not throttled: each one waits for a
+     * decision, and AgentRequests caps how many a key has waiting at once.
+     *
+     * ApprovalAlert writes it, as AlertComposer writes a ban's.
+     *
+     * @throws Throwable when the configuration is wrong or the queue fails; nothing is sent then.
+     */
+    public function approval(Approval $approval): void
+    {
+        $options = Options::from($this->config, 'notifications');
+        $routes = AlertRoutes::configured($options->section('routes')->all());
+
+        if ($routes === [] || ! in_array(self::APPROVAL_REQUESTED, $this->settings->load()->strings('notifications.events'), true)) {
+            return;
+        }
+
+        $class = self::notificationClass($options);
+        $locale = $options->nullableString('locale');
+        $alert = $this->approvalAlert->compose($approval, $locale === '' ? null : $locale);
+        [$connection, $queue] = QueueOptions::from($options);
+        $this->notifications->send($this->notifiable($routes), $class::fromAlert($alert, self::APPROVAL_REQUESTED, $connection, $queue));
     }
 
     /**

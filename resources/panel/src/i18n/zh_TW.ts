@@ -666,6 +666,7 @@ const zhTW: Messages = {
   'choice.ban_escalated': '暫時封鎖變成永久封鎖',
   'choice.temporary_ban': '訪客被暫時封鎖',
   'choice.manual_ban': '管理員封鎖了位址',
+  'choice.approval_requested': 'API key 的變更等待核准',
   'choice.image': '圖片驗證碼（image）',
   'choice.recaptcha': 'Google reCAPTCHA v2（recaptcha）',
   'choice.recaptcha_v3': 'Google reCAPTCHA v3（recaptcha_v3）',

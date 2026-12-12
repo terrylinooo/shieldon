@@ -689,6 +689,7 @@ const en = {
   'choice.ban_escalated': 'A temporary ban becomes permanent',
   'choice.temporary_ban': 'A visitor is banned for a while',
   'choice.manual_ban': 'An administrator bans an address',
+  'choice.approval_requested': 'An API key’s change waits for approval',
   'choice.image': 'Image CAPTCHA (image)',
   'choice.recaptcha': 'Google reCAPTCHA v2 (recaptcha)',
   'choice.recaptcha_v3': 'Google reCAPTCHA v3 (recaptcha_v3)',

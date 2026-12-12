@@ -23,7 +23,7 @@ function legacyConfigFile(array $config): string
  */
 function convertLegacy(array $config): LegacyConfig
 {
-    return LegacyConfig::fromArray($config, SettingsSchema::defaults());
+    return LegacyConfig::fromArray($config, app(SettingsSchema::class));
 }
 
 /**
@@ -35,7 +35,7 @@ function shippedLegacyConfig(): string
 }
 
 it('converts the config.json 2.x shipped', function () {
-    $legacy = LegacyConfig::fromJson((string) file_get_contents(shippedLegacyConfig()), SettingsSchema::defaults());
+    $legacy = LegacyConfig::fromJson((string) file_get_contents(shippedLegacyConfig()), app(SettingsSchema::class));
 
     expect($legacy->settings())->toBe([
         'filters.frequency.per_second' => 2,
@@ -52,7 +52,7 @@ it('converts the config.json 2.x shipped', function () {
         'bans.escalation.attempts' => 10,
         'bans.escalation.within' => 5,
         'bans.escalation.reset_after' => 1800,
-        'notifications.events' => ['ban_escalated'],
+        'notifications.events' => ['ban_escalated', 'approval_requested'],
         'pages.show_reason' => false,
     ]);
 

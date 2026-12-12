@@ -32,4 +32,21 @@ return [
     'from' => '起始',
     'until' => '結束',
     'site' => '網站',
+    'approval' => [
+        'subject' => [
+            'ban_ip' => ':app：有 agent 要求封鎖 :ip',
+            'unban_ip' => ':app：有 agent 要求解除 :ip 的封鎖',
+            'sync_edge' => ':app：有 agent 要求同步邊緣防火牆',
+        ],
+        'intro' => 'API key「:key」透過 MCP 伺服器提出這個要求。要有人在後台的「待核准」頁核准後才會執行；沒人處理就會過期。',
+        'key' => 'API key',
+        'duration' => '封鎖時間',
+        'days' => ':count 天',
+        'hours' => ':count 小時',
+        'minutes' => ':count 分鐘',
+        'seconds' => ':count 秒',
+        'permanent' => '永久，直到解除',
+        'note' => 'agent 說明的原因',
+        'decide' => '核准或拒絕',
+    ],
 ];

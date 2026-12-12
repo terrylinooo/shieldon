@@ -668,11 +668,19 @@ return [
     |   temporary_ban  a challenged visitor was banned for a while; on a busy
     |                  site this is frequent
     |   manual_ban     an administrator banned an address
+    |   approval_requested
+    |                  an API key whose writes need a person's approval asked
+    |                  for one (ban, unban, edge sync) through the MCP server;
+    |                  the alert links to the panel's Approvals page, since
+    |                  the request expires if nobody decides it
     |
-    | These names are the values of Shieldon\Core\Enums\AlertKind, and the
+    | The ban names are the values of Shieldon\Core\Enums\AlertKind, and the
     | message keys in lang/<locale>/notifications.php are those of
     | Shieldon\Core\Alerts\AlertComposer::MESSAGES, so plain PHP alerts and
-    | these notifications share one list of names.
+    | these notifications share one list of names. approval_requested and
+    | its "approval" messages are Laravel's own: approvals are a panel
+    | feature. It is not throttled: a key may have 50 requests waiting at
+    | once, and one decided or expired frees its place.
     |
     | "routes" maps a channel to its route. Built in:
     |
@@ -713,7 +721,7 @@ return [
     */
 
     'notifications' => [
-        'events' => ['ban_escalated'],
+        'events' => ['ban_escalated', 'approval_requested'],
         'routes' => [
             'mail' => env('SHIELDON_NOTIFY_MAIL'),
             'slack' => env('SHIELDON_NOTIFY_SLACK_WEBHOOK'),

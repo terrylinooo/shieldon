@@ -595,9 +595,12 @@ the alert went out or why not: what the service answered ("Telegram
 answered with HTTP 400: Bad Request: chat not found") or which setting is
 malformed. `shieldon:doctor` checks the routes too, without sending.
 
-- **Which bans.** `notifications.events` lists them: `ban_escalated` (a
-  temporary ban became permanent; the default), `temporary_ban` (frequent
-  on a busy site) and `manual_ban`. The admin panel can change the list.
+- **Which events.** `notifications.events` lists them: `ban_escalated` (a
+  temporary ban became permanent), `temporary_ban` (frequent on a busy
+  site), `manual_ban`, and `approval_requested` (an API key's write waits
+  for a person's approval; see [AI agents](#ai-agents-and-mcp)). The
+  default is `ban_escalated` and `approval_requested`. The admin panel can
+  change the list.
 - **Queued.** The alerts are queued notifications, so the banned request
   never waits for a mail server or a webhook. A queue worker sends them,
   and a failed delivery fails its job, which the worker's `--tries`
@@ -1208,8 +1211,13 @@ Guardrails for agents:
   default) turns each write into a request on the panel's Approvals page
   (`approvals:view`, `approvals:update`); a person approves it (the
   change is made then, under their name) or rejects it, and one left
-  undecided expires after `shieldon.mcp.approval_minutes` (a day). Such
-  a key only reads on the REST API: a write there gets 403 with
+  undecided expires after `shieldon.mcp.approval_minutes` (a day). Each
+  request is sent to the [alert routes](#alerts) as it
+  comes in (`approval_requested`), with the key, the address, the agent's
+  note and a link to the Approvals page, so nobody has to watch the panel.
+  These alerts are not throttled; a key may have 50 requests waiting at
+  once (one decided or expired frees its place).
+  Such a key only reads on the REST API: a write there gets 403 with
   `approval_required: true`.
 - Hard limits no key can get past, on the MCP server and the REST API
   alike: a key never bans a private or reserved range, an address in

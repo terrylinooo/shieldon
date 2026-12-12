@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 // The keys, in dot notation, are those of
 // Shieldon\Core\Alerts\AlertComposer::MESSAGES; a test compares the English
-// wording of the two.
+// wording of the two. The "approval" keys are Laravel's own.
 return [
     'subject' => [
         'ban_escalated' => ':app: :ip is now banned for good',
@@ -35,4 +35,23 @@ return [
     'from' => 'From',
     'until' => 'Until',
     'site' => 'Site',
+    // Laravel's own (no AlertComposer key): the approval_requested alert,
+    // written by Shieldon\Laravel\Notifications\AlertNotifier::approval().
+    'approval' => [
+        'subject' => [
+            'ban_ip' => ':app: an agent asks to ban :ip',
+            'unban_ip' => ':app: an agent asks to lift the ban on :ip',
+            'sync_edge' => ':app: an agent asks to sync the edge firewalls',
+        ],
+        'intro' => 'The API key “:key” asked for this through the MCP server. Nothing is done until a person approves it on the panel’s Approvals page; left undecided, it expires.',
+        'key' => 'API key',
+        'duration' => 'Ban for',
+        'days' => ':count day|:count days',
+        'hours' => ':count hour|:count hours',
+        'minutes' => ':count minute|:count minutes',
+        'seconds' => ':count second|:count seconds',
+        'permanent' => 'Permanent, until lifted',
+        'note' => 'Why, in the agent’s words',
+        'decide' => 'Approve or reject',
+    ],
 ];

@@ -472,7 +472,7 @@ describe('settings', function () {
             ->and($settings['captcha.driver']['stage'])->toBeNull()
             // The pipeline's order changes on the Rule components page only.
             ->and($settings)->not->toHaveKey('pipeline.order')
-            ->and($settings['notifications.events']['choices'])->toBe(['ban_escalated', 'temporary_ban', 'manual_ban'])
+            ->and($settings['notifications.events']['choices'])->toBe(['ban_escalated', 'temporary_ban', 'manual_ban', 'approval_requested'])
             ->and($settings['captcha.driver']['choices'])->toBe(['image', 'pow', 'slider', 'recaptcha', 'recaptcha_v3', 'turnstile'])
             ->and($settings['captcha.driver']['suggestions'])->toBe([])
             ->and($settings['rules.ip.allow']['stored'])->toBeFalse()

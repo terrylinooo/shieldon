@@ -32,4 +32,21 @@ return [
     'from' => '開始',
     'until' => '終了',
     'site' => 'サイト',
+    'approval' => [
+        'subject' => [
+            'ban_ip' => ':app: エージェントが :ip のブロックを求めています',
+            'unban_ip' => ':app: エージェントが :ip のブロック解除を求めています',
+            'sync_edge' => ':app: エージェントがエッジファイアウォールの同期を求めています',
+        ],
+        'intro' => 'API キー「:key」が MCP サーバー経由でこれを求めました。管理画面の「承認待ち」で誰かが承認するまで何も実行されません。決まらないまま置くと期限切れになります。',
+        'key' => 'API キー',
+        'duration' => 'ブロック期間',
+        'days' => ':count 日',
+        'hours' => ':count 時間',
+        'minutes' => ':count 分',
+        'seconds' => ':count 秒',
+        'permanent' => '解除するまで無期限',
+        'note' => 'エージェントが述べた理由',
+        'decide' => '承認または却下',
+    ],
 ];
