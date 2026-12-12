@@ -1,5 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
+import { Navigate, NavLink, useParams } from 'react-router';
 import { ApiError } from '../api/client';
 import { useApi } from '../api/context';
 import { keys, usePipeline } from '../api/queries';
@@ -431,7 +432,16 @@ function BrokenNotice({
   );
 }
 
-function PipelineEditor({ pipeline }: { pipeline: Pipeline }) {
+const TABS = ['about'] as const;
+
+type Tab = 'pipeline' | (typeof TABS)[number];
+
+const tabClass = ({ isActive }: { isActive: boolean }) =>
+  `-mb-px inline-flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-semibold transition-colors ${
+    isActive ? 'border-accent text-accent-ink' : 'border-transparent text-muted hover:border-line hover:text-ink'
+  }`;
+
+function PipelineEditor({ pipeline, tab }: { pipeline: Pipeline; tab: Tab }) {
   const i18n = useI18n();
   const { t } = i18n;
   const api = useApi();
@@ -564,7 +574,49 @@ function PipelineEditor({ pipeline }: { pipeline: Pipeline }) {
         {announcement.text}
         {announcement.count % 2 === 1 ? '\u00a0' : ''}
       </p>
+      <nav aria-label={t('components.tabs')} className="mb-6 flex gap-1 overflow-x-auto border-b border-line">
+        <NavLink to="/components" end className={tabClass}>
+          {t('components.tab.pipeline')}
+        </NavLink>
+        <NavLink to="/components/about" className={tabClass}>
+          {t('components.tab.about')}
+          {findings.length > 0 && (
+            <span className={`size-2 rounded-full ${errors ? 'bg-bad' : 'bg-warn'}`}>
+              <span className="sr-only">{t(errors ? 'components.tabErrors' : 'components.tabWarnings')}</span>
+            </span>
+          )}
+        </NavLink>
+      </nav>
+      {tab === 'about' && (
+        <>
+          <HowItWorks />
+          <Card title={t('components.findings')} intro={t('components.findingsIntro')} className="mb-5">
+            <div aria-live="polite" className="grid gap-3">
+              {draft !== null && check.isError && <Notice tone="error">{refusalOf(check.error, 'order', errorMessage)}</Notice>}
+              <Findings findings={findings} name={name} />
+            </div>
+          </Card>
+        </>
+      )}
+      <div hidden={tab !== 'pipeline'}>
       <div className="mb-5 grid gap-3">
+        {draft !== null && (findings.length > 0 || check.isError) && (
+          <p
+            className={`rounded-xl border px-4 py-3 text-sm ${
+              errors || check.isError ? 'border-bad/25 bg-bad-soft text-bad' : 'border-warn/25 bg-warn-soft text-warn'
+            }`}
+          >
+            {check.isError
+              ? refusalOf(check.error, 'order', errorMessage)
+              : t('components.findingsSummary', {
+                  errors: findings.filter((finding) => finding.severity === 'error').length,
+                  warnings: findings.filter((finding) => finding.severity === 'warning').length,
+                })}{' '}
+            <NavLink to="/components/about" className="font-semibold underline">
+              {t('components.findingsLink')}
+            </NavLink>
+          </p>
+        )}
         {pipeline.unknown.length > 0 && <Notice tone="error">{t('components.unknown', { stages: pipeline.unknown.join(', ') })}</Notice>}
         {pipeline.broken.map((broken) => (
           <BrokenNotice
@@ -607,12 +659,6 @@ function PipelineEditor({ pipeline }: { pipeline: Pipeline }) {
             ))}
         </div>
       </div>
-      <Card title={t('components.findings')} intro={t('components.findingsIntro')} className="mb-5">
-        <div aria-live="polite" className="grid gap-3">
-          {draft !== null && check.isError && <Notice tone="error">{refusalOf(check.error, 'order', errorMessage)}</Notice>}
-          <Findings findings={findings} name={name} />
-        </div>
-      </Card>
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-semibold tracking-tight text-ink">{t('components.pipeline')}</h2>
         {can('components:create') && editing === null && pipeline.components.length < pipeline.conditions.limits.components && (
@@ -710,6 +756,7 @@ function PipelineEditor({ pipeline }: { pipeline: Pipeline }) {
       <div className="mt-6">
         <PipelineTrial draft={draft} name={name} methods={pipeline.conditions.methods} />
       </div>
+      </div>
     </>
   );
 }
@@ -723,11 +770,17 @@ function PipelineEditor({ pipeline }: { pipeline: Pipeline }) {
 export function ComponentsPage() {
   const { t } = useI18n();
   const pipeline = usePipeline();
+  const param = useParams().tab;
+
+  if (param !== undefined && !(TABS as readonly string[]).includes(param)) {
+    return <Navigate to="/components" replace />;
+  }
+
+  const tab: Tab = param === undefined ? 'pipeline' : (param as Tab);
 
   return (
     <>
       <PageHeading title={t('components.title')} intro={t('components.intro')} />
-      <HowItWorks />
       {pipeline.isPending && <Loading />}
       {pipeline.isError && (
         <ErrorNotice
@@ -737,7 +790,7 @@ export function ComponentsPage() {
           }}
         />
       )}
-      {pipeline.data !== undefined && <PipelineEditor pipeline={pipeline.data} />}
+      {pipeline.data !== undefined && <PipelineEditor pipeline={pipeline.data} tab={tab} />}
     </>
   );
 }

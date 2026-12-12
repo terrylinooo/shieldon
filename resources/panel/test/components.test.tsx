@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { Pipeline, PipelineComponent, PipelineStage, Setting } from '../src/api/types';
@@ -117,13 +117,16 @@ async function card(name: string): Promise<HTMLElement> {
   return screen.findByRole('listitem', { name });
 }
 
+
+const tabs = () => screen.getByRole('navigation', { name: 'Rule components sections' });
+
 describe('ComponentsPage', () => {
   it('shows every stage in order with what it decides and costs, and how the pipeline works', async () => {
     const { fetcher } = api({}, pipeline({ unknown: ['component:9'], findings: [{ problem: 'nothing_enabled', severity: 'warning', stage: null, other: null }] }));
     await renderPanel('/components', fetcher);
 
     expect(screen.getByRole('heading', { level: 1, name: 'Rule components' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'How the pipeline works' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'How the pipeline works' })).toBeNull();
 
     const list = await screen.findByRole('list', { name: 'Inspection pipeline' });
     expect(within(list).getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)).toEqual([
@@ -163,7 +166,36 @@ describe('ComponentsPage', () => {
 
     expect(screen.getByRole('alert')).toHaveTextContent('The saved order or switches name components that are gone (component:9)');
     expect(screen.getByText('The order is the one in config/shieldon.php until you save one here.')).toBeInTheDocument();
+    await userEvent.click(within(tabs()).getByRole('link', { name: /^About/ }));
     expect(screen.getByText(/Every component is switched off/)).toBeInTheDocument();
+  });
+
+  it('keeps how the pipeline works and the order check under About, marked when the order has findings', async () => {
+    const { fetcher } = api({}, pipeline({ findings: [{ problem: 'nothing_enabled', severity: 'warning', stage: null, other: null }] }));
+    await renderPanel('/components', fetcher);
+
+    await screen.findByRole('list', { name: 'Inspection pipeline' });
+    const about = within(tabs()).getByRole('link', { name: /^About/ });
+    expect(within(about).getByText('the order has warnings')).toHaveClass('sr-only');
+    await userEvent.click(about);
+    expect(screen.getByRole('heading', { name: 'How the pipeline works' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Order check' })).toBeInTheDocument();
+    expect(screen.queryByRole('list', { name: 'Inspection pipeline' })).toBeNull();
+
+    await userEvent.click(within(tabs()).getByRole('link', { name: 'Rule components' }));
+    expect(screen.getByRole('list', { name: 'Inspection pipeline' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'How the pipeline works' })).toBeNull();
+  });
+
+  it('opens About from its own address, and sends an unknown tab back to the pipeline', async () => {
+    const { fetcher } = api();
+    await renderPanel('/components/about', fetcher);
+    expect(await screen.findByText('Nothing to fix in this order.')).toBeInTheDocument();
+    expect(within(tabs()).getByRole('link', { name: 'About' })).toHaveAttribute('aria-current', 'page');
+
+    cleanup();
+    await renderPanel('/components/nope', fetcher);
+    expect(await screen.findByRole('list', { name: 'Inspection pipeline' })).toBeInTheDocument();
   });
 
   it('names an app stage in the panel\'s language when it says how', async () => {
@@ -182,6 +214,7 @@ describe('ComponentsPage', () => {
     await renderPanel('/components', fetcher);
 
     expect(await screen.findByText('Saved here over config/shieldon.php: the order, if it moved, and the switches marked “Set here”. Everything else follows the configuration.')).toBeInTheDocument();
+    await userEvent.click(within(tabs()).getByRole('link', { name: 'About' }));
     expect(screen.getByText('Nothing to fix in this order.')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).toBeNull();
   });
@@ -220,10 +253,13 @@ describe('ComponentsPage', () => {
           disabled: ['frequency'],
         });
       });
-      expect(await screen.findByText(/IP addresses can let a request through, but runs below the filter Request frequency/)).toBeInTheDocument();
-      expect(screen.getByText('Error:')).toBeInTheDocument();
-      expect(screen.getByText('Fix the errors above to save this order.')).toBeInTheDocument();
+      expect(await screen.findByText('The order check found 1 error(s) and 0 warning(s).')).toBeInTheDocument();
+      expect(screen.getByText('Fix the order check’s errors (under About) before saving this order.')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Save order' })).toBeDisabled();
+      await userEvent.click(screen.getByRole('link', { name: 'See them under About' }));
+      expect(screen.getByText(/IP addresses can let a request through, but runs below the filter Request frequency/)).toBeInTheDocument();
+      expect(screen.getByText('Error:')).toBeInTheDocument();
+      await userEvent.click(within(tabs()).getByRole('link', { name: 'Rule components' }));
 
       // Up in the middle keeps the up button; up to the top hands the focus to down.
       await userEvent.click(within(await card('Admin area')).getByRole('button', { name: 'Move Admin area up' }));
@@ -301,7 +337,9 @@ describe('ComponentsPage', () => {
 
       expect(await screen.findByText('The order was not saved: fix the errors in the order check.')).toBeInTheDocument();
       // A stage the page does not know is named by its id.
+      await userEvent.click(screen.getByRole('link', { name: 'See them under About' }));
       expect(screen.getByText(/Stored rules runs below gone, which can block a request first/)).toBeInTheDocument();
+      await userEvent.click(within(tabs()).getByRole('link', { name: 'Rule components' }));
 
       refuse = false;
       await userEvent.click(within(await card('IP addresses')).getByRole('checkbox', { name: 'Run IP addresses' }));
@@ -907,6 +945,21 @@ describe('the order being edited', () => {
     expect(screen.getByRole('button', { name: 'Save order' })).toBeEnabled();
   });
 
+  it('sums up warnings alone over the pipeline, and still lets the order be saved', async () => {
+    const { fetcher } = api({
+      'POST /shieldon/api/components/pipeline/check': {
+        body: { findings: [{ problem: 'nothing_enabled', severity: 'warning', stage: null, other: null }] },
+      },
+    });
+    await renderPanel('/components', fetcher);
+
+    await userEvent.click(within(await card('IP addresses')).getByRole('button', { name: 'Move IP addresses down' }));
+    const summary = await screen.findByText('The order check found 0 error(s) and 1 warning(s).');
+    expect(summary).toHaveClass('text-warn');
+    expect(within(tabs()).getByText('the order has warnings')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save order' })).toBeEnabled();
+  });
+
   it('says why the server could not check it or save it', async () => {
     const { fetcher } = api({
       'POST /shieldon/api/components/pipeline/check': {
@@ -919,6 +972,10 @@ describe('the order being edited', () => {
 
     await userEvent.click(within(await card('IP addresses')).getByRole('button', { name: 'Move IP addresses down' }));
     expect(await screen.findByText('The order must name every stage of the pipeline once.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('link', { name: 'See them under About' }));
+    // Said on both tabs: in the summary over the pipeline, and in the order check.
+    expect(screen.getAllByText('The order must name every stage of the pipeline once.')).toHaveLength(2);
+    await userEvent.click(within(tabs()).getByRole('link', { name: 'Rule components' }));
 
     await userEvent.click(screen.getByRole('button', { name: 'Save order' }));
     expect(await screen.findByText('Not now.')).toBeInTheDocument();
