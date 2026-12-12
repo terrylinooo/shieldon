@@ -1,4 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useI18n } from '../i18n';
 import { useApi } from './context';
 import type { AuditFilters, BlocklistView, LogFilters, RuleType } from './types';
 
@@ -134,14 +135,17 @@ export function useApprovals(filters: { status: 'pending' | 'all'; page: number 
   });
 }
 
+/** In the panel's language: the server translates the docs' prose. */
 export function useApiDocs() {
   const api = useApi();
+  const { locale } = useI18n();
 
-  return useQuery({ queryKey: keys.apiDocs, queryFn: () => api.apiDocs() });
+  return useQuery({ queryKey: [...keys.apiDocs, locale], queryFn: () => api.apiDocs(locale) });
 }
 
 export function useOpenApi() {
   const api = useApi();
+  const { locale } = useI18n();
 
-  return useQuery({ queryKey: keys.openApi, queryFn: () => api.openApi(), staleTime: Infinity });
+  return useQuery({ queryKey: [...keys.openApi, locale], queryFn: () => api.openApi(locale), staleTime: Infinity });
 }

@@ -126,6 +126,27 @@ describe('the API docs link', () => {
   });
 });
 
+describe('the docs\' language', () => {
+  it('asks for the docs in the panel\'s language, and again when it changes; the download stays English', async () => {
+    const { fetcher, calls } = fakeFetch({ 'GET /shieldon/api/docs': { body: docs() }, 'GET /shieldon/api/docs/openapi.json': { body: committed() } });
+    await renderPanel('/api-docs', fetcher, 'ja');
+
+    expect(await screen.findByRole('heading', { level: 2, name: 'Shieldon REST API' })).toBeInTheDocument();
+    const asked = () => calls.filter((call) => call.url.pathname.startsWith('/shieldon/api/docs')).map((call) => `${call.url.pathname}?${call.url.searchParams.toString()}`);
+    expect(asked()).toEqual(['/shieldon/api/docs?locale=ja', '/shieldon/api/docs/openapi.json?locale=ja']);
+    expect(screen.getByRole('link', { name: 'openapi.json をダウンロード' })).toHaveAttribute('href', '/shieldon/api/docs/openapi.json');
+
+    await userEvent.click(screen.getByRole('button', { name: /^アカウントメニュー/ }));
+    await userEvent.click(screen.getByRole('menuitem', { name: /^言語/ }));
+    await userEvent.click(screen.getByRole('menuitemradio', { name: '繁體中文' }));
+
+    await waitFor(() => {
+      expect(asked()).toContain('/shieldon/api/docs/openapi.json?locale=zh_TW');
+    });
+    expect(asked()).toContain('/shieldon/api/docs?locale=zh_TW');
+  });
+});
+
 describe('the REST API tab', () => {
   it('shows the base URL, the download, sign-in, pages, errors and every endpoint by tag', async () => {
     const { fetcher } = fakeFetch({ 'GET /shieldon/api/docs': { body: docs() }, 'GET /shieldon/api/docs/openapi.json': { body: committed() } });

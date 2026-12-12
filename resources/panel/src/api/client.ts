@@ -197,14 +197,14 @@ export class ApiClient {
     return this.request('POST', `/approvals/${id}/reject`);
   }
 
-  /** Where the REST API and the MCP server are, and the MCP tools as the server defines them. */
-  apiDocs(): Promise<ApiDocs> {
-    return this.request('GET', '/docs');
+  /** Where the REST API and the MCP server are, and the MCP tools as the server defines them, their prose in the language. */
+  apiDocs(locale: string): Promise<ApiDocs> {
+    return this.request('GET', '/docs', { query: { locale } });
   }
 
-  /** The REST API's OpenAPI document, with this install's URL. */
-  openApi(): Promise<OpenApiDocument> {
-    return this.request('GET', '/docs/openapi.json');
+  /** The REST API's OpenAPI document, with this install's URL, its prose in the language (the download stays English). */
+  openApi(locale: string): Promise<OpenApiDocument> {
+    return this.request('GET', '/docs/openapi.json', { query: { locale } });
   }
 
   /** The URL of a path under the panel's API, for a link the browser opens itself. */
