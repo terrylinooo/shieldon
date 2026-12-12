@@ -26,7 +26,9 @@ export type IconName =
   | 'key'
   | 'audit'
   | 'system'
-  | 'logout';
+  | 'logout'
+  | 'chevrons'
+  | 'language';
 
 const paths: Record<IconName, ReactNode> = {
   dashboard: (
@@ -151,6 +153,13 @@ const paths: Record<IconName, ReactNode> = {
     <>
       <path d="M14 4.5H6.5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2H14" />
       <path d="M10 12h10M16.5 8.5 20 12l-3.5 3.5" />
+    </>
+  ),
+  chevrons: <path d="m8 9.5 4-4 4 4M8 14.5l4 4 4-4" />,
+  language: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M3.5 12h17M12 3.5c2.3 2.4 3.4 5.2 3.4 8.5s-1.1 6.1-3.4 8.5c-2.3-2.4-3.4-5.2-3.4-8.5S9.7 5.9 12 3.5Z" />
     </>
   ),
 };

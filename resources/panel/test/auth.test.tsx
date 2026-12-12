@@ -169,16 +169,17 @@ describe('signing in', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Dashboard' })).toBeInTheDocument();
   });
 
-  it('signs out from the top bar', async () => {
+  it('signs out from the account menu', async () => {
     const { fetcher, calls } = fakeFetch({
       'GET /shieldon/api/dashboard': { body: dashboard },
       'POST /shieldon/api/auth/logout': { body: guest({ csrf_token: 'guest-token' }) },
     });
     await renderPanel('/', fetcher);
 
-    const bar = screen.getByRole('banner');
-    expect(within(bar).getByRole('link', { name: 'Ada Admin' })).toHaveAttribute('href', '/shieldon/account');
-    await userEvent.click(within(bar).getByRole('button', { name: 'Sign out' }));
+    // Nothing of the account is left in the top bar.
+    expect(within(screen.getByRole('banner')).queryByText('Ada Admin')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Account menu: Ada Admin' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Sign out' }));
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Sign in' })).toBeInTheDocument();
     expect(calls.find((call) => call.url.pathname === '/shieldon/api/auth/logout')?.method).toBe('POST');
@@ -234,7 +235,6 @@ describe('permissions', () => {
       'Logs',
       'Edge firewalls',
       'Settings',
-      'Account',
     ]);
 
     await userEvent.click(within(nav).getByRole('link', { name: 'Rules' }));
@@ -268,7 +268,9 @@ describe('permissions', () => {
     await renderPanel('/', fetcher);
 
     expect(screen.getByRole('alert')).toHaveTextContent('You do not have permission to see this page.');
-    expect(within(screen.getByRole('navigation', { name: 'Main' })).getAllByRole('link').map((link) => link.textContent)).toEqual(['Account']);
+    expect(within(screen.getByRole('navigation', { name: 'Main' })).queryAllByRole('link')).toEqual([]);
+    // The account is still in reach, through its menu.
+    expect(screen.getByRole('button', { name: 'Account menu: Ada Admin' })).toBeInTheDocument();
   });
 
   it('sends someone who still has to set up a second factor to its setup', async () => {

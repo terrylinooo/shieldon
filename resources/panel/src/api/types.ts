@@ -356,6 +356,8 @@ export interface Session {
   state: 'guest' | 'two_factor' | 'two_factor_setup' | 'signed_in';
   /** Null in gate mode, where the app's user is signed in. */
   user: Account | null;
+  /** Gate mode: the app's signed-in user, for the account menu (null for a guest the gate lets in). */
+  app_user?: { name: string; detail: string | null } | null;
   permissions: string[];
   /** No Owner yet: shieldon:admin create comes first. */
   setup_required: boolean;
@@ -575,3 +577,4 @@ export interface SystemInfo {
   /** The configuration file the variables were read from. */
   config_file: string | null;
 }
+

@@ -52,7 +52,7 @@ function Allowed({ permission, children }: { permission: string; children: React
 /** The first page the person may see, for "/" when the dashboard is not one. */
 function Home() {
   const { can } = useAuth();
-  const first = PAGES.find((page) => page.permission !== null && page.accounts !== true && can(page.permission));
+  const first = PAGES.find((page) => page.accounts !== true && can(page.permission));
 
   return can('dashboard:view') || first === undefined ? (
     <Allowed permission="dashboard:view">

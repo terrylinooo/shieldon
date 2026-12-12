@@ -1,18 +1,18 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { NavLink, useLocation } from 'react-router';
-import { useApi } from '../api/context';
 import { useAuth } from '../auth';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/en';
+import { AccountMenu } from './AccountMenu';
 import { Glyph, type IconName } from './icons';
 import { Logo } from './Logo';
 
 /**
- * Each page, and the permission that shows it (null: everyone signed in to
- * an account). "accounts": only for the panel's own accounts, not the
- * app's users in gate mode.
+ * Each page of the menu, and the permission that shows it. "accounts":
+ * only for the panel's own accounts, not the app's users in gate mode.
+ * Account and API keys are in the account menu instead (AccountMenu).
  */
-export const PAGES: { to: string; label: MessageKey; icon: IconName; permission: string | null; end?: boolean; accounts?: boolean }[] = [
+export const PAGES: { to: string; label: MessageKey; icon: IconName; permission: string; end?: boolean; accounts?: boolean }[] = [
   { to: '/', label: 'nav.dashboard', icon: 'dashboard', permission: 'dashboard:view', end: true },
   { to: '/rules', label: 'nav.rules', icon: 'rules', permission: 'rules:view' },
   { to: '/logs', label: 'nav.logs', icon: 'logs', permission: 'logs:view' },
@@ -20,40 +20,25 @@ export const PAGES: { to: string; label: MessageKey; icon: IconName; permission:
   { to: '/settings', label: 'nav.settings', icon: 'settings', permission: 'settings:view' },
   { to: '/system', label: 'nav.system', icon: 'system', permission: 'system:view' },
   { to: '/users', label: 'nav.users', icon: 'users', permission: 'users:view' },
-  { to: '/api-keys', label: 'nav.apiKeys', icon: 'key', permission: 'api_keys:view', accounts: true },
   { to: '/approvals', label: 'nav.approvals', icon: 'check', permission: 'approvals:view', accounts: true },
   { to: '/audit', label: 'nav.audit', icon: 'audit', permission: 'audit:view' },
-  { to: '/account', label: 'nav.account', icon: 'account', permission: null, accounts: true },
 ];
 
-function SignOut() {
-  const { t } = useI18n();
-  const api = useApi();
-  const { replace } = useAuth();
-
-  return (
-    <button
-      type="button"
-      className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-semibold text-muted hover:bg-hover hover:text-ink"
-      onClick={() => {
-        void api.logout().then(replace);
-      }}
-    >
-      <Glyph name="logout" className="size-4" />
-      {t('auth.signOut')}
-    </button>
-  );
-}
+/** The pages outside the menu, for the trail in the top bar. */
+const OTHER_PAGES: { to: string; label: MessageKey; end?: boolean }[] = [
+  { to: '/account', label: 'nav.account' },
+  { to: '/api-keys', label: 'nav.apiKeys' },
+];
 
 export function Layout({ children }: { children: ReactNode }) {
   const { t } = useI18n();
   const { session, can } = useAuth();
   const location = useLocation();
-  // The Account and API keys pages are for the panel's own accounts, not the app's users in gate mode.
-  const links = PAGES.filter((page) => (page.accounts !== true || session.user !== null) && (page.permission === null || can(page.permission)));
+  // Approvals are for the panel's own accounts, not the app's users in gate mode.
+  const links = PAGES.filter((page) => (page.accounts !== true || session.user !== null) && can(page.permission));
   const main = useRef<HTMLElement>(null);
   const first = useRef(true);
-  const current = links.find((link) =>
+  const current = [...links, ...OTHER_PAGES].find((link) =>
     link.end === true ? location.pathname === link.to : location.pathname.startsWith(link.to),
   );
 
@@ -110,6 +95,9 @@ export function Layout({ children }: { children: ReactNode }) {
             ))}
           </ul>
         </nav>
+        <div className="shrink-0 border-t border-line px-2 py-2 xl:px-3">
+          <AccountMenu />
+        </div>
       </aside>
       <div className="min-w-0">
         <header className="border-b border-line bg-surface md:sticky md:top-0 md:z-10">
@@ -127,14 +115,6 @@ export function Layout({ children }: { children: ReactNode }) {
                 </>
               )}
             </p>
-            {session.user !== null && (
-              <div className="flex min-w-0 items-center gap-2 text-sm">
-                <NavLink to="/account" className="hidden truncate font-semibold text-ink hover:underline sm:inline">
-                  {session.user.name}
-                </NavLink>
-                <SignOut />
-              </div>
-            )}
           </div>
         </header>
         <main id="shieldon-main" ref={main} tabIndex={-1} className="mx-auto max-w-7xl px-4 py-8 focus:outline-none sm:px-6 lg:px-10">

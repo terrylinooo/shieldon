@@ -866,6 +866,10 @@ const en = {
   'system.row.queue': 'Queue connection',
   'system.row.counter_store': 'Counter cache store',
   'system.row.settings_cache': 'Settings cache store',
+  'accountMenu.label': 'Account menu: {name}',
+  'accountMenu.language': 'Language',
+  'accountMenu.appUser': 'App user',
+  'accountMenu.viaApp': 'Signed in through the app',
 } as const;
 
 export type MessageKey = keyof typeof en;

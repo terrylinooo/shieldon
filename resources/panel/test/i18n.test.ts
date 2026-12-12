@@ -29,6 +29,10 @@ describe('i18n', () => {
     expect(resolveLocale('constructor')).toBe('en');
     expect(resolveLocale('toString_US')).toBe('en');
     expect(createI18n('__proto__').t('nav.rules')).toBe('Rules');
+    // Outside the provider there is no language to switch.
+    const outside = createI18n('en');
+    outside.setLocale('ja');
+    expect(outside.locale).toBe('en');
   });
 
   it('fills in placeholders and knows which keys it has', () => {

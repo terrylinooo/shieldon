@@ -93,7 +93,7 @@ describe('ApiKeysPage', () => {
 
     expect(await screen.findByRole('table', { name: 'Keys' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: 'API keys' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'API keys' })).toBeInTheDocument();
+    expect(screen.getByRole('banner')).toHaveTextContent('Shieldon/API keys');
     expect(screen.getByText('6 in all')).toBeInTheDocument();
     expect(row('agent')).toHaveTextContent('Writes need approval');
     expect(row('agent')).toHaveTextContent('At most 5 bans an hour');

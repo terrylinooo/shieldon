@@ -861,6 +861,10 @@ const zhTW: Messages = {
   'system.row.queue': '佇列連線',
   'system.row.counter_store': '計數器快取',
   'system.row.settings_cache': '設定快取',
+  'accountMenu.label': '帳號選單：{name}',
+  'accountMenu.language': '語言',
+  'accountMenu.appUser': '應用程式使用者',
+  'accountMenu.viaApp': '透過應用程式登入',
 };
 
 export default zhTW;

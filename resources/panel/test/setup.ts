@@ -4,4 +4,6 @@ import { afterEach } from 'vitest';
 
 afterEach(() => {
   cleanup();
+  // The language picked in the account menu.
+  window.localStorage.clear();
 });

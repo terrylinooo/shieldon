@@ -863,6 +863,10 @@ const ja: Messages = {
   'system.row.queue': 'キュー接続',
   'system.row.counter_store': 'カウンターのキャッシュストア',
   'system.row.settings_cache': '設定のキャッシュストア',
+  'accountMenu.label': 'アカウントメニュー：{name}',
+  'accountMenu.language': '言語',
+  'accountMenu.appUser': 'アプリのユーザー',
+  'accountMenu.viaApp': 'アプリ経由でサインイン',
 };
 
 export default ja;

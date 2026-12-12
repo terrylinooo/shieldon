@@ -861,6 +861,10 @@ const zhCN: Messages = {
   'system.row.queue': '队列连接',
   'system.row.counter_store': '计数器缓存',
   'system.row.settings_cache': '设置缓存',
+  'accountMenu.label': '账户菜单：{name}',
+  'accountMenu.language': '语言',
+  'accountMenu.appUser': '应用用户',
+  'accountMenu.viaApp': '通过应用登录',
 };
 
 export default zhCN;
