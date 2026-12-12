@@ -9,20 +9,24 @@
  * document.currentScript is set; start() waits for the end of parsing,
  * since the form's buttons usually come after the CAPTCHA. Nothing is
  * left in the global scope.
+ *
+ * A driver works only with start()'s arguments, never with this
+ * closure: the names below are prefixed so that no driver variable
+ * shadows them or reaches them by accident.
  */
-(function (element) {
-  var lib = (function (module) {
+(function (shieldonElement) {
+  var shieldonLib = (function (module) {
     /* shieldon:lib */
     return module.exports;
   })({ exports: {} });
-  var driver = (function (module) {
+  var shieldonDriver = (function (module) {
     /* shieldon:driver */
     return module.exports;
   })({ exports: {} });
 
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', function () { driver.start(element, lib); });
+    document.addEventListener('DOMContentLoaded', function () { shieldonDriver.start(shieldonElement, shieldonLib); });
   } else {
-    driver.start(element, lib);
+    shieldonDriver.start(shieldonElement, shieldonLib);
   }
 })(document.currentScript.previousElementSibling);

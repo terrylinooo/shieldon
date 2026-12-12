@@ -18,7 +18,10 @@ use Shieldon\Core\Storage\InMemoryCounterStore;
 use Shieldon\Core\Storage\InMemoryRuleRepository;
 use Shieldon\Laravel\Auth\Accounts;
 use Shieldon\Laravel\Captcha\CaptchaManager;
+use Shieldon\Laravel\Enums\HealthStatus;
 use Shieldon\Laravel\Storage\LogoStore;
+use Shieldon\Laravel\System\Doctor;
+use Shieldon\Laravel\System\HealthCheck;
 use Shieldon\Tests\Core\Fakes\FakeCaptcha;
 use Shieldon\Tests\Core\Fakes\FakeCloudflare;
 use Shieldon\Tests\Core\Fakes\LogoFiles;
@@ -147,9 +150,140 @@ it('builds the CAPTCHA driver, so missing keys show up here and not for the firs
 })->with([
     'image without APP_KEY' => ['image', null, 'The image CAPTCHA needs APP_KEY'],
     'proof of work without APP_KEY' => ['pow', null, 'The proof-of-work CAPTCHA needs APP_KEY or shieldon.captcha.drivers.pow.secret.'],
+    'slider without APP_KEY' => ['slider', null, 'The slider CAPTCHA needs APP_KEY or shieldon.captcha.drivers.slider.secret.'],
     'reCAPTCHA without keys' => ['recaptcha', 'base64:'.base64_encode(str_repeat('k', 32)), 'The CAPTCHA site key must not be empty.'],
     'unknown driver' => ['nope', 'base64:'.base64_encode(str_repeat('k', 32)), 'Driver [nope] not supported.'],
 ]);
+
+/**
+ * The doctor's lines of one label, from the report: the command cuts long
+ * lines at the terminal's width.
+ *
+ * @return list<HealthCheck>
+ */
+function doctorChecks(string $label): array
+{
+    return array_values(array_filter(app(Doctor::class)->run()->checks(), fn (HealthCheck $check): bool => $check->label === $label));
+}
+
+describe('the slider', function () {
+    beforeEach(function () {
+        config()->set('shieldon.captcha.driver', 'slider');
+        $this->picture = tempnam(sys_get_temp_dir(), 'slider').'.png';
+        imagepng(imagecreatetruecolor(1000, 500), $this->picture);
+    });
+
+    afterEach(function () {
+        unlink($this->picture);
+    });
+
+    it('leaves the directory for the scaled copies to the pages served, and names the user it checked as', function () {
+        $directory = sys_get_temp_dir().'/shieldon-doctor-'.bin2hex(random_bytes(4)).'/slider';
+        config()->set('shieldon.captcha.drivers.slider.backgrounds', [$this->picture]);
+        config()->set('shieldon.captcha.drivers.slider.cache_path', $directory);
+        $user = 'user '.posix_getpwuid(posix_geteuid())['name'];
+
+        [$check] = doctorChecks('Slider background cache');
+
+        // A command writes no copy, so no directory a web server's user
+        // could not write is left behind.
+        expect($check->status)->toBe(HealthStatus::Ok)
+            ->and($check->detail)->toBe(sprintf("%s is made by the first page served (%s can write %s; the web server's user must be able to write it too)", $directory, $user, sys_get_temp_dir()))
+            ->and(file_exists(dirname($directory)))->toBeFalse();
+
+        mkdir($directory, 0777, true);
+
+        try {
+            expect(doctorChecks('Slider background cache'))->toEqual([new HealthCheck('Slider background cache', HealthStatus::Ok, sprintf("%s (writable by %s; the web server's user must be able to write it too)", $directory, $user))]);
+
+            // Made by the web server's user from a page, as on a server
+            // set up right: from the console, checked as a deploy user or
+            // root, that is no fault, and the line says where to look.
+            chown($directory, 65534);
+            chmod($directory, 0700);
+            [$check] = doctorChecks('Slider background cache');
+
+            expect($check->status)->toBe(HealthStatus::Ok)
+                ->and($check->detail)->toMatch('/^'.preg_quote($directory, '/').' belongs to user \\S+, mode 0700, checked as '.preg_quote($user, '/').': /')
+                ->toContain("the panel's System page (GET /system), which runs as that user")
+                ->toContain('"sudo -u <web user> php artisan shieldon:doctor"');
+
+            // On the System page, which runs as the web server's user, the
+            // same directory is a fault.
+            (new ReflectionProperty($this->app, 'isRunningInConsole'))->setValue($this->app, false);
+            [$check] = doctorChecks('Slider background cache');
+
+            expect($check->status)->toBe(HealthStatus::Warn)
+                ->and($check->detail)->toMatch('/^'.preg_quote($directory, '/').' belongs to user \\S+, not '.preg_quote($user, '/').", who ran this check: the web server's user must be able to write it\\z/");
+        } finally {
+            rmdir($directory);
+            rmdir(dirname($directory));
+        }
+    })->skip(! function_exists('posix_geteuid') || posix_geteuid() !== 0, 'Giving a directory to another user takes root.');
+
+    it('warns when the directory for the scaled copies cannot be made', function () {
+        config()->set('shieldon.captcha.drivers.slider.backgrounds', [$this->picture]);
+        // Under a file, so not even root can make it.
+        config()->set('shieldon.captcha.drivers.slider.cache_path', $this->picture.'/cache');
+        [$check] = doctorChecks('Slider background cache');
+
+        // A warning, not a failure: the puzzle still works. From the
+        // console too: no user can make a directory under a file.
+        expect($check->status)->toBe(HealthStatus::Warn)
+            ->and($check->detail)->toStartWith($this->picture.'/cache is missing and user ')
+            ->toContain('cannot write '.$this->picture.' to make it, so each request may decode the full backgrounds again');
+
+        $this->artisan('shieldon:doctor')->assertSuccessful();
+    });
+
+    it('says nothing of a cache without backgrounds, and calls a null path a choice', function () {
+        config()->set('shieldon.captcha.drivers.slider.cache_path', $this->picture.'/cache');
+
+        expect(doctorChecks('Slider background cache'))->toBe([]);
+
+        config()->set('shieldon.captcha.drivers.slider.backgrounds', [$this->picture]);
+        config()->set('shieldon.captcha.drivers.slider.cache_path', null);
+
+        expect(doctorChecks('Slider background cache'))->toEqual([new HealthCheck('Slider background cache', HealthStatus::Ok, 'off (cache_path is null): each process decodes the backgrounds once')]);
+    });
+
+    it('warns when a published view leaves out the slider\'s styles, and only for the slider', function (string $driver, string $view, ?string $missing) {
+        config()->set('shieldon.captcha.driver', $driver);
+        $directory = sys_get_temp_dir().'/shieldon-views-'.bin2hex(random_bytes(4));
+        mkdir($directory);
+        // A view published before the slider existed.
+        file_put_contents($directory.'/'.$view.'.blade.php', '<html><head><style>body { margin: 0 }</style></head><body>@yield(\'content\')</body></html>');
+        app('view')->getFinder()->prependNamespace('shieldon', $directory);
+        app('view')->getFinder()->flush();
+
+        try {
+            $warnings = doctorChecks('Slider styles');
+
+            if ($missing === null) {
+                expect($warnings)->toBe([]);
+            } else {
+                expect($warnings)->toHaveCount(1)
+                    ->and($warnings[0]->status)->toBe(HealthStatus::Warn)
+                    ->and($warnings[0]->detail)->toStartWith('no '.$missing)
+                    ->toContain($directory.'/'.$view.'.blade.php');
+            }
+        } finally {
+            unlink($directory.'/'.$view.'.blade.php');
+            rmdir($directory);
+        }
+    })->with([
+        'the layout' => ['slider', 'layout', "@stack('styles')"],
+        'the challenge page' => ['slider', 'challenge', "@push('styles') block for \$captchaStyles"],
+        // Other drivers ship no styles.
+        'the layout, for another driver' => ['image', 'layout', null],
+    ]);
+
+    it('finds nothing missing in the package\'s own views', function () {
+        $this->artisan('shieldon:doctor')
+            ->doesntExpectOutputToContain('Slider styles')
+            ->assertSuccessful();
+    });
+});
 
 it('accepts a driver an app added', function () {
     config()->set('shieldon.captcha.driver', 'fake');

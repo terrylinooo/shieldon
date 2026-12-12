@@ -25,6 +25,17 @@ return [
                 'ready' => 'Done. Press the button to continue.',
                 'failed' => 'Your browser could not finish the check. Send the form to try a new one.',
             ],
+            'slider' => [
+                'blocked' => 'This check runs a script in your browser. If this message stays, JavaScript is off or blocked: turn it on and reload the page, or, if it is on, the site\'s security settings are blocking the check; please contact the site.',
+                'hint' => 'Drag the slider, or move it with the arrow keys and press Enter, to fit the piece into the gap.',
+                'track' => 'Drag to fit the piece',
+                'done' => 'Sending your answer…',
+                'ready' => 'Press the button to send your answer.',
+                'alt' => 'A picture with a piece cut out',
+                'handle' => 'Position of the piece',
+                'refresh' => 'Get a new puzzle',
+                'locked' => 'Too many wrong tries. Please wait up to :minutes min, then reload the page.',
+            ],
         ],
     ],
     'rejection' => [

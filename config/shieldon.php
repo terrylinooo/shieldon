@@ -279,8 +279,8 @@ return [
     | The route runs outside the "web" middleware group: it needs no session
     | or CSRF token, and middleware that sets the locale from the session or
     | the user does not run for it, so a page shown after a wrong answer is
-    | in the app's default locale. The image and proof-of-work CAPTCHAs
-    | allow one try per challenge; "throttle" keeps clients from flooding
+    | in the app's default locale. The image, proof-of-work and slider
+    | CAPTCHAs allow one try per challenge; "throttle" keeps clients from flooding
     | the providers with verification requests through this route.
     |
     */
@@ -308,7 +308,8 @@ return [
             ],
             'pow' => [
                 // Null derives a key from APP_KEY for this driver alone. Set,
-                // the image driver shares it; each signs with its own label.
+                // the image and slider drivers share it; each signs with its
+                // own label.
                 'secret' => env('SHIELDON_CAPTCHA_SECRET'),
                 // The difficulty, 1000 to 10000000: the browser tries up to
                 // this many numbers. Worst case at 250000: about 0.3 seconds
@@ -317,6 +318,53 @@ return [
                 'max_number' => 250000,
                 // Seconds the browser has to solve it and send the form.
                 'ttl' => 300,
+            ],
+            'slider' => [
+                // Null derives a key from APP_KEY for this driver alone. Set,
+                // the other self-hosted drivers share it, each with its own
+                // label. Easier than the image driver on touch screens, no
+                // stronger: a script finds the gap in the picture, and the
+                // drag checks are made by the browser. The challenge route's
+                // throttle and the miss limit below hold scripts back.
+                'secret' => env('SHIELDON_CAPTCHA_SECRET'),
+                // The picture, 200 to 640 by 100 to 400 pixels, and the side
+                // of the piece, 30 to 80. The page scales it down to fit.
+                'width' => 320,
+                'height' => 160,
+                'piece_size' => 50,
+                // Pixels the piece may be off, 1 to 10.
+                'tolerance' => 4,
+                // Seconds the visitor has, and the shortest drag accepted in
+                // milliseconds.
+                'ttl' => 300,
+                'min_duration' => 300,
+                // Pictures to cut the puzzle from (absolute paths to JPEG,
+                // PNG, GIF or WebP files of at most 12 megapixels; about
+                // twice the puzzle's size is plenty), cropped to fit; empty
+                // draws one. Photos are sent as JPEG when GD has it.
+                'backgrounds' => [],
+                // Where the backgrounds' scaled copies are kept, so each is
+                // decoded once per server rather than once per request;
+                // null keeps them for one process only. Made by the first
+                // page served, never by Artisan: the web server's user must
+                // be able to write it. shieldon:doctor warns when it cannot.
+                // Empty it after changing "backgrounds".
+                'cache_path' => storage_path('framework/cache/shieldon'),
+                // Answers a client (an IPv4 address or an IPv6 network of
+                // "ipv6_prefix" bits) may get wrong before it must wait up
+                // to "miss_window" seconds; each answer takes a try as it
+                // arrives. A blind guess passes about 5% of tries at the
+                // defaults, so a script gets about one window in six.
+                // Everyone behind one address counts as one client: one
+                // person on a carrier's NAT, an office or a school network
+                // who misses that often makes everyone challenged there
+                // wait. Raise "max_misses", shorten "miss_window", set
+                // "max_misses" to 0 to turn the limit off (a blind guess
+                // then passes about 5% of every try, held back only by the
+                // route's throttle), or choose another driver for a site
+                // with many visitors behind shared addresses.
+                'max_misses' => 3,
+                'miss_window' => 600,
             ],
             'recaptcha' => [
                 'site_key' => env('RECAPTCHA_SITE_KEY'),

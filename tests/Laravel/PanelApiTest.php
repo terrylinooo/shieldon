@@ -445,7 +445,7 @@ describe('settings', function () {
 
         $settings = collect($this->actingAs($this->admin)->getJson('/shieldon/api/settings')->assertOk()->json('settings'))->keyBy('key');
 
-        expect($settings['captcha.driver']['choices'])->toBe(['image', 'pow', 'recaptcha', 'recaptcha_v3', 'turnstile', 'image_large', 'hcaptcha']);
+        expect($settings['captcha.driver']['choices'])->toBe(['image', 'pow', 'slider', 'recaptcha', 'recaptcha_v3', 'turnstile', 'image_large', 'hcaptcha']);
     });
 
     it('lists every editable setting with its type, value and default', function () {
@@ -467,7 +467,7 @@ describe('settings', function () {
             'stored' => true,
         ])
             ->and($settings['notifications.events']['choices'])->toBe(['ban_escalated', 'temporary_ban', 'manual_ban'])
-            ->and($settings['captcha.driver']['choices'])->toBe(['image', 'pow', 'recaptcha', 'recaptcha_v3', 'turnstile'])
+            ->and($settings['captcha.driver']['choices'])->toBe(['image', 'pow', 'slider', 'recaptcha', 'recaptcha_v3', 'turnstile'])
             ->and($settings['captcha.driver']['suggestions'])->toBe([])
             ->and($settings['rules.ip.allow']['stored'])->toBeFalse()
             ->and($settings)->not->toHaveKey('stages')

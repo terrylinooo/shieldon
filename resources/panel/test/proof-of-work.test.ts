@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { challengeForm } from '../../../src/Core/Captcha/scripts/challenge-form.js';
+import { challengeForm, navigate } from '../../../src/Core/Captcha/scripts/challenge-form.js';
 import { find, fromHex, MAX_LIMIT, sha256, solve, start as startDriver, toHex } from '../../../src/Core/Captcha/scripts/proof-of-work.js';
 
 const CAPTCHA = resolve(import.meta.dirname, '../../../src/Core/Captcha');
@@ -22,7 +22,7 @@ const CHALLENGE = /data-challenge="([a-f0-9]{64})"/.exec(fixture)?.[1] ?? '';
 
 /** start() with the shared code, as inline.js calls it. */
 function start(container: Element | null): Promise<number> {
-  return startDriver(container, { challengeForm });
+  return startDriver(container, { challengeForm, navigate });
 }
 
 /** The <script> Html::script() renders: inline.js with its two markers replaced. */
@@ -338,7 +338,7 @@ describe('inlined by Html::script()', () => {
     });
     expect(record().working).toEqual([true, 'Checking your browser…']);
     // The global scope is left alone.
-    expect(['module', 'lib', 'driver', 'challengeForm'].filter((name) => name in dom.window)).toEqual([]);
+    expect(['module', 'shieldonElement', 'shieldonLib', 'shieldonDriver', 'challengeForm'].filter((name) => name in dom.window)).toEqual([]);
     dom.window.close();
   });
 

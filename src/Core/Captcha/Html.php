@@ -53,7 +53,8 @@ final class Html
      * puts it and the shared scripts/challenge-form.js (lib) in module
      * scopes of their own and calls start() with the element just before
      * the <script>, once the page is parsed; render the driver's
-     * container right before this. Each file is read once per process.
+     * container right before this. Each file is read once per process,
+     * without its leading comment.
      *
      * @throws RuntimeException when a file cannot be read.
      * @throws LogicException when a file could end the <script> element early.
@@ -82,6 +83,10 @@ final class Html
         if ($source === false) {
             throw new RuntimeException(sprintf('The CAPTCHA script "%s" cannot be read.', $file));
         }
+
+        // The leading comment explains the file to its readers, not to the
+        // browser: about 1.5 KB less on every challenge page.
+        $source = (string) preg_replace('#\A\s*/\*.*?\*/\s*#s', '', $source, 1);
 
         // Inside <script>, the HTML parser ends the element at "</script"
         // and treats "<!--" specially; neither belongs in a driver script.

@@ -14,6 +14,7 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\HtmlString;
 use Psr\Log\LoggerInterface;
 use Shieldon\Core\Captcha\FormOptions;
+use Shieldon\Core\Captcha\HasStyles;
 use Shieldon\Core\Enums\Action;
 use Shieldon\Core\Inspection\Verdict;
 use Shieldon\Core\Settings\Settings;
@@ -97,7 +98,8 @@ final readonly class VerdictResponder
         }
 
         $nonce = $this->vite->cspNonce();
-        $form = $this->captchas->captcha()->form($this->visitors->fromRequest($request), new FormOptions(
+        $captcha = $this->captchas->captcha();
+        $form = $captcha->form($this->visitors->fromRequest($request), new FormOptions(
             $this->translator->getLocale(),
             $nonce,
             $this->captchaTexts(),
@@ -106,6 +108,9 @@ final readonly class VerdictResponder
 
         return $this->html('challenge', $status, $verdict, [
             'captcha' => new HtmlString($form),
+            // For the layout's nonce'd <style>; "</" escaped so a driver's
+            // CSS cannot end the element.
+            'captchaStyles' => $captcha instanceof HasStyles ? new HtmlString(str_ireplace('</style', '<\/style', $captcha->styles())) : null,
             'formAction' => $this->urls->route('shieldon.challenge'),
             'returnTo' => $returnTo,
             'failed' => $failed,

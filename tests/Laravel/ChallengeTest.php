@@ -181,6 +181,69 @@ it('passes the proof-of-work CAPTCHA end to end', function () {
         ->assertDontSee($token[1], false);
 });
 
+it('passes the slider CAPTCHA end to end, with its styles on the page', function () {
+    config()->set('shieldon.captcha.driver', 'slider');
+
+    $this->get('/protected');
+    $this->get('/protected');
+    $page = $this->get('/protected')->assertForbidden()
+        ->assertSee('data-submit="auto"', false)
+        ->assertSee('<div class="shieldon-slider-handle" role="slider"', false)
+        ->assertSee('.shieldon-slider-piece {', false)
+        ->getContent();
+
+    preg_match('/name="shieldon_slider_token" value="(([a-f0-9]{32})\.(\d+)\.[^.]+\.([^"]+))"/', $page, $token);
+    preg_match('/data-max="(\d+)"/', $page, $max);
+    // Where the gap is, found as only the server can: with its key.
+    $key = hash_hmac('sha256', 'shieldon-slider-captcha', (string) config('app.key'), true);
+    $x = collect(range(0, (int) $max[1]))->first(fn (int $x) => rtrim(strtr(base64_encode(hash_hmac(
+        'sha256', implode("\n", ['shieldon-slider-captcha-v1', 'answer', $token[2], $token[3], '127.0.0.1', (string) $x]), $key, true,
+    )), '+/', '-_'), '=') === $token[4]);
+    $answer = [
+        'shieldon_slider' => (string) $x,
+        'shieldon_slider_duration' => '1200',
+        'shieldon_slider_trail' => 'keyboard',
+        'shieldon_slider_token' => $token[1],
+        'return' => '/protected',
+    ];
+
+    $this->post('/shieldon/challenge', $answer)->assertStatus(303)->assertHeader('Location', '/protected');
+    $this->get('/protected')->assertOk()->assertSee('welcome');
+
+    // Spent: a new puzzle, which waits for the button.
+    $this->post('/shieldon/challenge', $answer)
+        ->assertUnprocessable()
+        ->assertSee('data-submit="manual"', false)
+        ->assertSee('.shieldon-slider-piece {', false)
+        ->assertDontSee($token[1], false);
+});
+
+it('locks the slider out for a client after three wrong answers', function () {
+    config()->set('shieldon.captcha.driver', 'slider');
+
+    $this->get('/protected');
+    $this->get('/protected');
+    $page = $this->get('/protected')->getContent();
+
+    for ($i = 0; $i < 3; $i++) {
+        preg_match('/name="shieldon_slider_token" value="([^"]+)"/', $page, $token);
+        // Wrong whatever the gap: the left end is never a gap.
+        $page = $this->post('/shieldon/challenge', [
+            'shieldon_slider' => '0', 'shieldon_slider_duration' => '1200', 'shieldon_slider_trail' => 'keyboard',
+            'shieldon_slider_token' => $token[1], 'return' => '/protected',
+        ])->assertUnprocessable()->getContent();
+    }
+
+    expect($page)->toContain('Too many wrong tries. Please wait up to 10 min, then reload the page.')
+        ->not->toContain('shieldon_slider_token');
+});
+
+it('leaves the slider styles off the pages of other drivers', function () {
+    $this->get('/protected');
+    $this->get('/protected');
+    $this->get('/protected')->assertForbidden()->assertDontSee('shieldon-slider', false);
+});
+
 it('throttles the challenge route', function () {
     for ($i = 0; $i < 10; $i++) {
         $this->post('/shieldon/challenge', ['answer' => 'bot'])->assertUnprocessable();

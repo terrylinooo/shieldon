@@ -11,7 +11,7 @@
  * shared challenge-form.js, and calls module.exports.start(element, lib)
  * with the element just before the <script> and that file's exports,
  * once the page is parsed (the form's button comes after it); see
- * inline.js. No external file, no Web Worker (a blob: worker is often
+ * inline.js. The lib also sends the form, or waits for the visitor. No external file, no Web Worker (a blob: worker is often
  * refused by a CSP), no global names.
  *
  * SHA-256 is computed here in plain JavaScript on every page, never with
@@ -222,20 +222,15 @@ async function solve(salt, challenge, max) {
 }
 
 /**
- * Solve the challenge of `container` (the driver's <div>) and submit its
- * form. The form's submit buttons stay off while it works and while the
- * form is sent, so a second click cannot post the spent token again. The
- * status element says what is happening.
- *
- * With data-submit="manual" (the page shown after a failed try) the form
- * is not sent: the buttons come back and the visitor sends it, so a
- * check that keeps failing (a changed IP address, servers with different
- * keys) does not loop. When no number fits (a page altered on the way),
- * the buttons come back too, so that sending the form fetches a new
- * challenge.
+ * Solve the challenge of `container` (the driver's <div>), fill in the
+ * number and finish through the shared lib (send the form, or wait for
+ * the visitor after a failed try). The form's submit buttons stay off
+ * while it works. When no number fits (a page altered on the way), it
+ * fails through the lib, which gives the buttons back so that sending
+ * the form fetches a new challenge.
  *
  * @param {Element | null} container
- * @param {{ challengeForm: typeof import('./challenge-form.js').challengeForm }} lib The exports of challenge-form.js.
+ * @param {typeof import('./challenge-form.js')} lib The exports of challenge-form.js.
  * @returns {Promise<number>} The number found, or -1.
  */
 function start(container, lib) {
@@ -245,39 +240,23 @@ function start(container, lib) {
 
   var data = container.dataset;
   var form = lib.challengeForm(container);
-  var status = container.querySelector('.shieldon-pow-status');
   /** @type {HTMLInputElement | null} */
   var answer = container.querySelector('input[name="shieldon_pow"]');
-
-  /** @param {string | undefined} text */
-  function say(text) {
-    if (status) {
-      status.textContent = text || '';
-    }
-  }
 
   form.allow(false);
   // Replaces the server's "a script should run here" text, so screen
   // readers announce the change.
-  say(data.working);
+  form.say(data.working);
 
   return solve(data.salt || '', data.challenge || '', Number(data.max)).then(function (found) {
     if (found === -1 || !answer) {
-      form.allow(true);
-      say(data.failed);
+      form.fail();
 
       return -1;
     }
 
     answer.value = String(found);
-
-    if (data.submit === 'manual') {
-      form.allow(true);
-      say(data.ready);
-    } else {
-      say(data.done);
-      form.submit();
-    }
+    form.finish();
 
     return found;
   });

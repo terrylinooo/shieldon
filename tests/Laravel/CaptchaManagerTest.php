@@ -11,11 +11,13 @@ use Shieldon\Core\Captcha\ImageCaptcha;
 use Shieldon\Core\Captcha\ProofOfWorkCaptcha;
 use Shieldon\Core\Captcha\ReCaptcha;
 use Shieldon\Core\Captcha\ReCaptchaV3;
+use Shieldon\Core\Captcha\SliderCaptcha;
 use Shieldon\Core\Captcha\Turnstile;
 use Shieldon\Core\Contracts\FormPoster;
 use Shieldon\Core\Inspection\Visitor;
 use Shieldon\Laravel\Captcha\CaptchaManager;
 use Shieldon\Laravel\Captcha\HttpFormPoster;
+use Shieldon\Laravel\Support\InvalidConfig;
 
 afterEach(function () {
     Carbon::setTestNow();
@@ -65,6 +67,8 @@ it('derives a key of its own for each self-hosted driver', function () {
 
     expect(strlen($secret('pow')))->toBe(32)
         ->and($secret('pow'))->not->toBe($secret('image'))
+        ->and($secret('slider'))->not->toBe($secret('pow'))
+        ->and($secret('slider'))->not->toBe($secret('image'))
         // The image driver's key is the one it always had, so its tokens
         // issued before an upgrade still pass.
         ->and($secret('image'))->toBe(hash_hmac('sha256', 'shieldon-image-captcha', (string) config('app.key'), true));
@@ -86,6 +90,93 @@ it('checks the proof-of-work options', function () {
 
     $this->app->make(CaptchaManager::class)->captcha('pow');
 })->throws(InvalidArgumentException::class, 'The proof-of-work CAPTCHA difficulty must be between 1000 and 10000000, 10 given.');
+
+it('builds the slider CAPTCHA from its options', function () {
+    Carbon::setTestNow(Carbon::createFromTimestamp(1_700_000_000));
+    $file = tempnam(sys_get_temp_dir(), 'slider').'.png';
+    imagepng(imagecreatetruecolor(400, 200), $file);
+    config()->set('shieldon.captcha.drivers.slider', [
+        'secret' => null, 'width' => 400, 'height' => 200, 'piece_size' => 60, 'tolerance' => 6,
+        'ttl' => 60, 'min_duration' => 500, 'backgrounds' => [$file], 'max_misses' => 1, 'miss_window' => 120,
+    ]);
+
+    try {
+        $html = $this->app->make(CaptchaManager::class)->captcha('slider')->form(new Visitor('192.0.2.1'), new FormOptions);
+    } finally {
+        unlink($file);
+    }
+
+    expect($html)->toContain('data-max="320"')
+        ->toContain('width="400" height="200"')
+        ->toMatch('/name="shieldon_slider_token" value="[a-f0-9]{32}\.1700000060\./');
+});
+
+it('uses the slider defaults when its options are left out', function () {
+    config()->set('shieldon.captcha.drivers.slider', null);
+
+    $captcha = $this->app->make(CaptchaManager::class)->captcha('slider');
+
+    expect($captcha)->toBeInstanceOf(SliderCaptcha::class)
+        ->and($captcha->form(new Visitor('192.0.2.1'), new FormOptions))->toContain('data-max="252"');
+});
+
+it('counts slider misses per client as the filters count them', function () {
+    config()->set('shieldon.ipv6_prefix', 48);
+    config()->set('shieldon.captcha.drivers.slider', ['max_misses' => 1]);
+    $captcha = $this->app->make(CaptchaManager::class)->captcha('slider');
+    preg_match('/name="shieldon_slider_token" value="([^"]+)"/', $captcha->form(new Visitor('2001:db8::1'), new FormOptions), $token);
+
+    // A wrong answer from one address of the /48 locks out another.
+    $captcha->verify(new Visitor('2001:db8::1'), [
+        'shieldon_slider' => '0', 'shieldon_slider_duration' => '1000', 'shieldon_slider_trail' => 'keyboard', 'shieldon_slider_token' => $token[1],
+    ]);
+
+    expect($captcha->form(new Visitor('2001:db8:0:ffff::1'), new FormOptions))->toContain('data-locked="true"')
+        ->and($captcha->form(new Visitor('2001:db8:1::1'), new FormOptions))->toContain('shieldon_slider_token');
+});
+
+it('keeps the slider\'s scaled backgrounds under storage/framework/cache when serving pages, unless told otherwise', function (bool $console, bool $off, int $copies) {
+    // Serving pages, as PHP-FPM does, or running a command.
+    (new ReflectionProperty($this->app, 'isRunningInConsole'))->setValue($this->app, $console);
+    $directory = storage_path('framework/cache/shieldon');
+    $existed = is_dir($directory);
+    $file = tempnam(sys_get_temp_dir(), 'slider').'.png';
+    imagepng(imagecreatetruecolor(2000, 1000), $file);
+    config()->set('shieldon.captcha.drivers.slider', ['backgrounds' => [$file], ...($off ? ['cache_path' => null] : [])]);
+
+    try {
+        $this->app->make(CaptchaManager::class)->captcha('slider')->form(new Visitor('192.0.2.1'), new FormOptions);
+        $kept = glob($directory.'/shieldon-slider-*.png') ?: [];
+
+        expect(CaptchaManager::sliderCachePath())->toBe($directory)
+            ->and($kept)->toHaveCount($copies)
+            ->and(is_dir($directory))->toBe($existed || $copies > 0);
+    } finally {
+        unlink($file);
+        array_map(unlink(...), $kept ?? []);
+
+        if (! $existed && is_dir($directory)) {
+            rmdir($directory);
+        }
+    }
+})->with([
+    'serving pages' => [false, false, 1],
+    'serving pages, null turns it off' => [false, true, 0],
+    // shieldon:doctor run as root must not leave a directory the web server cannot write.
+    'a command' => [true, false, 0],
+]);
+
+it('needs a key for the slider CAPTCHA', function () {
+    config()->set('app.key', '');
+
+    $this->app->make(CaptchaManager::class)->captcha('slider');
+})->throws(RuntimeException::class, 'The slider CAPTCHA needs APP_KEY or shieldon.captcha.drivers.slider.secret.');
+
+it('checks the slider options', function () {
+    config()->set('shieldon.captcha.drivers.slider.backgrounds', '/a/picture.png');
+
+    $this->app->make(CaptchaManager::class)->captcha('slider');
+})->throws(InvalidConfig::class);
 
 it('builds the provider drivers from their keys', function (string $driver, string $class) {
     config()->set('shieldon.captcha.driver', $driver);
@@ -144,6 +235,7 @@ it('renders the form before a driver is switched to, so one that cannot render i
     });
 
     $manager->assertUsable('pow');
+    $manager->assertUsable('slider');
 
     expect(fn () => $manager->assertUsable('unrenderable'))
         ->toThrow(InvalidArgumentException::class, 'The CAPTCHA driver "unrenderable" cannot be used: The CAPTCHA script "x.js" cannot be read.');

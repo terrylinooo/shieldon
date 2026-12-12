@@ -9,6 +9,7 @@ use DateTimeImmutable;
 use Illuminate\Contracts\Auth\Access\Gate;
 use Illuminate\Contracts\Config\Repository as Config;
 use Illuminate\Contracts\Container\Container;
+use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Database\ConnectionResolverInterface;
 use Illuminate\Database\Schema\Builder;
 use Shieldon\Core\Captcha\FormOptions;
@@ -118,7 +119,7 @@ final readonly class Doctor
         }, $skip);
 
         $this->checkCounters($out, $app, $config);
-        $this->checkCaptcha($out, $app, $skip);
+        $this->checkCaptcha($out, $app, $config, $skip);
         try {
             $edge = $app->make(EdgeSetup::class);
             $edgeEnabled = $edge->enabled();
@@ -308,9 +309,9 @@ final readonly class Doctor
         return is_string($name) ? [$name, $config->get('cache.stores.'.$name.'.driver')] : ['default', null];
     }
 
-    private function checkCaptcha(HealthReport $out, Container $app, ?string $skip): void
+    private function checkCaptcha(HealthReport $out, Container $app, Config $config, ?string $skip): void
     {
-        $out->check('CAPTCHA driver', function () use ($app): string {
+        $built = $out->check('CAPTCHA driver', function () use ($app): string {
             $manager = $app->make(CaptchaManager::class);
             $driver = $manager->getDefaultDriver();
 
@@ -320,6 +321,140 @@ final readonly class Doctor
 
             return $driver;
         }, $skip);
+
+        if ($built && $app->make(CaptchaManager::class)->getDefaultDriver() === 'slider') {
+            $this->checkSlider($out, $app, $config);
+        }
+    }
+
+    /**
+     * What the slider needs beyond its options: a writable directory for
+     * its backgrounds' scaled copies, without which every request decodes
+     * the full picture again, and views that include its styles, without
+     * which the puzzle is not laid out.
+     */
+    private function checkSlider(HealthReport $out, Container $app, Config $config): void
+    {
+        $options = $config->get('shieldon.captcha.drivers.slider');
+        $options = is_array($options) ? $options : [];
+        $cache = array_key_exists('cache_path', $options) ? $options['cache_path'] : CaptchaManager::sliderCachePath();
+
+        if (($options['backgrounds'] ?? []) !== []) {
+            $this->checkSliderCache($out, $app, $cache);
+        }
+
+        // The styles go into the layout's <head> through a stack; a view
+        // published before the slider existed has no place for them.
+        $views = [
+            'shieldon::layout' => ['/@stack\s*\(\s*[\'"]styles[\'"]/', "@stack('styles') inside its <style> element"],
+            'shieldon::challenge' => ['/\$captchaStyles\b/', "@push('styles') block for \$captchaStyles"],
+        ];
+
+        foreach ($views as $view => [$pattern, $missing]) {
+            try {
+                $file = $app->make('view')->getFinder()->find($view);
+            } catch (Throwable) {
+                continue;
+            }
+
+            $contents = @file_get_contents($file);
+
+            if (is_string($contents) && preg_match($pattern, $contents) !== 1) {
+                $out->add('Slider styles', HealthStatus::Warn, sprintf(
+                    'no %s in the published %s, so the puzzle is shown without its styles: add it as in the package\'s view', $missing, $this->relative($file),
+                ));
+            }
+        }
+    }
+
+    /**
+     * The directory of the backgrounds' scaled copies, checked as the
+     * user the doctor runs as, which need not be the web server's: the
+     * lines name that user. The doctor never makes the directory; pages
+     * served by the web server do, so on a server set up right it belongs
+     * to the web server's user. Run from the console (as a deploy user
+     * or root), a directory of another user's is no fault: the line says
+     * whose it is and where to check as the web server's user, the
+     * panel's System page. Run there, it warns.
+     */
+    private function checkSliderCache(HealthReport $out, Container $app, mixed $cache): void
+    {
+        $label = 'Slider background cache';
+
+        if (! is_string($cache)) {
+            $out->add($label, HealthStatus::Ok, 'off (cache_path is null): each process decodes the backgrounds once');
+
+            return;
+        }
+
+        $uid = function_exists('posix_geteuid') ? posix_geteuid() : null;
+        $user = $this->userName($uid);
+        $web = "the web server's user must be able to write it";
+
+        if (! is_dir($cache)) {
+            $parent = dirname($cache);
+
+            while (! file_exists($parent) && dirname($parent) !== $parent) {
+                $parent = dirname($parent);
+            }
+
+            is_dir($parent) && is_writable($parent)
+                ? $out->add($label, HealthStatus::Ok, sprintf('%s is made by the first page served (%s can write %s; %s too)', $cache, $user, $parent, $web))
+                : $out->add($label, HealthStatus::Warn, sprintf('%s is missing and %s cannot write %s to make it, so each request may decode the full backgrounds again: make it, %s, or set shieldon.captcha.drivers.slider.cache_path', $cache, $user, $parent, $web));
+
+            return;
+        }
+
+        $owner = @fileowner($cache);
+        $writable = is_writable($cache);
+        $foreign = $uid !== null && $owner !== false && $owner !== $uid;
+
+        if (($foreign || ! $writable) && $app instanceof Application && $app->runningInConsole()) {
+            $out->add($label, HealthStatus::Ok, sprintf(
+                '%s belongs to %s, mode %s, checked as %s: whether the web server\'s user can write it shows on the panel\'s System page (GET /system), which runs as that user, or with "sudo -u <web user> php artisan shieldon:doctor"',
+                $cache, $owner === false ? 'an unknown user' : $this->userName($owner), substr(sprintf('%o', (int) @fileperms($cache)), -4), $user,
+            ));
+
+            return;
+        }
+
+        if (! $writable) {
+            $out->add($label, HealthStatus::Warn, sprintf('%s cannot be written by %s, so each request may decode the full backgrounds again: %s, or set shieldon.captcha.drivers.slider.cache_path', $cache, $user, $web));
+
+            return;
+        }
+
+        if ($foreign) {
+            $out->add($label, HealthStatus::Warn, sprintf('%s belongs to %s, not %s, who ran this check: %s', $cache, $this->userName($owner), $user, $web));
+
+            return;
+        }
+
+        $out->add($label, HealthStatus::Ok, sprintf('%s (writable by %s; %s too)', $cache, $user, $web));
+    }
+
+    /**
+     * A user's name where posix says it, else its id, else "this user".
+     */
+    private function userName(?int $uid): string
+    {
+        if ($uid === null) {
+            return 'this user';
+        }
+
+        $entry = function_exists('posix_getpwuid') ? posix_getpwuid($uid) : false;
+
+        return is_array($entry) ? sprintf('user %s', $entry['name']) : sprintf('user %d', $uid);
+    }
+
+    /**
+     * A path inside the app as the developer knows it, from its root.
+     */
+    private function relative(string $file): string
+    {
+        $base = rtrim(base_path(), '/\\').DIRECTORY_SEPARATOR;
+
+        return str_starts_with($file, $base) ? substr($file, strlen($base)) : $file;
     }
 
     private function checkQueue(HealthReport $out, Config $config, bool $edge): void

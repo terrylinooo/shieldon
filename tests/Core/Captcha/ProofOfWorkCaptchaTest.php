@@ -81,8 +81,8 @@ it('renders the challenge, a status line, the fields, the script and a fallback'
         // run here and what to do when it does not: no <noscript> besides.
         ->toContain('<p class="shieldon-pow-status" role="status" aria-live="polite">This check runs a script in your browser. If this message stays, JavaScript is off or blocked: turn it on and reload the page, or, if it is on, the site&apos;s security settings are blocking the check; please contact the site.</p>')
         ->toContain('<input type="hidden" name="shieldon_pow" value="">')
-        ->toContain('</div><script>/*')
-        ->toContain('function challengeForm(container)')
+        ->toContain('</div><script>(function (shieldonElement) {')
+        ->toContain('function challengeForm(container, go)')
         ->toContain('function solve(salt, challenge, max)')
         ->toEndWith("})(document.currentScript.previousElementSibling);\n</script>")
         ->not->toContain('<noscript>')
@@ -113,7 +113,7 @@ it('adds the CSP nonce to the script and escapes the translated texts', function
         'pow.failed' => '"failed"',
     ]));
 
-    expect($html)->toContain('<script nonce="&quot;n0nce&quot;">/*')
+    expect($html)->toContain('<script nonce="&quot;n0nce&quot;">(function (shieldonElement) {')
         ->toContain('data-working="&lt;b&gt;確認中&lt;/b&gt;" data-done="a&amp;b" data-ready="it&apos;s" data-failed="&quot;failed&quot;"')
         ->toContain('aria-live="polite">&lt;script&gt;</p>');
 });

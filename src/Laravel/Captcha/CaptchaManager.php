@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Shieldon\Laravel\Captcha;
 
+use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\Manager;
 use InvalidArgumentException;
 use RuntimeException;
@@ -13,6 +14,7 @@ use Shieldon\Core\Captcha\ImageCaptcha;
 use Shieldon\Core\Captcha\ProofOfWorkCaptcha;
 use Shieldon\Core\Captcha\ReCaptcha;
 use Shieldon\Core\Captcha\ReCaptchaV3;
+use Shieldon\Core\Captcha\SliderCaptcha;
 use Shieldon\Core\Captcha\Turnstile;
 use Shieldon\Core\Contracts\Clock;
 use Shieldon\Core\Contracts\CounterStore;
@@ -38,7 +40,7 @@ use UnexpectedValueException;
 final class CaptchaManager extends Manager
 {
     /** The drivers this manager builds itself. */
-    public const BUILT_IN = ['image', 'pow', 'recaptcha', 'recaptcha_v3', 'turnstile'];
+    public const BUILT_IN = ['image', 'pow', 'slider', 'recaptcha', 'recaptcha_v3', 'turnstile'];
 
     /**
      * shieldon.captcha.driver, which may be changed at run time.
@@ -136,6 +138,49 @@ final class CaptchaManager extends Manager
             maxNumber: $options->int('max_number', ProofOfWorkCaptcha::DEFAULT_MAX_NUMBER),
             ttl: $options->int('ttl', 300),
         );
+    }
+
+    protected function createSliderDriver(): SliderCaptcha
+    {
+        $options = $this->driverOptions('slider');
+        $backgrounds = $options->strings('backgrounds');
+        $cache = $options->nullableString('cache_path', self::sliderCachePath());
+
+        // Only what serves pages writes the copies (and makes the
+        // directory): a command such as shieldon:doctor, run as a deploy
+        // user or root, would leave files and a directory the web
+        // server's user cannot use. A long-lived worker on the CLI SAPI
+        // (Octane) keeps its copy in the process, which is enough there.
+        if ($this->container instanceof Application && $this->container->runningInConsole()) {
+            $cache = null;
+        }
+
+        return new SliderCaptcha(
+            $this->secret($options, 'slider', 'slider'),
+            $this->container->make(CounterStore::class),
+            $this->container->make(Clock::class),
+            width: $options->int('width', 320),
+            height: $options->int('height', 160),
+            pieceSize: $options->int('piece_size', 50),
+            tolerance: $options->int('tolerance', 4),
+            ttl: $options->int('ttl', 300),
+            minDuration: $options->int('min_duration', 300),
+            backgrounds: $backgrounds,
+            maxMisses: $options->int('max_misses', 3),
+            missWindow: $options->int('miss_window', 600),
+            // Clients are counted as the filters count them.
+            ipv6Prefix: Options::of($this->container->make(Settings::class))->int('ipv6_prefix', 64),
+            cacheDirectory: $cache,
+        );
+    }
+
+    /**
+     * Where the slider keeps its backgrounds' scaled copies unless
+     * slider.cache_path says otherwise: beside the framework's file cache.
+     */
+    public static function sliderCachePath(): string
+    {
+        return storage_path('framework/cache/shieldon');
     }
 
     protected function createRecaptchaDriver(): ReCaptcha

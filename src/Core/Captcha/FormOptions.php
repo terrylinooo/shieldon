@@ -16,7 +16,14 @@ namespace Shieldon\Core\Captcha;
  * text), `pow.blocked`, `pow.working`, `pow.done`, `pow.ready` and
  * `pow.failed` (the proof-of-work status before its script runs, while
  * it works, once it submits, once it waits for the visitor and when it
- * could not finish). A driver of your own uses a prefix of its own.
+ * could not finish), `slider.blocked`, `slider.hint`, `slider.track`,
+ * `slider.done`, `slider.ready`, `slider.alt`, `slider.handle`,
+ * `slider.refresh` and `slider.locked` (the slider puzzle's status before
+ * its script runs, its keyboard hint, the text in its track, the two
+ * finishing texts, the picture's alternative text, the names of the
+ * handle and the refresh button, and the miss limit's message, whose
+ * :minutes the driver fills in). A driver of your own uses a prefix of
+ * its own.
  * Missing keys fall back to the driver's English. The Laravel layer
  * passes every string under shieldon::pages.challenge.captcha in the
  * current locale; a key missing there also falls back to the driver's

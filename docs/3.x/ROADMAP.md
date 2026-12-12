@@ -602,8 +602,9 @@ packages.
    of ALTCHA: the form publishes a salt (the token's nonce), a maximum and
    `sha256(salt . n)` for a secret n; an inlined script finds n and
    submits the form; the server checks it with one hash.
-2. **Slider puzzle (`slider`, next).** A GD background with a jigsaw hole
-   and a piece to drag into it, after the UX of rc-slider-captcha; the
+2. **Slider puzzle (`slider`, done).** `SliderCaptcha`: a GD picture
+   (drawn, or cropped from the app's own files) with a jigsaw gap, and
+   the piece as a PNG with alpha, after the UX of rc-slider-captcha; the
    server checks the x position within a tolerance and that the drag's
    duration and trail look like a hand.
 
@@ -624,7 +625,12 @@ Decisions:
   parsed: no file to serve, no global names, no `blob:` worker for a CSP
   to refuse. The panel's Vitest suite tests the scripts in jsdom, in
   parse order too, and counts them in its coverage. The slider uses the
-  same path and the same lib.
+  same path and the same lib, which also finishes for the drivers: send
+  the form with the buttons off, or after a failed try wait for the
+  visitor; restore the buttons on failure; a status line for screen
+  readers; refresh by loading the page that was asked for. The
+  template's own names are prefixed, and a driver uses only start()'s
+  arguments. Each file's leading comment is left out of the page.
 - The search yields through a MessageChannel, which background tabs do
   not throttle as they do timers: every 40 ms while the page is shown,
   every second while it is hidden, so it neither outlasts its token nor
@@ -646,9 +652,76 @@ Decisions:
   sending itself, so a check that keeps failing (a changed IP address,
   servers with different keys) does not loop.
 - Translated texts are keyed by driver (`pow.working`, `image.label`,
-  later `slider.*`); the Laravel layer passes every string under
+  `slider.hint`); the Laravel layer passes every string under
   `shieldon::pages.challenge.captcha`, so a driver, an app's own
   included, needs only language-file entries.
 - Tokens may be dated up to five seconds beyond their lifetime, for
-  servers whose clocks differ (image and proof of work).
+  servers whose clocks differ (image, proof of work and slider).
+- The slider's token is `nonce.expires.tokenmac.answermac`: the answer
+  HMAC covers the nonce, expiry, IP and x; the token HMAC covers the rest
+  and the answer HMAC, so a forged token is refused before the store is
+  written. Verifying spends the token, then compares the answer HMAC of
+  every x within the tolerance: 2 × tolerance + 1 HMACs, no encryption,
+  and nothing to test offline without the key.
+- The slider's drawn picture is a 256-colour PNG (a full-colour PNG of a
+  grainy picture is three times the size); a photo of the site's is a
+  JPEG (quality 70) when GD has JPEG, else the same PNG. The piece's
+  shape is worked out once per size and process and its pixels are
+  packed by hand: about 3.6 ms per `form()` against 1.0 ms for the image
+  CAPTCHA (measured without a coverage extension, which tripled both).
+- Blind guessing passes (2 × tolerance + 1) / positions of the tries, so
+  the constructor refuses settings above 6% (the defaults give 5.3%),
+  and a per-client miss limit (3 wrong answers per 10 minutes, counted
+  in the counter store by client key; a pass clears it) caps the tries.
+  Each answer with an authenticated token reserves its try with one
+  atomic increment before it is checked: reading the count and adding
+  the miss after the verdict let answers posted at once all through
+  (about 42% of windows instead of 16%). Measured: 5.4% per try, 15.8%
+  of ten-minute windows for a bot trying ten times each.
+- The miss limit locks out everyone behind a shared address (CGNAT, an
+  office, a school /64) when one of them misses three times. The driver
+  does not fall back to another driver; `max_misses = 0` turns the limit
+  off, the locked message says how many minutes to wait at most, and the
+  docs name the trade-off and the knobs. If a second driver needs a miss
+  limit, it may move out of SliderCaptcha into ResolveChallenge, to
+  count every driver's misses in one place.
+- The gap's shading (darkening, tint, grain, rim) and the piece's outline
+  change with every render, and a fainter decoy of another shape (the
+  piece upside down) is cut right of the gap when there is room, never
+  left of it, where a visitor dragging from the start would meet it
+  first and miss. The randomized shading defeats a fixed-multiple
+  comparison; normalized template matching (one OpenCV call), edge
+  detection or a vision model still find the gap. The decoy is for
+  people and adds nothing against machines: the darkest gap or the
+  leftmost one is still the real one.
+- Background files are refused above 12 MP from their header (GD needs
+  about 7 bytes a pixel to decode), decoded once, scaled to twice the
+  puzzle, and kept in the process and, when the driver is given a cache
+  directory, on disk, so PHP-FPM decodes them once per server. The core
+  writes no file by default (it used to use the shared temporary
+  directory); the Laravel layer passes `slider.cache_path`
+  (`storage/framework/cache/shieldon`) when serving pages, never from
+  Artisan, so a command run as another user leaves no directory or copy
+  the web server cannot use. The directory is made on the first write
+  with the default mode less the umask, as Laravel's file cache does. A
+  copy is written as 0600 under a name keyed with the secret, half for
+  the file, half for its version and the puzzle's size, and replaces
+  the file's other copies (found with scandir(), not glob(), whose
+  patterns a path may contain); it is read only if this process's user owns it and
+  it is a PNG of exactly the scaled size, so nothing planted or huge is
+  decoded. The doctor warns when the directory cannot be written.
+- The slider's browser side: pointer events with document listeners, a
+  cancelled pointer puts the piece back without sending, a short neutral
+  "sending" state before sending (never green before the server has
+  checked the answer), keyboard moves that fill the answer and turn the
+  button on, and the piece movable again on the page after a failed try.
+  Its styles reach the page through `HasStyles` and the layout's
+  `@stack('styles')`; touch-action is also set from the script, which a
+  CSP does not govern.
+- The drag checks are lenient: at least 300 ms and no longer than the
+  token; for a pointer, at least five points, time never going back, the
+  last point at the answer, and some drift up or down or some change of
+  speed. A keyboard answer says so and is checked on its duration alone,
+  so keyboard users are not turned away; a bot can claim the same, which
+  the docs say: the checks raise the cost of a script, no more.
 

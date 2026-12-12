@@ -490,6 +490,7 @@ const en = {
   'choice.recaptcha_v3': 'Google reCAPTCHA v3 (recaptcha_v3)',
   'choice.turnstile': 'Cloudflare Turnstile (turnstile)',
   'choice.pow': 'Proof of work (pow)',
+  'choice.slider': 'Slider puzzle (slider)',
 
   'auth.title': 'Sign in',
   'auth.intro': 'Sign in with your Shieldon account to manage the firewall.',

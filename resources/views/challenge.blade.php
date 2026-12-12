@@ -2,6 +2,13 @@
 
 @section('title', __('shieldon::pages.challenge.title'))
 
+{{-- Styles of the CAPTCHA driver (HasStyles), in the layout's nonce'd <style>. --}}
+@if ($captchaStyles)
+    @push('styles')
+        {{ $captchaStyles }}
+    @endpush
+@endif
+
 @section('content')
     <h1>{{ __('shieldon::pages.challenge.heading') }}</h1>
     <p>{{ __('shieldon::pages.challenge.message') }}</p>

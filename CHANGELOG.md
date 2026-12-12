@@ -32,8 +32,16 @@ permanent; an admin panel; notifications) on a new code base. See
   contract test suite.
 - CAPTCHA drivers: an image CAPTCHA (GD, no third party), a proof-of-work
   check (`pow`: the browser finds a number by hashing, no third party, no
-  typing), reCAPTCHA v2 and v3, Cloudflare Turnstile. Solving one lifts the temporary ban and starts
+  typing), a slider puzzle (`slider`: drag a piece into the gap of a GD
+  picture, or use the arrow keys; no third party; a per-client miss
+  limit, which `max_misses = 0` turns off, and scaled backgrounds kept
+  in `slider.cache_path`), reCAPTCHA v2 and v3, Cloudflare Turnstile. Solving one lifts the temporary ban and starts
   the visitor's counts over.
+- `HasStyles`: a CAPTCHA driver whose form needs styles hands them to
+  the page, which puts them in its nonce'd `<style>`. Shieldon's challenge
+  layout does so through `@stack('styles')`; a layout published before
+  this release lacks the line and shows the slider unstyled, which
+  `shieldon:doctor` points out.
 - Actions shared by every platform: `BanIp`, `UnbanIp`, `AllowIp`,
   `RevokeAllow`, `ResetCounters`, `ResolveChallenge`, `UpdateSettings`,
   `PruneExpired`; PSR-14 events for each of them and for blocked visitors.

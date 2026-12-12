@@ -1,0 +1,48 @@
+/* Shieldon slider CAPTCHA (SliderCaptcha::styles()). Colours follow the challenge layout's variables, with fallbacks for pages of your own. */
+.shieldon-slider-captcha { max-width: 100%; margin: 0.75rem 0; -webkit-user-select: none; user-select: none; }
+.shieldon-slider-panel { position: relative; }
+.shieldon-slider-picture { display: block; width: 100%; height: auto; border-radius: 0.375rem; }
+.shieldon-slider-piece { position: absolute; top: 0; left: 0; width: auto; height: 100%; pointer-events: none; }
+.shieldon-slider-refresh {
+    position: absolute; top: 0.375rem; right: 0.375rem; display: flex; align-items: center; justify-content: center;
+    width: 2rem; height: 2rem; padding: 0; border: 0; border-radius: 50%; color: #ffffff; background: rgba(15, 23, 42, 0.7); cursor: pointer;
+}
+.shieldon-slider-track {
+    position: relative; height: 2.75rem; margin-top: 0.5rem; border: 1px solid var(--border, #cbd5e1); border-radius: 0.375rem;
+    background: var(--bg, #f1f5f9); touch-action: none;
+}
+.shieldon-slider-label {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 0 0.75rem 0 3.25rem;
+    font-size: 0.875rem; line-height: 1.2; text-align: center; color: var(--muted, #475569); pointer-events: none; transition: opacity 0.2s;
+}
+.shieldon-slider-rail { position: relative; height: 100%; margin-right: 2.75rem; }
+.shieldon-slider-fill {
+    position: absolute; top: 0; bottom: 0; left: 0; width: 0; box-sizing: content-box; padding-right: 2.75rem;
+    border-radius: 0.3125rem; background: var(--accent, #1d4ed8); opacity: 0.18;
+}
+.shieldon-slider-handle {
+    position: absolute; top: 0; left: 0; width: 2.75rem; height: 100%; border-radius: 0.3125rem;
+    background: var(--accent, #1d4ed8); cursor: grab; touch-action: none;
+}
+.shieldon-slider-handle::after {
+    content: ""; position: absolute; top: 50%; left: 50%; width: 0.625rem; height: 0.625rem; margin: -0.3125rem 0 0 -0.4375rem;
+    border: solid var(--accent-text, #ffffff); border-width: 0 2px 2px 0; transform: rotate(-45deg);
+}
+/* Back to the start, and into place, with a short glide; none while dragging. */
+.shieldon-slider-handle, .shieldon-slider-piece, .shieldon-slider-fill { transition: left 0.3s ease, width 0.3s ease, background-color 0.2s; }
+.shieldon-slider-captcha[data-state="dragging"] .shieldon-slider-handle,
+.shieldon-slider-captcha[data-state="dragging"] .shieldon-slider-piece,
+.shieldon-slider-captcha[data-state="dragging"] .shieldon-slider-fill { transition: none; }
+.shieldon-slider-captcha[data-state="dragging"] .shieldon-slider-handle { cursor: grabbing; }
+.shieldon-slider-captcha:not([data-state="idle"]) .shieldon-slider-label { opacity: 0; }
+/* On its way to the server: dimmed and still, never green; only the server knows whether the piece fits. */
+.shieldon-slider-captcha[data-state="sending"] .shieldon-slider-handle { cursor: default; opacity: 0.6; }
+/* A cancelled drag: red for a moment while the handle goes back. */
+.shieldon-slider-captcha[data-state="error"] .shieldon-slider-handle { background: #b91c1c; }
+.shieldon-slider-captcha[data-state="error"] .shieldon-slider-handle::after { border-color: #ffffff; }
+.shieldon-slider-handle:focus-visible, .shieldon-slider-refresh:focus-visible { outline: 3px solid var(--focus, #f59e0b); outline-offset: 2px; }
+.shieldon-slider-status { margin: 0.5rem 0 0; }
+.shieldon-slider-status:empty { display: none; }
+@media (prefers-reduced-motion: reduce) {
+    .shieldon-slider-handle, .shieldon-slider-piece, .shieldon-slider-fill, .shieldon-slider-label { transition: none; }
+}

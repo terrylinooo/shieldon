@@ -58,9 +58,9 @@ Shieldon defends in layers, from the inside out:
 - A cache store every worker shares (Redis, Memcached, database; file on a
   single server) for the counters. The `array` store forgets everything
   after each request, so nothing would ever trip.
-- The GD extension for the default image CAPTCHA; the proof-of-work
-  CAPTCHA needs nothing; Google reCAPTCHA and Cloudflare Turnstile need
-  their keys.
+- The GD extension for the default image CAPTCHA and the slider puzzle;
+  the proof-of-work CAPTCHA needs nothing; Google reCAPTCHA and
+  Cloudflare Turnstile need their keys.
 
 ## Installation (Laravel)
 
@@ -211,16 +211,20 @@ the component.
 
 ### CAPTCHA drivers
 
-`shieldon.captcha.driver` picks what a challenged visitor solves:
+`shieldon.captcha.driver` picks what a challenged visitor solves; the
+panel's Settings page can switch it at run time. After switching (to
+`slider` especially, whose keys, cache directory and views it checks),
+run `php artisan shieldon:doctor` once.
 
 | Driver | What the visitor does | Third party |
 |---|---|---|
 | `image` (default) | Types the characters of an image drawn with GD. | None. |
 | `pow` | Nothing: the browser works for a moment and submits the form itself. | None. |
+| `slider` | Drags a puzzle piece into the gap of a picture drawn with GD (or uses the arrow keys). | None. |
 | `recaptcha`, `recaptcha_v3` | Ticks Google's checkbox, or nothing (v3 scores in the background). | Google. |
 | `turnstile` | Usually nothing; Cloudflare decides. | Cloudflare. |
 
-The two self-hosted drivers keep no session: the form carries a token
+The three self-hosted drivers keep no session: the form carries a token
 bound to the visitor's IP, good for one try and spent in the counter
 store. It is signed with `SHIELDON_CAPTCHA_SECRET` when set, otherwise
 with a key derived from `APP_KEY`.
@@ -253,6 +257,105 @@ there is no external file, cookie or tracking.
   of sending the form itself. In a background tab it keeps working, in
   longer slices.
 
+**Slider puzzle** (`slider`), after the interaction of
+[rc-slider-captcha](https://github.com/caijf/rc-slider-captcha): GD cuts
+a jigsaw-shaped gap out of a picture, and the visitor drags the piece
+into it with a mouse, a finger or a pen, or moves it with the arrow keys
+(Shift for ten pixels, Home and End) and presses Enter or the button.
+Letting go locks the handle, says the answer is being sent and sends the
+form a moment later; nothing looks like a pass before the server has
+checked it. After a failed try it waits for the button, and the piece
+can still be moved.
+
+Its upside over `image` is usability on touch screens, nothing more. Be
+clear about what it does not stop:
+
+- **Blind guessing.** A script that never looks at the picture, posting
+  any x within reach, passes (2 × tolerance + 1) / positions of its
+  tries: about 5% at the defaults (measured: 5.4% of 4,000 tries). The
+  driver refuses settings above 6%. Each pass lifts the challenge and
+  starts the counts over.
+- **Finding the gap.** It is plainly visible in the picture. The gap's
+  shading changes with every render, which defeats a fixed-multiple
+  comparison; normalized template matching (one OpenCV call), edge
+  detection or a vision model still find it. A fainter decoy of another
+  shape may be cut to its right (never to its left, where a visitor
+  dragging from the start would meet it first): it makes people look at
+  the shape and adds nothing against machines, since the darkest gap or
+  the leftmost one is still the real one.
+- **Faked drags.** The drag checks (at least 300 ms; a pointer trail
+  that is not a ruler-straight line at an even speed) are made by the
+  visitor's browser, and a keyboard answer has no trail at all, so a bot
+  can send whatever passes. They raise the cost of a script, nothing
+  more.
+
+What holds a script back is the challenge route's throttle
+(`captcha.route.middleware`, 10 a minute) and the **miss limit**: after
+`max_misses` wrong answers (3) a client, counted as the filters count
+it (an IPv4 address, or an IPv6 network of `ipv6_prefix` bits), waits up
+to `miss_window` seconds (600) and its form says how many minutes. Each
+answer takes its try as it arrives, before it is checked, so answers
+posted at once count too. A blind script then passes about one window in
+six (measured: 15.8% of 3,000 ten-minute windows). Only answers with an
+authentic token count, so nobody can lock out another address. For
+scrapers, use `turnstile` or `recaptcha`.
+
+The miss limit's cost: **everyone behind one address is one client.**
+Visitors on a carrier's NAT (CGNAT), in an office or on a school's /64
+share it; when one of them misses three times, every visitor challenged
+there waits up to ten minutes. The knobs: raise `max_misses`, shorten
+`miss_window`, set `max_misses` to `0` to turn the limit off (a blind
+script then passes about 5.4% of its tries, held back only by the
+route's throttle), or choose another driver for a site with many
+visitors behind shared addresses.
+
+- Only x is secret, and it never leaves the server: the token carries an
+  HMAC of it, and the server checks the posted x and the pixels within
+  `tolerance` (4) of it, at most 9 HMACs. One answer per token, right or
+  wrong.
+- Cost: each `form()` draws two images, inlined as `data:` URIs. Measured
+  on our test container (PHP 8.4, no coverage extension): about 3.6 ms
+  of CPU against 1.0 ms for `image`, and a page of about 30 KB (a
+  256-colour PNG picture of about 9 KB, the piece about 2.5 KB, base64
+  encoded). `backgrounds` takes pictures of your own (at most 12
+  megapixels; about twice the puzzle's size is plenty), cropped to fit
+  and sent as JPEG when GD has it. The first use of a large one decodes
+  it (a 12 MP PNG: 95 to 145 ms and 83 MB); a copy scaled to twice the
+  puzzle is kept in the process and in `cache_path`
+  (`storage/framework/cache/shieldon`; `null` keeps it in the process
+  only), after which a page takes about 6 ms in the same process and
+  17 ms (5 MB) in a new one. Only pages served write copies: the
+  directory is made by the first one, with the default mode less the
+  umask as Laravel's file cache makes its own, and each copy is
+  readable by its owner alone. Artisan commands never write there, so a
+  command run as root or a deploy user leaves nothing the web server's
+  user cannot use; Octane workers keep their copy in the process. The
+  web server's user must be able to write the directory. A copy is
+  taken only if the reading process's user owns it and it has the
+  scaled size; a new version of the picture, or a new puzzle size,
+  replaces the file's old copy. Copies of pictures you no longer use
+  stay: empty `cache_path` after changing `backgrounds`.
+  The doctor says which user it checked the directory as. The panel's
+  System page (`GET /system`) runs as the web server's user and warns
+  when that user cannot write the directory or does not own it.
+  `php artisan shieldon:doctor`, run as a deploy user or root, only
+  notes the directory's owner and mode, since a directory the web
+  server made is not its own; check there, or run it as the web
+  server's user (`sudo -u www-data php artisan shieldon:doctor`). Both
+  warn when the directory is missing and cannot be made, and when a
+  published layout or challenge view leaves out the slider's styles.
+- The picture scales down with the page; the script turns screen pixels
+  into the picture's. Its styles are in Shieldon's challenge layout,
+  which takes them from any driver that implements `HasStyles`; a page
+  of your own needs `$captcha->styles()` in its `<style>`. As with `pow`,
+  a CSP needs the nonce, and the status line says what to do when the
+  script is blocked.
+- Accessibility: the handle is a `role="slider"` with its value, its
+  keyboard instructions are read out when it gets focus, and each
+  keyboard move turns the form's button on. A visitor who cannot see the
+  picture cannot solve it: keep the challenge page's contact link, or
+  offer another driver.
+
 ## Configuration
 
 Everything is in `config/shieldon.php`, documented section by section:
@@ -263,7 +366,7 @@ Everything is in `config/shieldon.php`, documented section by section:
 | `stages` | The rules and filters to run, in order. Add your own classes. |
 | `rules`, `filters`, `ipv6_prefix` | Lists and limits of each stage. |
 | `bans` | Temporary ban length and escalation. |
-| `captcha` | The CAPTCHA driver (`image`, `pow`, `recaptcha`, `recaptcha_v3`, `turnstile`; see [CAPTCHA drivers](#captcha-drivers)), its keys and the challenge route. |
+| `captcha` | The CAPTCHA driver (`image`, `pow`, `slider`, `recaptcha`, `recaptcha_v3`, `turnstile`; see [CAPTCHA drivers](#captcha-drivers)), its keys and the challenge route. |
 | `pages` | A contact link for people blocked by mistake; whether pages show the reason. |
 | `panel` | The admin panel's path, domain and middleware. |
 | `settings` | How the run-time settings are cached. |
@@ -284,6 +387,15 @@ Chinese, Simplified Chinese and Japanese. Publish them to change them:
 php artisan vendor:publish --tag=shieldon-views
 php artisan vendor:publish --tag=shieldon-lang
 ```
+
+A published `layout.blade.php` must keep `@stack('styles')` inside its
+`<style>`: the challenge page pushes a driver's styles there (the slider
+puzzle's, or those of a driver of your own that implements `HasStyles`).
+A layout published before the slider driver existed lacks it, and the
+puzzle shows unstyled; publish it again, or add the line.
+`php artisan shieldon:doctor` warns when the slider is the driver and a
+published layout lacks the stack, or a published challenge view the
+`@push('styles')` block.
 
 ## Alerts
 
@@ -985,8 +1097,10 @@ $visitor = (new VisitorFactory(trustedProxies: []))->fromGlobals();
 $verdict = $firewall->inspect($visitor);
 
 if ($verdict->action === Action::Challenge) {
-    // A random secret of at least 16 bytes. Or ProofOfWorkCaptcha, with
-    // the same arguments, for the proof-of-work check.
+    // A random secret of at least 16 bytes. Or ProofOfWorkCaptcha or
+    // SliderCaptcha, with the same arguments. A driver that implements
+    // HasStyles (the slider) needs $captcha->styles() in a <style> in
+    // the page's <head>, with the CSP nonce if there is one.
     $captcha = new ImageCaptcha($config['captcha_secret'], $counters, $clock);
     $retry = $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['shieldon_challenge']);
 

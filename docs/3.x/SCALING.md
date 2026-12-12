@@ -29,12 +29,22 @@ Shieldon's store, and whether every server shares each (`file` is marked
 "one server only", `array` "counts nothing"). The REST API serves it as
 `storage` in `GET /system`.
 
-The image and proof-of-work CAPTCHAs keep nothing in the session: their
+The image, proof-of-work and slider CAPTCHAs keep nothing in the session: their
 tokens are signed for the visitor's IP and marked as used in the counter
 store, so a token issued by one server is accepted by another only when
 every server has the same `APP_KEY` (or the driver's `secret` under
 `shieldon.captcha.drivers`) and the same counter store. reCAPTCHA and Turnstile are verified with the
 provider.
+
+Drawing a CAPTCHA costs CPU on every challenge page, measured on the
+test container (PHP 8.4, no coverage extension): about 1.0 ms for the
+image CAPTCHA, about 3.6 ms for the slider (two images, a page of about
+30 KB), nothing for proof of work, whose cost is in the browser. A
+slider background of the site's is decoded once per server (a 12 MP PNG
+takes 95 to 145 ms and 83 MB), then a scaled copy is read from
+`slider.cache_path` (`storage/framework/cache/shieldon`, on each
+server's own disk). The slider's miss limit and its tokens
+live in the counter store, so they hold across servers that share it.
 
 ## What must be shared
 

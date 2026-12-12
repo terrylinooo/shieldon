@@ -19,16 +19,39 @@ it('inlines a driver script after the shared one, each in a scope of its own, an
     $file = captchaScript('module.exports = { start: function (element, lib) {} };');
     $html = Html::script($file, 'n"0');
     $lib = (string) file_get_contents(dirname(__DIR__, 3).'/src/Core/Captcha/scripts/challenge-form.js');
+    // Without its leading comment.
+    $lib = substr($lib, (int) strpos($lib, "'use strict';"));
 
-    expect($html)->toStartWith('<script nonce="n&quot;0">/*')
+    expect($html)->toStartWith('<script nonce="n&quot;0">(function (shieldonElement) {')
         ->toEndWith("})(document.currentScript.previousElementSibling);\n</script>")
-        ->toContain("var lib = (function (module) {\n    ".$lib."\n    return module.exports;")
-        ->toContain("var driver = (function (module) {\n    module.exports = { start: function (element, lib) {} };\n    return module.exports;")
-        ->toContain("document.addEventListener('DOMContentLoaded', function () { driver.start(element, lib); });")
+        ->toContain("var shieldonLib = (function (module) {\n    ".$lib."\n    return module.exports;")
+        ->toContain("var shieldonDriver = (function (module) {\n    module.exports = { start: function (element, lib) {} };\n    return module.exports;")
+        ->toContain("document.addEventListener('DOMContentLoaded', function () { shieldonDriver.start(shieldonElement, shieldonLib); });")
         ->not->toContain('shieldon:lib')
         ->not->toContain('shieldon:driver')
-        ->and(Html::script($file, null))->toStartWith('<script>/*')
-        ->and(Html::script($file, ''))->toStartWith('<script>/*');
+        ->and(Html::script($file, null))->toStartWith('<script>(function')
+        ->and(Html::script($file, ''))->toStartWith('<script>(function');
+
+    unlink($file);
+});
+
+it('leaves out the leading comment of each script, and only that one', function () {
+    $file = captchaScript("\n/*\n * What this file does.\n */\n'use strict';\n/* a later comment */\nmodule.exports = {};\n");
+    $html = Html::script($file, null);
+
+    expect($html)->toContain("var shieldonDriver = (function (module) {\n    'use strict';\n/* a later comment */\nmodule.exports = {};\n")
+        ->not->toContain('What this file does.')
+        ->not->toContain('The <script> Html::script() renders')
+        ->not->toContain('Shieldon CAPTCHA scripts: the shared part.');
+
+    unlink($file);
+});
+
+it('checks only what goes into the page', function () {
+    // The leading comment is left out, so what it says cannot end the element.
+    $file = captchaScript("/* An example: </script> */\nmodule.exports = {};");
+
+    expect(Html::script($file, null))->not->toContain('An example');
 
     unlink($file);
 });
@@ -66,4 +89,5 @@ it('refuses a script that could end the element early', function (string $source
 })->with([
     'closing tag' => ['var html = "</SCRIPT>";'],
     'comment opener' => ['var html = "<!--";'],
+    'after the leading comment' => ["/* fine */\nvar html = '</script>';"],
 ])->throws(LogicException::class, 'must not contain "</script" or "<!--".');
