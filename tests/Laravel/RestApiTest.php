@@ -367,9 +367,13 @@ describe('the document\'s examples', function () {
             'createRule' => $this->postJson('/shieldon/api/v1/rules', ['ip' => '9.9.9.4', 'type' => 'deny', 'seconds' => 86400], $api),
             'putRule' => $this->putJson('/shieldon/api/v1/rules/9.9.9.4', ['type' => 'deny', 'seconds' => null], $api),
             'banOnEdge' => $this->postJson('/shieldon/api/v1/edge/blocklist', ['ip' => '9.9.9.5'], $api),
-            'removeFromEdge' => $this->postJson('/shieldon/api/v1/edge/blocklist/remove', ['addresses' => ['9.9.9.5', '9.9.9.6'], 'keep_ban' => false], $api),
+            // Each kind of answer of the endpoints that have two, by the example's name.
+            'removeFromEdge:lifted' => $this->postJson('/shieldon/api/v1/edge/blocklist/remove', ['addresses' => ['9.9.9.5', '9.9.9.6'], 'keep_ban' => false], $api),
+            'removeFromEdge:kept_off' => $this->postJson('/shieldon/api/v1/edge/blocklist/remove', ['addresses' => ['9.9.9.7'], 'keep_ban' => true], $api),
             'syncEdge' => $this->postJson('/shieldon/api/v1/edge/sync', [], $api),
-            'testEdge' => $this->postJson('/shieldon/api/v1/edge/test/cloudflare', [], $api),
+            'testEdge:ok' => $this->postJson('/shieldon/api/v1/edge/test/cloudflare', [], $api),
+            // Azure has no settings: it cannot be built.
+            'testEdge:failed' => $this->postJson('/shieldon/api/v1/edge/test/azure', [], $api),
             'getKey' => $this->getJson('/shieldon/api/v1/key', $api),
             'getOpenApi' => $this->getJson('/shieldon/api/v1/openapi.json', $api),
             'getDashboard' => $this->getJson('/shieldon/api/v1/dashboard', $api),
@@ -393,16 +397,22 @@ describe('the document\'s examples', function () {
                         continue;
                     }
 
-                    $id = $operation['operationId'];
-                    $answer = $answers[$id] ?? null;
-                    expect($answer)->not->toBeNull("{$id} is not called");
-                    $answer->assertStatus((int) $status);
-                    $body = $answer->json();
+                    $examples = isset($json['examples'])
+                        ? array_map(fn (array $named): array => $named['value'], $json['examples'])
+                        : ['' => $json['example']];
 
-                    // The answer fits the schema, and has the example's keys.
-                    expect($this->schema->errors($body, $json['schema']))->toBe([], $id)
-                        ->and($this->schema->shapeErrors($body, $json['example'], $json['schema']))->toBe([], $id);
-                    $checked[] = $id;
+                    foreach ($examples as $name => $example) {
+                        $id = $operation['operationId'].($name === '' ? '' : ':'.$name);
+                        $answer = $answers[$id] ?? null;
+                        expect($answer)->not->toBeNull("{$id} is not called");
+                        $answer->assertStatus((int) $status);
+                        $body = $answer->json();
+
+                        // The answer fits the schema, and has the example's keys.
+                        expect($this->schema->errors($body, $json['schema']))->toBe([], $id)
+                            ->and($this->schema->shapeErrors($body, $example, $json['schema']))->toBe([], $id);
+                        $checked[] = $id;
+                    }
                 }
             }
         }
@@ -413,7 +423,9 @@ describe('the document\'s examples', function () {
             ->and($answers['listLogs']->json('meta.total'))->toBe(1)
             ->and($answers['listAudit']->json('meta.total'))->toBeGreaterThan(1)
             ->and($answers['getBlocklist']->json('data'))->toHaveCount(2)
-            ->and($answers['getEdge']->json('syncs'))->toHaveCount(1);
+            ->and($answers['getEdge']->json('syncs'))->toHaveCount(1)
+            ->and($answers['testEdge:failed']->json('ok'))->toBeFalse()
+            ->and($answers['removeFromEdge:kept_off']->json('kept_off'))->toBe(['9.9.9.7']);
     });
 
     it('give each shared error as the API answers it', function () {

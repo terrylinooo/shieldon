@@ -14,13 +14,13 @@ Errors share one shape: `{"error": {"code", "message"}}`, with `fields` on 422, 
 
 A ban made with a key is refused (422, `refusal` says why) for a private or reserved address, the server\'s own addresses (edge `never_block`), an allowed address or a verified search engine crawler, and past the key\'s bans an hour (429, `refusal`: `limit`). A key whose writes need a person\'s approval only reads here; its writes go through the MCP server, which holds them for approval.
 
-Every change made with a key is recorded in the audit log under the key\'s name. Times are ISO 8601 in UTC.' => '每个请求都要携带在面板的 API 密钥页面创建的 API 密钥：`Authorization: Bearer shd_...`。密钥持有其账号本身拥有的作用域（"resource:action"），并在每次请求时重新校验：被吊销、过期、从允许列表之外的地址使用，或其账号被删除时即失效；账号一旦失去某个作用域，密钥也随之失去。
+Every change made with a key is recorded in the audit log under the key\'s name. Times are ISO 8601 in UTC. The examples use addresses set aside for documentation (RFC 5737, RFC 3849); a real ban made with a key refuses them as reserved.' => '每个请求都要携带在面板的 API 密钥页面创建的 API 密钥：`Authorization: Bearer shd_...`。密钥持有其账号本身拥有的作用域（"resource:action"），并在每次请求时重新校验：被吊销、过期、从允许列表之外的地址使用，或其账号被删除时即失效；账号一旦失去某个作用域，密钥也随之失去。
 
 错误使用统一格式：`{"error": {"code", "message"}}`，422 时附带 `fields`，403 时附带 `permission`，429 时附带 `retry_after`。每个密钥有每分钟的速率限制（`X-RateLimit-Limit`、`X-RateLimit-Remaining`）；超出后返回 429 并附带 `Retry-After`。
 
 用密钥封禁私有或保留地址、服务器自身的地址（边缘的 `never_block`）、已允许的地址或经验证的搜索引擎爬虫时会被拒绝（422，`refusal` 说明原因）；超过密钥每小时的封禁上限时也会被拒绝（429，`refusal`: `limit`）。写操作需要人工审批的密钥在此只能读取；其写操作须通过 MCP 服务器进行，由其挂起等待审批。
 
-用密钥做出的每项更改都会以密钥名称记录在审计日志中。时间均为 UTC 的 ISO 8601 格式。',
+用密钥做出的每项更改都会以密钥名称记录在审计日志中。时间均为 UTC 的 ISO 8601 格式。示例使用保留给文档的地址（RFC 5737、RFC 3849）；实际用密钥封禁这些地址时，会因属于保留地址而被拒绝。',
     'The key in use.' => '当前使用的密钥。',
     'What the firewall stopped lately.' => '防火墙最近拦截了什么。',
     'Stored allows and bans.' => '已保存的允许与封禁。',
@@ -58,7 +58,7 @@ Every change made with a key is recorded in the audit log under the key\'s name.
     'No key, or a key that is unknown, revoked, expired, used from an address it does not allow, or whose account is gone.' => '未提供密钥，或密钥未知、已吊销、已过期、从其不允许的地址使用，或其账号已不存在。',
     'The key lacks the permission (error.permission), or its account does. A key whose writes need a person\'s approval only reads here: a write it holds answers with error.approval_required true; make it through the MCP server, or with a key without approval.' => '密钥缺少该权限（error.permission），或其账号缺少该权限。写操作需要人工审批的密钥在此只能读取：其写操作会返回 error.approval_required true；请通过 MCP 服务器操作，或使用无需审批的密钥。',
     'Not found.' => '未找到。',
-    'The address has a rule already.' => '该地址已有规则。',
+    'The address has a rule already. On /edge/blocklist the message ends "; change it on the Rules page." instead.' => '该地址已有规则。在 /edge/blocklist 上，消息结尾则是 "; change it on the Rules page."。',
     'The input is refused; error.fields has the messages by input, error.refusal why a ban may not be made with a key.' => '输入被拒绝；error.fields 按输入项给出错误信息，error.refusal 说明为何不能用密钥进行该封禁。',
     'Past the key\'s rate limit or its bans an hour (error.refusal "limit"), or too many refused keys from this address; see Retry-After.' => '超过密钥的速率限制或每小时封禁上限（error.refusal "limit"），或来自该地址的被拒密钥过多；请参阅 Retry-After。',
     'The key holds the permission, but its writes need a person\'s approval: on the REST API it only reads.' => '密钥拥有该权限，但其写操作需要人工审批：在 REST API 上只能读取。',
@@ -152,10 +152,10 @@ the edge firewalls.
     'Entries the provider holds after the sync; null when its list could not be read.' => '同步后服务商持有的条目数；无法读取列表时为 null。',
     'Why the sync failed; null when it succeeded.' => '同步失败的原因；成功时为 null。',
     'The provider\'s last sync; null before the first.' => '该服务商最近一次同步；首次同步前为 null。',
-    'Without keep_ban: the addresses whose bans were lifted.' => '未指定 keep_ban 时：已解除封禁的地址。',
-    'Without keep_ban: the addresses that had no ban.' => '未指定 keep_ban 时：原本就没有封禁的地址。',
-    'With keep_ban: the addresses added to never_block.' => '指定 keep_ban 时：加入 never_block 的地址。',
-    'With keep_ban: never_block as it is now.' => '指定 keep_ban 时：当前的 never_block。',
+    'With keep_ban false: the addresses whose bans were lifted.' => 'keep_ban 为 false 时：已解除封禁的地址。',
+    'With keep_ban false: the addresses that had no ban.' => 'keep_ban 为 false 时：原本就没有封禁的地址。',
+    'With keep_ban true: the addresses added to never_block.' => 'keep_ban 为 true 时：加入 never_block 的地址。',
+    'With keep_ban true: never_block as it is now.' => 'keep_ban 为 true 时：当前的 never_block。',
     'Active rules by type.' => '生效中的规则，按类型计数。',
     'Logged requests of the last 24 hours by action.' => '最近 24 小时记录的请求，按处置计数。',
     'Logged requests of the last "days" days by action.' => '最近 "days" 天记录的请求，按处置计数。',
@@ -173,4 +173,10 @@ the edge firewalls.
     'Values it is likely to take; others are accepted.' => '常用的值；也接受其他值。',
     'The value in force.' => '当前生效的值。',
     'The value config/shieldon.php gives it, which forgetting the stored value brings back.' => 'config/shieldon.php 给出的值；清除存储的值后会恢复为它。',
+    'The provider\'s list was read.' => '已读取服务商的列表。',
+    'It could not be read.' => '无法读取。',
+    'With keep_ban false: the bans lifted.' => 'keep_ban 为 false 时：解除封禁。',
+    'With keep_ban true: the addresses kept off the edge.' => 'keep_ban 为 true 时：使地址不推送到边缘防火墙。',
+    'For a credential, whose value and default are always null: whether one is in force.' => '凭证的 value 与 default 始终为 null；这里表示当前是否有生效的凭证。',
+    'For a credential: whether config/shieldon.php gives one.' => '凭证：config/shieldon.php 是否提供。',
 ];

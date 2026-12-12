@@ -92,17 +92,38 @@ final readonly class DocsTranslator
 
     /**
      * The docs with each prose text passed through $translate. Objects,
-     * such as an empty schema's "properties", are left as they are.
+     * such as an empty schema's "properties", and examples are left as
+     * they are.
      *
      * @param  array<array-key, mixed>  $docs
      * @param  callable(string): string  $translate
      * @return array<array-key, mixed>
      */
-    private static function map(array $docs, callable $translate): array
+    private static function map(array $docs, callable $translate, ?string $parent = null): array
     {
         foreach ($docs as $key => $value) {
+            // An example is data, as the API answers it: never translated.
+            // That is "example", a schema's list of "examples", and the
+            // "value" of a named example (its "summary" is prose). A
+            // property named "example" is a schema like any other.
+            $example = match ($parent) {
+                'properties' => false,
+                'examples' => false,
+                'named-example' => $key === 'value',
+                default => $key === 'example' || ($key === 'examples' && is_array($value) && array_is_list($value)),
+            };
+
+            if ($example) {
+                continue;
+            }
+
             if (is_array($value)) {
-                $docs[$key] = self::map($value, $translate);
+                $docs[$key] = self::map($value, $translate, match (true) {
+                    $parent === 'properties' => null,
+                    $parent === 'examples' => 'named-example',
+                    $key === 'properties', $key === 'examples' => (string) $key,
+                    default => null,
+                });
             } elseif (is_string($value) && $value !== '' && in_array($key, self::PROSE, true)) {
                 $docs[$key] = $translate($value);
             }

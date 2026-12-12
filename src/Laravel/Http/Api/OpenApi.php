@@ -54,7 +54,8 @@ final class OpenApi
                     .'Each key has a rate limit a minute (`X-RateLimit-Limit`, `X-RateLimit-Remaining`); past it the answer is 429 with `Retry-After`.',
                     'A ban made with a key is refused (422, `refusal` says why) for a private or reserved address, the server\'s own addresses (edge `never_block`), an allowed address or a verified search engine crawler, '
                     .'and past the key\'s bans an hour (429, `refusal`: `limit`). A key whose writes need a person\'s approval only reads here; its writes go through the MCP server, which holds them for approval.',
-                    'Every change made with a key is recorded in the audit log under the key\'s name. Times are ISO 8601 in UTC.',
+                    'Every change made with a key is recorded in the audit log under the key\'s name. Times are ISO 8601 in UTC. '
+                    .'The examples use addresses set aside for documentation (RFC 5737, RFC 3849); a real ban made with a key refuses them as reserved.',
                 ]),
                 'license' => ['name' => 'MIT', 'identifier' => 'MIT'],
             ],
@@ -91,7 +92,7 @@ final class OpenApi
                     'Unauthenticated' => self::errorResponse('Unauthenticated', 'No key, or a key that is unknown, revoked, expired, used from an address it does not allow, or whose account is gone.'),
                     'Forbidden' => self::errorResponse('Forbidden', 'The key lacks the permission (error.permission), or its account does. A key whose writes need a person\'s approval only reads here: a write it holds answers with error.approval_required true; make it through the MCP server, or with a key without approval.'),
                     'NotFound' => self::errorResponse('NotFound', 'Not found.'),
-                    'Conflict' => self::errorResponse('Conflict', 'The address has a rule already.'),
+                    'Conflict' => self::errorResponse('Conflict', 'The address has a rule already. On /edge/blocklist the message ends "; change it on the Rules page." instead.'),
                     'Invalid' => self::errorResponse('Invalid', 'The input is refused; error.fields has the messages by input, error.refusal why a ban may not be made with a key.'),
                     'Throttled' => self::errorResponse('Throttled', 'Past the key\'s rate limit or its bans an hour (error.refusal "limit"), or too many refused keys from this address; see Retry-After.'),
                 ],
@@ -212,7 +213,7 @@ final class OpenApi
                         'provider' => ['type' => 'string'],
                         'held' => ['type' => 'integer'],
                         'message' => ['type' => 'string'],
-                    ]], OpenApiExamples::edgeTest()),
+                    ]], examples: OpenApiExamples::edgeTests()),
                     '404' => ['$ref' => '#/components/responses/NotFound'],
                 ]),
             ],
@@ -259,12 +260,12 @@ final class OpenApi
             '/edge/blocklist/remove' => [
                 'post' => self::operation('edge', 'removeFromEdge', 'Take addresses off the edge firewalls: lift their bans, or keep the bans and list the addresses in never_block.', 'edge:delete', [
                     '200' => self::json(['type' => 'object', 'properties' => [
-                        'lifted' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'Without keep_ban: the addresses whose bans were lifted.'],
-                        'missing' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'Without keep_ban: the addresses that had no ban.'],
-                        'kept_off' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'With keep_ban: the addresses added to never_block.'],
-                        'never_block' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'With keep_ban: never_block as it is now.'],
+                        'lifted' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'With keep_ban false: the addresses whose bans were lifted.'],
+                        'missing' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'With keep_ban false: the addresses that had no ban.'],
+                        'kept_off' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'With keep_ban true: the addresses added to never_block.'],
+                        'never_block' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'With keep_ban true: never_block as it is now.'],
                         'sync_on_change' => ['type' => 'boolean'],
-                    ]], OpenApiExamples::edgeRemove()),
+                    ]], examples: OpenApiExamples::edgeRemoves()),
                 ], [], self::body([
                     'addresses' => ['type' => 'array', 'items' => $ipInput, 'minItems' => 1, 'maxItems' => EdgeBlocklistController::MAX_BATCH],
                     'keep_ban' => ['type' => 'boolean'],
@@ -487,6 +488,8 @@ final class OpenApi
                     'value' => ['type' => ['string', 'integer', 'boolean', 'array', 'null'], 'description' => 'The value in force.'],
                     'default' => ['type' => ['string', 'integer', 'boolean', 'array', 'null'], 'description' => 'The value config/shieldon.php gives it, which forgetting the stored value brings back.'],
                     'stored' => ['type' => 'boolean', 'description' => 'A value stored from the panel is in force over the configuration.'],
+                    'set' => ['type' => 'boolean', 'description' => 'For a credential, whose value and default are always null: whether one is in force.'],
+                    'default_set' => ['type' => 'boolean', 'description' => 'For a credential: whether config/shieldon.php gives one.'],
                 ],
             ],
         ];
@@ -575,11 +578,16 @@ final class OpenApi
     /**
      * @param  array<string, mixed>  $schema
      * @param  array<string, mixed>  $example  An answer as the endpoint gives it (OpenApiExamples).
+     * @param  array<string, array{summary: string, value: array<string, mixed>}>  $examples  Or, for an endpoint with more than one kind of answer, each by name.
      * @return array<string, mixed>
      */
-    private static function json(array $schema, array $example): array
+    private static function json(array $schema, array $example = [], array $examples = []): array
     {
-        return ['description' => 'OK.', 'content' => ['application/json' => ['schema' => $schema, 'example' => $example]]];
+        // One answer as "example", or each kind of answer, named, as "examples".
+        return ['description' => 'OK.', 'content' => ['application/json' => [
+            'schema' => $schema,
+            ...($examples === [] ? ['example' => $example] : ['examples' => $examples]),
+        ]]];
     }
 
     /**

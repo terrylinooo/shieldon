@@ -4,7 +4,7 @@
         "title": "Shieldon REST API",
         "version": "1.0.0",
         "summary": "The firewall's rules, logs, edge firewalls and audit log, for scripts and agents.",
-        "description": "Every request carries an API key made on the panel's API keys screen: `Authorization: Bearer shd_...`. A key holds scopes (\"resource:action\") its account holds itself, and is checked again on every request: it stops working when revoked, expired, used from an address outside its allow list, or when its account is deleted, and loses a scope as soon as its account does.\n\nErrors share one shape: `{\"error\": {\"code\", \"message\"}}`, with `fields` on 422, `permission` on 403 and `retry_after` on 429. Each key has a rate limit a minute (`X-RateLimit-Limit`, `X-RateLimit-Remaining`); past it the answer is 429 with `Retry-After`.\n\nA ban made with a key is refused (422, `refusal` says why) for a private or reserved address, the server's own addresses (edge `never_block`), an allowed address or a verified search engine crawler, and past the key's bans an hour (429, `refusal`: `limit`). A key whose writes need a person's approval only reads here; its writes go through the MCP server, which holds them for approval.\n\nEvery change made with a key is recorded in the audit log under the key's name. Times are ISO 8601 in UTC.",
+        "description": "Every request carries an API key made on the panel's API keys screen: `Authorization: Bearer shd_...`. A key holds scopes (\"resource:action\") its account holds itself, and is checked again on every request: it stops working when revoked, expired, used from an address outside its allow list, or when its account is deleted, and loses a scope as soon as its account does.\n\nErrors share one shape: `{\"error\": {\"code\", \"message\"}}`, with `fields` on 422, `permission` on 403 and `retry_after` on 429. Each key has a rate limit a minute (`X-RateLimit-Limit`, `X-RateLimit-Remaining`); past it the answer is 429 with `Retry-After`.\n\nA ban made with a key is refused (422, `refusal` says why) for a private or reserved address, the server's own addresses (edge `never_block`), an allowed address or a verified search engine crawler, and past the key's bans an hour (429, `refusal`: `limit`). A key whose writes need a person's approval only reads here; its writes go through the MCP server, which holds them for approval.\n\nEvery change made with a key is recorded in the audit log under the key's name. Times are ISO 8601 in UTC. The examples use addresses set aside for documentation (RFC 5737, RFC 3849); a real ban made with a key refuses them as reserved.",
         "license": {
             "name": "MIT",
             "identifier": "MIT"
@@ -1078,10 +1078,23 @@
                                         }
                                     }
                                 },
-                                "example": {
-                                    "ok": true,
-                                    "provider": "Cloudflare",
-                                    "held": 40
+                                "examples": {
+                                    "ok": {
+                                        "summary": "The provider's list was read.",
+                                        "value": {
+                                            "ok": true,
+                                            "provider": "Cloudflare",
+                                            "held": 40
+                                        }
+                                    },
+                                    "failed": {
+                                        "summary": "It could not be read.",
+                                        "value": {
+                                            "ok": false,
+                                            "provider": "Azure WAF",
+                                            "message": "The Azure subscription id must be a GUID. (shieldon.edge.providers.azure.subscription_id)"
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -1509,42 +1522,60 @@
                                             "items": {
                                                 "type": "string"
                                             },
-                                            "description": "Without keep_ban: the addresses whose bans were lifted."
+                                            "description": "With keep_ban false: the addresses whose bans were lifted."
                                         },
                                         "missing": {
                                             "type": "array",
                                             "items": {
                                                 "type": "string"
                                             },
-                                            "description": "Without keep_ban: the addresses that had no ban."
+                                            "description": "With keep_ban false: the addresses that had no ban."
                                         },
                                         "kept_off": {
                                             "type": "array",
                                             "items": {
                                                 "type": "string"
                                             },
-                                            "description": "With keep_ban: the addresses added to never_block."
+                                            "description": "With keep_ban true: the addresses added to never_block."
                                         },
                                         "never_block": {
                                             "type": "array",
                                             "items": {
                                                 "type": "string"
                                             },
-                                            "description": "With keep_ban: never_block as it is now."
+                                            "description": "With keep_ban true: never_block as it is now."
                                         },
                                         "sync_on_change": {
                                             "type": "boolean"
                                         }
                                     }
                                 },
-                                "example": {
-                                    "lifted": [
-                                        "198.51.100.77"
-                                    ],
-                                    "missing": [
-                                        "192.0.2.15"
-                                    ],
-                                    "sync_on_change": true
+                                "examples": {
+                                    "lifted": {
+                                        "summary": "With keep_ban false: the bans lifted.",
+                                        "value": {
+                                            "lifted": [
+                                                "198.51.100.77"
+                                            ],
+                                            "missing": [
+                                                "192.0.2.15"
+                                            ],
+                                            "sync_on_change": true
+                                        }
+                                    },
+                                    "kept_off": {
+                                        "summary": "With keep_ban true: the addresses kept off the edge.",
+                                        "value": {
+                                            "kept_off": [
+                                                "198.51.100.77"
+                                            ],
+                                            "never_block": [
+                                                "192.0.2.10",
+                                                "198.51.100.77"
+                                            ],
+                                            "sync_on_change": true
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -1645,7 +1676,7 @@
                                             "choices": [],
                                             "suggestions": [],
                                             "value": [
-                                                "198.51.100.0/24"
+                                                "2001:db8:1::/48"
                                             ],
                                             "default": [],
                                             "stored": true
@@ -2161,7 +2192,7 @@
                 }
             },
             "Conflict": {
-                "description": "The address has a rule already.",
+                "description": "The address has a rule already. On /edge/blocklist the message ends \"; change it on the Rules page.\" instead.",
                 "content": {
                     "application/json": {
                         "schema": {
@@ -3223,6 +3254,14 @@
                     "stored": {
                         "type": "boolean",
                         "description": "A value stored from the panel is in force over the configuration."
+                    },
+                    "set": {
+                        "type": "boolean",
+                        "description": "For a credential, whose value and default are always null: whether one is in force."
+                    },
+                    "default_set": {
+                        "type": "boolean",
+                        "description": "For a credential: whether config/shieldon.php gives one."
                     }
                 }
             }

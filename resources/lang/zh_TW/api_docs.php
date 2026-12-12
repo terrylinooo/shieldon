@@ -14,13 +14,13 @@ Errors share one shape: `{"error": {"code", "message"}}`, with `fields` on 422, 
 
 A ban made with a key is refused (422, `refusal` says why) for a private or reserved address, the server\'s own addresses (edge `never_block`), an allowed address or a verified search engine crawler, and past the key\'s bans an hour (429, `refusal`: `limit`). A key whose writes need a person\'s approval only reads here; its writes go through the MCP server, which holds them for approval.
 
-Every change made with a key is recorded in the audit log under the key\'s name. Times are ISO 8601 in UTC.' => '每個請求都要帶上在後台「API 金鑰」頁建立的金鑰：`Authorization: Bearer shd_...`。金鑰的權限（"resource:action"）不會超過所屬帳號本身的權限，而且每個請求都會重新檢查：金鑰被撤銷、過期、從允許清單以外的位址使用，或所屬帳號被刪除時就會失效；帳號失去某項權限時，金鑰也會立刻失去。
+Every change made with a key is recorded in the audit log under the key\'s name. Times are ISO 8601 in UTC. The examples use addresses set aside for documentation (RFC 5737, RFC 3849); a real ban made with a key refuses them as reserved.' => '每個請求都要帶上在後台「API 金鑰」頁建立的金鑰：`Authorization: Bearer shd_...`。金鑰的權限（"resource:action"）不會超過所屬帳號本身的權限，而且每個請求都會重新檢查：金鑰被撤銷、過期、從允許清單以外的位址使用，或所屬帳號被刪除時就會失效；帳號失去某項權限時，金鑰也會立刻失去。
 
 錯誤一律是同一個格式：`{"error": {"code", "message"}}`，422 會附 `fields`，403 會附 `permission`，429 會附 `retry_after`。每把金鑰每分鐘有請求上限（`X-RateLimit-Limit`、`X-RateLimit-Remaining`），超過時回應 429 並附 `Retry-After`。
 
 用金鑰封鎖以下位址會被拒絕（422，`refusal` 說明原因）：私有或保留位址、伺服器自己的位址（邊緣防火牆的 `never_block`）、已允許的位址、經驗證的搜尋引擎爬蟲；超過金鑰每小時的封鎖上限也會被拒絕（429，`refusal`: `limit`）。寫入需要人工核准的金鑰在這裡只能讀取，寫入要透過 MCP 伺服器，由它保留到核准為止。
 
-用金鑰做的每項變更，都會以金鑰名稱記在稽核紀錄裡。時間一律是 UTC 的 ISO 8601。',
+用金鑰做的每項變更，都會以金鑰名稱記在稽核紀錄裡。時間一律是 UTC 的 ISO 8601。範例使用保留給文件用的位址（RFC 5737、RFC 3849）；實際用金鑰封鎖這些位址時，會因保留位址而被拒絕。',
     'The key in use.' => '目前使用的金鑰。',
     'What the firewall stopped lately.' => '防火牆最近擋下了什麼。',
     'Stored allows and bans.' => '已儲存的允許與封鎖。',
@@ -58,7 +58,7 @@ Every change made with a key is recorded in the audit log under the key\'s name.
     'No key, or a key that is unknown, revoked, expired, used from an address it does not allow, or whose account is gone.' => '沒有金鑰，或金鑰不存在、已撤銷、已過期、從不允許的位址使用，或所屬帳號已不存在。',
     'The key lacks the permission (error.permission), or its account does. A key whose writes need a person\'s approval only reads here: a write it holds answers with error.approval_required true; make it through the MCP server, or with a key without approval.' => '金鑰沒有這項權限（error.permission），或所屬帳號沒有。寫入需要人工核准的金鑰在這裡只能讀取：它的寫入會回應 error.approval_required 為 true；請改用 MCP 伺服器，或使用不需核准的金鑰。',
     'Not found.' => '找不到。',
-    'The address has a rule already.' => '這個位址已有規則。',
+    'The address has a rule already. On /edge/blocklist the message ends "; change it on the Rules page." instead.' => '這個位址已有規則。在 /edge/blocklist 上，訊息結尾則是 "; change it on the Rules page."。',
     'The input is refused; error.fields has the messages by input, error.refusal why a ban may not be made with a key.' => '輸入被拒絕；error.fields 依欄位列出訊息，error.refusal 說明為什麼不能用金鑰做這次封鎖。',
     'Past the key\'s rate limit or its bans an hour (error.refusal "limit"), or too many refused keys from this address; see Retry-After.' => '超過金鑰的請求上限或每小時封鎖上限（error.refusal 為 "limit"），或這個位址送來太多被拒絕的金鑰；請參考 Retry-After。',
     'The key holds the permission, but its writes need a person\'s approval: on the REST API it only reads.' => '金鑰有這項權限，但它的寫入需要人工核准：在 REST API 上只能讀取。',
@@ -151,10 +151,10 @@ the edge firewalls.
     'Entries the provider holds after the sync; null when its list could not be read.' => '同步後供應商持有的項目數；無法讀取清單時為 null。',
     'Why the sync failed; null when it succeeded.' => '同步失敗的原因；成功時為 null。',
     'The provider\'s last sync; null before the first.' => '這個供應商最近一次同步；第一次同步前為 null。',
-    'Without keep_ban: the addresses whose bans were lifted.' => '未指定 keep_ban 時：已解除封鎖的位址。',
-    'Without keep_ban: the addresses that had no ban.' => '未指定 keep_ban 時：原本就沒有封鎖的位址。',
-    'With keep_ban: the addresses added to never_block.' => '指定 keep_ban 時：加入 never_block 的位址。',
-    'With keep_ban: never_block as it is now.' => '指定 keep_ban 時：目前的 never_block。',
+    'With keep_ban false: the addresses whose bans were lifted.' => 'keep_ban 為 false 時：已解除封鎖的位址。',
+    'With keep_ban false: the addresses that had no ban.' => 'keep_ban 為 false 時：原本就沒有封鎖的位址。',
+    'With keep_ban true: the addresses added to never_block.' => 'keep_ban 為 true 時：加入 never_block 的位址。',
+    'With keep_ban true: never_block as it is now.' => 'keep_ban 為 true 時：目前的 never_block。',
     'Active rules by type.' => '生效中的規則，依類型計數。',
     'Logged requests of the last 24 hours by action.' => '最近 24 小時記錄的請求，依處置計數。',
     'Logged requests of the last "days" days by action.' => '最近 "days" 天記錄的請求，依處置計數。',
@@ -172,4 +172,10 @@ the edge firewalls.
     'Values it is likely to take; others are accepted.' => '常用的值；其他值也接受。',
     'The value in force.' => '目前生效的值。',
     'The value config/shieldon.php gives it, which forgetting the stored value brings back.' => 'config/shieldon.php 給的值；清除儲存的值後會恢復成它。',
+    'The provider\'s list was read.' => '已讀取供應商的清單。',
+    'It could not be read.' => '無法讀取。',
+    'With keep_ban false: the bans lifted.' => 'keep_ban 為 false 時：解除封鎖。',
+    'With keep_ban true: the addresses kept off the edge.' => 'keep_ban 為 true 時：讓位址不推送到邊緣防火牆。',
+    'For a credential, whose value and default are always null: whether one is in force.' => '憑證的 value 與 default 一律為 null；這裡表示目前是否有生效的憑證。',
+    'For a credential: whether config/shieldon.php gives one.' => '憑證：config/shieldon.php 是否有提供。',
 ];

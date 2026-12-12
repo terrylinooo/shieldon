@@ -5,12 +5,20 @@ declare(strict_types=1);
 namespace Shieldon\Tests\Laravel\Fixtures;
 
 use DateTimeImmutable;
+use LogicException;
 
 /**
  * Just enough JSON Schema to hold the OpenAPI document to its examples,
- * and the API to them: the keywords the document uses (KEYWORDS), checked
- * strictly, so an object may hold only the properties its schema names
- * unless it is a map (additionalProperties) or left open (no properties).
+ * and the API to them: the keywords the document uses (KEYWORDS). It is
+ * a strict subset, stricter than JSON Schema where the API is:
+ *
+ * - an object may hold only the properties its schema names, unless
+ *   additionalProperties allows more (a schema, or true) or it names none;
+ * - "integer" is a PHP int: 3.0 is a number, not an integer;
+ * - "date-time" is DATE_ATOM, as the API writes times
+ *   (2026-12-01T08:30:00+00:00), a real date;
+ * - a schema with $ref is the schema it points to: keywords beside $ref
+ *   are ignored. A $ref that leads back to itself is refused (LogicException).
  *
  * Values are decoded JSON, objects as PHP arrays: an empty array is taken
  * for an empty object as well as an empty list.
@@ -107,7 +115,7 @@ final readonly class JsonSchemaSubset
                 $errors = [...$errors, ...$this->errors($item, $properties[$name], $where)];
             } elseif (is_array($additional)) {
                 $errors = [...$errors, ...$this->errors($item, $additional, $where)];
-            } elseif ($properties !== null || $additional === false) {
+            } elseif ($additional !== true && ($properties !== null || $additional === false)) {
                 $errors[] = sprintf('%s: not in the schema', $where);
             }
         }
@@ -117,8 +125,8 @@ final readonly class JsonSchemaSubset
 
     /**
      * Where $actual's shape differs from $example's: the same keys in each
-     * object the schema names the properties of, recursively, a list by
-     * its first item. A map's keys, an open object's, null and the type
+     * object the schema names the properties of, recursively, each item of
+     * a list against the example's first. A map's keys, an open object's, null and the type
      * of a value that may be of several are data, not shape.
      *
      * @param  array<string, mixed>  $schema
@@ -141,8 +149,15 @@ final readonly class JsonSchemaSubset
             return [];
         }
 
+        // Every item of the answer against the example's first.
         if (array_is_list($actual) && array_is_list($example)) {
-            return $this->shapeErrors($actual[0], $example[0], $schema['items'] ?? [], $at.'[0]');
+            $errors = [];
+
+            foreach ($actual as $i => $item) {
+                $errors = [...$errors, ...$this->shapeErrors($item, $example[0], $schema['items'] ?? [], sprintf('%s[%d]', $at, $i))];
+            }
+
+            return $errors;
         }
 
         $properties = $schema['properties'] ?? null;
@@ -207,7 +222,14 @@ final readonly class JsonSchemaSubset
      */
     private function resolve(array $schema): array
     {
+        $seen = [];
+
         while (isset($schema['$ref'])) {
+            if (in_array($schema['$ref'], $seen, true)) {
+                throw new LogicException(sprintf('%s leads back to itself.', $schema['$ref']));
+            }
+
+            $seen[] = $schema['$ref'];
             $node = $this->document;
 
             foreach (explode('/', substr((string) $schema['$ref'], 2)) as $part) {

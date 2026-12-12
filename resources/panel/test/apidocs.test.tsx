@@ -182,7 +182,7 @@ describe('the REST API tab', () => {
     expect(within(create).getByText('Request body')).toBeInTheDocument();
     expect(within(create).getAllByText('Required').length).toBeGreaterThan(0);
     expect(within(create).getByText('409')).toBeInTheDocument();
-    expect(within(create).getByText('The address has a rule already.')).toBeInTheDocument();
+    expect(within(create).getByText(/^The address has a rule already\./)).toBeInTheDocument();
     // A shared answer points to the Errors card rather than spelling the shape out again.
     expect(within(create).getByRole('link', { name: 'Conflict' })).toHaveAttribute('href', '#api-errors');
     expect(document.getElementById('api-errors')).toHaveTextContent('Errors');
@@ -200,6 +200,15 @@ describe('the REST API tab', () => {
     expect(JSON.parse(within(errors).getByLabelText('Example: Conflict').textContent)).toEqual({ error: { code: 'conflict', message: '203.0.113.7 already has a rule.' } });
     expect(JSON.parse(within(errors).getByLabelText('Example: Invalid').textContent)).toHaveProperty('error.fields.type', ['The selected type is invalid.']);
     expect(within(errors).getAllByRole('button', { name: /^Copy: Example: / })).toHaveLength(6);
+    // An endpoint with two kinds of answer shows each, by its summary.
+    const remove = endpoint('POST', '/edge/blocklist/remove');
+    expect(JSON.parse(within(remove).getByLabelText('Response example (200) · With keep_ban false: the bans lifted.').textContent)).toEqual({
+      lifted: ['198.51.100.77'],
+      missing: ['192.0.2.15'],
+      sync_on_change: true,
+    });
+    expect(JSON.parse(within(remove).getByLabelText('Response example (200) · With keep_ban true: the addresses kept off the edge.').textContent)).toHaveProperty('kept_off', ['198.51.100.77']);
+    expect(JSON.parse(within(endpoint('POST', '/edge/test/{provider}')).getByLabelText('Response example (200) · It could not be read.').textContent)).toHaveProperty('ok', false);
 
     // A path parameter shared by the path's methods, from the components.
     const show = endpoint('GET', '/rules/{ip}');
@@ -247,7 +256,7 @@ describe('the REST API tab', () => {
             requestBody: { content: { 'application/json': { schema: { type: 'object', description: 'A new thing.', properties: { name: { type: 'string' }, tree: { $ref: '#/components/schemas/Tree' } } } } } },
             parameters: [{ $ref: '#/components/parameters/Missing' }, { name: 'q', in: 'query' }],
             // Answers without an example: one is made from the schema, or null without one.
-            responses: { '200': { description: 'Made.', content: { 'application/json': { schema: { type: 'object', properties: { id: { type: 'integer', minimum: 7 } } } } } }, '202': { description: 'Queued.', content: { 'application/json': {} } } },
+            responses: { '200': { description: 'Made.', content: { 'application/json': { schema: { type: 'object', properties: { id: { type: 'integer', minimum: 7 } } } } } }, '202': { description: 'Queued.', content: { 'application/json': {} } }, '203': { description: 'Named.', content: { 'application/json': { examples: { bare: {}, told: { summary: 'Told.', value: { a: 1 } } } } } } },
           },
         },
         '/other': {
@@ -297,6 +306,9 @@ describe('the REST API tab', () => {
     expect(JSON.parse(within(post).getByLabelText('Request example').textContent)).toEqual({ name: 'name', tree: { children: [null], gone: null, any: null } });
     expect(JSON.parse(within(post).getByLabelText('Response example (200)').textContent)).toEqual({ id: 7 });
     expect(within(post).getByLabelText('Response example (202)')).toHaveTextContent('null');
+    // A named example without a summary goes by its name; one without a value is null.
+    expect(within(post).getByLabelText('Response example (203) · bare')).toHaveTextContent('null');
+    expect(within(post).getByLabelText('Response example (203) · Told.')).toHaveTextContent('"a": 1');
     expect(within(endpoint('PUT', '/other')).getByLabelText('Request example')).toHaveTextContent('null');
     // A shared answer with a body has its example in the Errors card; one without, its words.
     const errors = document.getElementById('api-errors') as HTMLElement;

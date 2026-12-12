@@ -14,13 +14,13 @@ Errors share one shape: `{"error": {"code", "message"}}`, with `fields` on 422, 
 
 A ban made with a key is refused (422, `refusal` says why) for a private or reserved address, the server\'s own addresses (edge `never_block`), an allowed address or a verified search engine crawler, and past the key\'s bans an hour (429, `refusal`: `limit`). A key whose writes need a person\'s approval only reads here; its writes go through the MCP server, which holds them for approval.
 
-Every change made with a key is recorded in the audit log under the key\'s name. Times are ISO 8601 in UTC.' => 'すべてのリクエストには、パネルの API キー画面で作成した API キーを付ける：`Authorization: Bearer shd_...`。キーはそのアカウント自身が持つスコープ（"resource:action"）を保持し、リクエストのたびに再検証される。失効した場合、有効期限が切れた場合、許可リスト外のアドレスから使われた場合、アカウントが削除された場合は使えなくなり、アカウントがスコープを失うと同時にキーもそのスコープを失う。
+Every change made with a key is recorded in the audit log under the key\'s name. Times are ISO 8601 in UTC. The examples use addresses set aside for documentation (RFC 5737, RFC 3849); a real ban made with a key refuses them as reserved.' => 'すべてのリクエストには、パネルの API キー画面で作成した API キーを付ける：`Authorization: Bearer shd_...`。キーはそのアカウント自身が持つスコープ（"resource:action"）を保持し、リクエストのたびに再検証される。失効した場合、有効期限が切れた場合、許可リスト外のアドレスから使われた場合、アカウントが削除された場合は使えなくなり、アカウントがスコープを失うと同時にキーもそのスコープを失う。
 
 エラーは共通の形式 `{"error": {"code", "message"}}` で返り、422 では `fields`、403 では `permission`、429 では `retry_after` が付く。キーごとに 1 分あたりのレート制限がある（`X-RateLimit-Limit`、`X-RateLimit-Remaining`）。超えると `Retry-After` 付きの 429 が返る。
 
 キーによるブロックは、プライベートまたは予約済みのアドレス、サーバー自身のアドレス（エッジの `never_block`）、許可済みのアドレス、検証済みの検索エンジンクローラーに対しては拒否され（422、理由は `refusal`）、キーの 1 時間あたりのブロック上限を超えた場合も拒否される（429、`refusal`: `limit`）。書き込みに人の承認が必要なキーは、ここでは読み取りのみ可能。その書き込みは MCP サーバーを経由し、承認されるまで保留される。
 
-キーによる変更はすべて、キーの名前で監査ログに記録される。時刻は UTC の ISO 8601。',
+キーによる変更はすべて、キーの名前で監査ログに記録される。時刻は UTC の ISO 8601。例ではドキュメント用に予約されたアドレス（RFC 5737、RFC 3849）を使っている。実際にキーでこれらをブロックしようとすると、予約済みアドレスとして拒否される。',
     'The key in use.' => '使用中のキー。',
     'What the firewall stopped lately.' => 'ファイアウォールが最近遮断したもの。',
     'Stored allows and bans.' => '保存済みの許可とブロック。',
@@ -58,7 +58,7 @@ Every change made with a key is recorded in the audit log under the key\'s name.
     'No key, or a key that is unknown, revoked, expired, used from an address it does not allow, or whose account is gone.' => 'キーがない、またはキーが不明・失効済み・期限切れ・許可されていないアドレスから使われた・アカウントが存在しない。',
     'The key lacks the permission (error.permission), or its account does. A key whose writes need a person\'s approval only reads here: a write it holds answers with error.approval_required true; make it through the MCP server, or with a key without approval.' => 'キー（error.permission）またはそのアカウントに権限がない。書き込みに人の承認が必要なキーは、ここでは読み取りのみ可能：そのキーによる書き込みには error.approval_required true が返る。MCP サーバー経由で行うか、承認不要のキーを使う。',
     'Not found.' => '見つからない。',
-    'The address has a rule already.' => 'このアドレスにはすでにルールがある。',
+    'The address has a rule already. On /edge/blocklist the message ends "; change it on the Rules page." instead.' => 'このアドレスにはすでにルールがある。/edge/blocklist ではメッセージの末尾が "; change it on the Rules page." になる。',
     'The input is refused; error.fields has the messages by input, error.refusal why a ban may not be made with a key.' => '入力が拒否された。error.fields に入力ごとのメッセージ、error.refusal にキーでブロックできない理由が入る。',
     'Past the key\'s rate limit or its bans an hour (error.refusal "limit"), or too many refused keys from this address; see Retry-After.' => 'キーのレート制限または 1 時間あたりのブロック上限を超えた（error.refusal "limit"）、またはこのアドレスから拒否されたキーが多すぎる。Retry-After を参照。',
     'The key holds the permission, but its writes need a person\'s approval: on the REST API it only reads.' => 'キーは権限を持つが、書き込みには人の承認が必要：REST API では読み取りのみ。',
@@ -153,10 +153,10 @@ the edge firewalls.
     'Entries the provider holds after the sync; null when its list could not be read.' => '同期後にプロバイダーが保持するエントリ数。リストを読み取れなかったときは null。',
     'Why the sync failed; null when it succeeded.' => '同期が失敗した理由。成功したときは null。',
     'The provider\'s last sync; null before the first.' => 'このプロバイダーの直近の同期。初回の同期より前は null。',
-    'Without keep_ban: the addresses whose bans were lifted.' => 'keep_ban なしの場合：ブロックを解除したアドレス。',
-    'Without keep_ban: the addresses that had no ban.' => 'keep_ban なしの場合：ブロックされていなかったアドレス。',
-    'With keep_ban: the addresses added to never_block.' => 'keep_ban ありの場合：never_block に追加したアドレス。',
-    'With keep_ban: never_block as it is now.' => 'keep_ban ありの場合：現在の never_block。',
+    'With keep_ban false: the addresses whose bans were lifted.' => 'keep_ban が false の場合：ブロックを解除したアドレス。',
+    'With keep_ban false: the addresses that had no ban.' => 'keep_ban が false の場合：ブロックされていなかったアドレス。',
+    'With keep_ban true: the addresses added to never_block.' => 'keep_ban が true の場合：never_block に追加したアドレス。',
+    'With keep_ban true: never_block as it is now.' => 'keep_ban が true の場合：現在の never_block。',
     'Active rules by type.' => '有効なルールの数（種類ごと）。',
     'Logged requests of the last 24 hours by action.' => '直近 24 時間に記録したリクエストの数（アクションごと）。',
     'Logged requests of the last "days" days by action.' => '直近 "days" 日間に記録したリクエストの数（アクションごと）。',
@@ -174,4 +174,10 @@ the edge firewalls.
     'Values it is likely to take; others are accepted.' => 'よく使われる値。ほかの値も受け付ける。',
     'The value in force.' => '現在有効な値。',
     'The value config/shieldon.php gives it, which forgetting the stored value brings back.' => 'config/shieldon.php が与える値。保存した値を消すとこの値に戻る。',
+    'The provider\'s list was read.' => 'プロバイダーのリストを読み取れた。',
+    'It could not be read.' => '読み取れなかった。',
+    'With keep_ban false: the bans lifted.' => 'keep_ban が false の場合：ブロックを解除。',
+    'With keep_ban true: the addresses kept off the edge.' => 'keep_ban が true の場合：アドレスをエッジから除外。',
+    'For a credential, whose value and default are always null: whether one is in force.' => '認証情報では value と default は常に null。現在有効な認証情報があるかどうか。',
+    'For a credential: whether config/shieldon.php gives one.' => '認証情報：config/shieldon.php が与えているかどうか。',
 ];

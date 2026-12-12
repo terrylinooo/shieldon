@@ -16,6 +16,9 @@ use Shieldon\Laravel\Http\Panel\Json;
  * sync and Azure was just switched on with a bad subscription id. The
  * counts agree across endpoints: 41 permanent bans (40 pushed, one in
  * never_block), 57 rules in all, the daily counts adding up to the week's.
+ * No address banned or challenged here is in the allow list
+ * (2001:db8:1::/48); never_block holds 192.0.2.10, the one ban kept off
+ * the edge.
  *
  * Addresses are those set aside for documentation (RFC 5737, RFC 3849).
  * Each example matches its schema and the shape the endpoint answers
@@ -24,6 +27,9 @@ use Shieldon\Laravel\Http\Panel\Json;
 final class OpenApiExamples
 {
     public const NOW = '2026-12-01T08:30:00+00:00';
+
+    /** Why Azure cannot be used, as EdgeSetup::describe() says it. */
+    private const AZURE_PROBLEM = 'The Azure subscription id must be a GUID. (shieldon.edge.providers.azure.subscription_id)';
 
     /**
      * @return array<string, mixed>
@@ -176,18 +182,23 @@ final class OpenApiExamples
             'drivers' => ['cloudflare', 'azure'],
             'dry_run' => false,
             'max_entries' => 1000,
-            'problems' => ['azure' => 'The Azure subscription id must be a GUID. (shieldon.edge.providers.azure.subscription_id)'],
+            'problems' => ['azure' => self::AZURE_PROBLEM],
             'syncs' => [self::sync()],
             'trusted_proxy' => 'cloudflare',
         ];
     }
 
     /**
-     * @return array<string, mixed>
+     * Cloudflare read, and Azure, whose settings are wrong.
+     *
+     * @return array<string, array{summary: string, value: array<string, mixed>}>
      */
-    public static function edgeTest(): array
+    public static function edgeTests(): array
     {
-        return ['ok' => true, 'provider' => EdgeSetup::DRIVERS['cloudflare'], 'held' => 40];
+        return [
+            'ok' => ['summary' => 'The provider\'s list was read.', 'value' => ['ok' => true, 'provider' => EdgeSetup::DRIVERS['cloudflare'], 'held' => 40]],
+            'failed' => ['summary' => 'It could not be read.', 'value' => ['ok' => false, 'provider' => EdgeSetup::DRIVERS['azure'], 'message' => self::AZURE_PROBLEM]],
+        ];
     }
 
     /**
@@ -242,13 +253,22 @@ final class OpenApiExamples
     }
 
     /**
-     * Without keep_ban: one ban lifted, one address that had none.
+     * With keep_ban false: one ban lifted, one address that had none. With
+     * keep_ban true: the ban kept, the address added to never_block after
+     * the one address it held.
      *
-     * @return array<string, mixed>
+     * @return array<string, array{summary: string, value: array<string, mixed>}>
      */
-    public static function edgeRemove(): array
+    public static function edgeRemoves(): array
     {
-        return ['lifted' => ['198.51.100.77'], 'missing' => ['192.0.2.15'], 'sync_on_change' => true];
+        return [
+            'lifted' => ['summary' => 'With keep_ban false: the bans lifted.', 'value' => ['lifted' => ['198.51.100.77'], 'missing' => ['192.0.2.15'], 'sync_on_change' => true]],
+            'kept_off' => ['summary' => 'With keep_ban true: the addresses kept off the edge.', 'value' => [
+                'kept_off' => ['198.51.100.77'],
+                'never_block' => ['192.0.2.10', '198.51.100.77'],
+                'sync_on_change' => true,
+            ]],
+        ];
     }
 
     /**
@@ -275,7 +295,7 @@ final class OpenApiExamples
             $setting('bans.temporary_seconds', 'nullable_int', 3600, 3600, false, 1),
             $setting('captcha.driver', 'string', 'image', 'image', false, null, CaptchaManager::BUILT_IN),
             $setting('edge.drivers', 'names', ['cloudflare', 'azure'], [], true, null, [], array_keys(EdgeSetup::DRIVERS)),
-            $setting('rules.ip.allow', 'ip_ranges', ['198.51.100.0/24'], [], true),
+            $setting('rules.ip.allow', 'ip_ranges', ['2001:db8:1::/48'], [], true),
         ]];
     }
 
@@ -360,7 +380,7 @@ final class OpenApiExamples
                     ['label' => 'Settings (config/shieldon.php and stored settings)', 'status' => 'ok', 'detail' => 'valid'],
                     ['label' => 'Table shieldon_rules (rules)', 'status' => 'ok', 'detail' => 'ready'],
                     ['label' => 'Edge firewalls', 'status' => 'ok', 'detail' => 'cloudflare, azure'],
-                    ['label' => 'Edge azure', 'status' => 'fail', 'detail' => 'The Azure subscription id must be a GUID. (shieldon.edge.providers.azure.subscription_id)'],
+                    ['label' => 'Edge azure', 'status' => 'fail', 'detail' => self::AZURE_PROBLEM],
                 ],
             ],
             'config_file' => 'config/shieldon.php',

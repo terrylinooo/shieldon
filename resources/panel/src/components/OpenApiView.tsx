@@ -90,9 +90,30 @@ export function sample(schema: JsonSchema, name: string, schemas: Schemas = {}, 
   }
 }
 
-/** The document's example of a body, or one made from its schema. */
-export function example(media: OpenApiMedia, schemas: Schemas): string {
-  return JSON.stringify(media.example ?? sample(media.schema ?? {}, '', schemas), null, 2);
+/**
+ * The document's examples of a body, pretty-printed: each named one with
+ * its summary (or name), else its one example, else one made from its schema.
+ */
+export function examples(media: OpenApiMedia, schemas: Schemas): { label: string | null; code: string }[] {
+  const print = (value: unknown) => JSON.stringify(value, null, 2);
+  const named = Object.entries(media.examples ?? {});
+
+  if (named.length > 0) {
+    return named.map(([name, given]) => ({ label: given.summary ?? name, code: print(given.value ?? null) }));
+  }
+
+  return [{ label: null, code: print(media.example ?? sample(media.schema ?? {}, '', schemas)) }];
+}
+
+/** A body's examples as code blocks, titled by what they are and, when named, by name. */
+function Examples({ media, schemas, title }: { media: OpenApiMedia; schemas: Schemas; title: string }) {
+  return (
+    <>
+      {examples(media, schemas).map(({ label, code }) => (
+        <CodeBlock key={label ?? ''} title={label === null ? title : `${title} · ${label}`} code={code} />
+      ))}
+    </>
+  );
 }
 
 /** A parameter or response by its $ref to the components, or as it is. */
@@ -244,7 +265,7 @@ function Operation({ doc, base, method, path, operation, shared }: { doc: OpenAp
         {body !== undefined && (
           <Section title={t('apiDocs.requestBody')}>
             <SchemaView schema={body.schema ?? {}} schemas={schemas} />
-            <CodeBlock title={t('apiDocs.requestExample')} code={example(body, schemas)} />
+            <Examples media={body} schemas={schemas} title={t('apiDocs.requestExample')} />
           </Section>
         )}
         <Section title={t('apiDocs.responses')}>
@@ -268,7 +289,7 @@ function Operation({ doc, base, method, path, operation, shared }: { doc: OpenAp
                     media !== undefined && (
                       <div className="grid gap-3">
                         <SchemaView schema={media.schema ?? {}} schemas={schemas} />
-                        <CodeBlock title={t('apiDocs.responseExample', { status })} code={example(media, schemas)} />
+                        <Examples media={media} schemas={schemas} title={t('apiDocs.responseExample', { status })} />
                       </div>
                     )
                   )}
@@ -387,7 +408,7 @@ export function OpenApiView({ doc, api, downloadUrl }: { doc: OpenApiDocument; a
                     <dt className="font-mono text-xs font-semibold text-ink">{name}</dt>
                     <dd className="grid gap-2 text-muted">
                       {response.description}
-                      {media !== undefined && <CodeBlock title={t('apiDocs.exampleOf', { name })} code={example(media, schemas)} />}
+                      {media !== undefined && <Examples media={media} schemas={schemas} title={t('apiDocs.exampleOf', { name })} />}
                     </dd>
                   </div>
                 );

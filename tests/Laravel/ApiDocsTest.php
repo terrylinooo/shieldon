@@ -98,7 +98,8 @@ describe('the REST API\'s document', function () {
 describe('the REST API\'s examples', function () {
     /**
      * Each JSON body of the document, the shared errors and the requests
-     * included: where it is, its schema and its example (null for none).
+     * included: where it is, its schema and its example (null for none),
+     * each named example on its own ("where:name").
      *
      * @return array<string, array{schema: array<string, mixed>, example: mixed, success: bool}>
      */
@@ -108,7 +109,16 @@ describe('the REST API\'s examples', function () {
         $add = function (string $where, ?array $content, bool $success) use (&$bodies): void {
             $json = $content['application/json'] ?? null;
 
-            if ($json !== null) {
+            if ($json === null) {
+                return;
+            }
+
+            foreach ($json['examples'] ?? [] as $name => $named) {
+                expect($named['summary'])->toBeString()->not->toBe('');
+                $bodies[$where.':'.$name] = ['schema' => $json['schema'], 'example' => $named['value'], 'success' => $success];
+            }
+
+            if (! isset($json['examples'])) {
                 $bodies[$where] = ['schema' => $json['schema'], 'example' => $json['example'] ?? null, 'success' => $success];
             }
         };
@@ -163,6 +173,15 @@ describe('the REST API\'s examples', function () {
         }
     });
 
+    it('refuses a $ref that leads back to itself', function () {
+        $loop = new JsonSchemaSubset(['components' => ['schemas' => [
+            'A' => ['$ref' => '#/components/schemas/B'],
+            'B' => ['$ref' => '#/components/schemas/A'],
+        ]]]);
+
+        $loop->errors(1, ['$ref' => '#/components/schemas/A']);
+    })->throws(LogicException::class, '#/components/schemas/A leads back to itself.');
+
     it('catches an example that breaks its schema', function () {
         $document = OpenApi::document();
         $schema = new JsonSchemaSubset($document);
@@ -184,6 +203,8 @@ describe('the REST API\'s examples', function () {
             ->and($schema->errors(['a', 'b'], ['type' => 'array', 'maxItems' => 1]))->toBe(['$: more than 1 items'])
             ->and($schema->errors(['x' => 1], ['type' => 'object', 'additionalProperties' => false]))->toBe(['$.x: not in the schema'])
             ->and($schema->errors(['x' => 1], ['type' => 'object']))->toBe([])
+            ->and($schema->errors(['a' => 1, 'x' => 'more'], ['type' => 'object', 'properties' => ['a' => ['type' => 'integer']], 'additionalProperties' => true]))->toBe([])
+            ->and($schema->errors(3.0, ['type' => 'integer']))->toBe(['$: number is not integer'])
             ->and($schema->errors(3, ['type' => 'number']))->toBe([]);
     });
 
@@ -201,6 +222,8 @@ describe('the REST API\'s examples', function () {
                 '$.data[0].note: in the answer, not in the example',
                 '$.data[0].attempts: in the example, not in the answer',
             ])
+            // Every item of the answer, not only its first.
+            ->and($schema->shapeErrors(['data' => [$example['data'][1], ['ip' => '192.0.2.1']], 'meta' => $example['meta']], $example, $page))->toContain('$.data[1].type: in the example, not in the answer')
             ->and($schema->shapeErrors(['data' => 'x', 'meta' => []], $example, $page))->toBe(['$.data: string in the answer, array in the example'])
             // A map's keys, an open object's, null and an empty list are data.
             ->and($schema->shapeErrors(['problems' => ['aws' => 'x']], ['problems' => ['azure' => 'y']], ['type' => 'object', 'properties' => ['problems' => ['type' => 'object', 'additionalProperties' => ['type' => 'string']]]]))->toBe([])
@@ -210,6 +233,21 @@ describe('the REST API\'s examples', function () {
 });
 
 describe('the docs in the panel\'s language', function () {
+    it('leaves the examples as the API answers, in any language', function () {
+        $document = app(DocsTranslator::class)->translate(OpenApi::document(), 'zh_TW');
+        $json = fn (string $path, string $method, string $status): array => $document['paths'][$path][$method]['responses'][$status]['content']['application/json'];
+        $removes = $json('/edge/blocklist/remove', 'post', '200')['examples'];
+
+        // The prose around them is translated; the data inside is not.
+        expect($json('/openapi.json', 'get', '200')['example'])->toBe(OpenApiExamples::openApi())
+            ->and($json('/openapi.json', 'get', '200')['example']['tags'][0]['description'])->toBe('The key in use.')
+            ->and($removes['lifted']['value'])->toBe(OpenApiExamples::edgeRemoves()['lifted']['value'])
+            ->and($removes['lifted']['summary'])->not->toBe(OpenApiExamples::edgeRemoves()['lifted']['summary'])
+            ->and($document['components']['parameters']['since']['schema']['examples'])->toBe(['2026-12-01T00:00:00+08:00'])
+            ->and($document['tags'][0]['description'])->toBe('目前使用的金鑰。')
+            ->and(DocsTranslator::texts(['example' => ['description' => 'a'], 'examples' => ['b' => ['summary' => 'c', 'value' => ['title' => 'd']]], 'properties' => ['example' => ['description' => 'e']]]))->toBe(['c', 'e']);
+    });
+
     it('has every text of the document and the tools in each language, and nothing else', function () {
         $catalog = app(McpCatalog::class)->toArray();
         $texts = array_values(array_unique([

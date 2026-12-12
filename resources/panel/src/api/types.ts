@@ -674,6 +674,8 @@ export interface OpenApiParameter {
 export interface OpenApiMedia {
   schema?: JsonSchema;
   example?: unknown;
+  /** Each kind of answer, by name, when there is more than one. */
+  examples?: Record<string, { summary?: string; value?: unknown }>;
 }
 
 export interface OpenApiResponse {
