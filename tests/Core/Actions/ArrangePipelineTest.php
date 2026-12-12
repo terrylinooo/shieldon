@@ -23,8 +23,8 @@ beforeEach(function () {
 });
 
 it('stores the order and the stages switched against the configuration, and returns the warnings', function () {
-    $order = ['rule_list', 'ip', 'trusted_bots', 'user_agent', 'header', 'rdns', 'frequency', 'session_limit', 'cookie', 'referer', 'multi_session'];
-    $off = ['trusted_bots', 'user_agent', 'header', 'rdns', 'frequency', 'cookie', 'referer', 'multi_session'];
+    $order = ['rule_list', 'ip', 'trusted_bots', 'honeypot', 'user_agent', 'header', 'rdns', 'frequency', 'session_limit', 'cookie', 'referer', 'multi_session'];
+    $off = ['trusted_bots', 'honeypot', 'user_agent', 'header', 'rdns', 'frequency', 'cookie', 'referer', 'multi_session'];
 
     [$layout, $findings] = ($this->arrange)($this->layout, $order, $off, true);
 

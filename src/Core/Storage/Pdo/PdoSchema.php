@@ -20,10 +20,19 @@ final readonly class PdoSchema
 {
     public function __construct(private Database $db) {}
 
+    /**
+     * Create the tables and their indexes that do not exist yet: run it
+     * again after an upgrade to add the indexes a new version brings to a
+     * table there is.
+     */
     public function create(): void
     {
         foreach ($this->statements() as $sql) {
             $this->db->pdo->exec($sql);
+        }
+
+        if ($this->db->dialect === Dialect::MySql) {
+            $this->addMissingMySqlIndexes();
         }
     }
 
@@ -75,6 +84,9 @@ final readonly class PdoSchema
                 "last_attempt_at {$bigint} NULL",
             ], [
                 ['_type_created_at_index', ['type', 'created_at'], false],
+                // RuleRepository::edgeBans(): the manual bans, and the bans for good.
+                ['_type_reason_created_at_index', ['type', 'reason', 'created_at'], false],
+                ['_type_expires_at_created_at_index', ['type', 'expires_at', 'created_at'], false],
                 ['_created_at_index', ['created_at'], false],
                 ['_expires_at_index', ['expires_at'], false],
             ]],
@@ -136,6 +148,31 @@ final readonly class PdoSchema
                 ['_cidr_index', ['cidr'], false],
             ]],
         ];
+    }
+
+    /**
+     * MySQL has no CREATE INDEX IF NOT EXISTS, and its indexes go inline in
+     * CREATE TABLE IF NOT EXISTS, which skips a table there is: add the
+     * indexes such a table lacks.
+     */
+    private function addMissingMySqlIndexes(): void
+    {
+        foreach ($this->tables() as $table => [, $indexes]) {
+            foreach ($indexes as [$suffix, $on, $unique]) {
+                $index = $this->db->name($table, $suffix);
+                $exists = $this->db->value(
+                    'SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = ? AND index_name = ?',
+                    [$this->db->name($table), $index],
+                );
+
+                if ((int) $exists === 0) {
+                    $this->db->pdo->exec(sprintf(
+                        'CREATE %sINDEX %s ON %s (%s)',
+                        $unique ? 'UNIQUE ' : '', $this->db->dialect->quote($index), $this->db->table($table), implode(', ', $on),
+                    ));
+                }
+            }
+        }
     }
 
     /**

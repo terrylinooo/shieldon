@@ -14,6 +14,7 @@ use Shieldon\Core\Enums\RuleType;
 use Shieldon\Core\Rules\Rule;
 use Shieldon\Core\Storage\InMemoryRuleRepository;
 use Shieldon\Tests\Core\Fakes\FakeEdge;
+use Shieldon\Tests\Core\Fakes\ReadCountingRules;
 
 beforeEach(function () {
     $this->clock = new FrozenClock(1_765_000_000);
@@ -76,6 +77,57 @@ it('keeps the most recent bans up to the cap and counts the rest', function () {
 
     expect(cidrs($desired->entries))->toBe(['1.1.1.7/32', '1.1.1.6/32', '1.1.1.5/32'])
         ->and($desired->overCap)->toBe(4);
+});
+
+it('leaves out bans a stage asked for with an expiry, and puts the manual bans first', function () {
+    $automatic = function (string $ip, int $secondsAgo, ?int $expiresIn, Reason $reason = Reason::Honeypot): void {
+        $this->rules->save(Rule::deny($ip, $reason, $this->clock->now()->modify("-{$secondsAgo} seconds"), $expiresIn === null ? null : $this->clock->now()->modify("+{$expiresIn} seconds")));
+    };
+    ($this->ban)('1.1.1.1', 50);
+    ($this->ban)('1.1.1.2', 40, RuleType::Deny, 600);
+    $automatic('2.2.2.1', 1, 86400);
+    $automatic('2.2.2.2', 2, null);
+    $automatic('2.2.2.3', 3, null, Reason::SecondlyLimit);
+    $automatic('2.2.2.4', 4, 600, Reason::SecondlyLimit);
+
+    $all = (new DesiredBlocklist($this->rules))->for(new FakeEdge);
+    $capped = (new DesiredBlocklist($this->rules, maxEntries: 3))->for(new FakeEdge);
+
+    // Newer automatic bans never push the manual ones out.
+    expect(cidrs($all->entries))->toBe(['1.1.1.2/32', '1.1.1.1/32', '2.2.2.2/32', '2.2.2.3/32'])
+        ->and(cidrs($capped->entries))->toBe(['1.1.1.2/32', '1.1.1.1/32', '2.2.2.2/32'])
+        // Of the bans pushed: the expiring automatic ones are never counted.
+        ->and($capped->overCap)->toBe(1)
+        ->and(DesiredBlocklist::pushes(Rule::deny('2.2.2.1', Reason::Honeypot, $this->clock->now(), $this->clock->now()->modify('+1 day'))))->toBeFalse()
+        ->and(DesiredBlocklist::pushes(Rule::deny('2.2.2.1', Reason::Honeypot, $this->clock->now())))->toBeTrue()
+        ->and(DesiredBlocklist::pushes(Rule::deny('2.2.2.1', Reason::ManualBan, $this->clock->now(), $this->clock->now()->modify('+1 day'))))->toBeTrue()
+        ->and(DesiredBlocklist::pushes(Rule::temporaryDeny('2.2.2.1', Reason::SecondlyLimit, $this->clock->now(), $this->clock->now()->modify('+1 day'))))->toBeFalse();
+});
+
+it('reads only the bans it pushes, however many expiring automatic bans there are', function () {
+    foreach (range(1, 3 * DesiredBlocklist::PAGE) as $i) {
+        $this->rules->save(Rule::deny(long2ip(0x0A000000 + $i), Reason::Honeypot, $this->clock->now(), $this->clock->now()->modify('+1 day')));
+    }
+
+    ($this->ban)('1.1.1.1', 5);
+    $reads = new ReadCountingRules($this->rules);
+    $desired = (new DesiredBlocklist($reads))->for(new FakeEdge);
+
+    expect(cidrs($desired->entries))->toBe(['1.1.1.1/32'])
+        ->and($reads->read)->toBe(1)
+        ->and($reads->listed)->toBe(0);
+});
+
+it('stops at the cap among the manual bans', function () {
+    foreach (range(1, 4) as $i) {
+        ($this->ban)("1.1.1.{$i}", 100 - $i);
+    }
+
+    $this->rules->save(Rule::deny('2.2.2.2', Reason::Honeypot, $this->clock->now()));
+    $desired = (new DesiredBlocklist($this->rules, maxEntries: 2))->for(new FakeEdge);
+
+    expect(cidrs($desired->entries))->toBe(['1.1.1.4/32', '1.1.1.3/32'])
+        ->and($desired->overCap)->toBe(3);
 });
 
 it('reads every page of rules', function () {

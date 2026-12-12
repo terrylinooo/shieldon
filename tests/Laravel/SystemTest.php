@@ -111,7 +111,7 @@ describe('the System page', function () {
 
         $response = $this->getJson('/shieldon/api/system')->assertOk();
 
-        expect(systemRow($response->json('features'), 'pipeline'))->toMatchArray(['value' => '7 of 11', 'page' => 'components', 'stored' => true])
+        expect(systemRow($response->json('features'), 'pipeline'))->toMatchArray(['value' => '8 of 12', 'page' => 'components', 'stored' => true])
             ->and(systemRow($response->json('features'), 'pipeline_overrides'))->toMatchArray([
                 'value' => 'on: rdns, cookie; off: header',
                 'page' => 'components',
@@ -167,7 +167,7 @@ describe('the System page', function () {
             ->and(systemRow($features, 'log_retention'))->toMatchArray(['value' => 30, 'page' => 'settings', 'stored' => false, 'env' => null])
             ->and(systemRow($features, 'audit_retention')['value'])->toBe(365)
             ->and(systemRow($features, 'captcha_driver'))->toMatchArray(['value' => 'image', 'env' => 'SHIELDON_CAPTCHA_DRIVER', 'page' => 'settings'])
-            ->and(systemRow($features, 'pipeline'))->toMatchArray(['value' => '6 of 11', 'config' => 'shieldon.stages', 'page' => 'components', 'stored' => false])
+            ->and(systemRow($features, 'pipeline'))->toMatchArray(['value' => '7 of 12', 'config' => 'shieldon.stages', 'page' => 'components', 'stored' => false])
             ->and(systemRow($features, 'pipeline_overrides'))->toMatchArray(['value' => null, 'stored' => false, 'command' => null])
             ->and(systemRow($features, 'trusted_proxy'))->toMatchArray(['value' => 'cloudflare', 'env' => 'SHIELDON_TRUSTED_PROXY_PRESET'])
             ->and(systemRow($features, 'edge_drivers'))->toMatchArray(['value' => '', 'page' => 'edge', 'env' => 'SHIELDON_EDGE_DRIVERS'])

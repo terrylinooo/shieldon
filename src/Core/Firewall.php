@@ -14,6 +14,7 @@ use Shieldon\Core\Inspection\InspectionPipeline;
 use Shieldon\Core\Inspection\Rules\RuleListRule;
 use Shieldon\Core\Inspection\Verdict;
 use Shieldon\Core\Inspection\Visitor;
+use Shieldon\Core\Rules\RequestedBans;
 use Shieldon\Core\Rules\TemporaryBans;
 
 /**
@@ -22,9 +23,11 @@ use Shieldon\Core\Rules\TemporaryBans;
  * With TemporaryBans, a challenged visitor is also banned for a while, so
  * the stored rule (RuleListRule) keeps challenging them on later requests,
  * and the verdict returned says how long that ban lasts (`retry_after`).
+ * With RequestedBans, a visitor denied by a stage that asks for a ban
+ * (the honeypot) is banned as it asks, and `retry_after` says until when.
  *
- * Events, for a blocked visitor only: IpBanned when a temporary ban is
- * stored, BanEscalated when RuleListRule made a ban permanent, then
+ * Events, for a blocked visitor only: IpBanned when a temporary or a
+ * requested ban is stored, BanEscalated when RuleListRule made a ban permanent, then
  * VisitorBlocked. A visitor let through costs no event and no clock read.
  */
 final readonly class Firewall
@@ -39,6 +42,7 @@ final readonly class Firewall
         private ?EventDispatcherInterface $events = null,
         private ?TemporaryBans $temporaryBans = null,
         private Clock $clock = new SystemClock,
+        private ?RequestedBans $requestedBans = null,
     ) {}
 
     public function inspect(Visitor $visitor): Verdict
@@ -54,6 +58,13 @@ final readonly class Firewall
         if ($ban !== null) {
             $verdict = $this->temporaryBans->announce($verdict, $ban);
             $this->events?->dispatch(new IpBanned($ban, manual: false));
+        }
+
+        $requested = $this->requestedBans?->ban($visitor, $verdict);
+
+        if ($requested !== null) {
+            $verdict = $this->requestedBans->announce($verdict, $requested);
+            $this->events?->dispatch(new IpBanned($requested, manual: false));
         }
 
         if ($this->events !== null) {

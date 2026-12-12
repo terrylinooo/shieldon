@@ -8,6 +8,7 @@ use DateTimeImmutable;
 use Shieldon\Core\Clock\SystemClock;
 use Shieldon\Core\Contracts\Clock;
 use Shieldon\Core\Contracts\RuleRepository;
+use Shieldon\Core\Enums\Reason;
 use Shieldon\Core\Enums\RuleType;
 use Shieldon\Core\Rules\Rule;
 
@@ -101,6 +102,30 @@ final class InMemoryRuleRepository implements RuleRepository
     public function count(?RuleType $type = null): int
     {
         return count($this->active($type));
+    }
+
+    public function edgeBans(bool $manual, int $limit, ?Rule $after = null): array
+    {
+        Paging::assert($limit, 0);
+
+        $rules = array_filter(
+            $this->active(RuleType::Deny),
+            static fn (Rule $rule): bool => ($rule->reason === Reason::ManualBan) === $manual
+                && ($manual || $rule->expiresAt === null)
+                && ($after === null || [$after->createdAt->getTimestamp(), $rule->ip] > [$rule->createdAt->getTimestamp(), $after->ip]),
+        );
+
+        usort($rules, static fn (Rule $a, Rule $b): int => [$b->createdAt, $a->ip] <=> [$a->createdAt, $b->ip]);
+
+        return array_slice($rules, 0, $limit);
+    }
+
+    public function countEdgeBans(): int
+    {
+        return count(array_filter(
+            $this->active(RuleType::Deny),
+            static fn (Rule $rule): bool => $rule->reason === Reason::ManualBan || $rule->expiresAt === null,
+        ));
     }
 
     public function prune(DateTimeImmutable $cutoff): int

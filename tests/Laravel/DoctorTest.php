@@ -3,7 +3,12 @@
 declare(strict_types=1);
 
 use Illuminate\Cache\ArrayStore;
+use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Filesystem\Filesystem;
+use Illuminate\Foundation\Configuration\ApplicationBuilder;
+use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Foundation\Http\Kernel as FoundationHttpKernel;
+use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -29,6 +34,8 @@ use Shieldon\Laravel\System\HealthCheck;
 use Shieldon\Tests\Core\Fakes\FakeCaptcha;
 use Shieldon\Tests\Core\Fakes\FakeCloudflare;
 use Shieldon\Tests\Core\Fakes\LogoFiles;
+use Shieldon\Tests\Laravel\Fixtures\TrustEveryProxy;
+use Shieldon\Tests\Laravel\Fixtures\TrustListedProxies;
 
 beforeEach(function () {
     // The array store is what tests use; production must not.
@@ -136,7 +143,7 @@ it('describes the pipeline\'s order, the stages switched against the configurati
     // One write of the output satisfies one expectation only: read it whole.
     expect(Artisan::call('shieldon:doctor'))->toBe(0)
         ->and(Artisan::output())
-        ->toContain('6 of 11 on, built')
+        ->toContain('7 of 12 on, built')
         ->toContain('the order was saved on the Rule components page; it differs from shieldon.stages')
         ->toContain('switched on against shieldon.stages on the Rule components page: cookie')
         ->toContain('switched off against shieldon.stages on the Rule components page: header')
@@ -157,7 +164,7 @@ it('only warns of the components\' table missing while no component is switched 
         ->and(Artisan::output())
         ->toContain('Table shieldon_components (components)')
         ->toContain('no component is switched on, so requests do not read this table yet')
-        ->toContain('6 of 11 on, built')
+        ->toContain('7 of 12 on, built')
         ->toContain('Components built in the panel')
         ->toContain('needs the components table')
         ->toContain('the order is the one shieldon.stages gives');
@@ -214,7 +221,7 @@ it('reports a table that is not fully migrated', function () {
     // The settings table works, so what depends on it is still checked.
     $this->artisan('shieldon:doctor')
         ->expectsOutputToContain('not migrated: columns user_agent are missing')
-        ->expectsOutputToContain('1 of 11 on, built')
+        ->expectsOutputToContain('1 of 12 on, built')
         ->assertFailed();
 });
 
@@ -634,5 +641,56 @@ describe('panel sign-in', function () {
 
         Gate::define('shieldon:rules:delete', fn ($user): bool => false);
         $this->artisan('shieldon:doctor')->expectsOutputToContain('gate mode, the app\'s users through viewShieldon, 1 shieldon:* gates');
+    });
+});
+
+describe('the trusted proxies', function () {
+    /**
+     * Run the doctor as Artisan does, with the app's HTTP kernel, and the
+     * middleware set with it, not resolved yet.
+     */
+    $doctor = function (string $how): string {
+        app()->forgetInstance(Kernel::class);
+
+        match ($how) {
+            'every proxy, withMiddleware()' => (new ApplicationBuilder(app()))
+                ->withMiddleware(fn (Middleware $middleware) => $middleware->trustProxies(at: '*')),
+            'listed proxies, withMiddleware()' => (new ApplicationBuilder(app()))
+                ->withMiddleware(fn (Middleware $middleware) => $middleware->trustProxies(at: ['10.0.0.1', '192.168.0.0/16'])),
+            'every proxy, a subclass' => app()->afterResolving(Kernel::class, fn (FoundationHttpKernel $kernel) => $kernel->setGlobalMiddleware([TrustEveryProxy::class])),
+            'listed proxies, a subclass' => app()->afterResolving(Kernel::class, fn (FoundationHttpKernel $kernel) => $kernel->setGlobalMiddleware([TrustListedProxies::class])),
+            'a kernel that fails' => app()->singleton(Kernel::class, fn () => new class(app(), app('router')) extends FoundationHttpKernel
+            {
+                public function getGlobalMiddleware(): array
+                {
+                    throw new RuntimeException('changed internals');
+                }
+            }),
+            default => null,
+        };
+
+        try {
+            Artisan::call('shieldon:doctor');
+        } finally {
+            TrustProxies::flushState();
+            app()->forgetInstance(Kernel::class);
+        }
+
+        return Artisan::output();
+    };
+
+    it('warns when every address is trusted, however the app says so, from Artisan too', function (string $how) use ($doctor) {
+        expect($doctor($how))->toMatch('/TrustProxies trusts every address \("\*"\): .*get any address banned \(temporary bans, escalations, the honeypot\).* WARN/');
+    })->with(['every proxy, withMiddleware()', 'every proxy, a subclass']);
+
+    it('says nothing of a list of proxies, or of none', function (string $how) use ($doctor) {
+        expect($doctor($how))->not->toContain('TrustProxies trusts')->not->toContain('cannot tell')
+            ->toContain('Trusted proxy preset');
+    })->with(['listed proxies, withMiddleware()', 'listed proxies, a subclass', 'none']);
+
+    it('says it cannot tell when Laravel\'s internals changed, and the rest of the checks run', function () use ($doctor) {
+        expect($doctor('a kernel that fails'))
+            ->toMatch('/TrustProxies cannot tell which proxies are trusted: .* OK/')
+            ->toContain('Trusted proxy preset');
     });
 });

@@ -355,6 +355,16 @@ describe('rules', function () {
                 return $this->inner->count($type);
             }
 
+            public function edgeBans(bool $manual, int $limit, ?Rule $after = null): array
+            {
+                return $this->inner->edgeBans($manual, $limit, $after);
+            }
+
+            public function countEdgeBans(): int
+            {
+                return $this->inner->countEdgeBans();
+            }
+
             public function prune(DateTimeImmutable $cutoff): int
             {
                 return $this->inner->prune($cutoff);
@@ -472,7 +482,7 @@ describe('settings', function () {
             ->and($settings['captcha.driver']['stage'])->toBeNull()
             // The pipeline's order changes on the Rule components page only.
             ->and($settings)->not->toHaveKey('pipeline.order')
-            ->and($settings['notifications.events']['choices'])->toBe(['ban_escalated', 'temporary_ban', 'manual_ban', 'approval_requested'])
+            ->and($settings['notifications.events']['choices'])->toBe(['ban_escalated', 'temporary_ban', 'manual_ban', 'honeypot_ban', 'stage_ban', 'approval_requested'])
             ->and($settings['captcha.driver']['choices'])->toBe(['image', 'pow', 'slider', 'recaptcha', 'recaptcha_v3', 'turnstile'])
             ->and($settings['captcha.driver']['suggestions'])->toBe([])
             ->and($settings['rules.ip.allow']['stored'])->toBeFalse()

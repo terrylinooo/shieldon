@@ -17,13 +17,21 @@ layer (nftables); see [Out of scope](#out-of-scope).
 ### What is pushed
 
 - **Permanent bans only**: active `RuleType::Deny` rules, that is manual
-  bans (with or without an expiry) and temporary bans escalated to
-  permanent ones. Temporary bans (`RuleType::TemporaryDeny`) are not
+  bans (with or without an expiry), temporary bans escalated to
+  permanent ones and bans for good a stage asked for (the honeypot's).
+  A ban a stage asked for with an expiry is not pushed: it would churn
+  the edge list and could push the manual bans past the cap. Temporary bans (`RuleType::TemporaryDeny`) are not
   pushed: the firewall challenges those visitors, and solving the CAPTCHA
   lifts the ban, which a client dropped at the edge could never do.
-- **Most recent first, up to a cap.** `DesiredBlocklist` reads the bans
-  newest first (`RuleRepository::list()`, 500 a page) and stops at
-  `maxEntries` (1000 by default). Older bans past the cap stay with the
+- **Manual bans first, then the most recent, up to a cap.**
+  `DesiredBlocklist` reads the bans it pushes newest first
+  (`RuleRepository::edgeBans()`, 500 a page, paged by key so a ban saved
+  or deleted meanwhile neither repeats nor skips one), the manual bans
+  then the rest, and stops at `maxEntries` (1000 by default), so
+  automatic bans never take a manual ban's place. Expiring automatic
+  bans are never read, however many there are; the rules table has an
+  index for each read. `DesiredBlocklist::pushes()` says whether a ban is pushed;
+  the Laravel listener queues a sync only for those. Older bans past the cap stay with the
   firewall, which still refuses them. They are not examined, so the
   result's `overCap` counts all of them, an upper bound of the bans the
   cap kept out (some would have been excluded anyway), and its

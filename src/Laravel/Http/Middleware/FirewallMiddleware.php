@@ -25,9 +25,16 @@ use Symfony\Component\HttpFoundation\Response;
  * The responder (views, translations, URLs, CAPTCHA drivers) is resolved
  * only for a blocked request, so a request let through, or an app that
  * serves only JSON, never builds those services for Shieldon.
+ *
+ * A request is inspected once, however many times the middleware is on
+ * its way (globally and on a route, as on the honeypot's routes): the
+ * filters would otherwise count it twice.
  */
 final readonly class FirewallMiddleware
 {
+    /** The request attribute that marks a request already inspected. */
+    public const INSPECTED = 'shieldon.inspected';
+
     public function __construct(
         private VisitorFactory $visitors,
         private Container $container,
@@ -39,10 +46,11 @@ final readonly class FirewallMiddleware
      */
     public function handle(Request $request, Closure $next): Response
     {
-        if (! $this->config->get('shieldon.enabled', true) || $this->isChallengeForm($request)) {
+        if (! $this->config->get('shieldon.enabled', true) || $this->isChallengeForm($request) || $request->attributes->has(self::INSPECTED)) {
             return $next($request);
         }
 
+        $request->attributes->set(self::INSPECTED, true);
         $verdict = $this->container->make(Firewall::class)->inspect($this->visitors->fromRequest($request));
 
         if ($verdict->isAllowed()) {

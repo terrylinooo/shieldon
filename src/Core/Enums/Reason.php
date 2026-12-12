@@ -38,6 +38,13 @@ enum Reason: string
     /** An administrator banned the IP. 2.x: 99. */
     case ManualBan = 'manual_ban';
 
+    /**
+     * The visitor asked for a decoy URL that only the site's scripts
+     * mention and no person follows (HoneypotRule); the IP is banned.
+     * New in 3.x.
+     */
+    case Honeypot = 'honeypot';
+
     /** Too many requests in one second. 2.x: 14. */
     case SecondlyLimit = 'secondly_limit';
 

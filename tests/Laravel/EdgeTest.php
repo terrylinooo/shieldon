@@ -313,6 +313,7 @@ describe('queued syncs', function () {
         'allow' => fn () => app(AllowIp::class)('1.1.1.7'),
         'escalation' => fn () => app(LaravelEventDispatcher::class)->dispatch(new BanEscalated(new Visitor('1.1.1.7'), Reason::MinutelyLimit, 10, Carbon::now()->toDateTimeImmutable())),
         'prune' => fn () => app(PruneExpired::class)(null),
+        'a honeypot ban for good' => fn () => app(LaravelEventDispatcher::class)->dispatch(new IpBanned(Rule::deny('1.1.1.8', Reason::Honeypot, Carbon::now()->toDateTimeImmutable()), false)),
         'allow list stored' => fn () => app(UpdateSettings::class)(['rules.ip.allow' => ['1.1.1.7']]),
         'allow list forgotten' => function (): void {
             app(SettingsRepository::class)->put(['rules.ip.allow' => ['1.1.1.7']]);
@@ -328,6 +329,10 @@ describe('queued syncs', function () {
         'a temporary ban' => function (): void {
             $now = Carbon::now()->toDateTimeImmutable();
             app(LaravelEventDispatcher::class)->dispatch(new IpBanned(Rule::temporaryDeny('1.1.1.7', Reason::MinutelyLimit, $now, $now->modify('+1 hour')), false));
+        },
+        'a honeypot ban of a day' => function (): void {
+            $now = Carbon::now()->toDateTimeImmutable();
+            app(LaravelEventDispatcher::class)->dispatch(new IpBanned(Rule::deny('1.1.1.7', Reason::Honeypot, $now, $now->modify('+1 day')), false));
         },
         'nothing pruned' => fn () => app(PruneExpired::class)(null),
         'another setting' => fn () => app(UpdateSettings::class)(['rules.ip.deny' => ['1.1.1.7']]),

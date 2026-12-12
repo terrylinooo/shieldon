@@ -25,6 +25,12 @@ enum AlertKind: string
     /** An administrator banned an address. */
     case ManualBan = 'manual_ban';
 
+    /** A client requested a decoy URL of the honeypot and is banned. */
+    case HoneypotBan = 'honeypot_ban';
+
+    /** Another stage (an app's) asked for a ban with its deny (RequestedBans). */
+    case StageBan = 'stage_ban';
+
     /**
      * The kind of alert a ban event calls for.
      */
@@ -33,6 +39,8 @@ enum AlertKind: string
         return match (true) {
             $event instanceof BanEscalated => self::BanEscalated,
             $event->manual => self::ManualBan,
+            // Without an administrator, only a stage's request stores a deny.
+            $event->rule->type === RuleType::Deny => $event->rule->reason === Reason::Honeypot ? self::HoneypotBan : self::StageBan,
             default => self::TemporaryBan,
         };
     }

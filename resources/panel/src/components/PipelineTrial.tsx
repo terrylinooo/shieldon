@@ -185,6 +185,13 @@ export function PipelineTrial({ draft, name, methods }: { draft: Arrangement | n
                     reason: result.verdict.reason === null ? t('common.none') : (i18n.maybe(`reason.${result.verdict.reason}`) ?? result.verdict.reason),
                   })}
             </Notice>
+            {result.verdict.ban !== null && (
+              <p className="text-sm text-muted">
+                {result.verdict.ban.seconds === null
+                  ? t('components.trial.banForGood')
+                  : t('components.trial.ban', { seconds: result.verdict.ban.seconds })}
+              </p>
+            )}
             {result.skipped.length > 0 && <p className="text-sm text-muted">{t('components.trial.skipped', { stages: result.skipped.map(name).join(', ') })}</p>}
             <ol className="grid gap-2" aria-label={t('components.trial.steps')}>
               {result.steps.map((step, index) => (

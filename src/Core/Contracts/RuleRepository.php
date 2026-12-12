@@ -80,6 +80,24 @@ interface RuleRepository
     public function count(?RuleType $type = null): int;
 
     /**
+     * Active bans the edge firewalls get, newest first (as list()): with
+     * $manual, the Deny rules with Reason::ManualBan, whatever their
+     * expiry; without, the other Deny rules that never expire. A ban a
+     * stage asked for with an expiry is in neither, so reading these
+     * scales with what is pushed, not with every automatic ban. Pages go
+     * by key: $after is the last rule of the previous page, so rules
+     * saved or deleted meanwhile neither repeat nor skip one.
+     *
+     * @return list<Rule>
+     */
+    public function edgeBans(bool $manual, int $limit, ?Rule $after = null): array;
+
+    /**
+     * The number of rules edgeBans() gives, both kinds.
+     */
+    public function countEdgeBans(): int;
+
+    /**
      * Delete every rule that expired at or before $cutoff, usually the
      * current time. Returns how many were deleted. Meant for a scheduled
      * clean-up, not the request path.

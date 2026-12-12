@@ -10,6 +10,7 @@ export const REASONS = [
   'rdns_denied',
   'fake_trusted_bot',
   'manual_ban',
+  'honeypot',
   'secondly_limit',
   'minutely_limit',
   'hourly_limit',
@@ -792,6 +793,7 @@ export type OrderProblem =
   | 'bans_over_allow_list'
   | 'custom_allow_before_ip'
   | 'crawlers_blocked'
+  | 'ban_before_allow'
   | 'deny_after_filter'
   | 'costly_before_cheap'
   | 'session_limit_unguarded'
@@ -860,7 +862,8 @@ export interface TrialInput {
 export type TrialOutcome = 'off' | 'skipped' | 'passed' | 'decided' | 'not_reached';
 
 export interface TrialResult {
-  verdict: { action: LogAction; reason: Reason | null; detail: string | null };
+  /** `ban` is the ban the deciding stage would ask for (seconds, null for good); a trial stores none. */
+  verdict: { action: LogAction; reason: Reason | null; detail: string | null; ban: { seconds: number | null } | null };
   /** The stage that decided; null when every stage let the request through. */
   stage: string | null;
   skipped: string[];

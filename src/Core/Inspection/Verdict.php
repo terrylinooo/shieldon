@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Shieldon\Core\Inspection;
 
+use LogicException;
 use Shieldon\Core\Enums\Action;
 use Shieldon\Core\Enums\Reason;
 
@@ -14,7 +15,8 @@ use Shieldon\Core\Enums\Reason;
  * the bot name). `context` carries machine-readable facts a responder may
  * use, such as `retry_after` (seconds) or a queue `position`. Neither is
  * meant to be shown to visitors as is: responders show only
- * visibleContext().
+ * visibleContext(). `ban` is the ban a deny asks the Firewall to store
+ * (BanRequest), or null.
  */
 final readonly class Verdict
 {
@@ -33,7 +35,12 @@ final readonly class Verdict
         public ?Reason $reason = null,
         public ?string $detail = null,
         public array $context = [],
-    ) {}
+        public ?BanRequest $ban = null,
+    ) {
+        if ($ban !== null && $action !== Action::Deny) {
+            throw new LogicException(sprintf('Only a deny verdict asks for a ban, not %s.', $action->value));
+        }
+    }
 
     public static function allow(?Reason $reason = null, ?string $detail = null): self
     {
@@ -42,10 +49,11 @@ final readonly class Verdict
 
     /**
      * @param  array<string, int|string>  $context
+     * @param  BanRequest|null  $ban  The ban the Firewall should store for the visitor (RequestedBans), if any.
      */
-    public static function deny(Reason $reason, ?string $detail = null, array $context = []): self
+    public static function deny(Reason $reason, ?string $detail = null, array $context = [], ?BanRequest $ban = null): self
     {
-        return new self(Action::Deny, $reason, $detail, $context);
+        return new self(Action::Deny, $reason, $detail, $context, $ban);
     }
 
     /**
@@ -71,7 +79,7 @@ final readonly class Verdict
      */
     public function withContext(array $context): self
     {
-        return new self($this->action, $this->reason, $this->detail, $context + $this->context);
+        return new self($this->action, $this->reason, $this->detail, $context + $this->context, $this->ban);
     }
 
     /**

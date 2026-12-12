@@ -13,6 +13,7 @@ use Shieldon\Core\Inspection\Filters\CookieFilter;
 use Shieldon\Core\Inspection\Filters\FrequencyFilter;
 use Shieldon\Core\Inspection\Filters\SessionLimitFilter;
 use Shieldon\Core\Inspection\Rules\HeaderRule;
+use Shieldon\Core\Inspection\Rules\HoneypotRule;
 use Shieldon\Core\Inspection\Rules\IpRule;
 use Shieldon\Core\Inspection\Rules\RdnsRule;
 use Shieldon\Core\Inspection\Rules\RuleListRule;
@@ -49,7 +50,7 @@ function judged(array $stages, bool $temporaryBans = false): array
 }
 
 it('finds nothing wrong with the default order', function () {
-    $layout = Pipelines::layout([IpRule::class, RuleListRule::class, TrustedBotRule::class, UserAgentRule::class, HeaderRule::class, FrequencyFilter::class]);
+    $layout = Pipelines::layout([IpRule::class, RuleListRule::class, TrustedBotRule::class, HoneypotRule::class, UserAgentRule::class, HeaderRule::class, FrequencyFilter::class]);
 
     expect((new OrderJudge)->judge($layout, true))->toBe([]);
 });
@@ -108,6 +109,43 @@ it('warns of a stage that blocks before the trusted crawlers', function () {
         ['crawlers_blocked', 'component:3', 'trusted_bots'],
     ])
         ->and(judged([IpRule::class, RuleListRule::class, TrustedBotRule::class, UserAgentRule::class]))->toBe([]);
+});
+
+it('warns of the honeypot before a stage that allows, once', function () {
+    $partners = new StageDescription('app.partners', 'Partners', kind: StageKind::Rule, verdicts: [Action::Allow], cost: StageCost::Memory);
+
+    // Before the trusted crawlers: this finding, not crawlers_blocked as well.
+    expect(judged([IpRule::class, RuleListRule::class, HoneypotRule::class, TrustedBotRule::class]))->toBe([['ban_before_allow', 'honeypot', 'trusted_bots']])
+        ->and(judged([IpRule::class, RuleListRule::class, HoneypotRule::class, Pipelines::component(5, ComponentAction::Allow), TrustedBotRule::class]))
+        ->toContain(['ban_before_allow', 'honeypot', 'component:5'])
+        ->and(judged([IpRule::class, RuleListRule::class, TrustedBotRule::class, HoneypotRule::class, $partners]))->toBe([['ban_before_allow', 'honeypot', 'app.partners']])
+        ->and(judged([IpRule::class, RuleListRule::class, TrustedBotRule::class, $partners, HoneypotRule::class]))->toBe([])
+        ->and(OrderProblem::BanBeforeAllow->severity())->toBe(FindingSeverity::Warning)
+        ->and(OrderProblem::BanBeforeAllow->needsConfirmation())->toBeFalse();
+});
+
+it('warns of an app stage that asks for bans before a stage that allows, as of the honeypot', function () {
+    $tarpit = new StageDescription('app.tarpit', 'Tarpit', kind: StageKind::Rule, verdicts: [Action::Deny], cost: StageCost::Memory, bans: true);
+    $blocker = new StageDescription('app.blocker', 'Blocker', kind: StageKind::Rule, verdicts: [Action::Deny], cost: StageCost::Memory);
+
+    expect(judged([IpRule::class, RuleListRule::class, $tarpit, TrustedBotRule::class]))->toBe([['ban_before_allow', 'app.tarpit', 'trusted_bots']])
+        // A stage that only denies is told it blocks the crawlers instead.
+        ->and(judged([IpRule::class, RuleListRule::class, $blocker, TrustedBotRule::class]))->toBe([['crawlers_blocked', 'app.blocker', 'trusted_bots']])
+        ->and(HoneypotRule::describe()->bans)->toBeTrue()
+        ->and(TrustedBotRule::describe()->bans)->toBeFalse();
+});
+
+it('refuses the honeypot before the allow list or the stored rules', function () {
+    expect(judged([HoneypotRule::class, IpRule::class, RuleListRule::class]))->toBe([
+        ['allow_list_shadowed', 'ip', 'honeypot'],
+        ['manual_rules_shadowed', 'rule_list', 'honeypot'],
+    ])
+        ->and(judged([IpRule::class, HoneypotRule::class, RuleListRule::class]))->toBe([['manual_rules_shadowed', 'rule_list', 'honeypot']]);
+});
+
+it('warns of the honeypot below a filter or a DNS rule', function () {
+    expect(judged([IpRule::class, FrequencyFilter::class, HoneypotRule::class]))->toBe([['deny_after_filter', 'honeypot', 'frequency']])
+        ->and(judged([IpRule::class, RdnsRule::class, HoneypotRule::class]))->toBe([['costly_before_cheap', 'rdns', 'honeypot']]);
 });
 
 it('warns of a stage that denies or challenges after a filter', function () {

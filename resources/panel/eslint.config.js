@@ -4,7 +4,8 @@ import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
-  { ignores: ['node_modules', 'coverage'] },
+  // test/fixtures holds pages and plain scripts the tests load or build.
+  { ignores: ['node_modules', 'coverage', 'test/fixtures'] },
   js.configs.recommended,
   ...tseslint.configs.strictTypeChecked,
   {

@@ -7,6 +7,7 @@ namespace Shieldon\Laravel\Listeners;
 use Illuminate\Contracts\Bus\Dispatcher as Bus;
 use Illuminate\Contracts\Cache\Factory as CacheFactory;
 use Illuminate\Contracts\Debug\ExceptionHandler;
+use Shieldon\Core\Edge\DesiredBlocklist;
 use Shieldon\Core\Enums\RuleType;
 use Shieldon\Core\Events\BanEscalated;
 use Shieldon\Core\Events\ExpiredPruned;
@@ -24,7 +25,8 @@ use Throwable;
  * have been banned), the allow list or an edge setting changed (from the
  * panel's Edge firewalls page, say), expired rules deleted.
  *
- * Temporary bans are never pushed, so they queue nothing. One job is
+ * Temporary bans, and bans a stage asked for with an expiry (the
+ * honeypot's), are never pushed, so they queue nothing. One job is
  * queued at a time, delayed by shieldon.edge.delay seconds: the bans that
  * come before it runs go in the same run. The listener runs during the
  * request and never throws into it; a failure to queue is reported, and
@@ -52,7 +54,8 @@ final readonly class QueueEdgeSync
     public function handle(IpBanned|IpUnbanned|IpAllowed|BanEscalated|ExpiredPruned|SettingsUpdated $event): void
     {
         $relevant = match (true) {
-            $event instanceof IpBanned, $event instanceof IpUnbanned => $event->rule->type === RuleType::Deny,
+            $event instanceof IpBanned => DesiredBlocklist::pushes($event->rule),
+            $event instanceof IpUnbanned => $event->rule->type === RuleType::Deny,
             $event instanceof ExpiredPruned => $event->rules > 0,
             $event instanceof SettingsUpdated => self::touchesEdge([...$event->stored, ...$event->forgotten]),
             default => true,

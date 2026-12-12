@@ -53,6 +53,24 @@ foreach (TestDatabases::DIALECTS as $dialect) {
             expect($this->rules->count())->toBe(1);
         });
 
+        it('adds an index a newer version brings to a table there is', function () use ($dialect) {
+            $index = $this->db->name('rules', '_type_reason_created_at_index');
+            $this->db->pdo->exec($dialect === 'mysql'
+                ? sprintf('DROP INDEX %s ON %s', $this->db->dialect->quote($index), $this->db->table('rules'))
+                : sprintf('DROP INDEX %s', $this->db->dialect->quote($index)));
+
+            (new PdoSchema($this->db))->create();
+            (new PdoSchema($this->db))->create();
+
+            $count = match ($dialect) {
+                'mysql' => $this->db->value('SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema = DATABASE() AND index_name = ?', [$index]),
+                'pgsql' => $this->db->value('SELECT COUNT(*) FROM pg_indexes WHERE indexname = ?', [$index]),
+                default => $this->db->value("SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND name = ?", [$index]),
+            };
+
+            expect((int) $count)->toBeGreaterThan(0);
+        });
+
         it('stores pool members as hashes, never as given', function () {
             $this->store->touch('p', 'secret-session-id', 60);
 

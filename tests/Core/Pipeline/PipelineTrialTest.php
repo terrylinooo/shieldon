@@ -7,7 +7,10 @@ use Shieldon\Core\Enums\Action;
 use Shieldon\Core\Enums\ComponentAction;
 use Shieldon\Core\Enums\Reason;
 use Shieldon\Core\Enums\TrialOutcome;
+use Shieldon\Core\Honeypot\Trap;
+use Shieldon\Core\Honeypot\TrapSet;
 use Shieldon\Core\Inspection\Filters\FrequencyFilter;
+use Shieldon\Core\Inspection\Rules\HoneypotRule;
 use Shieldon\Core\Inspection\Rules\IpRule;
 use Shieldon\Core\Inspection\Rules\RuleListRule;
 use Shieldon\Core\Inspection\Rules\UserAgentRule;
@@ -48,7 +51,7 @@ function outcomes(array $steps): array
 
 it('runs only the stages checked in memory, and says which decided', function () {
     $layout = Pipelines::layout([IpRule::class, RuleListRule::class, UserAgentRule::class, FrequencyFilter::class], [Pipelines::component(1)]);
-    $layout = $layout->rearranged($layout->ids(), ['rdns', 'cookie', 'referer', 'multi_session', 'session_limit']);
+    $layout = $layout->rearranged($layout->ids(), ['honeypot', 'rdns', 'cookie', 'referer', 'multi_session', 'session_limit']);
 
     $result = $this->trial->run($layout, new Visitor('198.51.100.7', 'curl/8.0', path: '/admin/users'));
 
@@ -60,6 +63,7 @@ it('runs only the stages checked in memory, and says which decided', function ()
             'ip' => 'passed',
             'rule_list' => 'skipped',
             'trusted_bots' => 'skipped',
+            'honeypot' => 'off',
             'user_agent' => 'decided',
             'header' => 'not_reached',
             'rdns' => 'off',
@@ -93,4 +97,18 @@ it('shows a component deciding with its name', function () {
         ->and($result['verdict']->detail)->toBe('Admin area')
         ->and(array_values(array_filter($result['steps'], static fn (TrialStep $step): bool => $step->verdict !== null))[0]->verdict?->reason)
         ->toBe(Reason::CustomRule);
+});
+
+it('runs the honeypot, which is checked in memory, and says the ban it would ask for without storing one', function () {
+    $traps = new TrapSet([new Trap('/checkout/paypal/capture/b81d04f6a2', 'paypal', 'checkoutPaypalCapture')], new DateTimeImmutable('2026-12-13T08:00:00Z'));
+    $trial = new PipelineTrial(fn (PipelineEntry $entry): Stage => $entry->id() === 'honeypot' ? new HoneypotRule($traps, 3600) : new IpRule);
+    $layout = Pipelines::layout([IpRule::class, HoneypotRule::class]);
+
+    $result = $trial->run($layout, new Visitor('198.51.100.7', 'curl/8.0', path: '/checkout/paypal/capture/b81d04f6a2'));
+
+    // The trial has no rule store to write to: the ban is only described.
+    expect($result['stage'])->toBe('honeypot')
+        ->and($result['verdict']->reason)->toBe(Reason::Honeypot)
+        ->and($result['verdict']->ban?->seconds)->toBe(3600)
+        ->and(outcomes($result['steps'])['honeypot'])->toBe('decided');
 });

@@ -49,6 +49,21 @@ it('writes temporary and manual bans', function () {
         ->and($manual->details['Expires'])->toBe('Never');
 });
 
+it('writes the ban of a client that requested a decoy URL', function () {
+    $now = Timestamp::at(1_700_000_000);
+    $alert = (new AlertComposer(timezone: 'UTC'))->forBan(new IpBanned(Rule::deny('192.0.2.4', Reason::Honeypot, $now, $now->modify('+1 day')), manual: false));
+
+    expect($alert->kind)->toBe(AlertKind::HoneypotBan)
+        ->and($alert->subject)->toBe('Shieldon: 192.0.2.4 requested a decoy URL and is banned')
+        ->and($alert->intro)->toContain('decoy URLs hidden in your scripts')
+        ->and($alert->details)->toBe([
+            'IP address' => '192.0.2.4',
+            'Reason' => 'honeypot',
+            'Expires' => '2023-11-15 22:13:20 UTC',
+            'Time' => '2023-11-14 22:13:20 UTC',
+        ]);
+});
+
 it('writes the summary of held back alerts', function (AlertKind $kind, int $count, string $subject) {
     $alert = (new AlertComposer)->summary(new Suppressed($kind, $count, Timestamp::at(1_700_000_400), Timestamp::at(1_700_001_000)));
 
@@ -61,6 +76,9 @@ it('writes the summary of held back alerts', function (AlertKind $kind, int $cou
     [AlertKind::BanEscalated, 5, 'Shieldon: 5 more bans made permanent during this period'],
     [AlertKind::TemporaryBan, 2, 'Shieldon: 2 more temporary bans during this period'],
     [AlertKind::ManualBan, 3, 'Shieldon: 3 more manual bans during this period'],
+    [AlertKind::HoneypotBan, 1, 'Shieldon: 1 more decoy URL ban during this period'],
+    [AlertKind::HoneypotBan, 4, 'Shieldon: 4 more decoy URL bans during this period'],
+    [AlertKind::StageBan, 2, 'Shieldon: 2 more stage bans during this period'],
 ]);
 
 it('refuses an unknown time zone with an alert setting error', function () {
@@ -167,5 +185,10 @@ it('tells the kind of alert a ban calls for', function () {
 
     expect(AlertKind::fromEvent(new BanEscalated(new Visitor('192.0.2.1'), Reason::SecondlyLimit, 10, $now)))->toBe(AlertKind::BanEscalated)
         ->and(AlertKind::fromEvent(new IpBanned(Rule::deny('192.0.2.1', Reason::ManualBan, $now), manual: true)))->toBe(AlertKind::ManualBan)
-        ->and(AlertKind::fromEvent(new IpBanned(Rule::deny('192.0.2.1', Reason::SecondlyLimit, $now), manual: false)))->toBe(AlertKind::TemporaryBan);
+        ->and(AlertKind::fromEvent(new IpBanned(Rule::temporaryDeny('192.0.2.1', Reason::SecondlyLimit, $now, $now->modify('+1 hour')), manual: false)))->toBe(AlertKind::TemporaryBan)
+        // A deny an app's stage asked for, with a reason of its own choosing.
+        ->and(AlertKind::fromEvent(new IpBanned(Rule::deny('192.0.2.1', Reason::SecondlyLimit, $now), manual: false)))->toBe(AlertKind::StageBan)
+        ->and(AlertKind::fromEvent(new IpBanned(Rule::deny('192.0.2.1', Reason::Honeypot, $now), manual: false)))->toBe(AlertKind::HoneypotBan)
+        // An administrator's ban stays one, whatever reason it carries.
+        ->and(AlertKind::fromEvent(new IpBanned(Rule::deny('192.0.2.1', Reason::Honeypot, $now), manual: true)))->toBe(AlertKind::ManualBan);
 });

@@ -7,14 +7,25 @@ namespace Shieldon\Core\Edge;
 use Shieldon\Core\Contracts\EdgeBlocklist;
 use Shieldon\Core\Contracts\RuleRepository;
 use Shieldon\Core\Enums\EdgeExclusion;
+use Shieldon\Core\Enums\Reason;
 use Shieldon\Core\Enums\RuleType;
+use Shieldon\Core\Rules\Rule;
 use Throwable;
 
 /**
  * Works out what an edge firewall should block: the site's active
  * permanent bans (RuleType::Deny rules: manual bans, with or without an
- * expiry, and escalated bans), most recent first, without the addresses
- * EdgeSafety protects, at most $maxEntries of them.
+ * expiry, escalated bans, and bans a stage asked for without an expiry),
+ * without the addresses EdgeSafety protects, at most $maxEntries of
+ * them: the manual bans first, then the others, each most recent first,
+ * so automatic bans never push an administrator's off the edge.
+ *
+ * A ban a stage asked for with an expiry (the honeypot's day, say) stays
+ * with the firewall: it ends soon, and a flood of them would fill the
+ * edge's list. Such bans are never read either: RuleRepository::edgeBans()
+ * gives only the bans pushed, page by page by key, so a sync reads at
+ * most what the cap lets through (and the bans excluded on the way),
+ * however many automatic bans there are.
  *
  * Temporary bans (RuleType::TemporaryDeny) are never pushed: the
  * firewall challenges those visitors, and a CAPTCHA they solve lifts the
@@ -52,43 +63,56 @@ final readonly class DesiredBlocklist
         $entries = [];
         $excluded = [];
         $examined = 0;
-        $offset = 0;
 
-        do {
-            $page = $this->rules->list(RuleType::Deny, self::PAGE, $offset);
-            $offset += count($page);
+        // The manual bans, then the rest; only the bans pushed are read
+        // (RuleRepository::edgeBans()), page by page by key, up to the cap.
+        foreach ([true, false] as $manual) {
+            $after = null;
 
-            foreach ($page as $rule) {
-                if (count($entries) >= $this->maxEntries) {
-                    // The rest are not examined: an upper bound of the bans
-                    // the cap keeps out, without the cost of checking them.
-                    $overCap = max(0, $this->rules->count(RuleType::Deny) - $examined);
+            do {
+                $page = $this->rules->edgeBans($manual, self::PAGE, $after);
+                $after = $page === [] ? null : $page[count($page) - 1];
 
-                    return new DesiredSet(array_values($entries), $excluded, $overCap);
+                foreach ($page as $rule) {
+                    if (count($entries) >= $this->maxEntries) {
+                        // The rest are not examined: an upper bound of the bans
+                        // the cap keeps out, without the cost of checking them.
+                        $overCap = max(0, $this->rules->countEdgeBans() - $examined);
+
+                        return new DesiredSet(array_values($entries), $excluded, $overCap);
+                    }
+
+                    $examined++;
+                    $entry = $edge->normalize(EdgeEntry::fromRule($rule));
+
+                    // A driver may merge addresses into one range.
+                    if ($entry !== null && isset($entries[$entry->cidr])) {
+                        continue;
+                    }
+
+                    $why = $entry === null ? EdgeExclusion::Unsupported : $this->safety->exclusion($entry);
+
+                    if ($why !== null) {
+                        $key = $why->value;
+                        $excluded[$key] = ($excluded[$key] ?? 0) + 1;
+
+                        continue;
+                    }
+
+                    $entries[$entry->cidr] = $entry;
                 }
-
-                $examined++;
-                $entry = $edge->normalize(EdgeEntry::fromRule($rule));
-
-                // A later page may repeat a rule when bans arrive meanwhile,
-                // and a driver may merge addresses into one range.
-                if ($entry !== null && isset($entries[$entry->cidr])) {
-                    continue;
-                }
-
-                $why = $entry === null ? EdgeExclusion::Unsupported : $this->safety->exclusion($entry);
-
-                if ($why !== null) {
-                    $key = $why->value;
-                    $excluded[$key] = ($excluded[$key] ?? 0) + 1;
-
-                    continue;
-                }
-
-                $entries[$entry->cidr] = $entry;
-            }
-        } while (count($page) === self::PAGE);
+            } while (count($page) === self::PAGE);
+        }
 
         return new DesiredSet(array_values($entries), $excluded);
+    }
+
+    /**
+     * Whether a ban stored now goes to the edge: a permanent ban, that
+     * is, not one a stage asked for with an expiry.
+     */
+    public static function pushes(Rule $rule): bool
+    {
+        return $rule->type === RuleType::Deny && ($rule->expiresAt === null || $rule->reason === Reason::ManualBan);
     }
 }

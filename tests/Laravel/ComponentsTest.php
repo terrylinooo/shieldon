@@ -129,6 +129,7 @@ describe('the Rule components page', function () {
             'ip' => true,
             'rule_list' => true,
             'trusted_bots' => true,
+            'honeypot' => true,
             'user_agent' => true,
             'header' => true,
             'rdns' => false,
@@ -150,7 +151,15 @@ describe('the Rule components page', function () {
                 'cost' => 'memory',
                 'settings' => ['rules.ip.allow', 'rules.ip.deny', 'rules.ip.deny_all'],
             ])
-            ->and($response->json('stages.6.settings'))->toContain('filters.frequency.per_minute')
+            ->and($response->json('stages.3'))->toMatchArray([
+                'id' => 'honeypot',
+                'kind' => 'rule',
+                'class' => 'Shieldon\\Core\\Inspection\\Rules\\HoneypotRule',
+                'verdicts' => ['deny'],
+                'cost' => 'memory',
+                'settings' => ['honeypot.ban_seconds'],
+            ])
+            ->and($response->json('stages.7.settings'))->toContain('filters.frequency.per_minute')
             ->and($response->json('components'))->toBe([])
             ->and($response->json('stored'))->toBeFalse()
             ->and($response->json('differs'))->toBeFalse()
@@ -433,7 +442,7 @@ describe('a component', function () {
         freshFirewall();
         // A component is placed before the first filter by default.
         expect($this->getJson('/shieldon/api/dashboard')->assertOk()->json('status.stages'))
-            ->toBe(['IpRule', 'RuleListRule', 'TrustedBotRule', 'UserAgentRule', 'HeaderRule', 'RdnsRule', 'component:'.$id, 'FrequencyFilter', 'CookieFilter', 'RefererFilter', 'MultiSessionFilter', 'SessionLimitFilter']);
+            ->toBe(['IpRule', 'RuleListRule', 'TrustedBotRule', 'HoneypotRule', 'UserAgentRule', 'HeaderRule', 'RdnsRule', 'component:'.$id, 'FrequencyFilter', 'CookieFilter', 'RefererFilter', 'MultiSessionFilter', 'SessionLimitFilter']);
 
         $log = app(LogRepository::class)->query(new LogQuery);
 
@@ -591,7 +600,7 @@ describe('the dry run', function () {
             'headers' => ['Accept' => 'text/html'],
         ])->assertOk();
 
-        expect($response->json('verdict'))->toBe(['action' => 'deny', 'reason' => 'user_agent_denied', 'detail' => 'sqlmap'])
+        expect($response->json('verdict'))->toBe(['action' => 'deny', 'reason' => 'user_agent_denied', 'detail' => 'sqlmap', 'ban' => null])
             ->and($response->json('stage'))->toBe('user_agent')
             ->and($response->json('skipped'))->toBe(['rule_list', 'trusted_bots'])
             ->and(array_column($response->json('steps'), 'outcome', 'stage'))->toMatchArray([
@@ -615,7 +624,7 @@ describe('the dry run', function () {
         ])->assertOk();
 
         expect($response->json('stage'))->toBe($stage)
-            ->and($response->json('verdict'))->toBe(['action' => 'challenge', 'reason' => 'custom_rule', 'detail' => 'Block the admin area'])
+            ->and($response->json('verdict'))->toBe(['action' => 'challenge', 'reason' => 'custom_rule', 'detail' => 'Block the admin area', 'ban' => null])
             ->and($this->settings->all())->toBe([]);
     });
 

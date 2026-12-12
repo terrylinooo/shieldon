@@ -29,8 +29,9 @@ export default defineConfig({
       // The CAPTCHA drivers' browser scripts ship with the PHP package,
       // outside this directory, but are tested here (jsdom). inline.js is
       // a template Html::script() fills in: the tests run it in a page of
-      // its own, where coverage cannot follow.
-      include: ['src/**', '../../src/Core/Captcha/scripts/**'],
+      // its own, where coverage cannot follow. ../vite is the honeypot's
+      // Vite plugin, also shipped with the package and tested here.
+      include: ['src/**', '../../src/Core/Captcha/scripts/**', '../vite/**'],
       exclude: ['../../src/Core/Captcha/scripts/inline.js'],
       allowExternal: true,
       reporter: ['text', 'html'],

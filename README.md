@@ -143,8 +143,9 @@ reason codes are never shown unless you turn `pages.show_reason` on.
 **Rules** decide from what the request looks like: `IpRule` (IPv4/IPv6
 addresses and CIDR ranges), `RuleListRule` (the allows and bans stored in
 the database), `TrustedBotRule` (Google, Bing and others, verified by
-reverse and forward DNS; impostors are denied), `UserAgentRule`,
-`HeaderRule` and `RdnsRule`.
+reverse and forward DNS; impostors are denied), `HoneypotRule` (bans a
+client that requests a decoy URL; see [Honeypot](#honeypot-decoy-urls)),
+`UserAgentRule`, `HeaderRule` and `RdnsRule`.
 
 **Filters** count what each client does: `FrequencyFilter` (per second,
 minute, hour and day), `CookieFilter` (a cookie set by JavaScript; see
@@ -328,6 +329,123 @@ and the filters are skipped, so a try counts, stores and looks up nothing.
 until they solve it or the ban ends. With escalation on (off by default), a
 banned visitor that keeps sending requests in quick succession is banned
 for good.
+
+### Honeypot (decoy URLs)
+
+Scanners pull API endpoints out of a site's scripts and try them. The
+honeypot gives them some to find: decoy URLs that look like payment,
+order and account endpoints, hidden in your built JavaScript, that no
+person ever requests. A request to one, with any method, is denied and
+the address banned for `honeypot.ban_seconds` (a day; 0 or null for good,
+which also pushes it to the [edge firewalls](#edge-firewalls); a ban that
+expires stays in the app). It is logged with the reason `honeypot`, and
+alerted as `honeypot_ban`.
+
+Some hits are denied without a ban, so nobody can turn the honeypot on
+your own visitors:
+
+- A browser's request that is not the site's own script fetching: only
+  `Sec-Fetch-Site` `same-origin` (or `none`), `Sec-Fetch-Dest` `empty`,
+  `Sec-Fetch-Mode` `cors` (or `same-origin`) and no `Sec-Purpose` are
+  banned. An `<img>` on another site pointing at a trap, a link to one,
+  and an `<a ping>` or `<link rel=prefetch>` in HTML your users post ban
+  nobody. A request without any of these headers (scanners, scripts,
+  command-line clients) is banned.
+
+  The headers are the client's word: a scanner that sends
+  `Sec-Fetch-Site: cross-site` with every request escapes the ban. Each
+  of its requests to a trap is still denied and logged, but its address
+  is not banned for the rest of the site.
+- An internal address (loopback, private, CGNAT). Behind a proxy that
+  `TrustProxies` does not trust, every client looks like the proxy;
+  banning it would ban everyone. Trust your proxies first;
+  `shieldon:doctor` warns when every address is trusted, since a forged
+  `X-Forwarded-For` can then get any address banned on a server
+  reachable without the proxy.
+
+1. Make the trap file and commit it with the app:
+
+   ```bash
+   php artisan shieldon:honeypot generate            # 12 traps, the keywords in shieldon.honeypot
+   php artisan shieldon:honeypot generate --count=20 --keyword=paypal --keyword=invoice
+   ```
+
+   This writes `shieldon-honeypot.json` (`shieldon.honeypot.file`) with
+   paths such as `/api/v2/payments/paypal/capture/8f3a1c` or
+   `/billing/invoices/2210984/pdf`. A path a route of your app, the panel
+   or the challenge form answers is never made.
+
+2. Add the Vite plugin, which reads the file when you build:
+
+   ```js
+   // vite.config.js
+   import honeypot from './vendor/shieldon/shieldon/resources/vite/honeypot.js';
+
+   export default defineConfig({
+       plugins: [laravel({ /* ... */ }), honeypot()],
+   });
+   ```
+
+   It adds code naming the traps (endpoint maps, route tables, request
+   helpers) to the start, middle and end of the first, middle and last
+   JavaScript chunk, after minification. The code is never called: it
+   runs nothing and requests nothing. Source maps stay correct; CSS and
+   other files are not touched, nor is a server (SSR) bundle. List it
+   before plugins that hash or list the built files (subresource
+   integrity, a PWA's precache manifest), so they see the final code.
+   Options: `file` (from the Vite config's
+   directory), `base` (the path of an app served from a subdirectory,
+   such as `'/shop'`, put before each trap), `positions` (`['start',
+   'middle', 'end']`), `chunks` (a filter), `missing` (`'warn'`, `'error'`
+   or `'ignore'` when there is no trap file) and `enabled`. It does
+   nothing under `vite dev`, and needs no package.
+
+   Without Vite, `php artisan shieldon:honeypot list --json` prints the
+   paths as a JSON list for your build to put in a script, the way you
+   choose: as strings any scanner reading the script would take for
+   endpoints. The file is plain JSON, so you can also edit the paths by
+   hand (`shieldon:doctor` says if it no longer reads).
+
+3. Deploy, with the trap file. The provider routes each trap through
+   the firewall, so a trap is caught even where the `shieldon`
+   middleware runs only on the `web` group. Run `php artisan route:cache`
+   in production: without it, every request reads the trap file and
+   registers its routes (the doctor warns). Cache the routes again after
+   a new trap file; under Octane, restart the workers. On several
+   servers, the file ships with each deploy, like the code.
+
+   The trap routes have no name, so Ziggy's `@routes` and Wayfinder's
+   named routes never list them in a page; they are marked with the route
+   default `_shieldon_trap` instead. If a tool of yours lists every
+   route's path, leave out the routes with that default. Wayfinder also
+   writes an action file per controller, `HoneypotController`'s with the
+   trap paths under a telling name: never import it (nor a barrel of the
+   `Shieldon` namespace), or delete `resources/js/actions/Shieldon` after
+   `php artisan wayfinder:generate`.
+
+`shieldon:honeypot list` shows the traps; `shieldon:honeypot check` fails
+if a route of the app answers one since; `shieldon:doctor` says how many
+traps there are, or that the honeypot is not set up. To rotate the
+traps, run `generate --force`, rebuild the front end and deploy both
+together. A new or edited trap file is read by the next request.
+
+Laravel matches routes in their letter case, so `/API/V2/...` for a trap
+`/api/v2/...` reaches the firewall only where the `shieldon` middleware
+runs on every request; elsewhere it is a 404, as for any unknown path.
+The routes are registered even while the stage is off, and answer 404.
+
+`HoneypotRule` is in `shieldon.stages` and on by default; without a trap
+file it does nothing. Keep it below the IP rule, the stored rules and the
+trusted crawlers, as it is by default (the order check warns otherwise):
+an allowed address and a verified search engine, which renders scripts
+and may follow a URL it finds, skip it. A client that claims a crawler's
+user agent the trusted crawlers stage could not verify (its lookup
+budget spent, or DNS failing) is banned for 10 minutes at most; with
+that stage off, below the honeypot or with `deny_impostors` false,
+nothing checks the claim, and it is banned like anyone. A visitor already under a temporary ban gets
+the challenge page on a trap, as on any page: the ban comes after the
+temporary ban. Allow your own monitors and security scanners before you
+point them at the site.
 
 ### The JavaScript cookie
 
@@ -1256,6 +1374,7 @@ API keys page and the System page say when the cached routes have no
 | `shieldon:list [--type=] [--limit=] [--page=]` | List the stored allows and bans. |
 | `shieldon:prune [--log-days=] [--audit-days=]` | Delete expired rules, old logs and old audit log entries; schedule it daily. |
 | `shieldon:migrate-config {path} [--dry-run]` | Convert a 2.x `config.json` into settings. |
+| `shieldon:honeypot [generate\|list\|check] [--count=] [--keyword=*] [--force] [--json]` | Make the honeypot's trap file, list its traps (`--json`: the paths, for a build without Vite), or check that no route answers one. |
 | `shieldon:pipeline [--reset] [--force]` | Print the inspection order in force and the stages the Rule components page switched; `--reset` puts them back to `shieldon.stages`, after asking (`--force` without a terminal). |
 | `shieldon:alert-test` | Send a test alert to every route and report each one. |
 | `shieldon:edge-sync [--dry-run]` | Push the permanent bans to the edge firewalls; schedule it. |
@@ -1408,7 +1527,7 @@ require __DIR__.'/vendor/autoload.php';
 $config = require __DIR__.'/../app-config.php'; // your own settings, outside the web root
 
 $db = new Database(new PDO('sqlite:/var/lib/myapp/shieldon.sqlite'));
-// Once, when installing: (new PdoSchema($db))->create();
+// Once, when installing, and again after an upgrade (it adds what is missing): (new PdoSchema($db))->create();
 
 $clock = new SystemClock;
 $rules = new PdoRuleRepository($db, $clock);
@@ -1484,6 +1603,43 @@ if (! $verdict->isAllowed()) {
   on requests, on one server.
 - On several servers, share the database and the counter store; see
   [docs/3.x/SCALING.md](docs/3.x/SCALING.md#without-laravel).
+
+**Honeypot.** Make the trap file once with `TrapGenerator` and save it
+with `TrapFile`, put `HoneypotRule` in the pipeline below the IP rule and
+the stored rules, and give the `Firewall` a `RequestedBans` to store the
+bans the stage asks for (a named argument: it is the last one). Your
+router must send each trap's path to the firewall (any method), and your
+build must put the paths in your scripts (`TrapFile::load()->traps`):
+
+```php
+use Shieldon\Core\Honeypot\TrapFile;
+use Shieldon\Core\Honeypot\TrapGenerator;
+use Shieldon\Core\Inspection\Rules\HoneypotRule;
+use Shieldon\Core\Rules\RequestedBans;
+
+$traps = new TrapFile(__DIR__.'/../shieldon-honeypot.json');
+// Once: $traps->write((new TrapGenerator)->generate(12)); // the default keywords
+
+$pipeline = new InspectionPipeline([
+    new IpRule(allow: $config['ip_allow']),
+    new RuleListRule($rules, $clock),
+    // null bans for good. No crawler is spared: pass crawlers (TrustedBot::defaults())
+    // only with a TrustedBotRule above that denies impostors.
+    new HoneypotRule($traps, banSeconds: 86400),
+    // ...
+]);
+
+$firewall = new Firewall(
+    $pipeline,
+    temporaryBans: new TemporaryBans($rules, $clock, seconds: 3600),
+    requestedBans: new RequestedBans($rules, $clock),
+);
+```
+
+Any stage of yours can ask for a ban the same way: return
+`Verdict::deny($reason, ban: BanRequest::for(3600))` (or
+`BanRequest::forGood()`), and describe it with `bans: true` so the order
+check warns when it runs above a stage that lets visitors through.
 
 **Alerts.** Core sends ban alerts to a Slack or Discord webhook and to a
 Telegram chat through any PSR-18 HTTP client, for example

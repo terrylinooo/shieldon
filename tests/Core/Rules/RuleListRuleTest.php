@@ -174,6 +174,16 @@ it('leaves a rule replaced while the attempt was recorded as it is', function ()
             return $this->inner->count($type);
         }
 
+        public function edgeBans(bool $manual, int $limit, ?Rule $after = null): array
+        {
+            return $this->inner->edgeBans($manual, $limit, $after);
+        }
+
+        public function countEdgeBans(): int
+        {
+            return $this->inner->countEdgeBans();
+        }
+
         public function prune(DateTimeImmutable $cutoff): int
         {
             return $this->inner->prune($cutoff);

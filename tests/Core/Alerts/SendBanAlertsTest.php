@@ -492,7 +492,7 @@ it('refuses an unknown kind, so a typo never silences the alerts', function (mix
         $this->fail('No InvalidAlertSetting thrown.');
     } catch (InvalidAlertSetting $e) {
         expect($e->key)->toBe('kinds')
-            ->and($e->getMessage())->toBe("Unknown alert kind {$named}; use an AlertKind or one of ban_escalated, temporary_ban, manual_ban.");
+            ->and($e->getMessage())->toBe("Unknown alert kind {$named}; use an AlertKind or one of ban_escalated, temporary_ban, manual_ban, honeypot_ban, stage_ban.");
     }
 })->with([
     'a misspelled value' => ['manual_bans', '"manual_bans"'],

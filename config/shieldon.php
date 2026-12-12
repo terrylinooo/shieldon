@@ -53,6 +53,7 @@ return [
         Rules\IpRule::class,
         Rules\RuleListRule::class,
         Rules\TrustedBotRule::class,
+        Rules\HoneypotRule::class,                // does nothing until the trap file exists; see "honeypot"
         Rules\UserAgentRule::class,
         Rules\HeaderRule::class,
         // Rules\RdnsRule::class,
@@ -261,6 +262,83 @@ return [
             'attempts' => 10,
             'within' => 5,
             'reset_after' => 1800,
+        ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Honeypot
+    |--------------------------------------------------------------------------
+    |
+    | Decoy URLs no person ever requests. `php artisan shieldon:honeypot
+    | generate` makes "count" of them around "keywords" (payment, order and
+    | user endpoints that look real, each with a random id, such as
+    | /api/v2/payments/apple-pay/validate-merchant/7f3a9c2e) and writes them
+    | to "file". Commit that file with the app: the Vite plugin shipped in
+    | this package (resources/vite/honeypot.js) reads it at build time and
+    | hides the paths in your built scripts, where scanners that pull
+    | endpoints out of scripts find them. Without Vite, `shieldon:honeypot
+    | list --json` prints the paths for your own build to embed. A request
+    | to one, any method, is denied and its address banned for
+    | "ban_seconds" (null or 0: for good), then logged and alerted
+    | (notifications.events: honeypot_ban). Only a ban for good is pushed to
+    | the edge firewalls, as a manual ban is: a ban that expires stays in
+    | the app. The ban length can be changed at run time on the Rule
+    | components page.
+    |
+    | Not every hit bans. A browser's request that is not the site's own
+    | script fetching (only Sec-Fetch-Site same-origin or none, Dest empty,
+    | Mode cors or same-origin and no Sec-Purpose ban: an <img> or a link
+    | to a trap, an <a ping> or a prefetch do not) is denied only, so
+    | nobody can get your visitors banned by embedding a trap. The headers
+    | are the client's word: a scanner sending Sec-Fetch-Site: cross-site
+    | escapes the ban, though each of its requests to a trap is denied. An internal address (loopback, private, CGNAT) is
+    | never banned either: it is a proxy you have not trusted yet, and
+    | banning it would ban everyone behind it. Trust your proxies
+    | (TrustProxies) before switching the stage on behind one.
+    |
+    | HoneypotRule is in "stages" and on by default: without the file it
+    | does nothing beyond a stat() per request. With one, each trap gets a
+    | route of its own, through the firewall, so a trap is caught even
+    | where the shieldon middleware only runs on the "web" group. Without
+    | route:cache, every request reads the file to register those routes
+    | (under PHP-FPM, once per request; under Octane, once per worker, so
+    | restart the workers after a new file): run route:cache when you
+    | deploy, which also keeps the traps it was built with, so run it again
+    | with a new file. The routes are registered even while the stage is
+    | off, and answer 404 then. Laravel matches routes in their letter
+    | case: /API/... reaches a trap /api/... only where the shieldon
+    | middleware runs on every request.
+    |
+    | generate never makes a path your routes or the panel answer, and
+    | `shieldon:honeypot check` finds the traps a route took since. To
+    | rotate the traps, generate again with --force, rebuild the front end
+    | and deploy both together.
+    |
+    | Keep the stage below rules.ip, the stored rules and the trusted
+    | crawlers, as here: an allowed address and a verified crawler (Google
+    | renders scripts and may follow a URL it finds in one) skip it. A
+    | client claiming a crawler's user agent that the trusted crawlers
+    | stage could not verify (its lookup budget spent, or DNS failing) is
+    | banned for 10 minutes at most; with that stage off, below the
+    | honeypot or with deny_impostors false, nothing checks the claim, so
+    | it is banned like anyone. Allow your own monitors and scanners before running them
+    | against the site.
+    |
+    | The settings live under "honeypot", not "rules.honeypot": the file
+    | and its generator are more than the stage's rule, and the command and
+    | the Vite plugin read them too. "keywords" are the generator's own
+    | (TrapGenerator::KEYWORDS), listed here to edit.
+    |
+    */
+
+    'honeypot' => [
+        'file' => env('SHIELDON_HONEYPOT_FILE', base_path('shieldon-honeypot.json')),
+        'ban_seconds' => 86400,
+        'count' => 12,
+        'keywords' => [
+            'payment', 'order', 'user', 'apple-pay', 'paypal', 'google-pay', 'invoice', 'checkout',
+            'refund', 'wallet', 'billing', 'card', 'subscription', 'payout', 'account', 'admin',
         ],
     ],
 
@@ -668,6 +746,10 @@ return [
     |   temporary_ban  a challenged visitor was banned for a while; on a busy
     |                  site this is frequent
     |   manual_ban     an administrator banned an address
+    |   honeypot_ban   a client requested a decoy URL and was banned (see
+    |                  "honeypot" above)
+    |   stage_ban      a stage of your own denied a visitor and asked for a
+    |                  ban (Verdict::deny(ban: ...))
     |   approval_requested
     |                  an API key whose writes need a person's approval asked
     |                  for one (ban, unban, edge sync) through the MCP server;

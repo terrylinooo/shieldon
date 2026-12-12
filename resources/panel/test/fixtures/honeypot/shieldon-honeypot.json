@@ -1,0 +1,15 @@
+{
+    "version": 1,
+    "generated_at": "2026-12-13T08:00:00+00:00",
+    "traps": [
+        { "path": "/api/v2/payments/paypal/capture/8f3a1c", "family": "paypal", "name": "paymentsPaypalCapture" },
+        { "path": "/checkout/apple-pay/session/4b9e27d1", "family": "apple-pay", "name": "checkoutApplePaySession" },
+        { "path": "/internal/api/orders/582913/refund", "family": "refund", "name": "ordersRefund" },
+        { "path": "/api/v1/users/7c21ab90/wallet", "family": "wallet", "name": "usersWallet" },
+        { "path": "/_internal/admin/c0ffee12/audit", "family": "admin", "name": "adminAudit" },
+        { "path": "/billing/invoices/2210984/pdf", "family": "invoice", "name": "billingInvoicesPdf" },
+        { "path": "/api/v3/subscriptions/3f9d2e/cancel", "family": "subscription", "name": "subscriptionsCancel" },
+        { "path": "/rest/v2/cards/91ab3c4d/tokenize", "family": "card", "name": "cardsTokenize" },
+        { "path": "/api/payouts/6610423/approve", "family": "3ds", "name": "payoutsApprove" }
+    ]
+}

@@ -4,16 +4,19 @@ declare(strict_types=1);
 
 namespace Shieldon\Laravel\Inspection;
 
+use Illuminate\Contracts\Config\Repository as Config;
 use Shieldon\Core\Contracts\Clock;
 use Shieldon\Core\Contracts\CounterStore;
 use Shieldon\Core\Contracts\HostnameResolver;
 use Shieldon\Core\Contracts\RuleRepository;
+use Shieldon\Core\Honeypot\TrapFile;
 use Shieldon\Core\Inspection\Filters\CookieFilter;
 use Shieldon\Core\Inspection\Filters\FrequencyFilter;
 use Shieldon\Core\Inspection\Filters\MultiSessionFilter;
 use Shieldon\Core\Inspection\Filters\RefererFilter;
 use Shieldon\Core\Inspection\Filters\SessionLimitFilter;
 use Shieldon\Core\Inspection\Rules\HeaderRule;
+use Shieldon\Core\Inspection\Rules\HoneypotRule;
 use Shieldon\Core\Inspection\Rules\IpRule;
 use Shieldon\Core\Inspection\Rules\RdnsRule;
 use Shieldon\Core\Inspection\Rules\RuleListRule;
@@ -60,22 +63,12 @@ final readonly class StageFactory
     public function trustedBotRule(HostnameResolver $resolver, CounterStore $counters, Clock $clock): TrustedBotRule
     {
         $options = $this->options('rules.trusted_bots');
-        $bots = $options->bool('defaults', true) ? TrustedBot::defaults() : [];
-
-        foreach ($options->section('bots')->all() as $name => $definition) {
-            if (! is_string($name) || ! is_array($definition)) {
-                throw new InvalidConfig('shieldon.rules.trusted_bots.bots must map bot names to arrays.');
-            }
-
-            $bot = new Options('shieldon.rules.trusted_bots.bots.'.$name, $definition);
-            $bots[] = new TrustedBot($name, $bot->strings('user_agents'), $bot->strings('domains'));
-        }
 
         return new TrustedBotRule(
             $resolver,
             $counters,
             $clock,
-            $bots,
+            $this->trustedBots(),
             denyImpostors: $options->bool('deny_impostors', true),
             lookupsPerClient: $options->int('lookups_per_client', 10),
             lookupsTotal: $options->nullableInt('lookups_total', 100),
@@ -83,6 +76,37 @@ final readonly class StageFactory
             rememberVerified: $options->int('remember_verified', 3600),
             rememberImpostors: $options->int('remember_impostors', 300),
         );
+    }
+
+    /**
+     * honeypot.ban_seconds of 0 or null (empty on the panel) bans for
+     * good. A client claiming one of the trusted crawlers gets a short ban
+     * only while the crawlers' stage runs ($crawlersChecked) and denies
+     * impostors: otherwise anyone may claim a crawler's name.
+     */
+    public function honeypotRule(TrapFile $traps, bool $crawlersChecked): HoneypotRule
+    {
+        $seconds = $this->options('honeypot')->nullableInt('ban_seconds', 86400);
+        $checked = $crawlersChecked && $this->options('rules.trusted_bots')->bool('deny_impostors', true);
+
+        return new HoneypotRule($traps, $seconds === null || $seconds === 0 ? null : $seconds, $checked ? $this->trustedBots() : []);
+    }
+
+    /**
+     * shieldon.honeypot.file, from the configuration alone: the routes
+     * are registered from it at boot, before any setting is read.
+     *
+     * @throws InvalidConfig when the path is not set.
+     */
+    public static function trapFile(Config $config): TrapFile
+    {
+        $path = Options::from($config, 'honeypot')->nullableString('file');
+
+        if ($path === null || trim($path) === '') {
+            throw new InvalidConfig('shieldon.honeypot.file must be the path of the trap file.');
+        }
+
+        return new TrapFile($path);
     }
 
     public function userAgentRule(): UserAgentRule
@@ -187,6 +211,29 @@ final readonly class StageFactory
             period: $options->int('period', 300),
             ipv6Prefix: $this->ipv6Prefix(),
         );
+    }
+
+    /**
+     * The crawlers of rules.trusted_bots: the defaults unless switched
+     * off, and the app's own.
+     *
+     * @return list<TrustedBot>
+     */
+    private function trustedBots(): array
+    {
+        $options = $this->options('rules.trusted_bots');
+        $bots = $options->bool('defaults', true) ? TrustedBot::defaults() : [];
+
+        foreach ($options->section('bots')->all() as $name => $definition) {
+            if (! is_string($name) || ! is_array($definition)) {
+                throw new InvalidConfig('shieldon.rules.trusted_bots.bots must map bot names to arrays.');
+            }
+
+            $bot = new Options('shieldon.rules.trusted_bots.bots.'.$name, $definition);
+            $bots[] = new TrustedBot($name, $bot->strings('user_agents'), $bot->strings('domains'));
+        }
+
+        return $bots;
     }
 
     private function options(string $section): Options

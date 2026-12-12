@@ -10,8 +10,13 @@ use Illuminate\Contracts\Auth\Access\Gate;
 use Illuminate\Contracts\Config\Repository as Config;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Contracts\Foundation\CachesRoutes;
+use Illuminate\Contracts\Http\Kernel as HttpKernel;
 use Illuminate\Database\ConnectionResolverInterface;
 use Illuminate\Database\Schema\Builder;
+use Illuminate\Foundation\Http\Kernel as FoundationHttpKernel;
+use Illuminate\Http\Middleware\TrustProxies;
+use ReflectionProperty;
 use Shieldon\Core\Captcha\FormOptions;
 use Shieldon\Core\Components\Component;
 use Shieldon\Core\Contracts\Clock;
@@ -24,8 +29,10 @@ use Shieldon\Core\Contracts\SecretBox;
 use Shieldon\Core\Contracts\SettingsRepository;
 use Shieldon\Core\Enums\SettingType;
 use Shieldon\Core\Enums\TrustedEdge;
+use Shieldon\Core\Honeypot\TrapFile;
 use Shieldon\Core\Http\ProxyRanges;
 use Shieldon\Core\Inspection\InspectionPipeline;
+use Shieldon\Core\Inspection\Rules\HoneypotRule;
 use Shieldon\Core\Inspection\Rules\RuleListRule;
 use Shieldon\Core\Inspection\Visitor;
 use Shieldon\Core\Logs\LogQuery;
@@ -43,6 +50,7 @@ use Shieldon\Laravel\Captcha\CaptchaManager;
 use Shieldon\Laravel\Edge\EdgeSetup;
 use Shieldon\Laravel\Enums\HealthStatus;
 use Shieldon\Laravel\Enums\PanelAuthMode;
+use Shieldon\Laravel\Honeypot\TrapRoutes;
 use Shieldon\Laravel\Http\Panel\PanelAssets;
 use Shieldon\Laravel\Http\Panel\PanelLogo;
 use Shieldon\Laravel\Http\VisitorFactory;
@@ -133,6 +141,7 @@ final readonly class Doctor
 
         $broken = $this->checkComponents($out, $app, $config, $skip ?? (($tables['components'] ?? false) ? null : 'needs the components table'));
         $this->checkPipeline($out, $app, $skip, ($tables['components'] ?? false) ? $broken : null);
+        $this->checkHoneypot($out, $app, $config);
 
         $this->checkCounters($out, $app, $config);
         $this->checkCaptcha($out, $app, $config, $skip);
@@ -414,6 +423,149 @@ final readonly class Doctor
                 $finding->stage === null ? '' : ' ('.$finding->stage.($finding->other === null ? '' : ', '.$finding->other).')',
             ));
         }
+    }
+
+    /**
+     * What a switched-off honeypot means: nothing, unless a trap file is
+     * there, whose decoys the build puts in the front end while no request
+     * to them is banned. A config/shieldon.php published before the stage
+     * existed lacks it in shieldon.stages.
+     *
+     * @return array{string, HealthStatus, string}
+     */
+    private function honeypotOff(Container $app, Config $config): array
+    {
+        try {
+            $traps = $app->make(TrapFile::class)->load();
+        } catch (Throwable) {
+            $traps = null;
+        }
+
+        if ($traps === null || $traps->traps === []) {
+            return ['Honeypot', HealthStatus::Ok, 'switched off'];
+        }
+
+        $listed = in_array(HoneypotRule::class, (array) $config->get('shieldon.stages', []), true);
+
+        return ['Honeypot', HealthStatus::Warn, sprintf(
+            'switched off, yet %s holds %d traps: requests to them get a 404 and no one is banned. %s',
+            $app->make(TrapFile::class)->path,
+            count($traps->traps),
+            $listed
+                ? 'Switch it on on the Rule components page, or delete the file and rebuild the front end.'
+                : sprintf('Add %s to shieldon.stages (a config/shieldon.php published before it existed lacks it), or delete the file and rebuild the front end.', HoneypotRule::class),
+        )];
+    }
+
+    /**
+     * The honeypot's trap file, when the stage is on: without a valid
+     * one the stage does nothing, and a trap that a route of the app
+     * answers bans the visitors of that page.
+     */
+    private function checkHoneypot(HealthReport $out, Container $app, Config $config): void
+    {
+        try {
+            $on = $app->make(PipelineLayout::class)->isEnabled(BuiltinStages::HONEYPOT);
+        } catch (Throwable) {
+            // Without the settings, go by the configuration; the settings check says why.
+            $on = in_array(HoneypotRule::class, (array) $config->get('shieldon.stages', []), true);
+        }
+
+        if (! $on) {
+            $out->add(...$this->honeypotOff($app, $config));
+
+            return;
+        }
+
+        try {
+            $file = $app->make(TrapFile::class);
+        } catch (Throwable $e) {
+            $out->add('Honeypot', HealthStatus::Warn, rtrim($out->says($e), '.').'; the honeypot does nothing until it is set');
+
+            return;
+        }
+
+        $traps = $file->load();
+
+        if ($traps === null) {
+            $problem = $file->problem();
+
+            // Not set up is a choice, not a fault: the stage waits for the file.
+            if ($problem === 'missing') {
+                $out->add('Honeypot', HealthStatus::Ok, sprintf('not set up (no %s): run "php artisan shieldon:honeypot generate" to use it', $file->path));
+            } else {
+                $out->add('Honeypot', HealthStatus::Warn, sprintf('%s cannot be used, so the honeypot does nothing: %s', $file->path, $out->quote((string) $problem)));
+            }
+
+            return;
+        }
+
+        $routes = $app->make(TrapRoutes::class);
+        $cached = $app instanceof CachesRoutes && $app->routesAreCached();
+        $out->add('Honeypot', HealthStatus::Ok, sprintf('%d traps in %s, generated %s', count($traps->traps), $file->path, $traps->generatedAt->format('Y-m-d')));
+
+        if (! $cached && $app instanceof Application && $app->environment('production') === true) {
+            $out->add('', HealthStatus::Warn, sprintf('the routes are not cached, so every request reads the trap file and registers its %d routes: run "php artisan route:cache" when you deploy', count($traps->traps)));
+        }
+
+        foreach ($traps->traps as $trap) {
+            $by = $routes->taken($trap->path);
+
+            if ($by !== []) {
+                $out->add('', HealthStatus::Fail, sprintf(
+                    'the trap %s is answered by %s, so its visitors are banned: run "php artisan shieldon:honeypot generate --force", then rebuild the front end',
+                    $trap->path,
+                    implode(', ', $by),
+                ));
+            }
+        }
+
+        if ($cached && ! TrapRoutes::sameTraps($routes->registered(), $traps)) {
+            $out->add('', HealthStatus::Warn, 'the cached routes hold other traps than the file, so the new traps reach the firewall only where its middleware runs on every request: run "php artisan route:cache" again');
+        }
+    }
+
+    /**
+     * Whether the app trusts every proxy, so the client address is
+     * whatever X-Forwarded-For says: TrustProxies::at('*') (or '**'), as
+     * ->withMiddleware(fn ($m) => $m->trustProxies(at: '*')) sets it, or
+     * a TrustProxies subclass in the global middleware with $proxies '*'
+     * (the Laravel 10 skeleton). A list of addresses is not every proxy.
+     * The HTTP kernel is resolved first: the application's middleware is
+     * configured when it is, which an Artisan command never does on its
+     * own. Null when it cannot tell: these are Laravel's internals, read by
+     * reflection, and a change to them must not break the doctor.
+     */
+    private static function trustsEveryProxy(Container $app): ?bool
+    {
+        try {
+            $kernel = null;
+
+            try {
+                $kernel = $app->make(HttpKernel::class);
+            } catch (Throwable) {
+                // No HTTP kernel (a console-only app): only the static setting tells.
+            }
+
+            $proxies = [(new ReflectionProperty(TrustProxies::class, 'alwaysTrustProxies'))->getValue()];
+
+            foreach ($kernel instanceof FoundationHttpKernel ? $kernel->getGlobalMiddleware() : [] as $middleware) {
+                if (is_subclass_of($middleware, TrustProxies::class)) {
+                    $proxies[] = (new ReflectionProperty($middleware, 'proxies'))->getDefaultValue();
+                }
+            }
+        } catch (Throwable) {
+            return null;
+        }
+
+        // Only a lone '*' or '**' trusts everyone; an array lists addresses.
+        foreach ($proxies as $value) {
+            if (is_string($value) && in_array(trim($value), ['*', '**'], true)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function checkCounters(HealthReport $out, Container $app, Config $config): void
@@ -877,6 +1029,14 @@ final readonly class Doctor
      */
     private function checkTrustedProxies(HealthReport $out, Container $app, Config $config): void
     {
+        $everyProxy = self::trustsEveryProxy($app);
+
+        if ($everyProxy === true) {
+            $out->add('TrustProxies', HealthStatus::Warn, 'trusts every address ("*"): if the server answers requests that do not come through your proxy, a forged X-Forwarded-For picks the client address, so a client can dodge its bans and get any address banned (temporary bans, escalations, the honeypot); trust only your proxies\' addresses, or answer only through them');
+        } elseif ($everyProxy === null) {
+            $out->add('TrustProxies', HealthStatus::Ok, 'cannot tell which proxies are trusted: Laravel\'s TrustProxies has changed; check that it does not trust every address');
+        }
+
         $options = Options::from($config, 'trusted_proxies');
         $preset = trim((string) $options->nullableString('preset'));
 

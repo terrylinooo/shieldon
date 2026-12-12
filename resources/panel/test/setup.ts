@@ -4,6 +4,9 @@ import { afterEach } from 'vitest';
 
 afterEach(() => {
   cleanup();
-  // The language picked in the account menu.
-  window.localStorage.clear();
+  // The language picked in the account menu. Tests that run in Node (the
+  // Vite plugin's) have no window.
+  if (typeof window !== 'undefined') {
+    window.localStorage.clear();
+  }
 });

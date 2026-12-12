@@ -20,6 +20,7 @@ would break once a second server joins.
 | Edge sync lock | cache store `shieldon.edge.lock_store` | the cache store |
 | Session id (the multi-session and session-limit filters count by it) | the visitor's session cookie, encrypted with `APP_KEY`; the counts are in the counter store | the same `APP_KEY` on every server (any session driver) |
 | CAPTCHA tokens | the visitor's form, signed with `APP_KEY` (or `SHIELDON_CAPTCHA_SECRET`) | the same key on every server |
+| Honeypot trap file | `shieldon.honeypot.file`, committed with the app; its routes in the route cache | the deploy: every server gets the same file, and runs `route:cache` with it |
 
 The panel's System page shows the first rows of this table for the
 install at hand, under "Where data is kept": the counters' and the

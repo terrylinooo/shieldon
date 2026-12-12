@@ -655,7 +655,7 @@ describe('ComponentsPage', () => {
       const { fetcher, calls } = api({
         'POST /shieldon/api/components/trial': {
           body: {
-            verdict: { action: 'deny', reason: 'custom_rule', detail: 'Admin area' },
+            verdict: { action: 'deny', reason: 'custom_rule', detail: 'Admin area', ban: null },
             stage: 'component:7',
             skipped: ['rule_list'],
             steps: [
@@ -682,6 +682,7 @@ describe('ComponentsPage', () => {
 
       expect(await screen.findByText('Denied by Admin area: Custom rule.')).toBeInTheDocument();
       expect(screen.getByText('Skipped, as they count, store or look up: Stored rules. They could still decide this request.')).toBeInTheDocument();
+      expect(screen.queryByText(/would also ban/)).toBeNull();
       const steps = screen.getByRole('list', { name: 'Each component, in order' });
       expect(within(steps).getAllByRole('listitem').map((item) => item.textContent)).toEqual([
         '1IP addressesPassed',
@@ -701,7 +702,7 @@ describe('ComponentsPage', () => {
     it('tries the order being edited unless told not to, and says when every stage lets it through', async () => {
       const { fetcher, calls } = api({
         'POST /shieldon/api/components/trial': {
-          body: { verdict: { action: 'allow', reason: null, detail: null }, stage: null, skipped: [], steps: [] },
+          body: { verdict: { action: 'allow', reason: null, detail: null, ban: null }, stage: null, skipped: [], steps: [] },
         },
       });
       await renderPanel('/components', fetcher);
@@ -724,9 +725,27 @@ describe('ComponentsPage', () => {
       });
     });
 
+    it('says the ban the deciding stage would ask for, which the trial does not store', async () => {
+      let ban: { seconds: number | null } = { seconds: 86400 };
+      const { fetcher } = api({
+        'POST /shieldon/api/components/trial': () => ({
+          body: { verdict: { action: 'deny', reason: 'honeypot', detail: '/api/v2/x/y', ban }, stage: 'honeypot', skipped: [], steps: [] },
+        }),
+      });
+      await renderPanel('/components', fetcher);
+
+      const form = await screen.findByRole('form', { name: 'Try a request' });
+      await userEvent.click(within(form).getByRole('button', { name: 'Try it' }));
+      expect(await screen.findByText('It would also ban the address for 86400 seconds; the trial stores no ban.')).toBeInTheDocument();
+
+      ban = { seconds: null };
+      await userEvent.click(within(form).getByRole('button', { name: 'Try it' }));
+      expect(await screen.findByText('It would also ban the address for good; the trial stores no ban.')).toBeInTheDocument();
+    });
+
     it('says a decision without a reason, a request it refused and any other failure', async () => {
       let answer: { status?: number; body?: unknown } = {
-        body: { verdict: { action: 'deny', reason: null, detail: null }, stage: 'App\\Firewall\\GeoRule', skipped: [], steps: [] },
+        body: { verdict: { action: 'deny', reason: null, detail: null, ban: null }, stage: 'App\\Firewall\\GeoRule', skipped: [], steps: [] },
       };
       const { fetcher } = api({ 'POST /shieldon/api/components/trial': () => answer });
       await renderPanel('/components', fetcher);
@@ -747,7 +766,7 @@ describe('ComponentsPage', () => {
       expect(within(form).getByRole('textbox', { name: 'IP address' })).not.toHaveAttribute('aria-invalid', 'true');
 
       // A reason a newer server gives is shown as it is.
-      answer = { body: { verdict: { action: 'challenge', reason: 'brand_new', detail: null }, stage: 'ip', skipped: [], steps: [] } };
+      answer = { body: { verdict: { action: 'challenge', reason: 'brand_new', detail: null, ban: null }, stage: 'ip', skipped: [], steps: [] } };
       await userEvent.click(within(form).getByRole('button', { name: 'Try it' }));
       expect(await screen.findByText('Challenged by IP addresses: brand_new.')).toBeInTheDocument();
     });

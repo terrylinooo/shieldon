@@ -11,6 +11,7 @@ use Shieldon\Core\Inspection\Filters\MultiSessionFilter;
 use Shieldon\Core\Inspection\Filters\RefererFilter;
 use Shieldon\Core\Inspection\Filters\SessionLimitFilter;
 use Shieldon\Core\Inspection\Rules\HeaderRule;
+use Shieldon\Core\Inspection\Rules\HoneypotRule;
 use Shieldon\Core\Inspection\Rules\IpRule;
 use Shieldon\Core\Inspection\Rules\RdnsRule;
 use Shieldon\Core\Inspection\Rules\RuleListRule;
@@ -19,7 +20,8 @@ use Shieldon\Core\Inspection\Rules\UserAgentRule;
 
 /**
  * Shieldon's own stages, in the order they make sense in: the rules that
- * allow first, then the cheap rules that deny, the DNS rule, and the
+ * allow first, then the honeypot (which bans, so it waits for every
+ * stage that allows), the cheap rules that deny, the DNS rule, and the
  * filters. A built-in stage the configuration leaves out is still
  * offered on the Rule components page, switched off, at its place in this
  * order.
@@ -31,6 +33,7 @@ final class BuiltinStages
         IpRule::class,
         RuleListRule::class,
         TrustedBotRule::class,
+        HoneypotRule::class,
         UserAgentRule::class,
         HeaderRule::class,
         RdnsRule::class,
@@ -47,6 +50,8 @@ final class BuiltinStages
     public const RULE_LIST = 'rule_list';
 
     public const TRUSTED_BOTS = 'trusted_bots';
+
+    public const HONEYPOT = 'honeypot';
 
     public const FREQUENCY = 'frequency';
 

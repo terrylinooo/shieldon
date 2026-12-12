@@ -120,6 +120,35 @@ final readonly class PdoRuleRepository implements RuleRepository
         return (int) $this->db->value("SELECT COUNT(*) FROM {$this->table()} WHERE {$where}", $params);
     }
 
+    public function edgeBans(bool $manual, int $limit, ?Rule $after = null): array
+    {
+        Paging::assert($limit, 0);
+        [$where, $params] = $this->filter(RuleType::Deny);
+        $where .= $manual ? ' AND reason = ?' : ' AND reason <> ? AND expires_at IS NULL';
+        $params[] = Reason::ManualBan->value;
+
+        if ($after !== null) {
+            $where .= ' AND (created_at < ? OR (created_at = ? AND ip > ?))';
+            $at = $after->createdAt->getTimestamp();
+            array_push($params, $at, $at, $after->ip);
+        }
+
+        $rows = $this->db->run(sprintf(
+            'SELECT %s FROM %s WHERE %s ORDER BY created_at DESC, ip ASC LIMIT %d',
+            implode(', ', self::COLUMNS), $this->table(), $where, $limit,
+        ), $params)->fetchAll();
+
+        return array_values(array_map(self::rule(...), array_filter($rows, is_array(...))));
+    }
+
+    public function countEdgeBans(): int
+    {
+        [$where, $params] = $this->filter(RuleType::Deny);
+        $params[] = Reason::ManualBan->value;
+
+        return (int) $this->db->value("SELECT COUNT(*) FROM {$this->table()} WHERE {$where} AND (reason = ? OR expires_at IS NULL)", $params);
+    }
+
     public function prune(DateTimeImmutable $cutoff): int
     {
         return $this->db->run(

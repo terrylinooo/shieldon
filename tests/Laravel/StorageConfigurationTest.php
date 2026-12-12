@@ -35,7 +35,7 @@ it('keeps rules, logs and settings in the database by default', function () {
 it('runs its migrations from the package, and skips one the app published or every one when told to', function () {
     $migrator = app('migrator');
     $own = fn (): array => array_values(array_filter($migrator->paths(), fn (string $path) => str_contains($path, 'database/migrations/2026_')));
-    expect($own())->toHaveCount(9);
+    expect($own())->toHaveCount(10);
 
     $published = database_path('migrations/2030_01_01_000000_create_shieldon_tables.php');
     copy(__DIR__.'/../../database/migrations/2026_12_11_000000_create_shieldon_tables.php', $published);
@@ -44,7 +44,7 @@ it('runs its migrations from the package, and skips one the app published or eve
         app()->forgetInstance('migrator');
         $this->refreshApplication();
         $paths = array_values(array_filter(app('migrator')->paths(), fn (string $path) => str_contains($path, '_shieldon_')));
-        expect($paths)->toHaveCount(8)
+        expect($paths)->toHaveCount(9)
             ->and(array_filter($paths, fn (string $path) => str_ends_with($path, '_create_shieldon_tables.php')))->toBe([]);
     } finally {
         @unlink($published);

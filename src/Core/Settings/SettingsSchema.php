@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Shieldon\Core\Settings;
 
+use Shieldon\Core\Actions\BanIp;
 use Shieldon\Core\Actions\PruneExpired;
 use Shieldon\Core\Enums\SettingType;
 use Shieldon\Core\Inspection\StageDescription;
@@ -123,6 +124,8 @@ final readonly class SettingsSchema
             $positive('filters.multi_session.window'),
             $positive('filters.session_limit.limit'),
             $positive('filters.session_limit.period'),
+            // How long a client that requests a decoy URL is banned; null or 0 for good.
+            new Setting('honeypot.ban_seconds', SettingType::NullableInt, min: 0, max: BanIp::MAX_SECONDS),
             $limit('bans.temporary_seconds'),
             $bool('bans.escalation.enabled'),
             $positive('bans.escalation.attempts'),
@@ -134,7 +137,7 @@ final readonly class SettingsSchema
             new Setting('pages.contact_url', SettingType::NullableString),
             $bool('pages.show_reason'),
             new Setting('logs.retention_days', SettingType::NullableInt, min: 1, max: PruneExpired::MAX_LOG_DAYS),
-            new Setting('notifications.events', SettingType::Strings, choices: ['ban_escalated', 'temporary_ban', 'manual_ban']),
+            new Setting('notifications.events', SettingType::Strings, choices: ['ban_escalated', 'temporary_ban', 'manual_ban', 'honeypot_ban', 'stage_ban']),
             // Not limited to the built-in drivers: the edge setup reports a
             // name it does not know, so a typo never fails a request.
             new Setting('edge.drivers', SettingType::Names),

@@ -31,6 +31,49 @@ permanent; an admin panel; notifications) on a new code base. See
   pipeline someone else has changed since is refused (409). Shieldon's own stages left out of
   `shieldon.stages` are listed switched off. A stage that is off is never
   built.
+- A honeypot: decoy URLs that look like payment, order and account
+  endpoints, which no person requests. `php artisan shieldon:honeypot
+  generate [--count=] [--keyword=*] [--force]` writes them to a trap file
+  (`shieldon.honeypot.file`, `shieldon-honeypot.json`), never a path a
+  route, the panel or the challenge form answers; `list` shows them and
+  `check` fails on one a route took since. A zero-dependency Vite plugin
+  (`resources/vite/honeypot.js`) hides them in the built scripts as code
+  that never runs, at the start, middle and end of the first, middle and
+  last chunk, keeping source maps correct. `HoneypotRule`, on by default
+  after the trusted crawlers and inert without the file, denies a request
+  to a trap (any method) and bans the address for
+  `honeypot.ban_seconds` (a day; 0 for good, which reaches the edge
+  firewalls): logged as `honeypot`, alerted as `honeypot_ban`. A
+  browser's cross-site or subresource request (Sec-Fetch headers) is
+  denied without a ban, and so is an internal address; a client claiming
+  a crawler's user agent the trusted crawlers stage could not verify is
+  banned for 10 minutes at most. Each trap gets a route of its own,
+  unnamed (so Ziggy and Wayfinder never list it), through the firewall
+  middleware, which now inspects a request once however often it is
+  listed. `list --json` prints the paths for a build without Vite. The
+  order check warns when a stage that can allow runs below the honeypot,
+  and `shieldon:doctor` reports the trap file, traps a route took, a
+  stale or missing route cache in production and a TrustProxies that
+  trusts every address.
+- Bans a stage asks for: `Verdict::deny(..., ban: BanRequest::for($seconds))`
+  (or `BanRequest::forGood()`) and `RequestedBans` in the `Firewall`
+  store them, so the stage stays free of side effects and the ban
+  dispatches `IpBanned` like any other. `StageDescription::bans` marks
+  such a stage: the order check reports `ban_before_allow` when it runs
+  above a stage that can allow. A ban a stage asked for is alerted as
+  `stage_ban` (`honeypot_ban` for the honeypot's); the panel's dry run
+  says the ban it would ask for and stores none.
+- The edge firewalls get only the bans that do not expire, and the manual
+  bans first: an automatic ban that expires (a honeypot's, a stage's)
+  stays in the app, so it never pushes a manual ban past the cap. They
+  are read with `RuleRepository::edgeBans()` and `countEdgeBans()` (new
+  in the contract; a migration adds two indexes on the rules table), so
+  a sync reads what it pushes, not every ban. `PdoSchema::create()` adds
+  the indexes a table there is lacks, on MySQL too, so running it again
+  after an upgrade is enough.
+- `shieldon:doctor` warns when TrustProxies trusts every address (`*`),
+  set with `trustProxies(at: '*')` or an app's own TrustProxies: a forged
+  `X-Forwarded-For` then picks the address every automatic ban falls on.
 - Components built in the panel without code (`components:create`,
   `components:update`, `components:delete`): conditions on the path,
   method, headers, user agent or address, all or any, then allow, deny or

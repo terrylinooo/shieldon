@@ -77,6 +77,16 @@ enum OrderProblem: string
     case CrawlersBlocked = 'crawlers_blocked';
 
     /**
+     * A stage that asks for bans (StageDescription::$bans, such as the
+     * honeypot) runs before a stage that can allow other than the IP
+     * rule and the stored rules (which have errors of their own): the
+     * trusted crawlers, a component or an app stage. A visitor that stage
+     * would let in is banned instead, as by the honeypot when it requests
+     * a decoy URL. Warning.
+     */
+    case BanBeforeAllow = 'ban_before_allow';
+
+    /**
      * A stage that denies or challenges, not a filter, runs after a
      * filter: every visitor it would block is counted first, and may be
      * challenged or banned by the filter instead. Warning.

@@ -44,7 +44,13 @@ use Shieldon\Core\Enums\StageSource;
  * - CustomAllowBeforeIp (warning): a component or an app stage that can
  *   allow before ip: who it lets in skips the IP deny list.
  * - CrawlersBlocked (warning): a stage that denies or challenges (not a
- *   filter), other than ip and rule_list, before trusted_bots.
+ *   filter), other than ip, rule_list and a stage that asks for bans,
+ *   before trusted_bots.
+ * - BanBeforeAllow (warning): a stage that asks for bans
+ *   (StageDescription::$bans, such as honeypot) before a stage that can
+ *   allow, other than ip and rule_list (which find AllowListShadowed and
+ *   ManualRulesShadowed): who that stage lets in is banned instead. It
+ *   stands for CrawlersBlocked too.
  * - SessionLimitUnguarded (warning): session_limit without frequency
  *   before it.
  * - StoredRulesOff (warning): rule_list switched off while temporary
@@ -97,9 +103,13 @@ final readonly class OrderJudge
                 $findings[] = new OrderFinding(OrderProblem::CustomAllowBeforeIp, $id, BuiltinStages::IP);
             }
 
-            if ($blocker && ! $allows && ! in_array($id, [BuiltinStages::IP, BuiltinStages::RULE_LIST], true)
+            if ($blocker && ! $allows && ! $stage->bans && ! in_array($id, [BuiltinStages::IP, BuiltinStages::RULE_LIST], true)
                 && $index < ($position[BuiltinStages::TRUSTED_BOTS] ?? -1)) {
                 $findings[] = new OrderFinding(OrderProblem::CrawlersBlocked, $id, BuiltinStages::TRUSTED_BOTS);
+            }
+
+            if ($stage->bans && ($allowing = $this->allowAfter($enabled, $index)) !== null) {
+                $findings[] = new OrderFinding(OrderProblem::BanBeforeAllow, $id, $allowing);
             }
 
             if ($id === BuiltinStages::RULE_LIST && ($before = $this->blockerBefore($enabled, $index, BuiltinStages::IP)) !== null) {
@@ -151,6 +161,23 @@ final readonly class OrderJudge
         foreach (array_slice($enabled, 0, $index) as $entry) {
             if ($entry->id() !== $except && $entry->stage->kind !== StageKind::Filter && $entry->stage->blocks()
                 && ! ($except === BuiltinStages::IP && $entry->stage->can(Action::Allow))) {
+                return $entry->id();
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The first stage after $index that can allow, other than ip and
+     * rule_list.
+     *
+     * @param  list<PipelineEntry>  $enabled
+     */
+    private function allowAfter(array $enabled, int $index): ?string
+    {
+        foreach (array_slice($enabled, $index + 1) as $entry) {
+            if ($entry->stage->can(Action::Allow) && ! in_array($entry->id(), [BuiltinStages::IP, BuiltinStages::RULE_LIST], true)) {
                 return $entry->id();
             }
         }

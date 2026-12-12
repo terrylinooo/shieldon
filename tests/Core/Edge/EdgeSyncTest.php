@@ -152,7 +152,7 @@ it('reports a provider it cannot read, without its message, and goes on with the
 
 it('pushes nothing when the bans cannot be read', function () {
     $rules = Mockery::mock(RuleRepository::class);
-    $rules->allows('list')->andThrow(new PDOException('SQLSTATE[HY000] [2002] at db.internal'));
+    $rules->allows('edgeBans')->andThrow(new PDOException('SQLSTATE[HY000] [2002] at db.internal'));
     $edge = new FakeEdge;
     $edge->seed(['1.1.1.1']);
 

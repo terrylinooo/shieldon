@@ -43,6 +43,7 @@ final readonly class StageDescription
      * @param  list<string>  $settings  The settings the stage reads, as prefixes of their keys ("rules.ip."); the panel shows them on the stage's card.
      * @param  array<string, array{name?: string, description?: string}>  $translations  The name and description in other languages, by locale ("zh_TW").
      * @param  bool  $described  False for a plain Stage: nothing is known about its verdicts and cost.
+     * @param  bool  $bans  Whether its denies may ask the Firewall to ban the visitor (Verdict::deny(ban: ...)), which the order check warns about below a stage that can allow.
      *
      * @throws InvalidArgumentException when the id, the name or the description does not fit.
      */
@@ -56,6 +57,7 @@ final readonly class StageDescription
         public array $settings = [],
         public array $translations = [],
         public bool $described = true,
+        public bool $bans = false,
     ) {
         if (preg_match(self::ANY_ID, $id) !== 1) {
             throw new InvalidArgumentException(sprintf('"%s" is not a stage id: use letters, digits, "_", ".", ":", "\\" and "-".', $id));

@@ -121,6 +121,34 @@ final readonly class EloquentRuleRepository implements RuleRepository
         return $this->filtered($type)->count();
     }
 
+    public function edgeBans(bool $manual, int $limit, ?Rule $after = null): array
+    {
+        Paging::assert($limit, 0);
+
+        $query = $this->filtered(RuleType::Deny);
+
+        if ($manual) {
+            $query->where('reason', Reason::ManualBan->value);
+        } else {
+            $query->where('reason', '!=', Reason::ManualBan->value)->whereNull('expires_at');
+        }
+
+        if ($after !== null) {
+            $at = $after->createdAt->getTimestamp();
+            $query->where(fn (Builder $query) => $query->where('created_at', '<', $at)
+                ->orWhere(fn (Builder $query) => $query->where('created_at', $at)->where('ip', '>', $after->ip)));
+        }
+
+        return array_values($query->orderByDesc('created_at')->orderBy('ip')->limit($limit)->get()->map(self::rule(...))->all());
+    }
+
+    public function countEdgeBans(): int
+    {
+        return $this->filtered(RuleType::Deny)
+            ->where(fn (Builder $query) => $query->where('reason', Reason::ManualBan->value)->orWhereNull('expires_at'))
+            ->count();
+    }
+
     public function prune(DateTimeImmutable $cutoff): int
     {
         return $this->records()

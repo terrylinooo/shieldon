@@ -57,6 +57,7 @@ use Shieldon\Core\Events\IpUnbanned;
 use Shieldon\Core\Events\SettingsUpdated;
 use Shieldon\Core\Events\VisitorBlocked;
 use Shieldon\Core\Firewall;
+use Shieldon\Core\Honeypot\TrapFile;
 use Shieldon\Core\Inspection\Filters\CookieFilter;
 use Shieldon\Core\Inspection\Filters\FrequencyFilter;
 use Shieldon\Core\Inspection\Filters\MultiSessionFilter;
@@ -64,15 +65,18 @@ use Shieldon\Core\Inspection\Filters\RefererFilter;
 use Shieldon\Core\Inspection\Filters\SessionLimitFilter;
 use Shieldon\Core\Inspection\InspectionPipeline;
 use Shieldon\Core\Inspection\Rules\HeaderRule;
+use Shieldon\Core\Inspection\Rules\HoneypotRule;
 use Shieldon\Core\Inspection\Rules\IpRule;
 use Shieldon\Core\Inspection\Rules\RdnsRule;
 use Shieldon\Core\Inspection\Rules\RuleListRule;
 use Shieldon\Core\Inspection\Rules\TrustedBotRule;
 use Shieldon\Core\Inspection\Rules\UserAgentRule;
 use Shieldon\Core\Inspection\Stage;
+use Shieldon\Core\Pipeline\BuiltinStages;
 use Shieldon\Core\Pipeline\PipelineEntry;
 use Shieldon\Core\Pipeline\PipelineLayout;
 use Shieldon\Core\Queries\Dashboard;
+use Shieldon\Core\Rules\RequestedBans;
 use Shieldon\Core\Rules\TemporaryBans;
 use Shieldon\Core\Settings\Setting;
 use Shieldon\Core\Settings\Settings;
@@ -90,6 +94,7 @@ use Shieldon\Laravel\Console\BanCommand;
 use Shieldon\Laravel\Console\DoctorCommand;
 use Shieldon\Laravel\Console\EdgeRangesCommand;
 use Shieldon\Laravel\Console\EdgeSyncCommand;
+use Shieldon\Laravel\Console\HoneypotCommand;
 use Shieldon\Laravel\Console\InstallCommand;
 use Shieldon\Laravel\Console\ListCommand;
 use Shieldon\Laravel\Console\MigrateConfigCommand;
@@ -101,6 +106,7 @@ use Shieldon\Laravel\Edge\HttpEdgeHttp;
 use Shieldon\Laravel\Enums\McpStatus;
 use Shieldon\Laravel\Events\ApprovalRequested;
 use Shieldon\Laravel\Events\LaravelEventDispatcher;
+use Shieldon\Laravel\Honeypot\TrapRoutes;
 use Shieldon\Laravel\Http\Api;
 use Shieldon\Laravel\Http\Controllers\ChallengeController;
 use Shieldon\Laravel\Http\Middleware\ApiResponses;
@@ -195,6 +201,7 @@ final class ShieldonServiceProvider extends ServiceProvider
                 $app->make(LaravelEventDispatcher::class),
                 $seconds === null ? null : new TemporaryBans($app->make(RuleRepository::class), $app->make(Clock::class), $seconds),
                 $app->make(Clock::class),
+                new RequestedBans($app->make(RuleRepository::class), $app->make(Clock::class)),
             );
         });
 
@@ -225,6 +232,7 @@ final class ShieldonServiceProvider extends ServiceProvider
             }
         });
         $this->registerChallengeRoute($router);
+        $this->registerHoneypotRoutes();
         $this->registerPanel($router, $this->app->make(Gate::class));
 
         $this->registerListeners($this->app->make(Events::class));
@@ -272,6 +280,7 @@ final class ShieldonServiceProvider extends ServiceProvider
                 EdgeSyncCommand::class,
                 EdgeRangesCommand::class,
                 PipelineCommand::class,
+                HoneypotCommand::class,
             ]);
         }
     }
@@ -502,6 +511,30 @@ final class ShieldonServiceProvider extends ServiceProvider
         $router->post($route->string('path', 'shieldon/challenge'), ChallengeController::class)
             ->middleware($route->strings('middleware'))
             ->name('shieldon.challenge');
+    }
+
+    /**
+     * A route for each decoy URL of the trap file (TrapRoutes), so a
+     * trap reaches the firewall wherever its middleware runs. Read from
+     * the file at boot unless the routes are cached; a missing or broken
+     * file registers none (the doctor says why).
+     */
+    private function registerHoneypotRoutes(): void
+    {
+        if ($this->app instanceof CachesRoutes && $this->app->routesAreCached()) {
+            return;
+        }
+
+        try {
+            $traps = $this->app->make(TrapFile::class)->load();
+        } catch (InvalidConfig) {
+            // A request must not fail for it: the doctor reports the setting.
+            return;
+        }
+
+        if ($traps !== null) {
+            $this->app->make(TrapRoutes::class)->register($traps);
+        }
     }
 
     /**
@@ -961,6 +994,11 @@ final class ShieldonServiceProvider extends ServiceProvider
         $this->app->singletonIf(RuleListRule::class, fn (Application $app): RuleListRule => $factory($app)->ruleListRule(
             $app->make(RuleRepository::class), $app->make(Clock::class),
         ));
+        $this->app->singletonIf(TrapFile::class, static fn (Application $app): TrapFile => StageFactory::trapFile($app->make(Config::class)));
+        $this->app->singletonIf(HoneypotRule::class, fn (Application $app): HoneypotRule => $factory($app)->honeypotRule(
+            $app->make(TrapFile::class),
+            self::crawlersCheckedFirst($app->make(PipelineLayout::class)),
+        ));
         $this->app->singletonIf(UserAgentRule::class, fn (Application $app): UserAgentRule => $factory($app)->userAgentRule());
         $this->app->singletonIf(HeaderRule::class, fn (Application $app): HeaderRule => $factory($app)->headerRule());
         $this->app->singletonIf(RdnsRule::class, fn (Application $app): RdnsRule => $factory($app)->rdnsRule(
@@ -984,5 +1022,18 @@ final class ShieldonServiceProvider extends ServiceProvider
         $this->app->singletonIf(SessionLimitFilter::class, fn (Application $app): SessionLimitFilter => $factory($app)->sessionLimitFilter(
             $app->make(CounterStore::class),
         ));
+    }
+
+    /**
+     * Whether the trusted crawlers' stage runs before the honeypot, so a
+     * crawler reaching the honeypot unverified is one it could not check.
+     */
+    private static function crawlersCheckedFirst(PipelineLayout $layout): bool
+    {
+        $order = array_flip($layout->ids());
+
+        return $layout->isEnabled(BuiltinStages::TRUSTED_BOTS)
+            && isset($order[BuiltinStages::TRUSTED_BOTS], $order[BuiltinStages::HONEYPOT])
+            && $order[BuiltinStages::TRUSTED_BOTS] < $order[BuiltinStages::HONEYPOT];
     }
 }

@@ -19,7 +19,7 @@ use Shieldon\Core\Events\IpBanned;
  *
  * MESSAGES lists every key: "subject.ban_escalated", "intro.manual_ban",
  * "reason" and so on, with ":app" for the site's name and ":ip" for the
- * address. "summary.<kind>" (for the three ban kinds) has ":count", written
+ * address. "summary.<kind>" (for each ban kind) has ":count", written
  * "one|many" when the plural differs. The labels of the details ("ip",
  * "reason", "time", "from", "site"...) should differ from one another; when
  * two come out the same, the second has its English label added in
@@ -34,12 +34,18 @@ final readonly class AlertComposer implements AlertWriter
         'subject.ban_escalated' => ':app: :ip is now banned for good',
         'subject.temporary_ban' => ':app: :ip is banned for a while',
         'subject.manual_ban' => ':app: :ip was banned by an administrator',
+        'subject.honeypot_ban' => ':app: :ip requested a decoy URL and is banned',
+        'subject.stage_ban' => ':app: :ip is banned by an inspection stage',
         'intro.ban_escalated' => 'A temporarily banned visitor kept sending requests in quick succession, so the ban became permanent. It stays until you lift it.',
         'intro.temporary_ban' => 'A visitor tripped a filter. They are challenged until the ban expires or they solve the CAPTCHA.',
         'intro.manual_ban' => 'An administrator banned this address.',
+        'intro.honeypot_ban' => 'A client requested one of the decoy URLs hidden in your scripts, which no person follows, so it was banned. The firewall log shows which one.',
+        'intro.stage_ban' => 'A stage of the inspection pipeline denied this address and asked for a ban. The firewall log shows the stage\'s reason.',
         'summary.ban_escalated' => ':app: :count more ban made permanent during this period|:app: :count more bans made permanent during this period',
         'summary.temporary_ban' => ':app: :count more temporary ban during this period|:app: :count more temporary bans during this period',
         'summary.manual_ban' => ':app: :count more manual ban during this period|:app: :count more manual bans during this period',
+        'summary.honeypot_ban' => ':app: :count more decoy URL ban during this period|:app: :count more decoy URL bans during this period',
+        'summary.stage_ban' => ':app: :count more stage ban during this period|:app: :count more stage bans during this period',
         'summary_intro' => 'Only the first alert of a kind in each period is sent, so a flood of bans does not flood this channel. These were held back; the firewall logs list every one.',
         'test.subject' => ':app: test alert',
         'test.intro' => 'Shieldon alerts reach this channel. Nothing was banned.',

@@ -55,6 +55,7 @@ The core never reads superglobals, never sends headers, never exits.
 | Inspection | Pipeline / chain of responsibility | `Stage::inspect(Visitor): ?Verdict`. The default order comes from config; the panel's order and switches go over it (`Pipeline\PipelineLayout`). Users can add their own stages (PHP) and build components (panel). |
 | Pipeline order | Layout value object + judge | `PipelineLayout::arrange()` merges config, Shieldon's own stages, the panel's components and the stored `pipeline.order`/`pipeline.disabled`; `OrderJudge` returns errors (refuse) and warnings from each stage's `StageDescription` (kind, verdicts, cost); `ArrangePipeline` stores an order only when the judge finds no error. A `DescribedStage` describes itself statically, so a stage that is off is never built. |
 | Panel components | Data-defined `Stage` | `Components\Component` (conditions, all/any, allow/deny/challenge) run by `ComponentStage`; no regular expressions: `Glob` matches `*` in linear time. Stored in `shieldon_components` behind `ComponentRepository` and cached with the settings. |
+| Honeypot | Data file + side-effect-free rule + build plugin | `Honeypot\TrapGenerator` makes decoy paths into a `TrapSet`, kept as JSON by `TrapFile` (each instance reads it once while it is unchanged: once per request under PHP-FPM, once per worker under Octane; without `route:cache` the Laravel provider also reads it at boot to register the routes, on every request under FPM). `HoneypotRule` denies a request to a trap and asks for the ban in its verdict (`Verdict::deny(..., ban: BanRequest)`, described with `StageDescription::bans`); `Rules\RequestedBans`, general to any stage, stores it in the `Firewall` (never for an internal address), so the rule stays `StageCost::Memory` and the panel's dry run may run it and show the ban it would ask for. Laravel routes each trap through the firewall middleware (`Honeypot\TrapRoutes`); `resources/vite/honeypot.js` hides the traps in the built scripts. |
 | Allow/deny rules (IP, UA, header, rDNS, trusted bot) | Rule objects implementing `Stage` | One class per rule, unit-testable alone. |
 | Behaviour filters (frequency, JS cookie, referer, session) | Strategy implementing `Stage` | State through `CounterStore`, never through globals. |
 | CAPTCHA | Driver manager | Core: `CaptchaInterface` + drivers (reCAPTCHA, Turnstile, image, proof of work, slider puzzle); a driver whose form needs styles also implements `HasStyles`. Laravel: `CaptchaManager extends Illuminate\Support\Manager` so apps can `extend()`. |
@@ -66,7 +67,7 @@ The core never reads superglobals, never sends headers, never exits.
 | Settings | Layered resolution | Laravel: `config/shieldon.php` for static settings, a `SettingsRepository` for values edited in the panel, merged into a typed, validated `Settings` object. Credentials that may be edited (`SettingType::Secret`, the edge firewalls' only) are stored sealed by a `SecretBox` (Laravel: the encrypter, `APP_KEY`), opened by `Settings::secret()` only where a driver is built, and never returned by the panel's API. |
 | Responses | Responder per platform | Laravel: publishable Blade views for HTML, JSON for `expectsJson()` requests. |
 | Alerts outside Laravel | Listener + senders in `Shieldon\Core\Alerts` | Throttled through `CounterStore`; see [Alerts](#alerts) below. |
-| Several servers | Shared stores, no per-server state | Rules, logs, settings, the logo, the refreshed edge ranges and the edge sync state live in the database; counters, the settings cache and locks in a cache store every server must share. A single server needs nothing more; `shieldon:doctor` warns about per-server stores. See [SCALING.md](SCALING.md). |
+| Several servers | Shared stores, no per-server state | Rules, logs, settings, the logo, the refreshed edge ranges and the edge sync state live in the database; counters, the settings cache and locks in a cache store every server must share. The honeypot's trap file is part of the app and ships with each deploy, like the code. A single server needs nothing more; `shieldon:doctor` warns about per-server stores. See [SCALING.md](SCALING.md). |
 | Edge firewalls | Reconciler + drivers in `Shieldon\Core\Edge` | Permanent bans synced to Cloudflare, AWS WAF, Google Cloud Armor or Azure WAF by diffing the desired set against the provider's; the `SyncEdge` action records each run through `EdgeStateRepository`; see [EDGE.md](EDGE.md). |
 | Facade | Thin, Laravel only | `Shieldon::ban($ip)` resolves from the container; no static state. |
 
@@ -185,15 +186,16 @@ reading superglobals in Core (except in an explicit `fromGlobals()` factory),
 ```
 src/Core/
   Firewall.php
-  Inspection/   Visitor, Verdict, Stage, DescribedStage, StageDescription, InspectionPipeline
-  Inspection/Rules/     IpRule, RuleListRule, UserAgentRule, HeaderRule, RdnsRule, TrustedBotRule
+  Inspection/   Visitor, Verdict, BanRequest (a ban a stage asks for), Stage, DescribedStage, StageDescription, InspectionPipeline
+  Inspection/Rules/     IpRule, RuleListRule, UserAgentRule, HeaderRule, RdnsRule, TrustedBotRule, HoneypotRule
   Inspection/Filters/   FrequencyFilter, CookieFilter, RefererFilter, SessionLimitFilter
   Http/         Visitor factories: fromGlobals() with trusted proxies, from PSR-7, forEdge() presets; RequestPath (the path as the router matches it, and resolved: the two readings components compare); EdgeRanges/ (shipped edge ranges)
   Captcha/      CaptchaInterface, drivers
   Contracts/    RuleRepository, CounterStore, LogRepository, SettingsRepository, Clock, FormPoster, AlertSender, AlertWriter, WebhookPoster, EdgeBlocklist, EdgeHttp, EdgeStateRepository, SecretBox, ...
   Pipeline/     BuiltinStages, PipelineEntry, PipelineLayout (config, plus the stored order and the switches set against it), OrderJudge, OrderFinding, PipelineRefused, PipelineTrial (dry run), TrialStep
   Components/   Component, Condition, Glob, ComponentStage, InvalidComponent: rules built in the panel
-  Rules/        Rule (stored decisions), Escalation, TemporaryBans
+  Rules/        Rule (stored decisions), Escalation, TemporaryBans, RequestedBans (stores the bans stages ask for)
+  Honeypot/     Trap, TrapSet, TrapFile, TrapGenerator, InvalidTrapFile: the decoy URLs and their file
   Logs/         LogEntry, LogQuery
   Storage/      in-memory fakes; Pdo/ (MySQL, PostgreSQL, SQLite), SimpleCache/ (PSR-16)
   Actions/      BanIp, UnbanIp, UpdateSettings, ArrangePipeline, SyncEdge, KeepOffEdge, ...
@@ -215,6 +217,7 @@ src/Laravel/
   Enums/        Laravel-only enums: PanelAuthMode, AuditEvent, AuditActorType, TwoFactorMethod, McpStatus, HealthStatus, ...
   Storage/      Eloquent models + repositories, DatabaseEdgeStateRepository, cache counter store, LogoStore, EdgeRangesStore, AccountStore, AuditStore, ApiKeyStore, ComponentStore
   Edge/         EdgeSetup (shieldon.edge to drivers), EdgeRunner (one locked run), HttpEdgeHttp, EdgeRangesEditor
+  Honeypot/     TrapRoutes: a route per trap, through the firewall middleware, unnamed and marked _shieldon_trap
   Inspection/   PipelineCatalog: shieldon.stages, Shieldon's stages and the components as a PipelineLayout; PipelineChanges: the lock every change to the order or the components runs under, and the reset
   System/       Doctor (the checks of shieldon:doctor and the System page), HealthReport, HealthCheck, SystemReport (the System page: switches, variables, secrets only set or not), ConfigVariables (env() names read from config/shieldon.php)
   Console/      Artisan commands
@@ -226,6 +229,7 @@ database/migrations/
 resources/views/        Blade views for challenge, rejection, queue pages
 resources/lang/         translations
 resources/panel/        React + TypeScript + Tailwind CSS 4 source (Vite)
+resources/vite/         honeypot.js: the Vite plugin that hides the traps in the built scripts
 public/                 built panel assets, committed, published by shieldon:install
 tests/Core  tests/Laravel  tests/ArchTest.php
 ```

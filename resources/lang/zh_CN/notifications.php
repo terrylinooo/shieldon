@@ -7,16 +7,22 @@ return [
         'ban_escalated' => ':app：:ip 已被永久封禁',
         'temporary_ban' => ':app：:ip 已被临时封禁',
         'manual_ban' => ':app：管理员封禁了 :ip',
+        'honeypot_ban' => ':app：:ip 请求了诱饵网址，已被封禁',
+        'stage_ban' => ':app：检查流程的一个环节封禁了 :ip',
     ],
     'intro' => [
         'ban_escalated' => '一个被临时封禁的访客持续快速发送请求，封禁因此转为永久，直到你手动解除为止：php artisan shieldon:unban :ip',
         'temporary_ban' => '一个访客触发了过滤条件。在封禁到期或通过验证码之前，都会看到验证页面。',
         'manual_ban' => '管理员封禁了这个地址。',
+        'honeypot_ban' => '有客户端请求了藏在网站脚本里的诱饵网址，真人不会访问这种网址，所以已将它封禁。防火墙日志记录了是哪一个网址。',
+        'stage_ban' => '检查流程的一个环节拒绝了这个地址，并要求封禁它。防火墙日志记录了原因。',
     ],
     'summary' => [
         'ban_escalated' => ':app：这段期间另有 :count 次封禁转为永久',
         'temporary_ban' => ':app：这段期间另有 :count 次临时封禁',
         'manual_ban' => ':app：这段期间另有 :count 次管理员封禁',
+        'honeypot_ban' => ':app：这段期间另有 :count 次诱饵网址封禁',
+        'stage_ban' => ':app：这段期间另有 :count 次由检查环节要求的封禁',
     ],
     'summary_intro' => '同一类通知在每段期间只发送第一条，以免大量封禁刷屏这个频道。以上是被暂缓的通知；每一次封禁都记录在防火墙的日志里。',
     'test' => [

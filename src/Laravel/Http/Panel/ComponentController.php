@@ -31,6 +31,7 @@ use Shieldon\Core\Pipeline\PipelineEntry;
 use Shieldon\Core\Pipeline\PipelineLayout;
 use Shieldon\Core\Pipeline\PipelineRefused;
 use Shieldon\Core\Pipeline\PipelineTrial;
+use Shieldon\Core\Rules\RequestedBans;
 use Shieldon\Core\Settings\Settings;
 use Shieldon\Core\Settings\SettingsSchema;
 use Shieldon\Laravel\Audit\AuditTrail;
@@ -399,6 +400,11 @@ final readonly class ComponentController
                 'action' => $result['verdict']->action->value,
                 'reason' => $result['verdict']->reason?->value,
                 'detail' => $result['verdict']->detail,
+                // The ban the deciding stage would ask for; the trial stores none.
+                // None where the Firewall would not store it (an internal address, say).
+                'ban' => $result['verdict']->ban === null || ! $app->make(RequestedBans::class)->asks($visitor, $result['verdict'])
+                    ? null
+                    : ['seconds' => $result['verdict']->ban->seconds],
             ],
             'stage' => $result['stage'],
             'skipped' => $result['skipped'],

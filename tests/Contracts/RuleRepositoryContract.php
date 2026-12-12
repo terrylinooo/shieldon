@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Shieldon\Core\Clock\Timestamp;
+use Shieldon\Core\Edge\DesiredBlocklist;
 use Shieldon\Core\Enums\Reason;
 use Shieldon\Core\Enums\RuleType;
 use Shieldon\Core\Rules\Rule;
@@ -183,6 +184,52 @@ function ruleRepositoryContract(): void
             ->and($this->rules->list(RuleType::TemporaryDeny))->toEqual([$temporary])
             ->and($this->rules->count())->toBe(4)
             ->and($this->rules->count(RuleType::Allow))->toBe(1);
+    });
+
+    it('gives the bans the edge gets, manual or for good, newest first, paged by key', function () use ($at) {
+        $this->rules->save($manual = Rule::deny('192.0.2.1', Reason::ManualBan, $at(-10), $at(60)));
+        $this->rules->save($manualB = Rule::deny('192.0.2.2', Reason::ManualBan, $at(-10)));
+        $this->rules->save($older = Rule::deny('192.0.2.3', Reason::ManualBan, $at(-30)));
+        $this->rules->save($forGood = Rule::deny('198.51.100.1', Reason::Honeypot, $at(-5)));
+        $this->rules->save(Rule::deny('198.51.100.2', Reason::Honeypot, $at(-1), $at(86400)));
+        $this->rules->save(Rule::deny('198.51.100.3', Reason::ManualBan, $at(-50), $at(-1)));
+        $this->rules->save(Rule::temporaryDeny('198.51.100.4', Reason::HourlyLimit, $at(-1), $at(60)));
+        $this->rules->save(Rule::allow('198.51.100.5', $at(-1)));
+
+        expect($this->rules->edgeBans(true, 10))->toEqual([$manual, $manualB, $older])
+            ->and($this->rules->edgeBans(true, 1, $manual))->toEqual([$manualB])
+            ->and($this->rules->edgeBans(true, 10, $manualB))->toEqual([$older])
+            ->and($this->rules->edgeBans(true, 10, $older))->toBe([])
+            ->and($this->rules->edgeBans(false, 10))->toEqual([$forGood])
+            ->and($this->rules->countEdgeBans())->toBe(4);
+
+        // A newer ban saved, or the page's last deleted, between pages changes nothing after it.
+        $this->rules->save(Rule::deny('192.0.2.9', Reason::ManualBan, $at()));
+        $this->rules->delete('192.0.2.1');
+
+        expect($this->rules->edgeBans(true, 10, $manual))->toEqual([$manualB, $older]);
+    });
+
+    it('gives as edge bans exactly the rules DesiredBlocklist::pushes() says go to the edge', function () use ($at) {
+        foreach (Reason::cases() as $i => $reason) {
+            foreach ([null, 60, -1] as $j => $expiresIn) {
+                $expiry = $expiresIn === null ? null : $at($expiresIn);
+                $this->rules->save(Rule::deny("192.0.{$j}.{$i}", $reason, $at(-10 - $i), $expiry));
+                $this->rules->save(Rule::temporaryDeny("198.51.{$j}.{$i}", $reason, $at(-10 - $i), $expiry ?? $at(60)));
+            }
+
+            $this->rules->save(Rule::deny("203.0.113.{$i}", $reason, $at(-$i), $i % 2 === 0 ? null : $at(600)));
+        }
+
+        $this->rules->save(Rule::allow('2001:db8::1', $at(-1)));
+        $ips = static fn (array $rules): array => array_values(array_unique(array_map(static fn (Rule $rule): string => $rule->ip, $rules)));
+        $pushed = $ips(array_filter($this->rules->list(limit: 1000), DesiredBlocklist::pushes(...)));
+        $edge = $ips([...$this->rules->edgeBans(true, 1000), ...$this->rules->edgeBans(false, 1000)]);
+        sort($pushed);
+        sort($edge);
+
+        expect($edge)->toBe($pushed)
+            ->and($this->rules->countEdgeBans())->toBe(count($pushed));
     });
 
     it('rejects a page out of bounds', function (int $limit, int $offset) {
