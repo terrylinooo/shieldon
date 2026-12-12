@@ -13,6 +13,13 @@ async function openMenu(): Promise<HTMLElement> {
   return screen.getByRole('menu');
 }
 
+/** Opens the languages beside the language item, and gives the submenu. */
+async function openLanguages(menu: HTMLElement, name: RegExp = /^Language/): Promise<HTMLElement> {
+  await userEvent.click(within(menu).getByRole('menuitem', { name }));
+
+  return screen.getByRole('menu', { name });
+}
+
 describe('the account menu', () => {
   it('sits at the foot of the side column, with the avatar, the name and the role', async () => {
     const { fetcher } = fakeFetch({ 'GET /shieldon/api/dashboard': { body: dashboard } });
@@ -40,18 +47,90 @@ describe('the account menu', () => {
     expect(screen.getByRole('button', { name: MENU_BUTTON })).toHaveAttribute('aria-controls', menu.id);
     expect(menu).toHaveClass('md:bottom-full');
     expect(menu).toHaveTextContent('Ada Admin@admin');
-    expect(within(menu).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Account', 'API keys', 'Sign out']);
+    expect(within(menu).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Account', 'API keys', 'LanguageEnglish', 'Sign out']);
     expect(within(menu).getByRole('menuitem', { name: 'Account' })).toHaveAttribute('href', '/shieldon/account');
     expect(within(menu).getByRole('menuitem', { name: 'API keys' })).toHaveAttribute('href', '/shieldon/api-keys');
-    const languages = within(menu).getByRole('group', { name: 'Language' });
-    expect(within(languages).getAllByRole('menuitemradio').map((item) => [item.textContent, item.getAttribute('aria-checked')])).toEqual([
+    // The languages are not listed until asked for.
+    expect(within(menu).queryAllByRole('menuitemradio')).toEqual([]);
+    // The first item has focus.
+    expect(within(menu).getByRole('menuitem', { name: 'Account' })).toHaveFocus();
+  });
+
+  it('opens the languages in a submenu beside the language item, on the one in use', async () => {
+    const { fetcher } = fakeFetch({ 'GET /shieldon/api/dashboard': { body: dashboard } });
+    await renderPanel('/', fetcher);
+
+    const menu = await openMenu();
+    const item = within(menu).getByRole('menuitem', { name: /^Language/ });
+    expect(item).toHaveAttribute('aria-haspopup', 'menu');
+    expect(item).toHaveAttribute('aria-expanded', 'false');
+
+    const languages = await openLanguages(menu);
+    expect(item).toHaveAttribute('aria-expanded', 'true');
+    expect(item).toHaveAttribute('aria-controls', languages.id);
+    expect(languages).toHaveClass('md:left-full');
+    expect(within(languages).getAllByRole('menuitemradio').map((radio) => [radio.textContent, radio.getAttribute('aria-checked')])).toEqual([
       ['English', 'true'],
       ['繁體中文', 'false'],
       ['简体中文', 'false'],
       ['日本語', 'false'],
     ]);
-    // The first item has focus.
-    expect(within(menu).getByRole('menuitem', { name: 'Account' })).toHaveFocus();
+    expect(within(languages).getByRole('menuitemradio', { name: 'English' })).toHaveFocus();
+    // Only the menu's own items are among the menu's.
+    expect(within(menu).getAllByRole('menuitem')).toHaveLength(4);
+
+    // A click on the item closes it again, and the menu stays.
+    await userEvent.click(item);
+    expect(screen.queryByRole('menu', { name: /^Language/ })).toBeNull();
+    expect(item).toHaveFocus();
+    expect(screen.getByRole('menu')).toBe(menu);
+  });
+
+  it('moves through the languages with the keys, and leaves them with the left arrow or Escape', async () => {
+    const { fetcher } = fakeFetch({ 'GET /shieldon/api/dashboard': { body: dashboard } });
+    await renderPanel('/', fetcher);
+
+    const menu = await openMenu();
+    const item = within(menu).getByRole('menuitem', { name: /^Language/ });
+    // The right arrow does nothing on another item.
+    await userEvent.keyboard('{ArrowRight}');
+    expect(screen.queryByRole('menu', { name: /^Language/ })).toBeNull();
+    await userEvent.keyboard('{ArrowDown}{ArrowDown}');
+    expect(item).toHaveFocus();
+    await userEvent.keyboard('{ArrowRight}');
+
+    const languages = screen.getByRole('menu', { name: /^Language/ });
+    const radio = (name: string) => within(languages).getByRole('menuitemradio', { name });
+    expect(radio('English')).toHaveFocus();
+    await userEvent.keyboard('{ArrowUp}');
+    expect(radio('日本語')).toHaveFocus();
+    await userEvent.keyboard('{ArrowDown}');
+    expect(radio('English')).toHaveFocus();
+    await userEvent.keyboard('{End}');
+    expect(radio('日本語')).toHaveFocus();
+    await userEvent.keyboard('{Home}{ArrowDown}');
+    expect(radio('繁體中文')).toHaveFocus();
+    // Other keys are left alone, and do not reach the menu.
+    await userEvent.keyboard('a');
+    expect(radio('繁體中文')).toHaveFocus();
+
+    await userEvent.keyboard('{ArrowLeft}');
+    expect(screen.queryByRole('menu', { name: /^Language/ })).toBeNull();
+    expect(item).toHaveFocus();
+    // Escape closes only the submenu; a second one closes the menu.
+    await userEvent.keyboard('{Enter}');
+    expect(screen.getByRole('menu', { name: /^Language/ })).toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+    expect(item).toHaveFocus();
+    expect(screen.getByRole('menu')).toBe(menu);
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('menu')).toBeNull();
+
+    // The menu opens again with the languages closed.
+    await openLanguages(await openMenu());
+    await userEvent.click(screen.getByRole('button', { name: MENU_BUTTON }));
+    await openMenu();
+    expect(screen.queryByRole('menu', { name: /^Language/ })).toBeNull();
   });
 
   it('goes to the account page and closes', async () => {
@@ -110,7 +189,10 @@ describe('the account menu', () => {
     expect(screen.getByRole('menu')).toBeInTheDocument();
     await userEvent.keyboard('a');
     expect(within(screen.getByRole('menu')).getByRole('menuitem', { name: 'Account' })).toHaveFocus();
-    await userEvent.keyboard('{End}{ArrowUp}{ArrowUp}');
+    await userEvent.keyboard('{End}{ArrowUp}');
+    expect(screen.getByRole('menuitem', { name: /^Language/ })).toHaveFocus();
+    await userEvent.keyboard(' ');
+    await userEvent.keyboard('{End}{ArrowUp}');
     expect(screen.getByRole('menuitemradio', { name: '简体中文' })).toHaveFocus();
     await userEvent.keyboard(' ');
 
@@ -143,7 +225,7 @@ describe('the account menu', () => {
     const { fetcher } = fakeFetch({ 'GET /shieldon/api/dashboard': { body: dashboard } });
     const { unmount } = await renderPanel('/', fetcher);
 
-    await userEvent.click(within(await openMenu()).getByRole('menuitemradio', { name: '繁體中文' }));
+    await userEvent.click(within(await openLanguages(await openMenu())).getByRole('menuitemradio', { name: '繁體中文' }));
 
     expect(await screen.findByRole('heading', { level: 1, name: '總覽' })).toBeInTheDocument();
     expect(document.documentElement.lang).toBe('zh-TW');
@@ -155,7 +237,11 @@ describe('the account menu', () => {
     await renderPanel('/', fetcher, 'ja');
     expect(await screen.findByRole('heading', { level: 1, name: '總覽' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: '帳號選單：Ada Admin' }));
+    // The item names the language in use, in itself.
+    expect(screen.getByRole('menuitem', { name: /^語言/ })).toHaveTextContent('語言繁體中文');
+    await openLanguages(screen.getByRole('menu'), /^語言/);
     expect(screen.getByRole('menuitemradio', { name: '繁體中文' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByRole('menuitemradio', { name: '繁體中文' })).toHaveFocus();
     expect(screen.getByRole('menuitemradio', { name: '日本語' })).toHaveAttribute('lang', 'ja');
   });
 
@@ -176,7 +262,7 @@ describe('the account menu', () => {
 
     try {
       await renderPanel('/', fetcher, 'en');
-      await userEvent.click(within(await openMenu()).getByRole('menuitemradio', { name: '日本語' }));
+      await userEvent.click(within(await openLanguages(await openMenu())).getByRole('menuitemradio', { name: '日本語' }));
       expect(await screen.findByRole('heading', { level: 1, name: 'ダッシュボード' })).toBeInTheDocument();
     } finally {
       Object.defineProperty(window, 'localStorage', storage as PropertyDescriptor);
@@ -201,7 +287,7 @@ describe('the account menu', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Account menu: Vic Viewer' }));
 
-    expect(within(screen.getByRole('menu')).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Account', 'Sign out']);
+    expect(within(screen.getByRole('menu')).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Account', 'LanguageEnglish', 'Sign out']);
     expect(screen.getByRole('button', { name: 'Account menu: Vic Viewer' })).toHaveTextContent('Viewer');
   });
 
@@ -217,8 +303,8 @@ describe('the account menu', () => {
     await userEvent.click(button);
 
     const menu = screen.getByRole('menu');
-    expect(within(menu).queryAllByRole('menuitem')).toEqual([]);
-    expect(within(menu).getAllByRole('menuitemradio')).toHaveLength(4);
+    expect(within(menu).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['LanguageEnglish']);
+    expect(within(await openLanguages(menu)).getAllByRole('menuitemradio')).toHaveLength(4);
     expect(within(menu).queryAllByRole('separator')).toHaveLength(1);
     expect(menu).toHaveTextContent('Grace Hoppergrace@example.com');
   });

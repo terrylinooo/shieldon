@@ -28,6 +28,7 @@ export type IconName =
   | 'system'
   | 'logout'
   | 'chevrons'
+  | 'chevron'
   | 'language'
   | 'docs';
 
@@ -157,6 +158,7 @@ const paths: Record<IconName, ReactNode> = {
     </>
   ),
   chevrons: <path d="m8 9.5 4-4 4 4M8 14.5l4 4 4-4" />,
+  chevron: <path d="m9 6 6 6-6 6" />,
   language: (
     <>
       <circle cx="12" cy="12" r="8.5" />

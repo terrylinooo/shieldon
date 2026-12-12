@@ -31,6 +31,11 @@ function ItemContent({ icon, children }: { icon: IconName | null; children: Reac
  * move through it, Escape closes it and gives focus back to the button,
  * and a click outside closes it.
  *
+ * The language is one item that names the language in use and opens the
+ * languages in a submenu beside it: a click, Enter, Space or the right
+ * arrow opens it on the language in use, and Escape or the left arrow
+ * closes it and gives focus back to the item.
+ *
  * In gate mode it names the app's user and offers only the language: the
  * account, its password and second factor are the app's, and so is
  * signing out (the app's session is not the panel's to end).
@@ -40,16 +45,27 @@ export function AccountMenu() {
   const { session, can, replace } = useAuth();
   const api = useApi();
   const [open, setOpen] = useState(false);
+  const [languagesOpen, setLanguagesOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
+  const languageItem = useRef<HTMLButtonElement>(null);
+  const languages = useRef<HTMLDivElement>(null);
   const focusOnOpen = useRef<'first' | 'last'>('first');
   const id = useId();
   const user = session.user;
   const name = user?.name ?? session.app_user?.name ?? t('accountMenu.appUser');
   const detail = user === null ? (session.app_user?.detail ?? t('accountMenu.viaApp')) : t(`role.${user.role}`);
 
-  // Only called while the menu is open.
-  const items = () => Array.from((menu.current as HTMLDivElement).querySelectorAll<HTMLElement>('[role^="menuitem"]'));
+  // The locale is always one of them.
+  const current = LANGUAGES.find((language) => language.locale === locale) as (typeof LANGUAGES)[number];
+
+  // Only called while the menu is open: its own items, not the submenu's.
+  const items = () =>
+    Array.from((menu.current as HTMLDivElement).querySelectorAll<HTMLElement>('[role^="menuitem"]')).filter(
+      (item) => item.closest('[role="menu"]') === menu.current,
+    );
+
+  const languageItems = () => Array.from((languages.current as HTMLDivElement).querySelectorAll<HTMLElement>('[role="menuitemradio"]'));
 
   const close = (refocus: boolean) => {
     setOpen(false);
@@ -61,7 +77,13 @@ export function AccountMenu() {
 
   const openWith = (focus: 'first' | 'last') => {
     focusOnOpen.current = focus;
+    setLanguagesOpen(false);
     setOpen(true);
+  };
+
+  const closeLanguages = () => {
+    setLanguagesOpen(false);
+    languageItem.current?.focus();
   };
 
   useEffect(() => {
@@ -86,6 +108,12 @@ export function AccountMenu() {
     };
   }, [open]);
 
+  useEffect(() => {
+    if (languagesOpen) {
+      languageItems().find((item) => item.getAttribute('aria-checked') === 'true')?.focus();
+    }
+  }, [languagesOpen]);
+
   const onButtonKey = (event: KeyboardEvent<HTMLButtonElement>) => {
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
@@ -102,6 +130,12 @@ export function AccountMenu() {
     };
 
     switch (event.key) {
+      case 'ArrowRight':
+        if (document.activeElement === languageItem.current) {
+          event.preventDefault();
+          setLanguagesOpen(true);
+        }
+        break;
       case 'ArrowDown':
         move(index + 1);
         break;
@@ -129,6 +163,39 @@ export function AccountMenu() {
         }
         break;
     }
+  };
+
+  // The submenu's own keys stay in it; Tab goes on to the menu, which closes.
+  const onLanguagesKey = (event: KeyboardEvent<HTMLDivElement>) => {
+    const all = languageItems();
+    const index = all.indexOf(document.activeElement as HTMLElement);
+    const move = (to: number) => {
+      all[(to + all.length) % all.length]?.focus();
+    };
+
+    switch (event.key) {
+      case 'ArrowDown':
+        move(index + 1);
+        break;
+      case 'ArrowUp':
+        move(index - 1);
+        break;
+      case 'Home':
+        move(0);
+        break;
+      case 'End':
+        move(all.length - 1);
+        break;
+      case 'ArrowLeft':
+      case 'Escape':
+        closeLanguages();
+        break;
+      default:
+        return;
+    }
+
+    event.preventDefault();
+    event.stopPropagation();
   };
 
   return (
@@ -186,28 +253,61 @@ export function AccountMenu() {
               <ItemContent icon="key">{t('nav.apiKeys')}</ItemContent>
             </Link>
           )}
-          <div role="group" aria-labelledby={`${id}-language`}>
-            <p id={`${id}-language`} className="flex items-center gap-3 px-3 pt-2 pb-1 text-xs font-semibold text-muted">
-              <Glyph name="language" className="size-4 shrink-0" />
-              {t('accountMenu.language')}
-            </p>
-            {LANGUAGES.map((language) => (
-              <button
-                key={language.locale}
-                type="button"
-                role="menuitemradio"
-                tabIndex={-1}
-                aria-checked={language.locale === locale}
-                lang={language.locale.replace('_', '-')}
-                className={itemClass}
-                onClick={() => {
-                  setLocale(language.locale);
-                  close(true);
-                }}
+          <div className="relative">
+            <button
+              ref={languageItem}
+              type="button"
+              role="menuitem"
+              tabIndex={-1}
+              id={`${id}-language`}
+              aria-haspopup="menu"
+              aria-expanded={languagesOpen}
+              aria-controls={languagesOpen ? `${id}-languages` : undefined}
+              className={`${itemClass} ${languagesOpen ? 'bg-hover' : ''}`}
+              onClick={() => {
+                if (languagesOpen) {
+                  closeLanguages();
+                } else {
+                  setLanguagesOpen(true);
+                }
+              }}
+            >
+              <ItemContent icon="language">{t('accountMenu.language')}</ItemContent>
+              <span lang={current.locale.replace('_', '-')} className="shrink-0 text-xs text-muted">
+                {current.name}
+              </span>
+              <Glyph name="chevron" className="size-4 shrink-0 text-muted" />
+            </button>
+            {languagesOpen && (
+              <div
+                ref={languages}
+                id={`${id}-languages`}
+                role="menu"
+                aria-labelledby={`${id}-language`}
+                onKeyDown={onLanguagesKey}
+                // Beside the item where the column is pinned; over the items
+                // below it on a small screen, where there is no room beside.
+                className="absolute right-0 top-full z-40 mt-1 w-48 rounded-xl border border-line bg-surface p-1.5 shadow-card md:top-auto md:right-auto md:bottom-0 md:left-full md:mt-0 md:ml-3"
               >
-                <ItemContent icon={language.locale === locale ? 'check' : null}>{language.name}</ItemContent>
-              </button>
-            ))}
+                {LANGUAGES.map((language) => (
+                  <button
+                    key={language.locale}
+                    type="button"
+                    role="menuitemradio"
+                    tabIndex={-1}
+                    aria-checked={language.locale === locale}
+                    lang={language.locale.replace('_', '-')}
+                    className={itemClass}
+                    onClick={() => {
+                      setLocale(language.locale);
+                      close(true);
+                    }}
+                  >
+                    <ItemContent icon={language.locale === locale ? 'check' : null}>{language.name}</ItemContent>
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
           {user !== null && (
             <>
