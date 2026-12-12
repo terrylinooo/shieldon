@@ -16,10 +16,6 @@ final class GetEdgeStatus extends ShieldonTool
 {
     protected string $name = McpTool::GetEdgeStatus->value;
 
-    protected string $title = 'Get the edge firewalls\' status';
-
-    protected string $description = 'The edge firewalls (Cloudflare, AWS WAF, Google Cloud Armor, Azure WAF) the permanent bans are pushed to: which are on, whether they only rehearse (dry run), problems with their setup, and what the last sync of each added, removed and kept off. Never a credential. Needs edge:view.';
-
     public function __construct(private readonly Container $app) {}
 
     protected function answer(array $arguments, Request $request): array

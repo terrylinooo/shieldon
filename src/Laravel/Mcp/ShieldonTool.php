@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Shieldon\Laravel\Mcp;
 
+use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -19,7 +20,8 @@ use Shieldon\Laravel\Enums\McpTool;
 
 /**
  * A tool of Shieldon's MCP server, one of McpTool, whose value is its
- * $name. Like a REST API endpoint, it needs the permissions McpTool
+ * $name; its title, description and input schema are McpTool's too, so
+ * the panel's API docs show what the server serves. Like a REST API endpoint, it needs the permissions McpTool
  * names and checks them with PanelAuth::authorize() on the key's actor
  * before it calls anything; a tool the key lacks a permission for is not
  * even listed. Its answer is structured JSON; a
@@ -28,6 +30,24 @@ use Shieldon\Laravel\Enums\McpTool;
  */
 abstract class ShieldonTool extends Tool
 {
+    public function title(): string
+    {
+        return McpTool::from($this->name)->title();
+    }
+
+    public function description(): string
+    {
+        return McpTool::from($this->name)->description();
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function schema(JsonSchema $schema): array
+    {
+        return McpTool::from($this->name)->schema($schema);
+    }
+
     /**
      * The permissions the key must hold, as McpTool names them.
      *
