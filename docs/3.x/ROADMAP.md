@@ -209,7 +209,10 @@ P2 decisions:
 Design and setup: [EDGE.md](EDGE.md). Decided: only permanent bans are
 pushed; the sync reconciles (desired set diffed against the provider's,
 applied in batches, dry run) instead of streaming changes; no cloud SDK
-dependencies; the system layer (nftables, iptables) is future work.
+dependencies; no system layer (nftables, iptables): it needs root, and
+behind a proxy it would block the proxy. A single server reached
+directly can use fail2ban (README, "Blocking on the server with
+fail2ban").
 
 P1 (Core, done): the `EdgeBlocklist` and `EdgeHttp` contracts, `EdgeEntry`
 and `EdgeSet`, `EdgeSafety` (special-purpose ranges, never-block
@@ -303,7 +306,8 @@ P3 decisions:
 - Azure publishes its service tags behind a download page, so
   `shieldon:edge-ranges azure` takes `--file`; Google documents its
   ranges in prose, so they change with a release.
-- The system layer (nftables) stays future work.
+- No system layer (nftables): fail2ban reading a log of bans covers a
+  single server reached directly (README).
 
 ## Panel accounts (done)
 

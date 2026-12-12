@@ -9,8 +9,8 @@ against [ARCHITECTURE.md](ARCHITECTURE.md).
 Status: phases P1 (Core: contract, value objects, desired set,
 reconciler, Cloudflare driver), P2 (AWS WAF, Google Cloud Armor and
 Azure WAF drivers) and P3 (the Laravel layer, the recorded sync state in
-the panel and the trusted-proxy presets) are done. The system layer
-(nftables) is future work; see [Phases](#phases).
+the panel and the trusted-proxy presets) are done. There is no system
+layer (nftables); see [Out of scope](#out-of-scope).
 
 ## Outward: pushing bans to the edge
 
@@ -714,13 +714,16 @@ read `CF-Connecting-IP`, or use a package that does).
   bans and unbans, `shieldon:doctor [--edge]` checks, the recorded sync
   state in the panel, and the trusted-proxy presets with
   `shieldon:edge-ranges` (inward).
-- Later: the system layer (nftables) on the server itself.
 
 ## Out of scope
 
 - Temporary bans at the edge (see [What is pushed](#what-is-pushed)).
-- The system layer (nftables, iptables, ipset) on the server itself:
-  future work, after the cloud providers.
+- The system layer (nftables, iptables, ipset) on the server itself: it
+  needs a root helper that PHP could drive, and behind a CDN, a load
+  balancer or a proxy the server sees the proxy's address, so a ban
+  would block the proxy. A single server reached directly can let
+  fail2ban read a log of bans; the README shows how ("Blocking on the
+  server with fail2ban").
 - Cloud SDKs: the drivers speak the providers' HTTP APIs through PSR-18,
   and the few pieces they need (SigV4, a service-account JWT, an Entra ID
   token) are implemented in Core, so `composer.json` gains no SDK.

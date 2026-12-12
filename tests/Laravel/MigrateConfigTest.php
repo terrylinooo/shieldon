@@ -412,6 +412,6 @@ it('says what to do instead of the features that were not ported', function () {
         ->toContain('cronjob.reset_circle: schedule php artisan shieldon:prune')
         ->toContain('xss_protection: not ported')
         ->toContain('csrf_protection: not ported')
-        ->toContain('iptables, ip6tables: the system firewall bridge was not ported')
-        ->toContain('system_firewall: the iptables bridge was not ported');
+        ->toContain('iptables, ip6tables: the system firewall bridge was removed')
+        ->toContain('system_firewall: the iptables bridge was removed');
 });

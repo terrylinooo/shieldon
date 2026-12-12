@@ -308,7 +308,9 @@ permanent; an admin panel; notifications) on a new code base. See
   `Shieldon\Core` directly (see the README).
 - The XSS input filter, the CSRF check and HTTP basic authentication:
   Laravel provides all three.
-- The iptables bridge, and the 2.x storage drivers (file, Redis, MySQL,
+- The iptables bridge (it needed a root helper, and behind a proxy it
+  blocked the proxy; the README shows fail2ban reading a log of bans
+  instead), and the 2.x storage drivers (file, Redis, MySQL,
   SQLite) with their data formats: 3.x stores through PDO, Eloquent and
   caches, and 2.x data is not imported.
 - The messenger modules (LINE Notify, Rocket.Chat, SendGrid, Mailgun and

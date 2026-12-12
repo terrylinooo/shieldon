@@ -24,6 +24,7 @@ notifications, queued logging and the admin panel (`Shieldon\Laravel`).
 - [Configuration](#configuration)
 - [Alerts](#alerts)
 - [Edge firewalls](#edge-firewalls)
+- [Blocking on the server with fail2ban](#blocking-on-the-server-with-fail2ban)
 - [Admin panel](#admin-panel)
 - [API](#api)
 - [AI agents and MCP](#ai-agents-and-mcp)
@@ -526,6 +527,91 @@ hand. The rest of your app still uses Laravel's `TrustProxies`.
 
 Setting up each provider, the limits and the design:
 [docs/3.x/EDGE.md](docs/3.x/EDGE.md).
+
+## Blocking on the server with fail2ban
+
+Shieldon does not change the server's own firewall (iptables, nftables):
+that needs root, which PHP must never have, and behind a CDN, a load
+balancer or a reverse proxy the server only sees the proxy's address, so
+a ban there would block the proxy, and with it every visitor. Behind an
+edge, use [Edge firewalls](#edge-firewalls) instead.
+
+A single server that visitors reach directly can drop banned addresses
+before they reach PHP with [fail2ban](https://github.com/fail2ban/fail2ban),
+which runs as root on its own and reads a log. Write one line per
+permanent ban to a log of its own. Temporary bans are left out on
+purpose: solving the CAPTCHA lifts them, which a dropped connection never
+could. In `config/logging.php`:
+
+```php
+'channels' => [
+    // ...
+    'fail2ban' => [
+        'driver' => 'single',
+        'path' => storage_path('logs/fail2ban.log'),
+        'level' => 'notice',
+    ],
+],
+```
+
+In a service provider's `boot()`:
+
+```php
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Log;
+use Shieldon\Core\Enums\RuleType;
+use Shieldon\Core\Events\BanEscalated;
+use Shieldon\Core\Events\IpBanned;
+
+Event::listen(function (IpBanned $event): void {
+    if ($event->rule->type === RuleType::Deny) {
+        Log::channel('fail2ban')->notice('Shieldon ban '.$event->rule->ip);
+    }
+});
+
+Event::listen(function (BanEscalated $event): void {
+    Log::channel('fail2ban')->notice('Shieldon ban '.$event->visitor->ip);
+});
+```
+
+Each ban writes a line such as
+`[2026-12-12 08:30:00] production.NOTICE: Shieldon ban 203.0.113.7`.
+Then, on the server, `/etc/fail2ban/filter.d/shieldon.conf`:
+
+```ini
+[Definition]
+failregex = ^\s*\S+\.NOTICE: Shieldon ban <HOST>\s*$
+datepattern = ^\[%%Y-%%m-%%d %%H:%%M:%%S\]
+```
+
+and `/etc/fail2ban/jail.d/shieldon.local`:
+
+```ini
+[shieldon]
+enabled     = true
+filter      = shieldon
+logpath     = /var/www/app/storage/logs/fail2ban.log
+backend     = auto
+logtimezone = UTC
+maxretry    = 1
+bantime     = 1w
+port        = http,https
+banaction   = nftables-multiport
+ignoreip    = 127.0.0.1/8 ::1
+```
+
+- `logtimezone` must be your app's `timezone` (UTC unless you changed
+  it), the zone Laravel writes the times in.
+- `backend = auto` reads the file; on distributions where the default is
+  `systemd`, without it the jail never sees the log.
+- `maxretry = 1`: one line is one ban. `bantime` is fail2ban's own: an
+  expiry set in Shieldon is not passed on, and lifting a ban in Shieldon
+  does not lift it in fail2ban. Lift it there too:
+  `sudo fail2ban-client set shieldon unbanip 203.0.113.7`.
+- Put your own and your monitoring's addresses in `ignoreip`.
+- Check the filter with
+  `fail2ban-regex /var/www/app/storage/logs/fail2ban.log shieldon` and
+  the setup with `sudo fail2ban-client --test`.
 
 ## Running on several servers
 
