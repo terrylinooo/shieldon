@@ -1393,6 +1393,72 @@
                             "$ref": "#/components/schemas/SystemRow"
                         }
                     },
+                    "storage": {
+                        "type": "array",
+                        "description": "Where each kind of data is kept (counters, rules, logs, settings): its store or connection, driver and table, or the class the app bound in its place, and whether every server sees the same data.",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "id": {
+                                    "type": "string",
+                                    "enum": [
+                                        "counters",
+                                        "rules",
+                                        "logs",
+                                        "settings",
+                                        "settings_cache"
+                                    ]
+                                },
+                                "type": {
+                                    "type": "string",
+                                    "enum": [
+                                        "cache",
+                                        "database"
+                                    ]
+                                },
+                                "store": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                },
+                                "driver": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                },
+                                "table": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                },
+                                "class": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                },
+                                "status": {
+                                    "type": "string",
+                                    "enum": [
+                                        "shared",
+                                        "single_server",
+                                        "per_request",
+                                        "uncached",
+                                        "database",
+                                        "custom",
+                                        "unknown",
+                                        "undefined"
+                                    ]
+                                },
+                                "config": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    },
                     "health": {
                         "type": "object",
                         "properties": {

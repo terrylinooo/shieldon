@@ -13,6 +13,7 @@ use Shieldon\Laravel\Edge\EdgeSetup;
 use Shieldon\Laravel\Enums\AuditEvent;
 use Shieldon\Laravel\Enums\BanRefusal;
 use Shieldon\Laravel\Enums\HealthStatus;
+use Shieldon\Laravel\Enums\StorageStatus;
 use Shieldon\Laravel\Http\Middleware\ApiResponses;
 use Shieldon\Laravel\Http\Panel\EdgeBlocklistController;
 use Shieldon\Laravel\Http\Panel\EdgeBlocklistView;
@@ -288,6 +289,16 @@ final class OpenApi
                     'install' => ['type' => 'array', 'items' => ['$ref' => '#/components/schemas/SystemRow']],
                     'features' => ['type' => 'array', 'items' => ['$ref' => '#/components/schemas/SystemRow']],
                     'variables' => ['type' => 'array', 'items' => ['$ref' => '#/components/schemas/SystemRow']],
+                    'storage' => ['type' => 'array', 'description' => 'Where each kind of data is kept (counters, rules, logs, settings): its store or connection, driver and table, or the class the app bound in its place, and whether every server sees the same data.', 'items' => ['type' => 'object', 'properties' => [
+                        'id' => ['type' => 'string', 'enum' => ['counters', 'rules', 'logs', 'settings', 'settings_cache']],
+                        'type' => ['type' => 'string', 'enum' => ['cache', 'database']],
+                        'store' => ['type' => ['string', 'null']],
+                        'driver' => ['type' => ['string', 'null']],
+                        'table' => ['type' => ['string', 'null']],
+                        'class' => ['type' => ['string', 'null']],
+                        'status' => ['type' => 'string', 'enum' => array_map(static fn (StorageStatus $status): string => $status->value, StorageStatus::cases())],
+                        'config' => ['type' => 'string'],
+                    ]]],
                     'health' => [
                         'type' => 'object',
                         'properties' => [

@@ -8,7 +8,11 @@ use Illuminate\Contracts\Config\Repository as Config;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Contracts\Foundation\CachesConfiguration;
 use Illuminate\Contracts\Foundation\CachesRoutes;
+use Shieldon\Core\Contracts\CounterStore;
+use Shieldon\Core\Contracts\LogRepository;
+use Shieldon\Core\Contracts\RuleRepository;
 use Shieldon\Core\Contracts\SecretBox;
+use Shieldon\Core\Contracts\SettingsRepository;
 use Shieldon\Core\Enums\Role;
 use Shieldon\Core\Enums\SettingType;
 use Shieldon\Core\Firewall;
@@ -19,9 +23,15 @@ use Shieldon\Laravel\Auth\PanelAuth;
 use Shieldon\Laravel\Auth\TwoFactorPolicy;
 use Shieldon\Laravel\Edge\EdgeSetup;
 use Shieldon\Laravel\Enums\PanelAuthMode;
+use Shieldon\Laravel\Enums\StorageStatus;
 use Shieldon\Laravel\Http\Api\ApiEndpoint;
 use Shieldon\Laravel\Notifications\AlertNotifier;
 use Shieldon\Laravel\Settings\SettingsLoader;
+use Shieldon\Laravel\Storage\CacheCounterStore;
+use Shieldon\Laravel\Storage\DatabaseOptions;
+use Shieldon\Laravel\Storage\EloquentLogRepository;
+use Shieldon\Laravel\Storage\EloquentRuleRepository;
+use Shieldon\Laravel\Storage\EloquentSettingsRepository;
 use Throwable;
 
 /**
@@ -73,7 +83,7 @@ final readonly class SystemReport
 
     /**
      * @param  bool  $network  Also run the checks that make network calls (asks each edge firewall for its list).
-     * @return array<string, mixed> install, features and variables (rows), health (network, counts, checks) and config_file
+     * @return array<string, mixed> install, features and variables (rows), storage, health (network, counts, checks) and config_file
      */
     public function toArray(bool $network = false): array
     {
@@ -86,6 +96,7 @@ final readonly class SystemReport
             'install' => $this->install($env),
             'features' => $this->features($env, $settings),
             'variables' => $this->environment($env, $settings),
+            'storage' => $this->storage(),
             'health' => [
                 'network' => $network,
                 'counts' => $health->counts(),
@@ -149,9 +160,104 @@ final readonly class SystemReport
             self::row('alert_throttle', $this->alertThrottle(), 'number', ...$this->source('notifications.throttle.window', $env)),
             self::row('two_factor', $this->twoFactor(), 'text', page: self::PAGE_USERS),
             self::row('queue', $this->connection('shieldon.logs.queue.connection', 'queue.default'), ...$this->source('logs.queue.connection', $env)),
-            self::row('counter_store', $this->connection('shieldon.counters.cache_store', 'cache.default'), config: 'shieldon.counters.cache_store'),
-            self::row('settings_cache', $this->connection('shieldon.settings.cache_store', 'cache.default'), config: 'shieldon.settings.cache_store'),
         ];
+    }
+
+    /**
+     * Where each kind of data is kept: the short-lived counters and the
+     * settings' copy in a cache store, the rules, logs and settings in
+     * the database; each with its store or connection, its driver and
+     * whether every server sees the same data. A store the app bound
+     * itself is named by its class.
+     *
+     * @return list<array{id: string, type: string, store: string|null, driver: string|null, table: string|null, class: string|null, status: string, config: string}>
+     */
+    private function storage(): array
+    {
+        $counters = $this->custom(CounterStore::class, CacheCounterStore::class);
+
+        try {
+            $database = DatabaseOptions::from($this->config);
+        } catch (Throwable) {
+            // The doctor says what is wrong with the section.
+            $database = null;
+        }
+
+        $connection = $database->connection ?? $this->text('database.default');
+        $databaseDriver = $connection === null ? null : $this->text('database.connections.'.$connection.'.driver');
+
+        $cache = function (string $id, string $section, bool $counts, ?string $class): array {
+            $store = $this->connection('shieldon.'.$section.'.cache_store', 'cache.default');
+            $driver = $store === null ? null : $this->text('cache.stores.'.$store.'.driver');
+
+            return [
+                'id' => $id,
+                'type' => 'cache',
+                'store' => $store,
+                'driver' => $class === null ? $driver : null,
+                'table' => null,
+                'class' => $class,
+                'status' => ($class === null ? StorageStatus::ofCache($driver, $counts) : StorageStatus::Custom)->value,
+                'config' => 'shieldon.'.$section.'.cache_store',
+            ];
+        };
+
+        return [
+            $cache('counters', 'counters', true, $counters),
+            $this->table('rules', RuleRepository::class, EloquentRuleRepository::class, $database, $connection, $databaseDriver),
+            $this->table('logs', LogRepository::class, EloquentLogRepository::class, $database, $connection, $databaseDriver),
+            $this->table('settings', SettingsRepository::class, EloquentSettingsRepository::class, $database, $connection, $databaseDriver),
+            $cache('settings_cache', 'settings', false, null),
+        ];
+    }
+
+    /**
+     * Where a kind of data the database holds is kept: the connection,
+     * its driver and the table, or the class the app bound in place of
+     * Shieldon's repository.
+     *
+     * @param  'rules'|'logs'|'settings'  $id
+     * @param  class-string  $contract
+     * @param  class-string  $default
+     * @return array{id: string, type: string, store: string|null, driver: string|null, table: string|null, class: string|null, status: string, config: string}
+     */
+    private function table(string $id, string $contract, string $default, ?DatabaseOptions $database, ?string $connection, ?string $driver): array
+    {
+        $class = $this->custom($contract, $default);
+
+        return [
+            'id' => $id,
+            'type' => 'database',
+            'store' => $class === null ? $connection : null,
+            'driver' => $class === null ? $driver : null,
+            'table' => $class === null ? $database?->table($id) : null,
+            'class' => $class,
+            'status' => (match (true) {
+                $class !== null => StorageStatus::Custom,
+                $database === null || $driver === null => StorageStatus::Undefined,
+                default => StorageStatus::Database,
+            })->value,
+            'config' => 'shieldon.database.connection',
+        ];
+    }
+
+    /**
+     * The class the app bound for a contract in place of Shieldon's own,
+     * or null when it is Shieldon's, or cannot be built (an undefined
+     * store: the row then says so, and the doctor why).
+     *
+     * @param  class-string  $contract
+     * @param  class-string  $default
+     */
+    private function custom(string $contract, string $default): ?string
+    {
+        try {
+            $bound = $this->app->make($contract);
+        } catch (Throwable) {
+            return null;
+        }
+
+        return $bound instanceof $default ? null : $bound::class;
     }
 
     /**

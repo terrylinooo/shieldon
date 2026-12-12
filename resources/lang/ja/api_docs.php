@@ -135,4 +135,5 @@ the edge firewalls.
     'Start the filters\' counts for it over (the default), so it is not challenged again at once.' => 'このアドレスのフィルターのカウントをリセットする（デフォルト）。すぐに再びチャレンジされないようにするため。',
     'Sync the edge firewalls' => 'エッジファイアウォールを同期',
     'Queue a sync of the permanent bans to the edge firewalls now, as the panel\'s Sync button does, unless one is queued already. Try it with dry_run first. With a key whose writes need approval, it waits for a person to approve it. Needs edge:sync.' => '無期限のブロックをエッジファイアウォールへ同期する処理を、今すぐキューに入れる（パネルの Sync ボタンと同じ）。すでにキューにある場合を除く。まず dry_run で試すこと。書き込みに承認が必要なキーでは、人が承認するまで待機する。edge:sync が必要。',
+    'Where each kind of data is kept (counters, rules, logs, settings): its store or connection, driver and table, or the class the app bound in its place, and whether every server sees the same data.' => '各データの保存先（カウンター、ルール、ログ、設定）：ストアまたは接続、ドライバーとテーブル、またはアプリが代わりにバインドしたクラス、そしてすべてのサーバーが同じデータを見るかどうか。',
 ];

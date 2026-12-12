@@ -133,4 +133,5 @@ the edge firewalls.
     'Start the filters\' counts for it over (the default), so it is not challenged again at once.' => '讓過濾器對它的計數歸零（預設），以免它馬上又被要求驗證。',
     'Sync the edge firewalls' => '同步邊緣防火牆',
     'Queue a sync of the permanent bans to the edge firewalls now, as the panel\'s Sync button does, unless one is queued already. Try it with dry_run first. With a key whose writes need approval, it waits for a person to approve it. Needs edge:sync.' => '立即排入一次把永久封鎖同步到邊緣防火牆的工作，效果同後台的「同步」按鈕；已經有一次在排隊時則不重複排入。請先用 dry_run 試跑。若金鑰的寫入需要核准，會等到有人核准才執行。需要 edge:sync。',
+    'Where each kind of data is kept (counters, rules, logs, settings): its store or connection, driver and table, or the class the app bound in its place, and whether every server sees the same data.' => '各類資料存放的位置（計數器、規則、紀錄、設定）：所在的 store 或連線、driver 與資料表，或 app 自行綁定取代它的類別，以及每台伺服器是否看到同一份資料。',
 ];

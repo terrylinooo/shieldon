@@ -16,6 +16,7 @@ use Shieldon\Core\Alerts\InvalidAlertSetting;
 use Shieldon\Core\Contracts\CounterStore;
 use Shieldon\Core\Contracts\EdgeHttp;
 use Shieldon\Core\Contracts\EdgeStateRepository;
+use Shieldon\Core\Contracts\RuleRepository;
 use Shieldon\Core\Contracts\SecretBox;
 use Shieldon\Core\Edge\EdgeResponse;
 use Shieldon\Core\Edge\EdgeSyncFailed;
@@ -24,11 +25,14 @@ use Shieldon\Core\Edge\InvalidEdgeSetting;
 use Shieldon\Core\Enums\Role;
 use Shieldon\Core\Settings\InvalidSetting;
 use Shieldon\Core\Settings\UnreadableSecret;
+use Shieldon\Core\Storage\InMemoryCounterStore;
+use Shieldon\Core\Storage\InMemoryRuleRepository;
 use Shieldon\Laravel\Auth\Accounts;
 use Shieldon\Laravel\Auth\ApiKeys;
 use Shieldon\Laravel\Auth\TwoFactorPolicy;
 use Shieldon\Laravel\Edge\EdgeSetup;
 use Shieldon\Laravel\Enums\HealthStatus;
+use Shieldon\Laravel\Enums\StorageStatus;
 use Shieldon\Laravel\Notifications\AlertRoutes;
 use Shieldon\Laravel\Support\InvalidConfig;
 use Shieldon\Laravel\System\ConfigVariables;
@@ -144,7 +148,7 @@ describe('the System page', function () {
             ->and(systemRow($features, 'alert_telegram')['env'])->toBe('SHIELDON_NOTIFY_TELEGRAM_TOKEN')
             ->and(systemRow($features, 'two_factor'))->toMatchArray(['value' => 'owner, operator', 'page' => 'users'])
             ->and(systemRow($features, 'queue')['value'])->toBe('sync')
-            ->and(systemRow($features, 'counter_store')['value'])->toBe('array');
+            ->and(array_column($features, 'id'))->not->toContain('counter_store', 'settings_cache');
 
         // Every env() of config/shieldon.php, in the file's order.
         $variables = $response->json('variables');
@@ -514,6 +518,94 @@ describe('the System page', function () {
             ->and(systemRow($stale['features'], 'mcp')['value'])->toBe('not_routed')
             ->and(systemRow($off['features'], 'rest_api')['value'])->toBe('disabled');
     });
+});
+
+describe('where data is kept', function () {
+    it('names the counters\' cache store and the database of the rules, logs and settings, with their drivers', function () {
+        systemSignIn($this, 'ops', Role::Admin);
+        $connection = config('database.default');
+        $driver = config('database.connections.'.$connection.'.driver');
+
+        $storage = $this->getJson('/shieldon/api/system')->assertOk()->json('storage');
+
+        expect(array_column($storage, 'id'))->toBe(['counters', 'rules', 'logs', 'settings', 'settings_cache'])
+            ->and(systemRow($storage, 'counters'))->toBe([
+                'id' => 'counters', 'type' => 'cache', 'store' => 'array', 'driver' => 'array', 'table' => null, 'class' => null,
+                'status' => 'per_request', 'config' => 'shieldon.counters.cache_store',
+            ])
+            ->and(systemRow($storage, 'rules'))->toBe([
+                'id' => 'rules', 'type' => 'database', 'store' => $connection, 'driver' => $driver, 'table' => 'shieldon_rules', 'class' => null,
+                'status' => 'database', 'config' => 'shieldon.database.connection',
+            ])
+            ->and(systemRow($storage, 'logs')['table'])->toBe('shieldon_logs')
+            ->and(systemRow($storage, 'settings')['table'])->toBe('shieldon_settings')
+            ->and(systemRow($storage, 'settings_cache'))->toMatchArray(['store' => 'array', 'status' => 'uncached', 'config' => 'shieldon.settings.cache_store']);
+    });
+
+    it('says whether every server shares each store, from its driver', function () {
+        systemSignIn($this, 'ops', Role::Admin);
+        config()->set('cache.stores.mine', ['driver' => 'mongodb']);
+        config()->set('shieldon.counters.cache_store', 'file');
+        config()->set('shieldon.settings.cache_store', 'mine');
+        config()->set('shieldon.database.tables.rules', 'fw_rules');
+
+        $storage = $this->getJson('/shieldon/api/system')->json('storage');
+
+        expect(systemRow($storage, 'counters'))->toMatchArray(['store' => 'file', 'driver' => 'file', 'status' => 'single_server'])
+            ->and(systemRow($storage, 'settings_cache'))->toMatchArray(['store' => 'mine', 'driver' => 'mongodb', 'status' => 'unknown'])
+            ->and(systemRow($storage, 'rules')['table'])->toBe('fw_rules');
+
+        config()->set('shieldon.counters.cache_store', 'redis');
+        config()->set('shieldon.settings.cache_store', 'nowhere');
+        config()->set('shieldon.database.connection', 'nowhere');
+
+        $storage = $this->getJson('/shieldon/api/system')->json('storage');
+
+        expect(systemRow($storage, 'counters'))->toMatchArray(['store' => 'redis', 'driver' => 'redis', 'status' => 'shared'])
+            ->and(systemRow($storage, 'settings_cache'))->toMatchArray(['store' => 'nowhere', 'driver' => null, 'status' => 'undefined'])
+            ->and(systemRow($storage, 'rules'))->toMatchArray(['store' => 'nowhere', 'driver' => null, 'status' => 'undefined']);
+    });
+
+    it('names the class the app bound in place of Shieldon\'s own store', function () {
+        systemSignIn($this, 'ops', Role::Admin);
+        app()->instance(CounterStore::class, new InMemoryCounterStore);
+        app()->instance(RuleRepository::class, new InMemoryRuleRepository);
+
+        $storage = $this->getJson('/shieldon/api/system')->json('storage');
+
+        expect(systemRow($storage, 'counters'))->toMatchArray(['store' => 'array', 'driver' => null, 'class' => InMemoryCounterStore::class, 'status' => 'custom'])
+            ->and(systemRow($storage, 'rules'))->toMatchArray(['store' => null, 'driver' => null, 'table' => null, 'class' => InMemoryRuleRepository::class, 'status' => 'custom'])
+            ->and(systemRow($storage, 'logs')['status'])->toBe('database');
+    });
+
+    it('says the database is not defined when its section is malformed', function () {
+        systemSignIn($this, 'ops', Role::Admin);
+        // Signed in first: the accounts are in the same database section.
+        $this->app->forgetInstance(RuleRepository::class);
+        config()->set('shieldon.database.connection', ['not', 'a', 'name']);
+
+        $report = app(SystemReport::class)->toArray();
+
+        expect(systemRow($report['storage'], 'rules'))->toMatchArray([
+            'store' => config('database.default'), 'table' => null, 'class' => null, 'status' => 'undefined',
+        ]);
+    });
+
+    it('judges a cache driver', function (?string $driver, bool $counts, StorageStatus $status) {
+        expect(StorageStatus::ofCache($driver, $counts))->toBe($status);
+    })->with([
+        'redis' => ['redis', true, StorageStatus::Shared],
+        'memcached' => ['memcached', true, StorageStatus::Shared],
+        'database' => ['database', false, StorageStatus::Shared],
+        'dynamodb' => ['dynamodb', true, StorageStatus::Shared],
+        'file' => ['file', true, StorageStatus::SingleServer],
+        'apc' => ['apc', true, StorageStatus::SingleServer],
+        'octane' => ['octane', false, StorageStatus::SingleServer],
+        'array, counting' => ['array', true, StorageStatus::PerRequest],
+        'null, caching' => ['null', false, StorageStatus::Uncached],
+        'another' => ['mongodb', true, StorageStatus::Unknown],
+        'none' => [null, true, StorageStatus::Undefined],
+    ]);
 });
 
 describe('the REST API', function () {
