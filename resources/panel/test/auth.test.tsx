@@ -30,7 +30,10 @@ describe('signing in', () => {
     expect(window.location.pathname).toBe('/shieldon');
     const login = calls.find((call) => call.url.pathname === '/shieldon/api/auth/login');
     expect(login?.body).toEqual({ username: 'admin', password: 'correct horse battery' });
-    expect(calls.at(-1)?.headers).toMatchObject({ 'X-CSRF-TOKEN': 'new-token' });
+    // The requests after sign-in carry the new token; wait for the last of them to be sent.
+    await waitFor(() => {
+      expect(calls.at(-1)?.headers).toMatchObject({ 'X-CSRF-TOKEN': 'new-token' });
+    });
   });
 
   it('says the credentials do not match, without saying which, and clears the password', async () => {
