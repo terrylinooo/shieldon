@@ -91,7 +91,10 @@ permanent; an admin panel; notifications) on a new code base. See
   deploy, and `Settings` layers the stored values over the static
   configuration, validated.
 - Laravel 12 and 13 integration: the `shieldon` middleware, Eloquent
-  repositories, a cache counter store, migrations, publishable Blade pages
+  repositories, a cache counter store, migrations that `php artisan
+  migrate` runs from the package (nothing to publish; an upgrade brings
+  its new ones, and a copy the app published runs instead of the
+  package's), publishable Blade pages
   for challenges, rejections and the online queue (en, zh_TW, zh_CN, ja,
   dark mode, accessible), JSON answers with `Retry-After`, queued logging,
   Laravel Notifications (mail, Slack, Discord, Telegram), the `Shieldon` facade, a

@@ -14,6 +14,7 @@ use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Contracts\Foundation\CachesRoutes;
 use Illuminate\Contracts\Routing\UrlGenerator;
 use Illuminate\Database\ConnectionResolverInterface;
+use Illuminate\Database\Migrations\Migrator;
 use Illuminate\Foundation\Console\AboutCommand;
 use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\JsonSchema\JsonSchema;
@@ -218,6 +219,11 @@ final class ShieldonServiceProvider extends ServiceProvider
 
         $this->loadViewsFrom(__DIR__.'/../../resources/views', 'shieldon');
         $this->loadTranslationsFrom(__DIR__.'/../../resources/lang', 'shieldon');
+        $this->callAfterResolving('migrator', function (Migrator $migrator): void {
+            foreach ($this->migrations() as $path) {
+                $migrator->path($path);
+            }
+        });
         $this->registerChallengeRoute($router);
         $this->registerPanel($router, $this->app->make(Gate::class));
 
@@ -235,6 +241,7 @@ final class ShieldonServiceProvider extends ServiceProvider
                 __DIR__.'/../../config/shieldon.php' => config_path('shieldon.php'),
             ], 'shieldon-config');
 
+            // Only to change them: "php artisan migrate" runs the package's own.
             $this->publishesMigrations([
                 __DIR__.'/../../database/migrations' => database_path('migrations'),
             ], 'shieldon-migrations');
@@ -267,6 +274,30 @@ final class ShieldonServiceProvider extends ServiceProvider
                 PipelineCommand::class,
             ]);
         }
+    }
+
+    /**
+     * The package's migrations "php artisan migrate" runs, from where
+     * Composer put them, so upgrading Shieldon needs no publishing: none
+     * when shieldon.database.migrations is false, and none the app has a
+     * copy of in database/migrations (published by vendor:publish
+     * --tag=shieldon-migrations, under a newer timestamp), which runs instead.
+     *
+     * @return list<string>
+     */
+    private function migrations(): array
+    {
+        if ($this->app->make(Config::class)->get('shieldon.database.migrations', true) === false) {
+            return [];
+        }
+
+        $name = static fn (string $file): string => (string) preg_replace('/^\d{4}_\d{2}_\d{2}_\d{6}_/', '', basename($file, '.php'));
+        $published = array_map($name, glob(database_path('migrations/*.php')) ?: []);
+
+        return array_values(array_filter(
+            glob(__DIR__.'/../../database/migrations/*.php') ?: [],
+            static fn (string $file): bool => ! in_array($name($file), $published, true),
+        ));
     }
 
     /**

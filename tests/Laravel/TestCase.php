@@ -33,6 +33,7 @@ abstract class TestCase extends Orchestra
 
     protected function defineDatabaseMigrations(): void
     {
-        $this->loadMigrationsFrom(__DIR__.'/../../database/migrations');
+        // The provider's own: what an app gets from "php artisan migrate".
+        $this->artisan('migrate')->run();
     }
 }

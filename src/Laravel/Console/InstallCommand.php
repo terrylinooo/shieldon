@@ -15,16 +15,16 @@ final class InstallCommand extends Command
         {--force : Overwrite files published before}';
 
     /** @var string */
-    protected $description = 'Publish the Shieldon config, migrations and panel assets';
+    protected $description = 'Publish the Shieldon config and panel assets';
 
     public function handle(Accounts $accounts): int
     {
-        foreach (['shieldon-config', 'shieldon-migrations'] as $tag) {
-            $status = $this->call('vendor:publish', ['--tag' => $tag, '--force' => (bool) $this->option('force')]);
+        // The migrations are not published: "php artisan migrate" runs the
+        // package's own, so an upgrade brings its new ones.
+        $status = $this->call('vendor:publish', ['--tag' => 'shieldon-config', '--force' => (bool) $this->option('force')]);
 
-            if ($status !== self::SUCCESS) {
-                return $status;
-            }
+        if ($status !== self::SUCCESS) {
+            return $status;
         }
 
         // The panel's built files hold no settings of the app: always bring

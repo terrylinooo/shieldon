@@ -71,7 +71,8 @@ setups without Laravel.
   Laravel Notifications (mail, Slack; others via standard channels). Outside
   Laravel, `Shieldon\Core\Alerts` turns the same events into Slack, Discord
   and Telegram alerts.
-- Artisan: `shieldon:install` (publishes config, migrations, assets),
+- Artisan: `shieldon:install` (publishes config and assets; the
+  migrations run from the package),
   `shieldon:doctor` (checks storage, cache, config, and that the Shieldon
   tables exist and are migrated; with `RuleListRule` in the default stages,
   missing tables or an unreachable database fail every request closed, so the

@@ -245,7 +245,7 @@ final readonly class Doctor
     private function assertMigrated(Builder $schema, string $key, string $table): void
     {
         if (! $schema->hasTable($table)) {
-            throw new HealthFailure('missing: run "php artisan migrate" (publish the migrations first with shieldon:install)');
+            throw new HealthFailure('missing: run "php artisan migrate"');
         }
 
         $missing = [];

@@ -32,7 +32,30 @@ it('keeps rules, logs and settings in the database by default', function () {
         ->and(Schema::hasTable('shieldon_settings'))->toBeTrue();
 });
 
-it('publishes its migrations', function () {
+it('runs its migrations from the package, and skips one the app published or every one when told to', function () {
+    $migrator = app('migrator');
+    $own = fn (): array => array_values(array_filter($migrator->paths(), fn (string $path) => str_contains($path, 'database/migrations/2026_')));
+    expect($own())->toHaveCount(9);
+
+    $published = database_path('migrations/2030_01_01_000000_create_shieldon_tables.php');
+    copy(__DIR__.'/../../database/migrations/2026_12_11_000000_create_shieldon_tables.php', $published);
+
+    try {
+        app()->forgetInstance('migrator');
+        $this->refreshApplication();
+        $paths = array_values(array_filter(app('migrator')->paths(), fn (string $path) => str_contains($path, '_shieldon_')));
+        expect($paths)->toHaveCount(8)
+            ->and(array_filter($paths, fn (string $path) => str_ends_with($path, '_create_shieldon_tables.php')))->toBe([]);
+    } finally {
+        @unlink($published);
+    }
+
+    config()->set('shieldon.database.migrations', false);
+    app()->forgetInstance('migrator');
+    expect(array_filter(app('migrator')->paths(), fn (string $path) => str_contains($path, '_shieldon_')))->toBe([]);
+});
+
+it('publishes its migrations, for an app that changes them', function () {
     $paths = ServiceProvider::pathsToPublish(ShieldonServiceProvider::class, 'shieldon-migrations');
 
     expect(array_keys($paths))->toHaveCount(1)

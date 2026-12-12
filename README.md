@@ -71,8 +71,14 @@ php artisan shieldon:install
 php artisan migrate
 ```
 
-`shieldon:install` publishes `config/shieldon.php`, the migration and the
-admin panel's built files.
+`shieldon:install` publishes `config/shieldon.php` and the admin panel's
+built files. The migrations are not published: `php artisan migrate` runs
+them from the package, so after upgrading Shieldon, `php artisan migrate`
+is all it takes to bring its new tables and columns. To change a
+migration, publish them (`php artisan vendor:publish
+--tag=shieldon-migrations`) before the first `migrate`: each one published
+runs instead of the package's. `shieldon.database.migrations` set to
+`false` leaves them out of `migrate` altogether.
 
 > **Run the migration before you enable the middleware.** The default
 > stages read Shieldon's rules table on every request, and every request
@@ -1242,7 +1248,7 @@ API keys page and the System page say when the cached routes have no
 
 | Command | |
 |---|---|
-| `shieldon:install` | Publish the config, migration and panel files; offers to migrate and create the first Owner. |
+| `shieldon:install` | Publish the config and panel files; offers to migrate and create the first Owner. |
 | `shieldon:admin {task} [username]` | Manage the panel's accounts: `create`, `password`, `delete`, `list`, `reset-2fa`. |
 | `shieldon:doctor [--edge]` | Check the setup; `--edge` also asks each edge provider for its list. The panel's System page runs the same checks. |
 | `shieldon:ban {ip} [--seconds=]` | Ban an address, for good or for a while. |

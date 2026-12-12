@@ -897,11 +897,17 @@ return [
     | in "api_keys", the agents' requests waiting for approval in
     | "approvals", the components built on its Rule components page in
     | "components", and its custom logo, its two-factor policy and the
-    | refreshed edge ranges in "files". Create them before enabling the middleware, and again after
-    | upgrading Shieldon:
+    | refreshed edge ranges in "files". Create them with "php artisan
+    | migrate" before enabling the middleware, and run it again after
+    | upgrading Shieldon: it runs the package's migrations where Composer
+    | put them, so there is nothing to publish.
     |
-    |     php artisan vendor:publish --tag=shieldon-migrations
-    |     php artisan migrate
+    | "migrations" false leaves them out of "php artisan migrate", for an app
+    | that runs its own. Publishing them (vendor:publish
+    | --tag=shieldon-migrations) is only for changing them: the package's
+    | copy of each one published is skipped, and the published copy runs
+    | instead. Publish before the first migrate; copies published after it
+    | carry new timestamps and would create the tables again.
     |
     | The default stages read the rules table on every request, so until it
     | exists every request fails with a database error. A database outage
@@ -916,6 +922,7 @@ return [
 
     'database' => [
         'connection' => env('SHIELDON_DB_CONNECTION'),
+        'migrations' => true,
         'tables' => [
             'rules' => 'shieldon_rules',
             'logs' => 'shieldon_logs',

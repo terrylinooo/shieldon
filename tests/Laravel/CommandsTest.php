@@ -179,7 +179,7 @@ it('also prunes a database counter store', function () {
     $this->artisan('shieldon:prune')->expectsOutputToContain('Deleted 0 expired counter rows.')->assertSuccessful();
 });
 
-it('publishes the config, the migrations and the panel on install', function () {
+it('publishes the config and the panel on install, not the migrations', function () {
     $config = config_path('shieldon.php');
     $assets = public_path('vendor/shieldon');
 
@@ -206,7 +206,8 @@ it('publishes the config, the migrations and the panel on install', function () 
             ->toContain('php artisan shieldon:admin create');
 
         expect(file_exists($config))->toBeTrue()
-            ->and(glob(database_path('migrations/*_shieldon_*.php')))->toHaveCount(9)
+            // "php artisan migrate" runs the package's own.
+            ->and(glob(database_path('migrations/*_shieldon_*.php')))->toBe([])
             ->and(file_get_contents($assets.'/manifest.json'))->toBe(file_get_contents(__DIR__.'/../../public/manifest.json'));
     } finally {
         @unlink($config);
@@ -242,8 +243,8 @@ it('stops installing at the first tag it cannot publish', function (string $fail
 
     expect($publish->tags)->toBe($published);
 })->with([
-    'migrations' => ['shieldon-migrations', ['shieldon-config', 'shieldon-migrations']],
-    'panel assets' => ['shieldon-assets', ['shieldon-config', 'shieldon-migrations', 'shieldon-assets']],
+    'config' => ['shieldon-config', ['shieldon-config']],
+    'panel assets' => ['shieldon-assets', ['shieldon-config', 'shieldon-assets']],
 ]);
 
 it('reaches the actions through the facade', function () {
