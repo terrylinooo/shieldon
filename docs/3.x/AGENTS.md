@@ -40,6 +40,15 @@ before the package is installed; their input schemas are built with
 Illuminate's JSON Schema builder (Laravel 12.41 and later), and the tab
 says so on an older Laravel.
 
+Both tabs read in the panel's language: the panel asks with
+`?locale=`, and `Shieldon\Laravel\Http\Panel\DocsTranslator` puts each
+title, summary, description and the instructions into it from
+`resources/lang/{locale}/api_docs.php`, which maps each English text to
+its translation (override one in `lang/vendor/shieldon/{locale}/`). What
+an agent and a key read, and the downloaded `openapi.json`, stay
+English. A test fails when an English text has no translation, so
+changing a description means updating the three language files too.
+
 The card reads `GET {panel.path}/api/api-keys` (`api_keys:view`), whose
 `mcp` field holds `status` (`available`, `disabled` or `not_installed`),
 `url` and `tools` (each with its `name`, `scopes` and whether it

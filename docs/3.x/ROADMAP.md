@@ -545,6 +545,11 @@ Decisions:
   from the tool classes into `McpTool`, which the tool classes and the
   panel (`McpCatalog`) both read, so the tab shows what `tools/list`
   answers (a test compares them) and works without `laravel/mcp`.
+- Docs in the panel's language, translated where they are shown. The
+  English stays the one source; `DocsTranslator` maps its prose to the
+  panel's language for the panel only (`?locale=`), keyed by the English
+  text, so a changed text falls back to English and a test asks for the
+  new translation. Agents, keys and the download keep the English.
 - A small viewer of our own (about 18 kB, 5 kB gzipped, loaded only when
   the page opens) instead of Swagger UI, Redoc or Scalar, which weigh
   hundreds of kilobytes, bring their own styles (and dark themes) and
