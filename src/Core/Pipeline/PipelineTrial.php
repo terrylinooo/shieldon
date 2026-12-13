@@ -77,7 +77,7 @@ final readonly class PipelineTrial
 
         return [
             'steps' => $steps,
-            'verdict' => $verdict ?? Verdict::allow(),
+            'verdict' => $verdict ?? Verdict::undecided(),
             'stage' => $decidedBy,
             'skipped' => $skipped,
         ];

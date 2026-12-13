@@ -105,6 +105,11 @@ permanent; an admin panel; notifications) on a new code base. See
   scheme and host the app sees. `shieldon:doctor` reports the catalogue,
   a stage that cannot be built, the catalogue's paths a route answers and
   a setup where the stage cannot see unrouted requests.
+- **Breaking:** when no stage decides, `InspectionPipeline` (and the panel's
+  pipeline trial) return `Verdict::undecided()`, an allow that says no stage
+  decided, rather than `Verdict::allow()`. Its action is still `Allow`: test a
+  verdict with `isAllowed()` or its `action`, not by comparing it with
+  `Verdict::allow()`.
 - `honeypot.ban_cross_site` and `probes.ban_cross_site` (*Ban requests
   made for other sites*, off by default): on, a request whose
   `Sec-Fetch-Site` is `cross-site` or `same-site` bans too, catching a
