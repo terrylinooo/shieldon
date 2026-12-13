@@ -72,11 +72,11 @@ deleted nor given another role.
 addresses (see [Audit log](admin-panel.md#audit-log)), even to an
 account without `users:view`.
 
-![The Users page: an account's role and permission matrix being edited, the accounts with their role, second factor and last sign-in, and the roles that must use a second factor.](../images/panel-users.png)
+![The Users page: the accounts table with each person's role, two-factor authentication status, last sign-in and actions, and the card choosing which roles must use two-factor authentication.](../images/panel-users.png)
 
 ## Two-factor authentication
 
-![The Account page: the signed-in person's password form and the two-factor authentication card with its QR code to scan and the recovery codes.](../images/panel-account.png)
+![The Account page: the signed-in account's summary, the password change form and the two-factor authentication card with its current status and setup button.](../images/panel-account.png)
 
 On the Account page each person can change their password and turn on a
 second factor: a TOTP code from an authenticator app (RFC 6238: 30

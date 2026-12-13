@@ -25,7 +25,7 @@ bans that follow. The pages linked from here cover each piece in full.
 
 ## Layers
 
-![Shieldon's layers: the edge firewalls (Cloudflare, AWS WAF, Google Cloud Armor, Azure WAF) drop banned clients first; an optional server layer, fail2ban reading a log of permanent bans, sits between the edge and the app; the app's firewall pipeline inspects every request that reaches it; a suspicious client gets a CAPTCHA and a temporary ban, and one that keeps going is banned for good; permanent bans are pushed back out to the edge.](../images/layers.svg)
+![Shieldon's layers: requests pass the edge blocklist (Cloudflare, AWS WAF, Google Cloud Armor, Azure WAF) which drops banned clients, then an optional server layer running fail2ban, then your PHP app's firewall middleware and inspection pipeline returning allow, deny 403, challenge CAPTCHA or queue 503; bans that expire stay in the app while permanent bans (by escalation, off by default) and manual bans are pushed to the edge and written to a log for fail2ban.](../images/layers.svg)
 
 Shieldon defends in layers. From the outside in, a request meets:
 

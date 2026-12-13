@@ -32,7 +32,7 @@ Four permissions cover the page:
 | `components:update` | Change a component, save the order and the switches, and put the pipeline back to the configuration. |
 | `components:delete` | Delete a component. |
 
-![The About tab of the Rule components page: how the order works, and the order check's findings for the order being edited.](../images/panel-components-about.png)
+![The About tab of the Rule components page: how the inspection pipeline works, and the server-side order check reporting nothing to fix.](../images/panel-components-about.png)
 
 The page's **About** tab explains how the order works and lists what the
 [order check](#the-order-check) finds in the order being edited; the tab

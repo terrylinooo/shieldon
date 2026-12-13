@@ -32,7 +32,7 @@ are not there.
 
 ## Keys
 
-![The API keys page: the form to make a key with its name, expiry, allowed addresses, rate limit and scopes, and the keys with their account, scopes, expiry and last use.](../images/panel-api-keys.png)
+![The API keys page: buttons to connect an AI agent or create a key, the keys table with their account, scopes and limits, expiry and last use, and the MCP server endpoint card.](../images/panel-api-keys.png)
 
 Make one on the panel's API keys page (`api_keys:create`; it asks for
 your password again after 15 minutes). Give it a name, an expiry (90 days
@@ -138,7 +138,7 @@ names its permission in `x-shieldon-permission`.
 
 ## In the panel
 
-![The API docs page: the REST API tab with this install's base URL, how to sign in, the error shape, and each endpoint with the scope it needs, its parameters and a curl example.](../images/panel-api-docs.png)
+![The API docs page: the REST API tab with this install's base URL, OpenAPI download button, authentication header and pagination parameters.](../images/panel-api-docs.png)
 
 The **API docs** link at the top right of the panel (for accounts with
 `api_keys:view`) opens the same document, read in the panel: its

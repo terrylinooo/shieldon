@@ -10,7 +10,7 @@ requested, the requests that are denied without a ban, how to set the
 traps up with the Vite plugin, and how to keep them working. Outside
 Laravel, see [Without Laravel](without-laravel.md#honeypot).
 
-![The honeypot: shieldon:honeypot generate writes the traps to a file committed with the app; the Vite plugin spreads decoy code naming them through the built bundle; a scanner that pulls a trap out of the bundle and requests it is denied and banned.](../images/honeypot.svg)
+![The honeypot: shieldon:honeypot generate writes decoy paths to shieldon-honeypot.json; the Vite plugin spreads decoy code through the built JavaScript chunks; a scanner that requests a decoy is denied and banned, while a cross-site browser request is denied and logged but not banned by default.](../images/honeypot.svg)
 
 ## What a trap does
 

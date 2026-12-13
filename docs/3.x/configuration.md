@@ -46,7 +46,7 @@ stored value replaces the one in the file until it is reset ("Use config
 value" in the panel). The stage list, connections and routes are only
 read from the file, and so is every credential but the edge firewalls'.
 
-![The Settings page: your own logo, and the run-time settings such as escalation, bans, the CAPTCHA and the JavaScript cookie, each showing its config value.](../images/panel-settings.png)
+![The Settings page: your own logo upload, and run-time settings for CAPTCHA driver, log retention, notification events and visitor pages, each showing its config value.](../images/panel-settings.png)
 
 The options of a stage are on its card on the
 [Rule components](rule-components.md) page rather than on the Settings

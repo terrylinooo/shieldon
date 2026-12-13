@@ -153,7 +153,7 @@ tells you which pattern takes a path.
 
 ## Reaching the probes no route answers
 
-![How a scanner probe reaches the firewall: a path no route answers gets a 404, and the CatchProbes middleware at the end of the global middleware runs the firewall on it; a probe the router sends to the fallback or a catch-all route is stopped on the RouteMatched event before the route's handler runs; a route that looks the path up is checked only when it answers 404.](../images/probes.svg)
+![How a scanner probe reaches the firewall: unrouted 404s are caught by CatchProbes global middleware, catch-all routes such as fallback or /{any} with where('any', '.*') are stopped on RouteMatched before their handler runs, lookup routes are checked only when they answer 404 (re-running only the probes stage if the firewall already ran), and fixed app routes always win.](../images/probes.svg)
 
 Most probes match no route, so the `shieldon` middleware, which runs on
 routes, never sees them. The provider adds `CatchProbes` at the end of

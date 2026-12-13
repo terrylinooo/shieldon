@@ -47,11 +47,11 @@ The panel has one light design; it stays light on a system set to dark.
 | [Approvals](mcp.md#approvals) | `approvals:view` | What AI agents asked to change. |
 | [API keys](api.md#keys) | `api_keys:view` | The keys for the REST API and the MCP server. |
 
-![The Shieldon admin panel's dashboard: requests denied, challenged and queued in the last 7 days, blocked requests per day, the active rules, the setup and the edge firewalls' last sync.](../images/panel-dashboard.png)
+![The Shieldon admin panel's dashboard: requests denied, challenged and queued in the last 7 days, blocked requests per day, the active rules and the setup.](../images/panel-dashboard.png)
 
-| Rules | Logs |
-| --- | --- |
-| ![The Rules page: add an allow or a ban for an IP address, and the stored rules with where each ban stands at the edge.](../images/panel-rules.png) | ![The Logs page: filters by IP address, action, reason and time, and the requests the firewall stopped.](../images/panel-logs.png) |
+![The Rules page: add an allow or a ban for an IP address, and the stored rules with where each ban stands at the edge.](../images/panel-rules.png)
+
+![The Logs page: filters by IP address, action, reason and time, and the requests the firewall stopped.](../images/panel-logs.png)
 
 The server checks the permission on every API call; the panel only hides
 what an account may not use.
@@ -99,7 +99,7 @@ code, and an edge credential only as set, cleared or forgotten, by its
 key. The name is copied into the entry, so it still reads after the
 account is deleted.
 
-![The Audit log page filtered to the rules: bans added and changed by an account and by shieldon:ban on the command line, each opened to its type, reason and expiry, with the address and browser it came from.](../images/panel-audit.png)
+![The Audit log page: filters by actor, area, event and time, and entries for sign-ins and rules added or changed by panel accounts and shieldon:ban on the command line, with the address and browser each came from.](../images/panel-audit.png)
 
 The Audit log page (accounts with `audit:view`: Owners and Admins by
 default) lists the entries newest first, filtered by who, area, event and
@@ -117,7 +117,7 @@ The System page (`system:view`: Owners and Admins by default) shows how
 the install is set up and whether it is healthy, so you need not open
 `.env` or run artisan to find out:
 
-![The System page: the install's versions and switches, each feature with its value and the environment variable that sets it, where data is kept, and the health checks with their status.](../images/panel-system.png)
+![The System page: the install card with Shieldon, PHP and Laravel versions, production environment, debug mode off, application key status, panel path, sign-in mode and cache status, showing the environment variable and config key for each configurable setting.](../images/panel-system.png)
 
 - **Install:** the Shieldon, PHP and Laravel versions, `APP_ENV`, debug
   mode, whether `APP_KEY` is set, the panel's path, domain and sign-in

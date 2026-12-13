@@ -135,7 +135,7 @@ act on.
 
 ## Approvals
 
-![The Approvals page: what agents asked for, each with the change in words, the agent's note, the key, when and from where it asked, when it expires, and buttons to approve or reject it.](../images/panel-approvals.png)
+![The Approvals page: pending requests from an AI agent's API key, each with the proposed change, the agent's note, the key, when and from where it asked, when it expires, and buttons to approve or reject it.](../images/panel-approvals.png)
 
 The panel's Approvals page (`approvals:view`) lists what agents asked
 for: the change in words, the agent's note, the key, when and from where

@@ -140,7 +140,7 @@ Schedule::command('shieldon:edge-ranges')->weekly()->onOneServer(); // with a tr
 
 ## The Edge firewalls page
 
-![The Edge firewalls page: the last sync of each provider with a link to the addresses it holds, the options every sync follows, the providers switched on, the edge in front of the site, and the Cloudflare card with its write-only API token, its fields, a link to its setup guide and a connection test.](../images/panel-edge.png)
+![The Edge firewalls page: tabs for Overview and each provider, the Sync status table showing Cloudflare and AWS synced with links to their held addresses, and the Edge network ranges table.](../images/panel-edge.png)
 
 The panel's **Edge firewalls** page (`edge:view` to see it,
 `settings:update` to save it) sets up the same keys
@@ -188,7 +188,7 @@ Every change made on the page is recorded in the
 
 ### What each provider holds
 
-![The addresses Cloudflare blocks: the time of the sync the list reflects, a form to ban an address, and the entries held, each with its ban and a link to it on the Rules page, two marked removed at next sync, with tabs for the bans waiting and those kept off.](../images/panel-edge-blocklist.png)
+![The addresses Cloudflare blocks: the time of the sync the list reflects, a form to ban and push an address, and the held entries marked removed at next sync with links to the Rules page, plus tabs for bans waiting and kept off.](../images/panel-edge-blocklist.png)
 
 "View addresses" in the sync status lists, for each provider switched
 on, what it held after its last sync. It is read from the recorded sync,

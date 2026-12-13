@@ -15,11 +15,11 @@ dependency, so it also runs in WordPress or any PHP application. Laravel
 gets middleware, configuration, migrations, Artisan commands, events,
 notifications, queued logging and the admin panel (`Shieldon\Laravel`).
 
-![The Shieldon admin panel's dashboard: requests denied, challenged and queued in the last 7 days, blocked requests per day, the active rules, the setup and the edge firewalls' last sync.](docs/images/panel-dashboard.png)
+![The Shieldon admin panel's dashboard: requests denied, challenged and queued in the last 7 days, blocked requests per day, the active rules and the setup.](docs/images/panel-dashboard.png)
 
 ## How it defends
 
-![Shieldon's layers: the edge firewalls (Cloudflare, AWS WAF, Google Cloud Armor, Azure WAF) drop banned clients first; an optional server layer, fail2ban reading a log of permanent bans, sits between the edge and the app; the app's firewall pipeline inspects every request that reaches it; a suspicious client gets a CAPTCHA and a temporary ban, and one that keeps going is banned for good; permanent bans are pushed back out to the edge.](docs/images/layers.svg)
+![Shieldon's layers: requests pass the edge blocklist (Cloudflare, AWS WAF, Google Cloud Armor, Azure WAF) which drops banned clients, then an optional server layer running fail2ban, then your PHP app's firewall middleware and inspection pipeline returning allow, deny 403, challenge CAPTCHA or queue 503; bans that expire stay in the app while permanent bans (by escalation, off by default) and manual bans are pushed to the edge and written to a log for fail2ban.](docs/images/layers.svg)
 
 Every request runs through a pipeline of stages in your app. Rules decide
 from what the request looks like, filters from how the client behaves. A

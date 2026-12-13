@@ -1,0 +1,200 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 780" width="980" height="780" role="img" aria-labelledby="pipeline-title pipeline-desc">
+  <title id="pipeline-title">The inspection pipeline's built-in stages, in their default order</title>
+  <desc id="pipeline-desc">A request goes through Shieldon's built-in stages in order, and the first stage that returns a verdict decides; a stage with nothing to say passes the request to the next. The rules come first: 1 IP addresses (ip: allow or deny), 2 stored rules (rule_list: allow, deny or challenge), 3 trusted crawlers (trusted_bots: allow or deny), 4 honeypot (honeypot: deny and ban), 5 scanner probes (probes: deny and ban), 6 user agents (user_agent: deny), 7 headers (header: deny) and 8 reverse DNS (rdns: deny, off by default). Then the filters: 9 request frequency (frequency: challenge), 10 JavaScript cookie (cookie), 11 referer (referer) and 12 sessions per client (multi_session), which challenge and are off by default, and 13 online visitors (session_limit: queue, off by default). A request no stage decides is allowed, undecided. An allow skips every later stage; a challenge comes with a temporary ban of an hour until the CAPTCHA is solved; the honeypot and the scanner probes ask the firewall to store a ban, the honeypot at once and the probes at the third probe within 10 minutes, for a day by default.</desc>
+  <defs>
+    <marker id="pipeline-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" fill="#334155"/>
+    </marker>
+  </defs>
+  <style>
+    text { font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; fill: #0f172a; font-size: 12.5px; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; }
+    .title { font-size: 18px; font-weight: 700; }
+    .lead { font-size: 13px; fill: #475569; }
+    .sec { font-size: 13px; font-weight: 700; fill: #334155; letter-spacing: 0.06em; }
+    .t { font-size: 14px; font-weight: 700; }
+    .s { font-size: 12.5px; fill: #475569; }
+    .id { font-size: 12.5px; fill: #475569; }
+    .n { font-size: 12.5px; font-weight: 700; fill: #ffffff; text-anchor: middle; }
+    .p { font-size: 12.5px; font-weight: 700; text-anchor: middle; }
+    .c { text-anchor: middle; }
+  </style>
+
+  <rect x="0.5" y="0.5" width="979" height="779" rx="20" fill="#ffffff" stroke="#e2e8f0"/>
+  <text x="36" y="44" class="title">Inspection pipeline: the built-in stages, in their default order</text>
+  <text x="36" y="66" class="lead">Each stage returns a verdict, which ends the inspection, or passes the request on to the next stage.</text>
+
+  <text x="36" y="106" class="sec">RULES</text>
+  <text x="100" y="106" class="s">what the request looks like</text>
+  <text x="514" y="106" class="sec">FILTERS</text>
+  <text x="590" y="106" class="s">how each client behaves, counted per client</text>
+
+  <rect x="76" y="120" width="128" height="28" rx="14" fill="#0f172a"/>
+  <text x="140" y="139" class="c" font-size="13" font-weight="700" style="fill:#ffffff">Request</text>
+  <path d="M140 148V166" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#pipeline-arrow)"/>
+
+  <g>
+    <rect x="36" y="168" width="434" height="46" rx="10" fill="#ffffff" stroke="#64748b" stroke-width="1.5"/>
+    <circle cx="60" cy="191" r="12" fill="#0f766e"/>
+    <text x="60" y="195.5" class="n">1</text>
+    <text x="82" y="187" class="t" font-size="13.5">IP addresses</text>
+    <text x="82" y="205" class="id"><tspan class="mono">ip</tspan></text>
+    <rect x="336" y="179" width="60" height="24" rx="12" fill="#dcfce7" stroke="#16a34a"/>
+    <text x="366" y="195.5" class="p" style="fill:#166534">allow</text>
+    <rect x="402" y="179" width="56" height="24" rx="12" fill="#fee2e2" stroke="#dc2626"/>
+    <text x="430" y="195.5" class="p" style="fill:#991b1b">deny</text>
+  </g>
+  <path d="M140 214V230" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#pipeline-arrow)"/>
+  <g>
+    <rect x="36" y="232" width="434" height="46" rx="10" fill="#ffffff" stroke="#64748b" stroke-width="1.5"/>
+    <circle cx="60" cy="255" r="12" fill="#0f766e"/>
+    <text x="60" y="259.5" class="n">2</text>
+    <text x="82" y="251" class="t" font-size="13.5">Stored rules</text>
+    <text x="82" y="269" class="id"><tspan class="mono">rule_list</tspan></text>
+    <rect x="242" y="243" width="60" height="24" rx="12" fill="#dcfce7" stroke="#16a34a"/>
+    <text x="272" y="259.5" class="p" style="fill:#166534">allow</text>
+    <rect x="308" y="243" width="56" height="24" rx="12" fill="#fee2e2" stroke="#dc2626"/>
+    <text x="336" y="259.5" class="p" style="fill:#991b1b">deny</text>
+    <rect x="370" y="243" width="88" height="24" rx="12" fill="#fef3c7" stroke="#d97706"/>
+    <text x="414" y="259.5" class="p" style="fill:#92400e">challenge</text>
+  </g>
+  <path d="M140 278V294" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#pipeline-arrow)"/>
+  <g>
+    <rect x="36" y="296" width="434" height="46" rx="10" fill="#ffffff" stroke="#64748b" stroke-width="1.5"/>
+    <circle cx="60" cy="319" r="12" fill="#0f766e"/>
+    <text x="60" y="323.5" class="n">3</text>
+    <text x="82" y="315" class="t" font-size="13.5">Trusted crawlers</text>
+    <text x="82" y="333" class="id"><tspan class="mono">trusted_bots</tspan></text>
+    <rect x="336" y="307" width="60" height="24" rx="12" fill="#dcfce7" stroke="#16a34a"/>
+    <text x="366" y="323.5" class="p" style="fill:#166534">allow</text>
+    <rect x="402" y="307" width="56" height="24" rx="12" fill="#fee2e2" stroke="#dc2626"/>
+    <text x="430" y="323.5" class="p" style="fill:#991b1b">deny</text>
+  </g>
+  <path d="M140 342V358" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#pipeline-arrow)"/>
+  <g>
+    <rect x="36" y="360" width="434" height="46" rx="10" fill="#ffffff" stroke="#64748b" stroke-width="1.5"/>
+    <circle cx="60" cy="383" r="12" fill="#0f766e"/>
+    <text x="60" y="387.5" class="n">4</text>
+    <text x="82" y="379" class="t" font-size="13.5">Honeypot</text>
+    <text x="82" y="397" class="id"><tspan class="mono">honeypot</tspan></text>
+    <rect x="360" y="371" width="98" height="24" rx="12" fill="#fecaca" stroke="#b91c1c"/>
+    <text x="409" y="387.5" class="p" style="fill:#7f1d1d">deny + ban</text>
+  </g>
+  <path d="M140 406V422" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#pipeline-arrow)"/>
+  <g>
+    <rect x="36" y="424" width="434" height="46" rx="10" fill="#ffffff" stroke="#64748b" stroke-width="1.5"/>
+    <circle cx="60" cy="447" r="12" fill="#0f766e"/>
+    <text x="60" y="451.5" class="n">5</text>
+    <text x="82" y="443" class="t" font-size="13.5">Scanner probes</text>
+    <text x="82" y="461" class="id"><tspan class="mono">probes</tspan></text>
+    <rect x="360" y="435" width="98" height="24" rx="12" fill="#fecaca" stroke="#b91c1c"/>
+    <text x="409" y="451.5" class="p" style="fill:#7f1d1d">deny + ban</text>
+  </g>
+  <path d="M140 470V486" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#pipeline-arrow)"/>
+  <g>
+    <rect x="36" y="488" width="434" height="46" rx="10" fill="#ffffff" stroke="#64748b" stroke-width="1.5"/>
+    <circle cx="60" cy="511" r="12" fill="#0f766e"/>
+    <text x="60" y="515.5" class="n">6</text>
+    <text x="82" y="507" class="t" font-size="13.5">User agents</text>
+    <text x="82" y="525" class="id"><tspan class="mono">user_agent</tspan></text>
+    <rect x="402" y="499" width="56" height="24" rx="12" fill="#fee2e2" stroke="#dc2626"/>
+    <text x="430" y="515.5" class="p" style="fill:#991b1b">deny</text>
+  </g>
+  <path d="M140 534V550" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#pipeline-arrow)"/>
+  <g>
+    <rect x="36" y="552" width="434" height="46" rx="10" fill="#ffffff" stroke="#64748b" stroke-width="1.5"/>
+    <circle cx="60" cy="575" r="12" fill="#0f766e"/>
+    <text x="60" y="579.5" class="n">7</text>
+    <text x="82" y="571" class="t" font-size="13.5">Headers</text>
+    <text x="82" y="589" class="id"><tspan class="mono">header</tspan></text>
+    <rect x="402" y="563" width="56" height="24" rx="12" fill="#fee2e2" stroke="#dc2626"/>
+    <text x="430" y="579.5" class="p" style="fill:#991b1b">deny</text>
+  </g>
+  <path d="M140 598V614" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#pipeline-arrow)"/>
+  <g>
+    <rect x="36" y="616" width="434" height="46" rx="10" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="5 4"/>
+    <circle cx="60" cy="639" r="12" fill="#64748b"/>
+    <text x="60" y="643.5" class="n">8</text>
+    <text x="82" y="635" class="t" font-size="13.5">Reverse DNS</text>
+    <text x="82" y="653" class="id"><tspan class="mono">rdns</tspan> · off by default</text>
+    <rect x="402" y="627" width="56" height="24" rx="12" fill="#fee2e2" stroke="#dc2626"/>
+    <text x="430" y="643.5" class="p" style="fill:#991b1b">deny</text>
+  </g>
+
+  <g>
+    <rect x="514" y="168" width="434" height="46" rx="10" fill="#ffffff" stroke="#64748b" stroke-width="1.5"/>
+    <circle cx="538" cy="191" r="12" fill="#0f766e"/>
+    <text x="538" y="195.5" class="n">9</text>
+    <text x="560" y="187" class="t" font-size="13.5">Request frequency</text>
+    <text x="560" y="205" class="id"><tspan class="mono">frequency</tspan></text>
+    <rect x="848" y="179" width="88" height="24" rx="12" fill="#fef3c7" stroke="#d97706"/>
+    <text x="892" y="195.5" class="p" style="fill:#92400e">challenge</text>
+  </g>
+  <path d="M618 214V230" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#pipeline-arrow)"/>
+  <g>
+    <rect x="514" y="232" width="434" height="46" rx="10" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="5 4"/>
+    <circle cx="538" cy="255" r="12" fill="#64748b"/>
+    <text x="538" y="259.5" class="n">10</text>
+    <text x="560" y="251" class="t" font-size="13.5">JavaScript cookie</text>
+    <text x="560" y="269" class="id"><tspan class="mono">cookie</tspan> · off by default</text>
+    <rect x="848" y="243" width="88" height="24" rx="12" fill="#fef3c7" stroke="#d97706"/>
+    <text x="892" y="259.5" class="p" style="fill:#92400e">challenge</text>
+  </g>
+  <path d="M618 278V294" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#pipeline-arrow)"/>
+  <g>
+    <rect x="514" y="296" width="434" height="46" rx="10" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="5 4"/>
+    <circle cx="538" cy="319" r="12" fill="#64748b"/>
+    <text x="538" y="323.5" class="n">11</text>
+    <text x="560" y="315" class="t" font-size="13.5">Referer</text>
+    <text x="560" y="333" class="id"><tspan class="mono">referer</tspan> · off by default</text>
+    <rect x="848" y="307" width="88" height="24" rx="12" fill="#fef3c7" stroke="#d97706"/>
+    <text x="892" y="323.5" class="p" style="fill:#92400e">challenge</text>
+  </g>
+  <path d="M618 342V358" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#pipeline-arrow)"/>
+  <g>
+    <rect x="514" y="360" width="434" height="46" rx="10" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="5 4"/>
+    <circle cx="538" cy="383" r="12" fill="#64748b"/>
+    <text x="538" y="387.5" class="n">12</text>
+    <text x="560" y="379" class="t" font-size="13.5">Sessions per client</text>
+    <text x="560" y="397" class="id"><tspan class="mono">multi_session</tspan> · off by default</text>
+    <rect x="848" y="371" width="88" height="24" rx="12" fill="#fef3c7" stroke="#d97706"/>
+    <text x="892" y="387.5" class="p" style="fill:#92400e">challenge</text>
+  </g>
+  <path d="M618 406V422" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#pipeline-arrow)"/>
+  <g>
+    <rect x="514" y="424" width="434" height="46" rx="10" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="5 4"/>
+    <circle cx="538" cy="447" r="12" fill="#64748b"/>
+    <text x="538" y="451.5" class="n">13</text>
+    <text x="560" y="443" class="t" font-size="13.5">Online visitors</text>
+    <text x="560" y="461" class="id"><tspan class="mono">session_limit</tspan> · off by default</text>
+    <rect x="870" y="435" width="66" height="24" rx="12" fill="#ede9fe" stroke="#7c3aed"/>
+    <text x="903" y="451.5" class="p" style="fill:#5b21b6">queue</text>
+  </g>
+  <path d="M140 662V684H492V144H618V166" fill="none" stroke="#334155" stroke-width="2" stroke-linejoin="round" marker-end="url(#pipeline-arrow)"/>
+  <path d="M618 470V490" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#pipeline-arrow)"/>
+  <rect x="514" y="492" width="434" height="48" rx="10" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text x="530" y="513" class="t" style="fill:#166534">No stage decided: allowed</text>
+  <text x="530" y="531" class="s">An undecided allow; your code answers the request</text>
+
+  <rect x="514" y="556" width="60" height="24" rx="12" fill="#dcfce7" stroke="#16a34a"/>
+  <text x="544" y="572.5" class="p" style="fill:#166534">allow</text>
+  <text x="622" y="572.5" class="s">skips every later stage</text>
+  <rect x="514" y="585" width="56" height="24" rx="12" fill="#fee2e2" stroke="#dc2626"/>
+  <text x="542" y="601.5" class="p" style="fill:#991b1b">deny</text>
+  <text x="622" y="601.5" class="s">a 403 page</text>
+  <rect x="514" y="614" width="98" height="24" rx="12" fill="#fecaca" stroke="#b91c1c"/>
+  <text x="563" y="630.5" class="p" style="fill:#7f1d1d">deny + ban</text>
+  <text x="622" y="630.5" class="s">a 403, and the firewall stores a ban (a day</text>
+  <text x="622" y="648" class="s">by default): the honeypot's at once, the</text>
+  <text x="622" y="665.5" class="s">probes' at the 3rd probe within 10 minutes</text>
+  <rect x="514" y="678" width="88" height="24" rx="12" fill="#fef3c7" stroke="#d97706"/>
+  <text x="558" y="694.5" class="p" style="fill:#92400e">challenge</text>
+  <text x="622" y="694.5" class="s">a CAPTCHA, with a temporary ban (an hour)</text>
+  <text x="622" y="712" class="s">until it is solved</text>
+  <rect x="514" y="724" width="66" height="24" rx="12" fill="#ede9fe" stroke="#7c3aed"/>
+  <text x="547" y="740.5" class="p" style="fill:#5b21b6">queue</text>
+  <text x="622" y="740.5" class="s">a 503 page while the online limit is reached</text>
+  <text x="36" y="714" class="s">Dashed: off by default.</text>
+  <text x="36" y="733" class="s">Reorder the stages and switch them on and off on the</text>
+  <text x="36" y="752" class="s">panel's Rule components page.</text>
+</svg>
