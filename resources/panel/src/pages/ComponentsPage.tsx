@@ -1,5 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type SyntheticEvent } from 'react';
 import { Navigate, NavLink, useParams } from 'react-router';
 import { ApiError } from '../api/client';
 import { useApi } from '../api/context';
@@ -11,9 +11,13 @@ import { Findings } from '../components/Findings';
 import { Glyph } from '../components/icons';
 import { PageHeading } from '../components/Layout';
 import { PipelineTrial } from '../components/PipelineTrial';
+import { Probes } from '../components/Probes';
 import { changedValues, SettingField, switchClass, withDraft, type Raw } from '../components/SettingField';
 import { Badge, Button, Card, cardClass, Confirm, ErrorNotice, Loading, Notice, useErrorMessage } from '../components/ui';
 import { useI18n, type I18n } from '../i18n';
+
+/** The built-in stage whose card shows its catalogue and a path tester. */
+const PROBES = 'probes';
 
 /** The order and switches a pipeline runs with. */
 function arrangementOf(pipeline: Pipeline): Arrangement {
@@ -134,6 +138,8 @@ function StageOptions({ settings, canSave }: { settings: Setting[]; canSave: boo
     mutationFn: (change: { values: Record<string, SettingValue>; forget: string[] }) => api.updateSettings(change.values, change.forget),
     onSuccess: (result) => {
       queries.setQueryData(keys.settings, result);
+      // The probes' catalogue says which groups are on.
+      void queries.invalidateQueries({ queryKey: keys.probes });
       setDrafts({});
       setForget([]);
       setInvalid(null);
@@ -212,6 +218,8 @@ interface CardProps {
   onEdit: (component: PipelineComponent) => void;
   onDeleted: () => void;
   buttonRef: (direction: 'up' | 'down', button: HTMLButtonElement | null) => void;
+  /** What the stage shows of its own below its options. */
+  children?: ReactNode;
 }
 
 function StageCard({
@@ -232,6 +240,7 @@ function StageCard({
   onEdit,
   onDeleted,
   buttonRef,
+  children,
 }: CardProps) {
   const i18n = useI18n();
   const { t } = i18n;
@@ -371,6 +380,7 @@ function StageCard({
           <StageOptions settings={settings} canSave={canSaveOptions} />
         </details>
       )}
+      {children}
     </li>
   );
 }
@@ -729,7 +739,9 @@ function PipelineEditor({ pipeline, tab }: { pipeline: Pipeline; tab: Tab }) {
                 buttons.current.set(`${stage.id}:${direction}`, button);
               }
             }}
-          />
+          >
+            {stage.id === PROBES && stage.source === 'builtin' && <Probes methods={pipeline.conditions.methods} />}
+          </StageCard>
         ))}
       </ol>
       {canArrange && draft !== null && (

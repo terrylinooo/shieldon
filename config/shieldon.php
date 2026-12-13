@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Shieldon\Core\Inspection\Filters;
 use Shieldon\Core\Inspection\Rules;
+use Shieldon\Core\Probes\DefaultCatalogue;
 use Shieldon\Laravel\Notifications\FirewallAlert;
 
 return [
@@ -54,6 +55,7 @@ return [
         Rules\RuleListRule::class,
         Rules\TrustedBotRule::class,
         Rules\HoneypotRule::class,                // does nothing until the trap file exists; see "honeypot"
+        Rules\ProbeRule::class,                   // paths scanners try (/.env, /wp-login.php...); see "probes"
         Rules\UserAgentRule::class,
         Rules\HeaderRule::class,
         // Rules\RdnsRule::class,
@@ -291,8 +293,16 @@ return [
     | Mode cors or same-origin and no Sec-Purpose ban: an <img> or a link
     | to a trap, an <a ping> or a prefetch do not) is denied only, so
     | nobody can get your visitors banned by embedding a trap. The headers
-    | are the client's word: a scanner sending Sec-Fetch-Site: cross-site
-    | escapes the ban, though each of its requests to a trap is denied. An internal address (loopback, private, CGNAT) is
+    | are the client's word: a scanner that sends them as a browser would
+    | (Sec-Fetch-Site cross-site, or none with Dest document) escapes the
+    | ban, though each of its requests to a trap is denied.
+    | "ban_cross_site" (off by default; also on the Rule components page)
+    | bans requests made for another site (Sec-Fetch-Site cross-site or
+    | same-site) too: that catches a scanner forging cross-site, not one
+    | imitating a browser opening the URL itself, and gets banned every
+    | visitor of any page that embeds a trap, which anyone who read your
+    | scripts can do. See "probes" below, which has the same switch, for
+    | the full trade-off. An internal address (loopback, private, CGNAT) is
     | never banned either: it is a proxy you have not trusted yet, and
     | banning it would ban everyone behind it. Trust your proxies
     | (TrustProxies) before switching the stage on behind one.
@@ -335,11 +345,120 @@ return [
     'honeypot' => [
         'file' => env('SHIELDON_HONEYPOT_FILE', base_path('shieldon-honeypot.json')),
         'ban_seconds' => 86400,
+        'ban_cross_site' => false,
         'count' => 12,
         'keywords' => [
             'payment', 'order', 'user', 'apple-pay', 'paypal', 'google-pay', 'invoice', 'checkout',
             'refund', 'wallet', 'billing', 'card', 'subscription', 'payout', 'account', 'admin',
         ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Scanner probes
+    |--------------------------------------------------------------------------
+    |
+    | Paths vulnerability scanners try on every site: /.env and other
+    | dotfiles, WordPress's login and admin, phpMyAdmin, framework debug
+    | tools, backups and dumps, web shells, routers' and VPN gateways'
+    | pages. A request for one that no route of your app answers is denied,
+    | whatever the method, and logged with the reason "scan_probe". Your
+    | routes always win: a path a route answers is never a probe, whatever
+    | a pattern says. A fallback route and a catch-all route (a parameter
+    | of parameters only one of which takes "/", such as /{any} with
+    | where('any', '.*')) do not count. A route that looks the path up,
+    | /{slug}, /{user}/{repo} or a prefix and a parameter taking "/" such
+    | as storage/{path}, counts unless it answers 404, so /storage/x.sql
+    | stays yours while the file is there.
+    |
+    | "catalogue" holds the paths in groups. Shieldon ships them in
+    | DefaultCatalogue, updated with the package: keep it, so updates bring
+    | the paths scanners took up since, and add yours in "extra" (a group
+    | of the same name gets your patterns too). DefaultCatalogue::OFF
+    | names the groups off unless you switch them on: php_files, every
+    | .php, .asp or .jsp URL, for an app that serves none. Both lists hold
+    | only your changes from that: "disabled_groups" switches groups off,
+    | "enabled_groups" switches groups of DefaultCatalogue::OFF on. So a
+    | group a release adds is on, unless the release adds it to OFF, which
+    | it does for a group risky to switch on unasked; a site that saved
+    | its choices keeps them either way. "patterns" are your own, "exceptions" the paths that are never
+    | probes: those your site serves without a route, or used to serve (a
+    | site that moved off WordPress keeps old links to /wp-content/...). An
+    | app whose catch-all route serves pages (a single-page app, a CMS)
+    | should test its own paths on the Rule components page and list those
+    | a group takes. The groups switched off and on, your patterns, your
+    | exceptions and the ban can be changed at run time on that page.
+    |
+    | Patterns ignore letter case:
+    |
+    |   /wp-login.php       that path, from the root
+    |   /wp-admin/          a trailing "/": the path and everything below
+    |   /*.sql              "*": any characters within one segment
+    |
+    | and a first segment "**" matches at any depth: the catalogue's ".env"
+    | pattern takes /.env, /api/.env and /laravel/core/.env alike.
+    |
+    | Paths are compared decoded and resolved, a "\" read as "/", each
+    | segment without trailing dots and spaces, so /%2eenv, //.env,
+    | /x/../.env, /.ENV and /.env. are /.env. A pattern cannot end a
+    | segment with a dot, which no path compared keeps.
+    |
+    | Each probe is denied. A ban waits for "ban_after" probes from the
+    | client (an IPv4 address, an IPv6 /64: ipv6_prefix) within this
+    | "ban_window" of seconds and the one before, so a person following one
+    | stale link is not banned while a scanner, trying dozens of paths a
+    | minute, is; it lasts "ban_seconds" (null or 0: for good, which pushes
+    | it to the edge firewalls) and is alerted as probe_ban. The count is in
+    | the counter store: an "array" store counts nothing, and no ban waiting
+    | for more than one probe is made.
+    |
+    | Bans rest on headers the client volunteers. A browser's request made
+    | for another site or origin (Sec-Fetch-Site cross-site or same-site:
+    | an <img> on someone else's page pointing at /.env, a link ping, a
+    | prefetch) is denied but bans nobody, so no page can get your visitors
+    | banned by embedding a probe URL. "ban_cross_site" bans those too. That
+    | catches only a scanner that sends "Sec-Fetch-Site: cross-site"; one
+    | that imitates a browser opening the URL itself (Sec-Fetch-Site none)
+    | is denied each time and never banned either way. On, it also bans
+    | every visitor of any page that embeds a probe URL, as long as the
+    | page stays up. Leave it off unless such scanners trouble you more
+    | than that risk. An internal address is never banned, a manual ban is
+    | never replaced, and a client claiming to be a crawler the trusted
+    | crawlers stage could not verify is banned for 10 minutes at most.
+    |
+    | Probes are mostly for paths no route answers, which a route
+    | middleware never sees: with "catch_unrouted", the provider appends a
+    | small middleware to the global stack. When the router picks a
+    | catch-all or fallback route for a probe, it runs the firewall before
+    | the route's controller; when no route took a request (a 404), or a
+    | route that looks the path up answered 404, it runs it after (only
+    | the probes stage, if the firewall already ran on the request). A
+    | request a fixed route answered costs it a status read; one a
+    | catch-all route takes costs a match of the catalogue. Without it, the stage sees only
+    | the requests of the routes behind the shieldon middleware, unless
+    | that runs on every request; `shieldon:doctor` says so.
+    |
+    | Keep the stage below rules.ip, the stored rules and the trusted
+    | crawlers, as here: an allowed address and a verified crawler skip
+    | it. Allow your own monitors and security scanners before running
+    | them against the site.
+    |
+    */
+
+    'probes' => [
+        'catalogue' => DefaultCatalogue::GROUPS,
+        'extra' => [
+            // 'legacy' => ['/old-admin/', '**/install.php'],
+        ],
+        'disabled_groups' => [],
+        'enabled_groups' => [],
+        'patterns' => [],
+        'exceptions' => [],
+        'ban_seconds' => 86400,
+        'ban_after' => 3,
+        'ban_window' => 600,
+        'ban_cross_site' => false,
+        'catch_unrouted' => true,
     ],
 
     /*
@@ -748,6 +867,9 @@ return [
     |   manual_ban     an administrator banned an address
     |   honeypot_ban   a client requested a decoy URL and was banned (see
     |                  "honeypot" above)
+    |   probe_ban      a client kept probing for paths scanners try and was
+    |                  banned (see "probes" above); frequent on any site
+    |                  reachable from the internet, so off by default
     |   stage_ban      a stage of your own denied a visitor and asked for a
     |                  ban (Verdict::deny(ban: ...))
     |   approval_requested

@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { Pipeline, PipelineComponent, PipelineStage, Setting } from '../src/api/types';
 import { blankCondition, describeCondition, validateComponent } from '../src/components/ComponentForm';
-import { parseHeaders } from '../src/components/PipelineTrial';
+import { banText, parseHeaders } from '../src/components/PipelineTrial';
 import { createI18n } from '../src/i18n';
 import { stageName } from '../src/pages/ComponentsPage';
 import { account, type Call, fakeFetch, fill, renderPanel, session, setting, viewer } from './helpers';
@@ -726,7 +726,7 @@ describe('ComponentsPage', () => {
     });
 
     it('says the ban the deciding stage would ask for, which the trial does not store', async () => {
-      let ban: { seconds: number | null } = { seconds: 86400 };
+      let ban: { seconds: number | null; after: number; within: number | null } = { seconds: 86400, after: 1, within: null };
       const { fetcher } = api({
         'POST /shieldon/api/components/trial': () => ({
           body: { verdict: { action: 'deny', reason: 'honeypot', detail: '/api/v2/x/y', ban }, stage: 'honeypot', skipped: [], steps: [] },
@@ -738,9 +738,39 @@ describe('ComponentsPage', () => {
       await userEvent.click(within(form).getByRole('button', { name: 'Try it' }));
       expect(await screen.findByText('It would also ban the address for 86400 seconds; the trial stores no ban.')).toBeInTheDocument();
 
-      ban = { seconds: null };
+      ban = { seconds: null, after: 1, within: null };
       await userEvent.click(within(form).getByRole('button', { name: 'Try it' }));
       expect(await screen.findByText('It would also ban the address for good; the trial stores no ban.')).toBeInTheDocument();
+    });
+
+    it('says when a ban needs several such requests first', async () => {
+      let ban: { seconds: number | null; after: number; within: number | null } = { seconds: 86400, after: 3, within: 600 };
+      const { fetcher } = api({
+        'POST /shieldon/api/components/trial': () => ({
+          body: { verdict: { action: 'deny', reason: 'scan_probe', detail: '/.env', ban }, stage: 'probes', skipped: [], steps: [] },
+        }),
+      });
+      await renderPanel('/components', fetcher);
+
+      const form = await screen.findByRole('form', { name: 'Try a request' });
+      await userEvent.click(within(form).getByRole('button', { name: 'Try it' }));
+      expect(
+        await screen.findByText('Once the address has made 3 such requests within 600 seconds, it would also be banned for 86400 seconds; the trial stores no ban.'),
+      ).toBeInTheDocument();
+      expect(screen.getByText('Denied by probes: Probed a path scanners try.')).toBeInTheDocument();
+
+      ban = { seconds: null, after: 3, within: 600 };
+      await userEvent.click(within(form).getByRole('button', { name: 'Try it' }));
+      expect(
+        await screen.findByText('Once the address has made 3 such requests within 600 seconds, it would also be banned for good; the trial stores no ban.'),
+      ).toBeInTheDocument();
+    });
+
+    it('words a ban at once when no window comes with it', () => {
+      const i18n = createI18n('en');
+
+      expect(banText({ seconds: 60, after: 1, within: null }, i18n)).toBe('It would also ban the address for 60 seconds; the trial stores no ban.');
+      expect(banText({ seconds: null, after: 4, within: null }, i18n)).toBe('It would also ban the address for good; the trial stores no ban.');
     });
 
     it('says a decision without a reason, a request it refused and any other failure', async () => {
@@ -1073,5 +1103,172 @@ describe('the component form\'s checks', () => {
   it('names a stage in the panel\'s language, else as it names itself', () => {
     expect(stageName({ ...stage('rdns') }, createI18n('zh_TW'))).toBe('反向 DNS');
     expect(stageName(stage('new_builtin', { name: 'New' }), i18n)).toBe('New');
+  });
+});
+
+describe('the scanner probes card', () => {
+  const probeSettings: Setting[] = [
+    setting({
+      key: 'probes.disabled_groups',
+      type: 'strings',
+      choices: ['dotfiles', 'wordpress', 'brand_new'],
+      value: ['wordpress'],
+      default: [],
+      stage: 'probes',
+    }),
+    setting({ key: 'probes.enabled_groups', type: 'strings', choices: ['php_files'], value: [], default: [], stage: 'probes' }),
+    setting({ key: 'probes.ban_cross_site', type: 'bool', value: false, default: false, stage: 'probes' }),
+  ];
+
+  const catalogue = {
+    enabled: true,
+    groups: [
+      { name: 'dotfiles', patterns: ['**/.env', '**/.git/'], enabled: true },
+      { name: 'wordpress', patterns: ['**/wp-login.php'], enabled: false },
+      { name: 'php_files', patterns: ['**/*.php'], enabled: false },
+      { name: 'brand_new', patterns: ['/new'], enabled: true },
+    ],
+    custom: ['/old-admin/'],
+    exceptions: [],
+  };
+
+  function probesApi(handlers: Handlers = {}) {
+    return fakeFetch({
+      'GET /shieldon/api/components': {
+        body: pipeline({
+          stages: [
+            stage('ip', { verdicts: ['allow', 'deny'] }),
+            stage('probes', { settings: ['probes.disabled_groups', 'probes.enabled_groups', 'probes.ban_cross_site'] }),
+            stage('probes', { name: 'App probes', source: 'app', class: 'App\\Probes' }),
+          ].map((entry, index) => (index === 2 ? { ...entry, id: 'App\\Probes' } : entry)),
+          components: [],
+        }),
+      },
+      'GET /shieldon/api/settings': { body: { settings: [...settings, ...probeSettings] } },
+      'GET /shieldon/api/components/probes': { body: catalogue },
+      'POST /shieldon/api/components/pipeline/check': { body: { findings: [] } },
+      ...handlers,
+    });
+  }
+
+  it('lists the groups with their patterns and switches, and the switches as options', async () => {
+    const { fetcher } = probesApi();
+    await renderPanel('/components', fetcher);
+
+    const probes = await card('Scanner probes');
+    expect(within(probes).getByText(/whatever the method, when no route of your app answers it/)).toBeInTheDocument();
+    expect(within(probes).getByText('Paths it looks for, and a tester')).toBeInTheDocument();
+    const groups = await within(probes).findByRole('list', { name: 'Groups of the catalogue' });
+    const items = within(groups).getAllByRole('listitem').filter((item) => item.parentElement === groups);
+    expect(items.map((item) => item.querySelector('summary')?.textContent)).toEqual([
+      'Dotfiles and secrets (.env, .git, .aws…)OnPatterns: 2',
+      'WordPress (wp-login.php, xmlrpc.php, wp-admin…)OffPatterns: 1',
+      'Any .php, .asp or .jsp URL (for an app that serves none)OffPatterns: 1',
+      'brand_newOnPatterns: 1',
+    ]);
+    expect(within(within(probes).getByRole('list', { name: 'Patterns of Dotfiles and secrets (.env, .git, .aws…)' })).getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      '**/.env',
+      '**/.git/',
+    ]);
+    expect(within(probes).getByText('Your own patterns: 1. Exceptions: 0.')).toBeInTheDocument();
+    expect(within(probes).queryByText(/switched off in the pipeline/)).toBeNull();
+
+    // The groups are switched off on the stage's options, with their labels.
+    const off = within(probes).getByRole('group', { name: 'Groups switched off' });
+    expect(within(off).getByRole('checkbox', { name: 'WordPress (wp-login.php, xmlrpc.php, wp-admin…)' })).toBeChecked();
+    expect(within(off).getByRole('checkbox', { name: 'Dotfiles and secrets (.env, .git, .aws…)' })).not.toBeChecked();
+    const on = within(probes).getByRole('group', { name: 'Off-by-default groups switched on' });
+    expect(within(on).getByRole('checkbox', { name: 'Any .php, .asp or .jsp URL (for an app that serves none)' })).not.toBeChecked();
+    expect(within(probes).getByRole('checkbox', { name: 'Ban requests made for other sites' })).not.toBeChecked();
+
+    // Only Shieldon's own stage of that id shows the catalogue.
+    expect(within(await card('App probes')).queryByText('Paths it looks for, and a tester')).toBeNull();
+  });
+
+  it('says the stage is switched off, and asks again after a failure', async () => {
+    let fail = true;
+    const { fetcher } = probesApi({
+      'GET /shieldon/api/components/probes': () => (fail ? { status: 500, body: { message: 'Server Error' } } : { body: { ...catalogue, enabled: false } }),
+    });
+    await renderPanel('/components', fetcher);
+
+    const probes = await card('Scanner probes');
+    // The query asks once more before it gives up.
+    expect(await within(probes).findByRole('alert', {}, { timeout: 3000 })).toHaveTextContent('Server Error');
+
+    fail = false;
+    await userEvent.click(within(probes).getByRole('button', { name: 'Try again' }));
+    expect(
+      await within(probes).findByText('The stage is switched off in the pipeline, so it denies nothing. Switch it on above to use the paths below.'),
+    ).toBeInTheDocument();
+  });
+
+  it('asks for the catalogue again once the options are saved', async () => {
+    const { fetcher, calls } = probesApi({
+      'PUT /shieldon/api/settings': { body: { settings: [...settings, ...probeSettings] } },
+    });
+    await renderPanel('/components', fetcher);
+
+    const probes = await card('Scanner probes');
+    await within(probes).findByRole('list', { name: 'Groups of the catalogue' });
+    const asked = calls.filter((call) => call.url.pathname === '/shieldon/api/components/probes').length;
+    await userEvent.click(within(probes).getByRole('checkbox', { name: 'Ban requests made for other sites' }));
+    await userEvent.click(within(probes).getByRole('button', { name: 'Save options' }));
+
+    await waitFor(() => {
+      expect(calls.filter((call) => call.url.pathname === '/shieldon/api/components/probes').length).toBe(asked + 1);
+    });
+  });
+
+  it('tests a path: a probe, an exception, a route, nothing, a refused path and a failure', async () => {
+    let answer: { status?: number; body?: unknown } = {
+      body: { path: '/.env', match: { group: 'dotfiles', pattern: '**/.env' }, exception: null, route: null, lookup: false, probe: true, enabled: true },
+    };
+    const { fetcher, calls } = probesApi({ 'POST /shieldon/api/components/probes/test': () => answer });
+    await renderPanel('/components', fetcher);
+
+    const probes = await card('Scanner probes');
+    const form = within(probes).getByRole('form', { name: 'Test a path' });
+    const path = within(form).getByRole('textbox', { name: 'Path' });
+    expect(path).toHaveValue('/.env');
+    await userEvent.clear(path);
+    await fill(path, ' /%2eenv ');
+    await userEvent.selectOptions(within(form).getByRole('combobox', { name: 'Method' }), 'POST');
+    await userEvent.click(within(form).getByRole('button', { name: 'Test' }));
+
+    expect(await within(form).findByText('/.env is a probe: Dotfiles and secrets (.env, .git, .aws…) lists it (**/.env). A request for it is denied.')).toBeInTheDocument();
+    expect(last(calls, 'POST', '/components/probes/test')?.body).toEqual({ path: '/%2eenv', method: 'POST' });
+
+    answer = { body: { path: '/wp-content/x', match: { group: 'wordpress', pattern: '**/wp-content/' }, exception: '/wp-content/', route: null, lookup: false, probe: false, enabled: true } };
+    await userEvent.click(within(form).getByRole('button', { name: 'Test' }));
+    expect(await within(form).findByText('/wp-content/x passes: the exception /wp-content/ covers it.')).toBeInTheDocument();
+
+    answer = { body: { path: '/info.php', match: { group: 'server_info', pattern: '**/info.php' }, exception: null, route: 'info', lookup: false, probe: false, enabled: true } };
+    await userEvent.click(within(form).getByRole('button', { name: 'Test' }));
+    expect(await within(form).findByText('/info.php passes: your app answers it (info), and a route always wins.')).toBeInTheDocument();
+
+    answer = { body: { path: '/backup', match: { group: 'backups', pattern: '/backup/' }, exception: null, route: '/{slug}', lookup: true, probe: false, enabled: true } };
+    await userEvent.click(within(form).getByRole('button', { name: 'Test' }));
+    expect(await within(form).findByText('/backup passes while your route /{slug} serves it; if that route answers 404, the request is denied as a probe.')).toBeInTheDocument();
+
+    answer = { body: { path: '/about', match: null, exception: null, route: null, lookup: false, probe: false, enabled: true } };
+    await userEvent.click(within(form).getByRole('button', { name: 'Test' }));
+    expect(await within(form).findByText('/about passes: no pattern in force lists it.')).toBeInTheDocument();
+
+    answer = { body: { path: '/.env', match: { group: 'dotfiles', pattern: '**/.env' }, exception: null, route: null, lookup: false, probe: true, enabled: false } };
+    await userEvent.click(within(form).getByRole('button', { name: 'Test' }));
+    const off = await within(form).findByText('/.env would be a probe (Dotfiles and secrets (.env, .git, .aws…) lists it: **/.env), but the stage is switched off, so a request for it passes.');
+    expect(off.closest('[role]')).toHaveAttribute('role', 'status');
+
+    answer = { status: 422, body: { message: 'invalid', errors: { path: ['The path must start with "/".'] } } };
+    await userEvent.click(within(form).getByRole('button', { name: 'Test' }));
+    expect(await within(form).findByText('Check the fields marked above.')).toBeInTheDocument();
+    expect(path).toHaveAttribute('aria-invalid', 'true');
+    expect(path).toHaveAccessibleDescription(/The path must start with "\/"\./);
+
+    answer = { status: 500, body: { message: 'Server Error' } };
+    await userEvent.click(within(form).getByRole('button', { name: 'Test' }));
+    expect(await within(form).findByText('Something went wrong: Server Error')).toBeInTheDocument();
+    expect(path).toHaveAttribute('aria-invalid', 'false');
   });
 });

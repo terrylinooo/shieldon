@@ -125,7 +125,7 @@ it('accepts only the choices of a setting that lists them', function () {
 });
 
 it('offers the notification events as choices', function () {
-    expect($this->schema->setting('notifications.events')->choices)->toBe(['ban_escalated', 'temporary_ban', 'manual_ban', 'honeypot_ban', 'stage_ban']);
+    expect($this->schema->setting('notifications.events')->choices)->toBe(['ban_escalated', 'temporary_ban', 'manual_ban', 'honeypot_ban', 'probe_ban', 'stage_ban']);
 });
 
 it('refuses a key that is not editable', function () {

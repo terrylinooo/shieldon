@@ -19,6 +19,7 @@ use Illuminate\Http\Middleware\TrustProxies;
 use ReflectionProperty;
 use Shieldon\Core\Captcha\FormOptions;
 use Shieldon\Core\Components\Component;
+use Shieldon\Core\Contracts\AppRoutes;
 use Shieldon\Core\Contracts\Clock;
 use Shieldon\Core\Contracts\ComponentRepository;
 use Shieldon\Core\Contracts\CounterStore;
@@ -33,12 +34,15 @@ use Shieldon\Core\Honeypot\TrapFile;
 use Shieldon\Core\Http\ProxyRanges;
 use Shieldon\Core\Inspection\InspectionPipeline;
 use Shieldon\Core\Inspection\Rules\HoneypotRule;
+use Shieldon\Core\Inspection\Rules\ProbeRule;
 use Shieldon\Core\Inspection\Rules\RuleListRule;
 use Shieldon\Core\Inspection\Visitor;
 use Shieldon\Core\Logs\LogQuery;
 use Shieldon\Core\Pipeline\BuiltinStages;
 use Shieldon\Core\Pipeline\OrderJudge;
 use Shieldon\Core\Pipeline\PipelineLayout;
+use Shieldon\Core\Probes\ProbeCatalogue;
+use Shieldon\Core\Probes\ProbePattern;
 use Shieldon\Core\Queries\Dashboard;
 use Shieldon\Core\Settings\Settings;
 use Shieldon\Core\Settings\SettingsSchema;
@@ -51,14 +55,18 @@ use Shieldon\Laravel\Edge\EdgeSetup;
 use Shieldon\Laravel\Enums\HealthStatus;
 use Shieldon\Laravel\Enums\PanelAuthMode;
 use Shieldon\Laravel\Honeypot\TrapRoutes;
+use Shieldon\Laravel\Http\Middleware\CatchProbes;
+use Shieldon\Laravel\Http\Middleware\FirewallMiddleware;
 use Shieldon\Laravel\Http\Panel\PanelAssets;
 use Shieldon\Laravel\Http\Panel\PanelLogo;
 use Shieldon\Laravel\Http\VisitorFactory;
 use Shieldon\Laravel\Inspection\PipelineCatalog;
 use Shieldon\Laravel\Inspection\PipelineChanges;
+use Shieldon\Laravel\Inspection\StageFactory;
 use Shieldon\Laravel\Notifications\AlertNotifier;
 use Shieldon\Laravel\Notifications\AlertRoutes;
 use Shieldon\Laravel\Notifications\FirewallAlert;
+use Shieldon\Laravel\Probes\RouterPaths;
 use Shieldon\Laravel\Settings\SettingsLoader;
 use Shieldon\Laravel\Storage\CacheCounterStore;
 use Shieldon\Laravel\Storage\ComponentStore;
@@ -142,6 +150,7 @@ final readonly class Doctor
         $broken = $this->checkComponents($out, $app, $config, $skip ?? (($tables['components'] ?? false) ? null : 'needs the components table'));
         $this->checkPipeline($out, $app, $skip, ($tables['components'] ?? false) ? $broken : null);
         $this->checkHoneypot($out, $app, $config);
+        $this->checkProbes($out, $app, $config);
 
         $this->checkCounters($out, $app, $config);
         $this->checkCaptcha($out, $app, $config, $skip);
@@ -526,6 +535,146 @@ final readonly class Doctor
     }
 
     /**
+     * The scanner probes, when the stage is on: whether the catalogue
+     * compiles, a group switched on that it lacks, whether a probe no
+     * route answers can reach the stage at all, and the app's routes that
+     * answer a path a pattern lists (the route wins; listing the path in
+     * probes.exceptions says it is meant, and quiets this).
+     */
+    private function checkProbes(HealthReport $out, Container $app, Config $config): void
+    {
+        try {
+            $on = $app->make(PipelineLayout::class)->isEnabled(BuiltinStages::PROBES);
+        } catch (Throwable) {
+            $on = in_array(ProbeRule::class, (array) $config->get('shieldon.stages', []), true);
+        }
+
+        if (! $on) {
+            $out->add('Scanner probes', HealthStatus::Ok, in_array(ProbeRule::class, (array) $config->get('shieldon.stages', []), true)
+                ? 'switched off'
+                : sprintf('switched off: not in shieldon.stages, as in a config/shieldon.php published before it existed. Add %s after the honeypot, or switch it on on the Rule components page', ProbeRule::class));
+
+            return;
+        }
+
+        try {
+            $settings = $app->make(Settings::class);
+            $factory = new StageFactory($settings);
+            $catalogue = $factory->probeCatalogue();
+            $groups = $factory->probeGroups();
+            $off = $factory->offProbeGroups();
+            $options = Options::of($settings, 'probes');
+            // Its ban settings too, which the request builds it with.
+            $factory->probeRule($catalogue, $app->make(AppRoutes::class), false);
+        } catch (Throwable $e) {
+            $out->add('Scanner probes', HealthStatus::Fail, rtrim($out->says($e), '.').'; every request it inspects fails until it is fixed');
+
+            return;
+        }
+
+        $enabled = array_diff_key($groups, array_flip($off));
+        $out->add('Scanner probes', HealthStatus::Ok, sprintf(
+            '%d patterns: %d of %d groups on, %d of your own; %d exceptions',
+            $catalogue->count(),
+            count($enabled),
+            count($groups),
+            count($options->strings('patterns')),
+            count($options->strings('exceptions')),
+        ));
+
+        if (($reach = self::probesUnreachable($app, $config)) !== null) {
+            $out->add('', HealthStatus::Warn, $reach);
+        }
+
+        $answered = $this->answeredProbes($app, $config, $catalogue, [ProbeCatalogue::CUSTOM => $options->strings('patterns'), ...$enabled]);
+
+        if ($answered !== []) {
+            $out->add('', HealthStatus::Warn, sprintf(
+                'your routes answer paths the probes list, so those paths are never taken for probes: %s. If the route is meant, add the path to probes.exceptions; if not, check what it serves',
+                implode('; ', $answered),
+            ));
+        }
+    }
+
+    /**
+     * Why a probe no route answers cannot reach the stage, or null when
+     * it can: the shieldon middleware runs on every request, or
+     * CatchProbes does.
+     */
+    private static function probesUnreachable(Container $app, Config $config): ?string
+    {
+        $kernel = null;
+
+        try {
+            $kernel = $app->make(HttpKernel::class);
+        } catch (Throwable) {
+            // No HTTP kernel (a console-only app): no request to reach.
+        }
+
+        try {
+            $global = $kernel instanceof FoundationHttpKernel ? $kernel->getGlobalMiddleware() : null;
+        } catch (Throwable) {
+            // Laravel's internals changed: the doctor cannot tell.
+            $global = null;
+        }
+
+        if ($global === null) {
+            return null;
+        }
+
+        if (in_array(FirewallMiddleware::class, $global, true) || in_array(CatchProbes::class, $global, true)) {
+            return null;
+        }
+
+        return Options::from($config, 'probes')->bool('catch_unrouted', true)
+            ? sprintf('%s is not in the global middleware, so the stage sees only the requests of the routes behind the shieldon middleware, and not the probes no route answers (most of them): something removed it after the provider added it', CatchProbes::class)
+            : 'shieldon.probes.catch_unrouted is off, and the shieldon middleware does not run on every request, so the stage sees only the requests of the routes behind it, and not the probes no route answers (most of them): turn catch_unrouted on';
+    }
+
+    /**
+     * The paths without "*" of $groups that a route of the app answers,
+     * with the route and the group, unless an exception covers them.
+     *
+     * @param  array<string, list<string>>  $groups
+     * @return list<string>
+     */
+    private function answeredProbes(Container $app, Config $config, ProbeCatalogue $catalogue, array $groups): array
+    {
+        $routes = $app->make(AppRoutes::class);
+        $url = (string) $config->get('app.url', 'http://localhost');
+        $host = parse_url($url, PHP_URL_HOST);
+        $host = is_string($host) ? $host : 'localhost';
+        $scheme = parse_url($url, PHP_URL_SCHEME) === 'https' ? 'https' : 'http';
+        $answered = [];
+
+        foreach ($groups as $group => $patterns) {
+            foreach ($patterns as $written) {
+                $pattern = ProbePattern::parse($written);
+
+                $path = '/'.implode('/', $pattern->segments);
+
+                // A star has no one path to ask the routes about.
+                if (str_contains($path, '*')) {
+                    continue;
+                }
+
+                $visitor = new Visitor('192.0.2.1', headers: ['host' => $host], path: $path, host: $host, scheme: $scheme);
+                $route = $catalogue->isProbe($path) ? $routes->answering($visitor) : null;
+                $found = $route !== null && $routes instanceof RouterPaths ? $routes->routeOf($visitor) : null;
+
+                // A route that looks the path up ("/{slug}", "storage/{path}")
+                // takes any such path; whether it serves this one shows on a
+                // request, a 404 making it a probe.
+                if ($route !== null && ($found === null || RouterPaths::kindOf($found) === RouterPaths::ROUTE)) {
+                    $answered[] = sprintf('%s (%s) by %s', $path, $group, $route);
+                }
+            }
+        }
+
+        return $answered;
+    }
+
+    /**
      * Whether the app trusts every proxy, so the client address is
      * whatever X-Forwarded-For says: TrustProxies::at('*') (or '**'), as
      * ->withMiddleware(fn ($m) => $m->trustProxies(at: '*')) sets it, or
@@ -592,7 +741,7 @@ final readonly class Doctor
 
             if ($driver === 'array') {
                 $out->add('Counter cache store', HealthStatus::Warn, sprintf(
-                    '"%s" uses the array driver, which forgets everything after each request: no filter trips under PHP-FPM',
+                    '"%s" uses the array driver, which forgets everything after each request: no filter trips under PHP-FPM, and the scanner probes never ban while probes.ban_after is above 1',
                     $store,
                 ));
             }

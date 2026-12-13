@@ -45,6 +45,13 @@ enum Reason: string
      */
     case Honeypot = 'honeypot';
 
+    /**
+     * The visitor asked for a path vulnerability scanners try, such as
+     * /.env or /wp-login.php, which no route of the app answers
+     * (ProbeRule); the IP is banned once it keeps doing so. New in 3.x.
+     */
+    case ScanProbe = 'scan_probe';
+
     /** Too many requests in one second. 2.x: 14. */
     case SecondlyLimit = 'secondly_limit';
 

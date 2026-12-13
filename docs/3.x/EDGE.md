@@ -18,7 +18,8 @@ layer (nftables); see [Out of scope](#out-of-scope).
 
 - **Permanent bans only**: active `RuleType::Deny` rules, that is manual
   bans (with or without an expiry), temporary bans escalated to
-  permanent ones and bans for good a stage asked for (the honeypot's).
+  permanent ones and bans for good a stage asked for (the honeypot's,
+  the scanner probes').
   A ban a stage asked for with an expiry is not pushed: it would churn
   the edge list and could push the manual bans past the cap. Temporary bans (`RuleType::TemporaryDeny`) are not
   pushed: the firewall challenges those visitors, and solving the CAPTCHA

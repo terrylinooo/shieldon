@@ -7,7 +7,10 @@ namespace Shieldon\Core\Settings;
 use Shieldon\Core\Actions\BanIp;
 use Shieldon\Core\Actions\PruneExpired;
 use Shieldon\Core\Enums\SettingType;
+use Shieldon\Core\Inspection\BanRequest;
 use Shieldon\Core\Inspection\StageDescription;
+use Shieldon\Core\Probes\ProbeCatalogue;
+use Shieldon\Core\Probes\ProbePattern;
 
 /**
  * Which settings may be edited at run time (stored in a SettingsRepository,
@@ -126,6 +129,23 @@ final readonly class SettingsSchema
             $positive('filters.session_limit.period'),
             // How long a client that requests a decoy URL is banned; null or 0 for good.
             new Setting('honeypot.ban_seconds', SettingType::NullableInt, min: 0, max: BanIp::MAX_SECONDS),
+            // Whether a browser's request made for another site bans too (Tripwire).
+            $bool('honeypot.ban_cross_site'),
+            // The scanner probes (ProbeRule): the changes from the
+            // catalogue's defaults, groups on by default switched off and
+            // groups of DefaultCatalogue::OFF switched on (a name the
+            // catalogue lacks changes nothing, so taking a group out of the
+            // configuration never breaks the settings; a group it gains
+            // keeps its default), the administrator's own patterns and
+            // exceptions, and the ban.
+            new Setting('probes.disabled_groups', SettingType::Strings, pattern: ProbeCatalogue::GROUP_NAME),
+            new Setting('probes.enabled_groups', SettingType::Strings, pattern: ProbeCatalogue::GROUP_NAME),
+            new Setting('probes.patterns', SettingType::Strings, pattern: ProbePattern::SYNTAX),
+            new Setting('probes.exceptions', SettingType::Strings, pattern: ProbePattern::SYNTAX),
+            new Setting('probes.ban_seconds', SettingType::NullableInt, min: 0, max: BanIp::MAX_SECONDS),
+            new Setting('probes.ban_after', SettingType::Int, min: 1, max: BanRequest::MAX_AFTER),
+            new Setting('probes.ban_window', SettingType::Int, min: 1, max: BanRequest::MAX_WITHIN),
+            $bool('probes.ban_cross_site'),
             $limit('bans.temporary_seconds'),
             $bool('bans.escalation.enabled'),
             $positive('bans.escalation.attempts'),
@@ -137,7 +157,7 @@ final readonly class SettingsSchema
             new Setting('pages.contact_url', SettingType::NullableString),
             $bool('pages.show_reason'),
             new Setting('logs.retention_days', SettingType::NullableInt, min: 1, max: PruneExpired::MAX_LOG_DAYS),
-            new Setting('notifications.events', SettingType::Strings, choices: ['ban_escalated', 'temporary_ban', 'manual_ban', 'honeypot_ban', 'stage_ban']),
+            new Setting('notifications.events', SettingType::Strings, choices: ['ban_escalated', 'temporary_ban', 'manual_ban', 'honeypot_ban', 'probe_ban', 'stage_ban']),
             // Not limited to the built-in drivers: the edge setup reports a
             // name it does not know, so a typo never fails a request.
             new Setting('edge.drivers', SettingType::Names),

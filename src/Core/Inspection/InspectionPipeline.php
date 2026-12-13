@@ -7,7 +7,8 @@ namespace Shieldon\Core\Inspection;
 /**
  * Runs stages in order until one returns a verdict.
  *
- * A visitor that passes every stage is allowed.
+ * A visitor that passes every stage is allowed, undecided
+ * (Verdict::undecided()): no stage said so.
  */
 final readonly class InspectionPipeline
 {
@@ -40,7 +41,7 @@ final readonly class InspectionPipeline
             }
         }
 
-        return Verdict::allow();
+        return Verdict::undecided();
     }
 
     /**

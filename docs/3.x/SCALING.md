@@ -15,7 +15,7 @@ would break once a second server joins.
 | Settings edited in the panel | database, `shieldon_settings`, cached in `shieldon.settings.cache_store` | the database; the cache store for changes to reach every server at once |
 | Panel logo, refreshed edge ranges | database, `shieldon_files` (the ranges cached like the settings) | the database |
 | Edge sync state (last run, entries held) | database, `shieldon_edge_syncs`, `shieldon_edge_entries` | the database |
-| Filter counters (frequency, cookie, referer, multi-session), session-limit pools, used CAPTCHA tokens, trusted-bot lookup budgets, alert throttle | cache store `shieldon.counters.cache_store` (`CounterStore`) | the cache store |
+| Filter counters (frequency, cookie, referer, multi-session), the probes counted before a ban, session-limit pools, used CAPTCHA tokens, trusted-bot lookup budgets, alert throttle | cache store `shieldon.counters.cache_store` (`CounterStore`) | the cache store |
 | DNS answers for the trusted-bot and rDNS rules | cache store `shieldon.dns.cache_store` | nothing needed: a per-server cache only looks up again |
 | Edge sync lock | cache store `shieldon.edge.lock_store` | the cache store |
 | Session id (the multi-session and session-limit filters count by it) | the visitor's session cookie, encrypted with `APP_KEY`; the counts are in the counter store | the same `APP_KEY` on every server (any session driver) |

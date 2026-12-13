@@ -45,6 +45,8 @@ final readonly class Visitor
     /**
      * @param  array<string, string>  $headers
      * @param  string  $path  The path as requested, still percent-encoded, without the query string.
+     * @param  string|null  $host  The host the app takes the request for (a trusted proxy's forwarded host, say), without the port; null when the adapter does not say.
+     * @param  string|null  $scheme  "http" or "https", as the app sees it; null when the adapter does not say.
      */
     public function __construct(
         string $ip,
@@ -53,6 +55,8 @@ final readonly class Visitor
         public ?string $sessionId = null,
         public string $method = 'GET',
         public string $path = '/',
+        public ?string $host = null,
+        public ?string $scheme = null,
     ) {
         $this->ip = IpAddress::canonical($ip)
             ?? throw new InvalidArgumentException(sprintf('"%s" is not a valid IP address.', $ip));

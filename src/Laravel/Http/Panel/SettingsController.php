@@ -21,6 +21,7 @@ use Shieldon\Laravel\Edge\EdgeSetup;
 use Shieldon\Laravel\Enums\AuditEvent;
 use Shieldon\Laravel\Http\Middleware\RequireConfirmation;
 use Shieldon\Laravel\Inspection\PipelineCatalog;
+use Shieldon\Laravel\Probes\ProbeSettings;
 use Shieldon\Laravel\Settings\SettingsLoader;
 
 /**
@@ -202,7 +203,15 @@ final readonly class SettingsController
                 'max' => $setting->max,
                 // The panel offers the CAPTCHA drivers in a select: every
                 // name the manager can build, the app's own included.
-                'choices' => $key === 'captcha.driver' ? $this->captchas->names() : $setting->choices,
+                // The probe groups as checkboxes: the catalogue's that the
+                // setting switches, and any name it holds that the catalogue
+                // lost, so it can be unticked.
+                'choices' => match ($key) {
+                    'captcha.driver' => $this->captchas->names(),
+                    'probes.disabled_groups' => ProbeSettings::groupChoices($settings, 'disabled_groups'),
+                    'probes.enabled_groups' => ProbeSettings::groupChoices($settings, 'enabled_groups'),
+                    default => $setting->choices,
+                },
                 // Names a free-text setting is likely to take; the API accepts others.
                 'suggestions' => $key === 'edge.drivers' ? array_keys(EdgeSetup::DRIVERS) : [],
                 'value' => $settings->get($key),

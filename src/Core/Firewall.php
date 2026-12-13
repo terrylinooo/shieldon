@@ -12,6 +12,7 @@ use Shieldon\Core\Events\IpBanned;
 use Shieldon\Core\Events\VisitorBlocked;
 use Shieldon\Core\Inspection\InspectionPipeline;
 use Shieldon\Core\Inspection\Rules\RuleListRule;
+use Shieldon\Core\Inspection\Stage;
 use Shieldon\Core\Inspection\Verdict;
 use Shieldon\Core\Inspection\Visitor;
 use Shieldon\Core\Rules\RequestedBans;
@@ -47,8 +48,32 @@ final readonly class Firewall
 
     public function inspect(Visitor $visitor): Verdict
     {
-        $verdict = $this->pipeline->inspect($visitor);
+        return $this->settle($visitor, $this->pipeline->inspect($visitor));
+    }
 
+    /**
+     * A second look by one stage at a visitor the pipeline already let
+     * through, when something the stage could not know then has come to
+     * light (the scanner probes: the route that was to serve the path
+     * answered 404). Only $stage runs, so no other stage counts the
+     * request twice; a verdict it returns is stored, announced and
+     * dispatched as inspect() does. $previous is the verdict inspect()
+     * gave the visitor: unless it is undecided (every stage passed), a
+     * stage decided, an allow too (an allow list, a trusted crawler, a
+     * stage of the app letting its monitoring in), and it is returned as
+     * it is, $stage never run.
+     */
+    public function inspectWith(Stage $stage, Visitor $visitor, Verdict $previous): Verdict
+    {
+        if (! $previous->undecided) {
+            return $previous;
+        }
+
+        return $this->settle($visitor, $stage->inspect($visitor) ?? Verdict::undecided());
+    }
+
+    private function settle(Visitor $visitor, Verdict $verdict): Verdict
+    {
         if ($verdict->isAllowed()) {
             return $verdict;
         }

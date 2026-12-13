@@ -16,7 +16,9 @@ use Shieldon\Core\Enums\Reason;
  * use, such as `retry_after` (seconds) or a queue `position`. Neither is
  * meant to be shown to visitors as is: responders show only
  * visibleContext(). `ban` is the ban a deny asks the Firewall to store
- * (BanRequest), or null.
+ * (BanRequest), or null. `undecided` marks the allow of a pipeline no
+ * stage returned a verdict to (undecided()), as opposed to a stage's own
+ * allow, with or without a reason.
  */
 final readonly class Verdict
 {
@@ -36,10 +38,20 @@ final readonly class Verdict
         public ?string $detail = null,
         public array $context = [],
         public ?BanRequest $ban = null,
+        public bool $undecided = false,
     ) {
         if ($ban !== null && $action !== Action::Deny) {
             throw new LogicException(sprintf('Only a deny verdict asks for a ban, not %s.', $action->value));
         }
+    }
+
+    /**
+     * The allow of a pipeline every stage passed: no stage decided, so a
+     * stage looking again later (Firewall::inspectWith()) may.
+     */
+    public static function undecided(): self
+    {
+        return new self(Action::Allow, undecided: true);
     }
 
     public static function allow(?Reason $reason = null, ?string $detail = null): self
@@ -79,7 +91,7 @@ final readonly class Verdict
      */
     public function withContext(array $context): self
     {
-        return new self($this->action, $this->reason, $this->detail, $context + $this->context, $this->ban);
+        return new self($this->action, $this->reason, $this->detail, $context + $this->context, $this->ban, $this->undecided);
     }
 
     /**

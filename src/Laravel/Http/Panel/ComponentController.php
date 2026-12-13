@@ -73,6 +73,8 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  *   can be tried first; a change to one that is on is judged like an
  *   order, and needs a confirmation the same way.
  * - POST components/trial: a dry run of a sample request (PipelineTrial).
+ *   A ban the deciding stage asks for is shown with the requests it
+ *   waits for ("after" within "within" seconds); none is stored.
  *
  * A stage's options are settings (PUT settings, settings:update); only
  * the order, the switches and the components are here. Every change runs
@@ -404,7 +406,7 @@ final readonly class ComponentController
                 // None where the Firewall would not store it (an internal address, say).
                 'ban' => $result['verdict']->ban === null || ! $app->make(RequestedBans::class)->asks($visitor, $result['verdict'])
                     ? null
-                    : ['seconds' => $result['verdict']->ban->seconds],
+                    : ['seconds' => $result['verdict']->ban->seconds, 'after' => $result['verdict']->ban->after, 'within' => $result['verdict']->ban->within],
             ],
             'stage' => $result['stage'],
             'skipped' => $result['skipped'],

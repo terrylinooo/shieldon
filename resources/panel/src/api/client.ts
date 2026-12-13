@@ -39,6 +39,9 @@ import type {
   Setting,
   SettingValue,
   SystemInfo,
+  ProbeCatalogue,
+  ProbeTestInput,
+  ProbeTestResult,
   TrialInput,
   TrialResult,
   TwoFactorSecret,
@@ -367,6 +370,16 @@ export class ApiClient {
   /** A dry run of a request: which stage would decide it. Nothing is counted, stored or looked up. */
   trialPipeline(input: TrialInput): Promise<TrialResult> {
     return this.request('POST', '/components/trial', { body: input });
+  }
+
+  /** The scanner probes' groups with their patterns, the own patterns and the exceptions in force. */
+  probes(): Promise<ProbeCatalogue> {
+    return this.request('GET', '/components/probes');
+  }
+
+  /** Whether the scanner probes stage takes a path for a probe, and why. */
+  testProbe(input: ProbeTestInput): Promise<ProbeTestResult> {
+    return this.request('POST', '/components/probes/test', { body: input });
   }
 
   /** Upload a logo; the server judges it by its content. */

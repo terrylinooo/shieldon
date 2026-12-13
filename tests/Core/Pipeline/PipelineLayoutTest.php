@@ -37,7 +37,7 @@ it('runs the configured stages in their order, and offers the other built-ins sw
     $layout = Pipelines::layout(DEFAULT_STAGES);
 
     expect($layout->ids())->toBe([
-        'ip', 'rule_list', 'trusted_bots', 'honeypot', 'user_agent', 'header', 'rdns', 'frequency', 'cookie', 'referer', 'multi_session', 'session_limit',
+        'ip', 'rule_list', 'trusted_bots', 'honeypot', 'probes', 'user_agent', 'header', 'rdns', 'frequency', 'cookie', 'referer', 'multi_session', 'session_limit',
     ])
         ->and(array_map(static fn (PipelineEntry $entry): string => $entry->id(), $layout->enabled()))
         ->toBe(['ip', 'rule_list', 'trusted_bots', 'user_agent', 'header', 'frequency'])
@@ -51,7 +51,7 @@ it('keeps an unusual configured order, putting each left-out built-in after the 
     $layout = Pipelines::layout([FrequencyFilter::class, IpRule::class]);
 
     expect($layout->ids())->toBe([
-        'frequency', 'cookie', 'referer', 'multi_session', 'session_limit', 'ip', 'rule_list', 'trusted_bots', 'honeypot', 'user_agent', 'header', 'rdns',
+        'frequency', 'cookie', 'referer', 'multi_session', 'session_limit', 'ip', 'rule_list', 'trusted_bots', 'honeypot', 'probes', 'user_agent', 'header', 'rdns',
     ]);
 });
 
@@ -68,14 +68,14 @@ it('lists an app stage under its id when it describes itself, under its class ot
 });
 
 it('runs a class listed twice once', function () {
-    expect(Pipelines::layout([IpRule::class, IpRule::class])->ids())->toHaveCount(12);
+    expect(Pipelines::layout([IpRule::class, IpRule::class])->ids())->toHaveCount(13);
 });
 
 it('puts new components before the first filter, switched off', function () {
     $layout = Pipelines::layout(DEFAULT_STAGES, [Pipelines::component(3), Pipelines::component(7)]);
 
     expect($layout->ids())->toBe([
-        'ip', 'rule_list', 'trusted_bots', 'honeypot', 'user_agent', 'header', 'rdns', 'component:3', 'component:7', 'frequency', 'cookie', 'referer', 'multi_session', 'session_limit',
+        'ip', 'rule_list', 'trusted_bots', 'honeypot', 'probes', 'user_agent', 'header', 'rdns', 'component:3', 'component:7', 'frequency', 'cookie', 'referer', 'multi_session', 'session_limit',
     ])
         ->and($layout->isEnabled('component:3'))->toBeFalse()
         ->and($layout->find('component:3')?->source)->toBe(StageSource::Panel);
@@ -90,7 +90,7 @@ it('puts components last when there is no filter at all', function () {
 });
 
 it('keeps a stored order and its switches', function () {
-    $order = ['rule_list', 'ip', 'trusted_bots', 'honeypot', 'component:3', 'user_agent', 'header', 'rdns', 'frequency', 'cookie', 'referer', 'multi_session', 'session_limit'];
+    $order = ['rule_list', 'ip', 'trusted_bots', 'honeypot', 'probes', 'component:3', 'user_agent', 'header', 'rdns', 'frequency', 'cookie', 'referer', 'multi_session', 'session_limit'];
     $layout = Pipelines::layout(DEFAULT_STAGES, [Pipelines::component(3)], $order, ['header'], ['component:3']);
 
     expect($layout->ids())->toBe($order)
@@ -106,7 +106,7 @@ it('puts a stage the stored order does not know after the stage before it in the
     $layout = Pipelines::layout([...DEFAULT_STAGES, SessionLimitFilter::class], [Pipelines::component(9)], $order, []);
 
     expect($layout->ids())->toBe([
-        'ip', 'rule_list', 'trusted_bots', 'honeypot', 'user_agent', 'header', 'rdns', 'component:9', 'frequency', 'cookie', 'referer', 'multi_session', 'session_limit',
+        'ip', 'rule_list', 'trusted_bots', 'honeypot', 'probes', 'user_agent', 'header', 'rdns', 'component:9', 'frequency', 'cookie', 'referer', 'multi_session', 'session_limit',
     ])
         ->and(switches($layout))->toMatchArray(['header' => true, 'rdns' => false, 'component:9' => false, 'session_limit' => true]);
 });
@@ -115,7 +115,7 @@ it('puts a new stage first when nothing before it in the default order is stored
     $layout = Pipelines::layout(DEFAULT_STAGES, order: ['frequency', 'rule_list']);
 
     expect($layout->ids())->toBe([
-        'ip', 'frequency', 'cookie', 'referer', 'multi_session', 'session_limit', 'rule_list', 'trusted_bots', 'honeypot', 'user_agent', 'header', 'rdns',
+        'ip', 'frequency', 'cookie', 'referer', 'multi_session', 'session_limit', 'rule_list', 'trusted_bots', 'honeypot', 'probes', 'user_agent', 'header', 'rdns',
     ]);
 });
 
@@ -124,7 +124,7 @@ it('drops stages the stored order or switches name that are gone, and lists them
 
     expect($layout->unknown)->toBe(['App\\Gone', 'component:4', 'component:5'])
         ->and($layout->ids())->not->toContain('App\\Gone')
-        ->and($layout->ids())->toHaveCount(12);
+        ->and($layout->ids())->toHaveCount(13);
 });
 
 it('switches a stage off from the stored switches even without a stored order', function () {
@@ -145,8 +145,8 @@ it('follows the configuration after a save for every stage the page did not swit
     // Saved once with the default stages, moving the header rule up and switching the cookie filter on.
     $saved = Pipelines::layout(DEFAULT_STAGES);
     $order = $saved->ids();
-    [$order[4], $order[5]] = [$order[5], $order[4]];
-    $stored = $saved->rearranged($order, ['honeypot', 'rdns', 'referer', 'multi_session', 'session_limit'])->toSettings()['values'];
+    [$order[5], $order[6]] = [$order[6], $order[5]];
+    $stored = $saved->rearranged($order, ['honeypot', 'probes', 'rdns', 'referer', 'multi_session', 'session_limit'])->toSettings()['values'];
 
     expect($stored)->toBe(['pipeline.order' => $order, 'pipeline.enabled' => ['cookie']]);
 
@@ -161,7 +161,7 @@ it('follows the configuration after a save for every stage the page did not swit
         ->and($later->isEnabled('header'))->toBeFalse()
         ->and($later->isEnabled('user_agent'))->toBeFalse()
         ->and($later->isEnabled('cookie'))->toBeTrue()
-        ->and(array_slice($later->ids(), 0, 6))->toBe(['ip', 'rule_list', 'trusted_bots', 'honeypot', 'header', 'user_agent']);
+        ->and(array_slice($later->ids(), 0, 7))->toBe(['ip', 'rule_list', 'trusted_bots', 'honeypot', 'probes', 'header', 'user_agent']);
 });
 
 it('keeps a switch the page made against the configuration when the configuration changes', function () {
@@ -176,7 +176,7 @@ it('keeps a switch the page made against the configuration when the configuratio
 
 it('stores nothing for an order and switches that are the configuration\'s', function () {
     $layout = Pipelines::layout(DEFAULT_STAGES, [Pipelines::component(3)]);
-    $same = $layout->rearranged($layout->ids(), ['honeypot', 'rdns', 'component:3', 'cookie', 'referer', 'multi_session', 'session_limit']);
+    $same = $layout->rearranged($layout->ids(), ['honeypot', 'probes', 'rdns', 'component:3', 'cookie', 'referer', 'multi_session', 'session_limit']);
 
     expect($same->stored)->toBeFalse()
         ->and($same->toSettings())->toBe(['values' => [], 'forget' => ['pipeline.order', 'pipeline.enabled', 'pipeline.disabled']]);
@@ -206,10 +206,10 @@ it('rearranges every stage, and stores the whole order with the switches', funct
         ->and($next->isEnabled('rdns'))->toBeTrue()
         ->and($next->toSettings())->toBe(['values' => [
             'pipeline.order' => $order,
-            'pipeline.enabled' => ['session_limit', 'multi_session', 'referer', 'cookie', 'component:3', 'rdns', 'honeypot'],
+            'pipeline.enabled' => ['session_limit', 'multi_session', 'referer', 'cookie', 'component:3', 'rdns', 'probes', 'honeypot'],
             'pipeline.disabled' => ['frequency'],
         ], 'forget' => []])
-        ->and($layout->rearranged($layout->ids(), ['honeypot', 'rdns', 'cookie', 'referer', 'multi_session', 'session_limit', 'component:3'])->differsFromDefault())->toBeFalse();
+        ->and($layout->rearranged($layout->ids(), ['honeypot', 'probes', 'rdns', 'cookie', 'referer', 'multi_session', 'session_limit', 'component:3'])->differsFromDefault())->toBeFalse();
 });
 
 it('refuses an order that does not name every stage once', function (array $order, array $disabled) {

@@ -17,6 +17,7 @@ use Shieldon\Core\Inspection\Filters\SessionLimitFilter;
 use Shieldon\Core\Inspection\Rules\HeaderRule;
 use Shieldon\Core\Inspection\Rules\HoneypotRule;
 use Shieldon\Core\Inspection\Rules\IpRule;
+use Shieldon\Core\Inspection\Rules\ProbeRule;
 use Shieldon\Core\Inspection\Rules\RdnsRule;
 use Shieldon\Core\Inspection\Rules\RuleListRule;
 use Shieldon\Core\Inspection\Rules\TrustedBotRule;
@@ -38,6 +39,7 @@ it('enables the rules and the frequency filter by default', function () {
         RuleListRule::class,
         TrustedBotRule::class,
         HoneypotRule::class,
+        ProbeRule::class,
         UserAgentRule::class,
         HeaderRule::class,
         FrequencyFilter::class,
@@ -49,7 +51,7 @@ it('enables the rules and the frequency filter by default', function () {
 it('builds every built-in stage from the default config', function (string $class) {
     expect(app($class))->toBeInstanceOf($class)->toBeInstanceOf(Stage::class);
 })->with([
-    IpRule::class, RuleListRule::class, TrustedBotRule::class, HoneypotRule::class, UserAgentRule::class, HeaderRule::class, RdnsRule::class,
+    IpRule::class, RuleListRule::class, TrustedBotRule::class, HoneypotRule::class, ProbeRule::class, UserAgentRule::class, HeaderRule::class, RdnsRule::class,
     FrequencyFilter::class, CookieFilter::class, RefererFilter::class, MultiSessionFilter::class, SessionLimitFilter::class,
 ]);
 

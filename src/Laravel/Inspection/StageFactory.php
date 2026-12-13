@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Shieldon\Laravel\Inspection;
 
 use Illuminate\Contracts\Config\Repository as Config;
+use Shieldon\Core\Contracts\AppRoutes;
 use Shieldon\Core\Contracts\Clock;
 use Shieldon\Core\Contracts\CounterStore;
 use Shieldon\Core\Contracts\HostnameResolver;
@@ -18,11 +19,15 @@ use Shieldon\Core\Inspection\Filters\SessionLimitFilter;
 use Shieldon\Core\Inspection\Rules\HeaderRule;
 use Shieldon\Core\Inspection\Rules\HoneypotRule;
 use Shieldon\Core\Inspection\Rules\IpRule;
+use Shieldon\Core\Inspection\Rules\ProbeRule;
 use Shieldon\Core\Inspection\Rules\RdnsRule;
 use Shieldon\Core\Inspection\Rules\RuleListRule;
 use Shieldon\Core\Inspection\Rules\TrustedBot;
 use Shieldon\Core\Inspection\Rules\TrustedBotRule;
 use Shieldon\Core\Inspection\Rules\UserAgentRule;
+use Shieldon\Core\Probes\DefaultCatalogue;
+use Shieldon\Core\Probes\InvalidProbePattern;
+use Shieldon\Core\Probes\ProbeCatalogue;
 use Shieldon\Core\Rules\Escalation;
 use Shieldon\Core\Settings\Settings;
 use Shieldon\Laravel\Support\InvalidConfig;
@@ -81,15 +86,119 @@ final readonly class StageFactory
     /**
      * honeypot.ban_seconds of 0 or null (empty on the panel) bans for
      * good. A client claiming one of the trusted crawlers gets a short ban
-     * only while the crawlers' stage runs ($crawlersChecked) and denies
-     * impostors: otherwise anyone may claim a crawler's name.
+     * only while the crawlers' stage runs before it ($crawlersChecked) and
+     * denies impostors: otherwise anyone may claim a crawler's name.
      */
     public function honeypotRule(TrapFile $traps, bool $crawlersChecked): HoneypotRule
     {
-        $seconds = $this->options('honeypot')->nullableInt('ban_seconds', 86400);
-        $checked = $crawlersChecked && $this->options('rules.trusted_bots')->bool('deny_impostors', true);
+        $options = $this->options('honeypot');
 
-        return new HoneypotRule($traps, $seconds === null || $seconds === 0 ? null : $seconds, $checked ? $this->trustedBots() : []);
+        return new HoneypotRule(
+            $traps,
+            self::banSeconds($options->nullableInt('ban_seconds', 86400)),
+            $this->checkedCrawlers($crawlersChecked),
+            $options->bool('ban_cross_site', false),
+        );
+    }
+
+    /**
+     * The scanner probes, with probes.ban_seconds read as the honeypot's
+     * and the crawlers spared as there. $routes are the app's: a path one
+     * of them answers is never a probe.
+     */
+    public function probeRule(ProbeCatalogue $catalogue, AppRoutes $routes, bool $crawlersChecked): ProbeRule
+    {
+        $options = $this->options('probes');
+
+        return new ProbeRule(
+            $catalogue,
+            self::banSeconds($options->nullableInt('ban_seconds', 86400)),
+            $options->int('ban_after', 3),
+            $options->int('ban_window', 600),
+            $this->checkedCrawlers($crawlersChecked),
+            $options->bool('ban_cross_site', false),
+            $routes,
+        );
+    }
+
+    /**
+     * What the probes stage checks: the administrator's own patterns
+     * (ProbeCatalogue::CUSTOM) first, then the groups of probeGroups() not
+     * switched off (offProbeGroups()), in their order, and the
+     * exceptions. A name switched off or on that the catalogue lacks
+     * changes nothing, so a group taken out of the configuration never
+     * breaks the settings stored before, and a group the catalogue gains
+     * is on.
+     *
+     * @throws InvalidConfig when the catalogue or a pattern does not fit.
+     */
+    public function probeCatalogue(): ProbeCatalogue
+    {
+        $options = $this->options('probes');
+        $groups = [ProbeCatalogue::CUSTOM => $options->strings('patterns')]
+            + array_diff_key($this->probeGroups(), array_flip($this->offProbeGroups()));
+
+        try {
+            return new ProbeCatalogue($groups, $options->strings('exceptions'));
+        } catch (InvalidProbePattern $e) {
+            throw new InvalidConfig(sprintf('shieldon.probes: %s', $e->getMessage()), previous: $e);
+        }
+    }
+
+    /**
+     * Every group the stage may check, switched off or not, by name:
+     * shieldon.probes.catalogue (DefaultCatalogue::GROUPS unless a site
+     * replaces it), then shieldon.probes.extra, whose group of a name the
+     * catalogue has adds its patterns to that group.
+     *
+     * @return array<string, list<string>>
+     *
+     * @throws InvalidConfig when either does not map group names to lists of patterns.
+     */
+    public function probeGroups(): array
+    {
+        $options = $this->options('probes');
+        $groups = [];
+
+        foreach (['catalogue', 'extra'] as $key) {
+            $section = array_key_exists($key, $options->all())
+                ? $options->section($key)
+                : new Options('shieldon.probes.'.$key, $key === 'catalogue' ? DefaultCatalogue::GROUPS : []);
+
+            foreach ($section->all() as $name => $patterns) {
+                if (! is_string($name) || preg_match(ProbeCatalogue::GROUP_NAME, $name) !== 1 || $name === ProbeCatalogue::CUSTOM) {
+                    throw new InvalidConfig(sprintf(
+                        'shieldon.probes.%s must map group names (lower case letters, digits and "_", starting with a letter; not "%s") to lists of patterns, "%s" given.',
+                        $key,
+                        ProbeCatalogue::CUSTOM,
+                        $name,
+                    ));
+                }
+
+                $groups[$name] = [...$groups[$name] ?? [], ...$section->strings($name)];
+            }
+        }
+
+        return $groups;
+    }
+
+    /**
+     * The groups switched off: DefaultCatalogue::OFF less
+     * probes.enabled_groups, and probes.disabled_groups. Both settings
+     * hold the administrator's changes from the defaults, so a group a
+     * release adds to the catalogue is on, and one it adds to OFF is off,
+     * at a site that saved its choices before.
+     *
+     * @return list<string>
+     *
+     * @throws InvalidConfig when either is not a list of names.
+     */
+    public function offProbeGroups(): array
+    {
+        $options = $this->options('probes');
+        $list = static fn (string $key): array => array_key_exists($key, $options->all()) ? $options->strings($key) : [];
+
+        return array_values(array_unique([...array_diff(DefaultCatalogue::OFF, $list('enabled_groups')), ...$list('disabled_groups')]));
     }
 
     /**
@@ -211,6 +320,26 @@ final readonly class StageFactory
             period: $options->int('period', 300),
             ipv6Prefix: $this->ipv6Prefix(),
         );
+    }
+
+    /**
+     * 0 or null (empty on the panel) bans for good.
+     */
+    private static function banSeconds(?int $seconds): ?int
+    {
+        return $seconds === null || $seconds === 0 ? null : $seconds;
+    }
+
+    /**
+     * The crawlers a stage that bans spares a long ban: those of
+     * rules.trusted_bots while that stage runs before it and denies
+     * impostors, none otherwise.
+     *
+     * @return list<TrustedBot>
+     */
+    private function checkedCrawlers(bool $crawlersChecked): array
+    {
+        return $crawlersChecked && $this->options('rules.trusted_bots')->bool('deny_impostors', true) ? $this->trustedBots() : [];
     }
 
     /**

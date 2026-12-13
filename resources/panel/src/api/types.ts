@@ -11,6 +11,7 @@ export const REASONS = [
   'fake_trusted_bot',
   'manual_ban',
   'honeypot',
+  'scan_probe',
   'secondly_limit',
   'minutely_limit',
   'hourly_limit',
@@ -859,13 +860,60 @@ export interface TrialInput {
   disabled?: string[];
 }
 
+export interface TrialBan {
+  seconds: number | null;
+  after: number;
+  within: number | null;
+}
+
 export type TrialOutcome = 'off' | 'skipped' | 'passed' | 'decided' | 'not_reached';
 
 export interface TrialResult {
-  /** `ban` is the ban the deciding stage would ask for (seconds, null for good); a trial stores none. */
-  verdict: { action: LogAction; reason: Reason | null; detail: string | null; ban: { seconds: number | null } | null };
+  /**
+   * `ban` is the ban the deciding stage would ask for (seconds, null for
+   * good), once the address has made `after` such requests within
+   * `within` seconds (1: at the first, `within` null); a trial stores none.
+   */
+  verdict: { action: LogAction; reason: Reason | null; detail: string | null; ban: TrialBan | null };
   /** The stage that decided; null when every stage let the request through. */
   stage: string | null;
   skipped: string[];
   steps: { stage: string; outcome: TrialOutcome; action: LogAction | null; reason: Reason | null; detail: string | null }[];
+}
+
+/** A group of the scanner probes' catalogue (DefaultCatalogue, or config/shieldon.php's probes.catalogue and probes.extra); enabled unless switched off (DefaultCatalogue::OFF less probes.enabled_groups, and probes.disabled_groups). */
+export interface ProbeGroup {
+  name: string;
+  patterns: string[];
+  enabled: boolean;
+}
+
+export interface ProbeCatalogue {
+  /** Whether the stage is on in the pipeline; off, it denies nothing. */
+  enabled: boolean;
+  groups: ProbeGroup[];
+  /** The administrator's own patterns (probes.patterns). */
+  custom: string[];
+  exceptions: string[];
+}
+
+export interface ProbeTestInput {
+  path: string;
+  method?: string;
+}
+
+export interface ProbeTestResult {
+  /** The path as compared: decoded, resolved, in lower case. */
+  path: string;
+  match: { group: string; pattern: string } | null;
+  /** The exception that lets it pass. */
+  exception: string | null;
+  /** The app's route (its name or /uri) that answers it: the route wins. */
+  route: string | null;
+  /** The route looks the path up (/{slug}, storage/{path}): it wins while it serves the path, and its 404 denies it. */
+  lookup: boolean;
+  /** Whether the stage takes it for a probe: a match, no exception, no route. */
+  probe: boolean;
+  /** Whether the stage is on in the pipeline; off, a probe passes too. */
+  enabled: boolean;
 }

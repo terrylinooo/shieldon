@@ -23,6 +23,7 @@ use Shieldon\Core\Inspection\Verdict;
 use Shieldon\Core\Inspection\Visitor;
 use Shieldon\Core\Rules\RequestedBans;
 use Shieldon\Core\Rules\Rule;
+use Shieldon\Core\Storage\InMemoryCounterStore;
 use Shieldon\Core\Storage\InMemoryRuleRepository;
 use Shieldon\Tests\Core\Fakes\RecordingDispatcher;
 
@@ -125,6 +126,102 @@ it('replaces a temporary ban, or a shorter one', function (Rule $existing, int $
     'a shorter automatic ban' => [fn () => Rule::deny('192.0.2.1', Reason::Honeypot, $this->clock->now(), $this->clock->now()->modify('+60 seconds')), 600],
     'an expiring automatic ban by one for good' => [fn () => Rule::deny('192.0.2.1', Reason::SecondlyLimit, $this->clock->now(), $this->clock->now()->modify('+9999 seconds')), 0],
 ]);
+
+describe('a ban that waits for several requests', function () {
+    beforeEach(function () {
+        $this->counters = new InMemoryCounterStore($this->clock);
+        $this->bans = new RequestedBans($this->rules, $this->clock, $this->counters);
+        $this->verdict = Verdict::deny(Reason::ScanProbe, '/.env', ban: BanRequest::for(3600)->waitingFor(3, 600));
+    });
+
+    it('is stored at the third request of a window, each denied all the same', function () {
+        expect($this->bans->ban($this->visitor, $this->verdict))->toBeNull()
+            ->and($this->bans->ban($this->visitor, $this->verdict))->toBeNull()
+            ->and($this->rules->count())->toBe(0)
+            ->and($this->bans->ban($this->visitor, $this->verdict)?->reason)->toBe(Reason::ScanProbe)
+            ->and($this->rules->find('192.0.2.1')?->expiresAt?->getTimestamp())->toBe(1_700_000_000 + 3600);
+    });
+
+    it('counts each address and each reason apart', function () {
+        $other = new Visitor('192.0.2.2');
+        $honeypot = Verdict::deny(Reason::Honeypot, ban: BanRequest::for(3600)->waitingFor(3, 600));
+
+        $this->bans->ban($this->visitor, $this->verdict);
+        $this->bans->ban($this->visitor, $this->verdict);
+        $this->bans->ban($this->visitor, $honeypot);
+        $this->bans->ban($other, $this->verdict);
+        $this->bans->ban($other, $honeypot);
+
+        expect($this->rules->count())->toBe(0)
+            ->and($this->bans->ban($this->visitor, $this->verdict))->not->toBeNull()
+            ->and($this->rules->find('192.0.2.2'))->toBeNull();
+    });
+
+    it('adds up the window before, and starts again two windows on', function () {
+        // The windows are aligned to the epoch: 1_700_000_000 is 200 seconds into one of 600.
+        $this->bans->ban($this->visitor, $this->verdict);
+        $this->bans->ban($this->visitor, $this->verdict);
+        $this->clock->advance(400);
+
+        expect($this->bans->ban($this->visitor, $this->verdict)?->reason)->toBe(Reason::ScanProbe)
+            ->and($this->counters->get('shieldon:ban_after:scan_probe:600:2833334:192.0.2.1'))->toBe(1);
+
+        $other = new Visitor('192.0.2.9');
+        $this->bans->ban($other, $this->verdict);
+        $this->bans->ban($other, $this->verdict);
+        $this->clock->advance(1200);
+
+        expect($this->bans->ban($other, $this->verdict))->toBeNull();
+    });
+
+    it('asks each address once a window, so requests arriving together store one ban', function () {
+        foreach (range(1, 3) as $ignored) {
+            $this->bans->ban($this->visitor, $this->verdict);
+        }
+
+        // Lifted by hand: the address is not banned again in this window.
+        $this->rules->delete('192.0.2.1');
+
+        expect($this->bans->ban($this->visitor, $this->verdict))->toBeNull()
+            ->and($this->rules->count())->toBe(0);
+    });
+
+    it('counts an IPv6 network as one client, banning each address of it past the count', function () {
+        $address = static fn (int $n): Visitor => new Visitor('2001:db8:1:2::'.$n);
+
+        expect($this->bans->ban($address(1), $this->verdict))->toBeNull()
+            ->and($this->bans->ban($address(2), $this->verdict))->toBeNull()
+            ->and($this->bans->ban($address(3), $this->verdict)?->ip)->toBe('2001:db8:1:2::3')
+            ->and($this->bans->ban($address(4), $this->verdict)?->ip)->toBe('2001:db8:1:2::4')
+            // Another /64 counts apart.
+            ->and($this->bans->ban(new Visitor('2001:db8:1:3::1'), $this->verdict))->toBeNull();
+
+        $narrow = new RequestedBans($this->rules, $this->clock, new InMemoryCounterStore($this->clock), ipv6Prefix: 128);
+
+        foreach (range(5, 7) as $n) {
+            expect($narrow->ban($address($n), $this->verdict))->toBeNull();
+        }
+    });
+
+    it('counts nothing for an internal address, or a verdict that asks for no ban', function () {
+        $this->bans->ban(new Visitor('10.0.0.7'), $this->verdict);
+        $this->bans->ban($this->visitor, Verdict::deny(Reason::ScanProbe));
+
+        expect($this->counters->get('shieldon:ban_after:scan_probe:600:2833333:10.0.0.7'))->toBe(0)
+            ->and($this->counters->get('shieldon:ban_after:scan_probe:600:2833333:192.0.2.1'))->toBe(0);
+    });
+
+    it('is stored at the first request without a counter store', function () {
+        $bans = new RequestedBans($this->rules, $this->clock);
+
+        expect($bans->ban($this->visitor, $this->verdict)?->reason)->toBe(Reason::ScanProbe);
+    });
+
+    it('counts nothing for a ban at the first request', function () {
+        expect($this->bans->ban($this->visitor, Verdict::deny(Reason::ScanProbe, ban: BanRequest::for(60))))->not->toBeNull()
+            ->and($this->counters->get('shieldon:ban_after:scan_probe:600:2833333:192.0.2.1'))->toBe(0);
+    });
+});
 
 describe('through the firewall', function () {
     beforeEach(function () {

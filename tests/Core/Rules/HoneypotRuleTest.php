@@ -100,6 +100,19 @@ it('denies without a ban what a browser fetched for another site, as a page part
     'a scanner forging cross-site' => [['sec-fetch-site' => 'cross-site'], 'Sec-Fetch-Site cross-site, Sec-Fetch-Dest -, Sec-Fetch-Mode -'],
 ]);
 
+it('bans what a browser fetched for another site once set to', function () {
+    $embedded = trapVisitor('Mozilla/5.0', ['sec-fetch-site' => 'cross-site', 'sec-fetch-dest' => 'image', 'sec-fetch-mode' => 'no-cors']);
+    $sibling = trapVisitor('Mozilla/5.0', ['sec-fetch-site' => 'same-site', 'sec-fetch-dest' => 'empty', 'sec-fetch-mode' => 'cors']);
+    $comment = trapVisitor('Mozilla/5.0', ['sec-fetch-site' => 'same-origin', 'sec-fetch-dest' => 'image', 'sec-fetch-mode' => 'no-cors']);
+    $on = new HoneypotRule($this->traps, banCrossSite: true);
+
+    expect((new HoneypotRule($this->traps))->inspect($embedded)?->ban)->toBeNull()
+        ->and($on->inspect($embedded))->detail->toBe(HONEYPOT_RULE_TRAP)->ban->toEqual(new BanRequest(86400))
+        ->and($on->inspect($sibling)?->ban)->toEqual(new BanRequest(86400))
+        // A page of the site itself is not another site's.
+        ->and($on->inspect($comment)?->ban)->toBeNull();
+});
+
 it('bans a client claiming to be a trusted crawler for 10 minutes at most', function (?int $seconds, int $asked) {
     $googlebot = 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)';
     $verdict = (new HoneypotRule($this->traps, $seconds, TrustedBot::defaults()))->inspect(trapVisitor($googlebot));
@@ -163,5 +176,23 @@ it('refuses a ban request out of range', function (int $seconds) {
 
 it('makes ban requests for a while and for good', function () {
     expect(BanRequest::for(60)->seconds)->toBe(60)
-        ->and(BanRequest::forGood()->seconds)->toBeNull();
+        ->and(BanRequest::forGood()->seconds)->toBeNull()
+        ->and(BanRequest::for(60))->after->toBe(1)->within->toBeNull();
 });
+
+it('makes a ban request that waits for several requests within a window', function () {
+    expect(BanRequest::for(60)->waitingFor(3, 600))->seconds->toBe(60)->after->toBe(3)->within->toBe(600)
+        // A ban at the first request has no window to count in.
+        ->and(new BanRequest(60, 1, 600))->within->toBeNull()
+        ->and(BanRequest::forGood()->waitingFor(BanRequest::MAX_AFTER, BanRequest::MAX_WITHIN))->after->toBe(100)->within->toBe(86400);
+});
+
+it('refuses a wait out of range', function (int $after, ?int $within, string $message) {
+    expect(fn () => new BanRequest(60, $after, $within))->toThrow(InvalidArgumentException::class, $message);
+})->with([
+    'no request' => [0, 600, 'A ban may wait for between 1 and 100 requests, 0 given.'],
+    'too many' => [101, 600, 'A ban may wait for between 1 and 100 requests, 101 given.'],
+    'no window' => [3, null, 'A ban that waits for 3 requests needs a window of between 1 and 86400 seconds, none given.'],
+    'a window of nothing' => [3, 0, 'needs a window of between 1 and 86400 seconds, 0 given.'],
+    'a window over a day' => [2, 86401, 'needs a window of between 1 and 86400 seconds, 86401 given.'],
+]);

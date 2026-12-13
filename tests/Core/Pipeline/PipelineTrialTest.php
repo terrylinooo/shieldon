@@ -51,7 +51,7 @@ function outcomes(array $steps): array
 
 it('runs only the stages checked in memory, and says which decided', function () {
     $layout = Pipelines::layout([IpRule::class, RuleListRule::class, UserAgentRule::class, FrequencyFilter::class], [Pipelines::component(1)]);
-    $layout = $layout->rearranged($layout->ids(), ['honeypot', 'rdns', 'cookie', 'referer', 'multi_session', 'session_limit']);
+    $layout = $layout->rearranged($layout->ids(), ['honeypot', 'probes', 'rdns', 'cookie', 'referer', 'multi_session', 'session_limit']);
 
     $result = $this->trial->run($layout, new Visitor('198.51.100.7', 'curl/8.0', path: '/admin/users'));
 
@@ -64,6 +64,7 @@ it('runs only the stages checked in memory, and says which decided', function ()
             'rule_list' => 'skipped',
             'trusted_bots' => 'skipped',
             'honeypot' => 'off',
+            'probes' => 'off',
             'user_agent' => 'decided',
             'header' => 'not_reached',
             'rdns' => 'off',

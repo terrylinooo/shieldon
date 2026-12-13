@@ -104,7 +104,7 @@ describe('access', function () {
             ->all();
 
         expect($changing)->toEqualCanonicalizing([
-            'store', 'update', 'destroy', 'update', 'store', 'destroy', 'test', 'sync',
+            'store', 'update', 'destroy', 'update', 'store', 'destroy', 'test', 'test', 'sync',
             'store', 'remove', 'store', 'destroy', 'reset', 'refresh',
             'login', 'twoFactor', 'logout', 'confirm', 'begin', 'confirm', 'password', 'recoveryCodes', 'disable',
             'store', 'policy', 'update', 'password', 'resetTwoFactor', 'destroy',
@@ -482,7 +482,7 @@ describe('settings', function () {
             ->and($settings['captcha.driver']['stage'])->toBeNull()
             // The pipeline's order changes on the Rule components page only.
             ->and($settings)->not->toHaveKey('pipeline.order')
-            ->and($settings['notifications.events']['choices'])->toBe(['ban_escalated', 'temporary_ban', 'manual_ban', 'honeypot_ban', 'stage_ban', 'approval_requested'])
+            ->and($settings['notifications.events']['choices'])->toBe(['ban_escalated', 'temporary_ban', 'manual_ban', 'honeypot_ban', 'probe_ban', 'stage_ban', 'approval_requested'])
             ->and($settings['captcha.driver']['choices'])->toBe(['image', 'pow', 'slider', 'recaptcha', 'recaptcha_v3', 'turnstile'])
             ->and($settings['captcha.driver']['suggestions'])->toBe([])
             ->and($settings['rules.ip.allow']['stored'])->toBeFalse()

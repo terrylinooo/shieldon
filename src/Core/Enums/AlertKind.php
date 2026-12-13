@@ -28,6 +28,14 @@ enum AlertKind: string
     /** A client requested a decoy URL of the honeypot and is banned. */
     case HoneypotBan = 'honeypot_ban';
 
+    /**
+     * A client kept requesting paths vulnerability scanners try and is
+     * banned. Apart from honeypot_ban: such probes are the internet's
+     * background noise, far more frequent than a decoy URL's hit, so a
+     * site may want the one alert without the other.
+     */
+    case ProbeBan = 'probe_ban';
+
     /** Another stage (an app's) asked for a ban with its deny (RequestedBans). */
     case StageBan = 'stage_ban';
 
@@ -40,7 +48,11 @@ enum AlertKind: string
             $event instanceof BanEscalated => self::BanEscalated,
             $event->manual => self::ManualBan,
             // Without an administrator, only a stage's request stores a deny.
-            $event->rule->type === RuleType::Deny => $event->rule->reason === Reason::Honeypot ? self::HoneypotBan : self::StageBan,
+            $event->rule->type === RuleType::Deny => match ($event->rule->reason) {
+                Reason::Honeypot => self::HoneypotBan,
+                Reason::ScanProbe => self::ProbeBan,
+                default => self::StageBan,
+            },
             default => self::TemporaryBan,
         };
     }

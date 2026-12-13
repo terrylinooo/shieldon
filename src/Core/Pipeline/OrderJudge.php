@@ -47,7 +47,7 @@ use Shieldon\Core\Enums\StageSource;
  *   filter), other than ip, rule_list and a stage that asks for bans,
  *   before trusted_bots.
  * - BanBeforeAllow (warning): a stage that asks for bans
- *   (StageDescription::$bans, such as honeypot) before a stage that can
+ *   (StageDescription::$bans, such as honeypot and probes) before a stage that can
  *   allow, other than ip and rule_list (which find AllowListShadowed and
  *   ManualRulesShadowed): who that stage lets in is banned instead. It
  *   stands for CrawlersBlocked too.

@@ -13,6 +13,7 @@ use Shieldon\Core\Http\VisitorFactory as CoreVisitorFactory;
 use Shieldon\Core\Inspection\Visitor;
 use Shieldon\Laravel\Storage\EdgeRangesStore;
 use Shieldon\Laravel\Support\Options;
+use Symfony\Component\HttpFoundation\Exception\SuspiciousOperationException;
 
 /**
  * Builds a core Visitor from an Illuminate request.
@@ -86,7 +87,25 @@ final class VisitorFactory
             method: $request->getMethod(),
             // Raw, as the router reads it: RequestPath derives both readings.
             path: $request->getPathInfo(),
+            // As the router matches domain and secure routes: past the trusted proxies.
+            host: self::hostOf($request),
+            scheme: $request->getScheme(),
         );
+    }
+
+    /**
+     * The host the router sees, or null for one Symfony refuses (not a
+     * host name, or not one of the app's trusted hosts): the request is
+     * still inspected and logged, the scanner probes taking no route of
+     * the app to serve it (RouterPaths cannot place it).
+     */
+    private static function hostOf(Request $request): ?string
+    {
+        try {
+            return $request->getHost();
+        } catch (SuspiciousOperationException) {
+            return null;
+        }
     }
 
     /**

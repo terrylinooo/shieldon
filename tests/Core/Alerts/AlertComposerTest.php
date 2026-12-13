@@ -64,6 +64,16 @@ it('writes the ban of a client that requested a decoy URL', function () {
         ]);
 });
 
+it('writes the ban of a client that kept probing for paths scanners try', function () {
+    $now = Timestamp::at(1_700_000_000);
+    $alert = (new AlertComposer(timezone: 'UTC'))->forBan(new IpBanned(Rule::deny('192.0.2.5', Reason::ScanProbe, $now, $now->modify('+1 day')), manual: false));
+
+    expect($alert->kind)->toBe(AlertKind::ProbeBan)
+        ->and($alert->subject)->toBe('Shieldon: 192.0.2.5 kept probing for paths scanners try and is banned')
+        ->and($alert->intro)->toContain('/.env or /wp-login.php')
+        ->and($alert->details['Reason'])->toBe('scan_probe');
+});
+
 it('writes the summary of held back alerts', function (AlertKind $kind, int $count, string $subject) {
     $alert = (new AlertComposer)->summary(new Suppressed($kind, $count, Timestamp::at(1_700_000_400), Timestamp::at(1_700_001_000)));
 
@@ -78,6 +88,8 @@ it('writes the summary of held back alerts', function (AlertKind $kind, int $cou
     [AlertKind::ManualBan, 3, 'Shieldon: 3 more manual bans during this period'],
     [AlertKind::HoneypotBan, 1, 'Shieldon: 1 more decoy URL ban during this period'],
     [AlertKind::HoneypotBan, 4, 'Shieldon: 4 more decoy URL bans during this period'],
+    [AlertKind::ProbeBan, 1, 'Shieldon: 1 more scanner probe ban during this period'],
+    [AlertKind::ProbeBan, 6, 'Shieldon: 6 more scanner probe bans during this period'],
     [AlertKind::StageBan, 2, 'Shieldon: 2 more stage bans during this period'],
 ]);
 
@@ -189,6 +201,8 @@ it('tells the kind of alert a ban calls for', function () {
         // A deny an app's stage asked for, with a reason of its own choosing.
         ->and(AlertKind::fromEvent(new IpBanned(Rule::deny('192.0.2.1', Reason::SecondlyLimit, $now), manual: false)))->toBe(AlertKind::StageBan)
         ->and(AlertKind::fromEvent(new IpBanned(Rule::deny('192.0.2.1', Reason::Honeypot, $now), manual: false)))->toBe(AlertKind::HoneypotBan)
+        ->and(AlertKind::fromEvent(new IpBanned(Rule::deny('192.0.2.1', Reason::ScanProbe, $now), manual: false)))->toBe(AlertKind::ProbeBan)
+        ->and(AlertKind::fromEvent(new IpBanned(Rule::deny('192.0.2.1', Reason::ScanProbe, $now), manual: true)))->toBe(AlertKind::ManualBan)
         // An administrator's ban stays one, whatever reason it carries.
         ->and(AlertKind::fromEvent(new IpBanned(Rule::deny('192.0.2.1', Reason::Honeypot, $now), manual: true)))->toBe(AlertKind::ManualBan);
 });

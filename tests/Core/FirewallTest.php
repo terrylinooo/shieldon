@@ -204,3 +204,42 @@ it('announces a ban that escalated', function () {
         ->and($escalated[0]->occurredAt)->toEqual($clock->now())
         ->and($verdict->visibleContext())->toBe([]);
 });
+
+it('takes a second look with one stage alone at an undecided verdict, stored and dispatched as the pipeline\'s is', function () {
+    $log = [];
+    $events = recordingDispatcher();
+    $firewall = new Firewall(new InspectionPipeline([stage(null, $log, 'pipeline')]), $events);
+    $visitor = new Visitor('203.0.113.7');
+    $previous = $firewall->inspect($visitor);
+
+    expect($previous->undecided)->toBeTrue()
+        ->and($firewall->inspectWith(stage(null, $log, 'again'), $visitor, $previous)->undecided)->toBeTrue()
+        ->and($events->events)->toBeEmpty();
+
+    $verdict = $firewall->inspectWith(stage(Verdict::deny(Reason::ScanProbe), $log, 'again'), $visitor, $previous);
+
+    expect($verdict->reason)->toBe(Reason::ScanProbe)
+        ->and($log)->toBe(['pipeline', 'again', 'again'])
+        ->and($events->events)->toHaveCount(1)
+        ->and($events->events[0])->toBeInstanceOf(VisitorBlocked::class);
+});
+
+it('never overrides a verdict a stage gave, an allow without a reason included', function (Verdict $previous) {
+    $log = [];
+    $events = recordingDispatcher();
+    $firewall = new Firewall(new InspectionPipeline([]), $events);
+
+    expect($firewall->inspectWith(stage(Verdict::deny(Reason::ScanProbe), $log, 'again'), new Visitor('203.0.113.7'), $previous))->toBe($previous)
+        ->and($log)->toBe([])
+        ->and($events->events)->toBeEmpty();
+})->with([
+    'an allow without a reason' => [Verdict::allow()],
+    'an allow list' => [Verdict::allow(Reason::IpAllowed)],
+    'a deny' => [Verdict::deny(Reason::IpDenied)],
+]);
+
+it('tells the pipeline\'s undecided allow from a stage\'s', function () {
+    expect((new InspectionPipeline([stage(null)]))->inspect(new Visitor('203.0.113.7'))->undecided)->toBeTrue()
+        ->and((new InspectionPipeline([stage(Verdict::allow())]))->inspect(new Visitor('203.0.113.7'))->undecided)->toBeFalse()
+        ->and(Verdict::undecided()->withContext(['x' => 1])->undecided)->toBeTrue();
+});

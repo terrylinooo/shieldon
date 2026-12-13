@@ -79,7 +79,7 @@ final readonly class SendBanAlerts
     /**
      * Alerts held back by $throttle: one per kind and window, then a summary.
      *
-     * @param  list<AlertKind|string>  $kinds  The kinds to alert about, as AlertKind cases or their values ("ban_escalated", "temporary_ban", "manual_ban", "honeypot_ban", "stage_ban"); permanent bans only by default, as in 2.x.
+     * @param  list<AlertKind|string>  $kinds  The kinds to alert about, as AlertKind cases or their values ("ban_escalated", "temporary_ban", "manual_ban", "honeypot_ban", "probe_ban", "stage_ban"); permanent bans only by default, as in 2.x.
      * @param  (Closure(Throwable, string): void)|null  $report  Receives each failure and the name of the channel, or "@throttle" or "@writer".
      *
      * @throws InvalidAlertSetting when a kind is unknown, so a typo never silences the alerts.
@@ -99,7 +99,7 @@ final readonly class SendBanAlerts
      * AlertKind::ManualBan alone: without a throttle, every ban sends its
      * alert while the request waits.
      *
-     * @param  list<AlertKind|string>  $kinds  The kinds to alert about, as AlertKind cases or their values ("ban_escalated", "temporary_ban", "manual_ban", "honeypot_ban", "stage_ban"); permanent bans only by default, as in 2.x.
+     * @param  list<AlertKind|string>  $kinds  The kinds to alert about, as AlertKind cases or their values ("ban_escalated", "temporary_ban", "manual_ban", "honeypot_ban", "probe_ban", "stage_ban"); permanent bans only by default, as in 2.x.
      * @param  (Closure(Throwable, string): void)|null  $report  Receives each failure and the name of the channel, or "@throttle" or "@writer".
      *
      * @throws InvalidAlertSetting when a kind is unknown, so a typo never silences the alerts.

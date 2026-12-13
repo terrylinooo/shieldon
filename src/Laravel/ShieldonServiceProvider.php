@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Shieldon\Laravel;
 
 use Closure;
+use Illuminate\Container\Container;
 use Illuminate\Contracts\Auth\Access\Gate;
 use Illuminate\Contracts\Cache\Factory as CacheFactory;
 use Illuminate\Contracts\Config\Repository as Config;
@@ -12,12 +13,15 @@ use Illuminate\Contracts\Encryption\StringEncrypter;
 use Illuminate\Contracts\Events\Dispatcher as Events;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Contracts\Foundation\CachesRoutes;
+use Illuminate\Contracts\Http\Kernel as HttpKernel;
 use Illuminate\Contracts\Routing\UrlGenerator;
 use Illuminate\Database\ConnectionResolverInterface;
 use Illuminate\Database\Migrations\Migrator;
 use Illuminate\Foundation\Console\AboutCommand;
+use Illuminate\Foundation\Http\Kernel as FoundationHttpKernel;
 use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\JsonSchema\JsonSchema;
+use Illuminate\Routing\Events\RouteMatched;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Routing\Router;
 use Illuminate\Support\ServiceProvider;
@@ -34,6 +38,7 @@ use Shieldon\Core\Actions\RevokeAllow;
 use Shieldon\Core\Actions\UnbanIp;
 use Shieldon\Core\Actions\UpdateSettings;
 use Shieldon\Core\Components\ComponentStage;
+use Shieldon\Core\Contracts\AppRoutes;
 use Shieldon\Core\Contracts\Clock;
 use Shieldon\Core\Contracts\ComponentRepository;
 use Shieldon\Core\Contracts\CounterStore;
@@ -67,6 +72,7 @@ use Shieldon\Core\Inspection\InspectionPipeline;
 use Shieldon\Core\Inspection\Rules\HeaderRule;
 use Shieldon\Core\Inspection\Rules\HoneypotRule;
 use Shieldon\Core\Inspection\Rules\IpRule;
+use Shieldon\Core\Inspection\Rules\ProbeRule;
 use Shieldon\Core\Inspection\Rules\RdnsRule;
 use Shieldon\Core\Inspection\Rules\RuleListRule;
 use Shieldon\Core\Inspection\Rules\TrustedBotRule;
@@ -75,6 +81,7 @@ use Shieldon\Core\Inspection\Stage;
 use Shieldon\Core\Pipeline\BuiltinStages;
 use Shieldon\Core\Pipeline\PipelineEntry;
 use Shieldon\Core\Pipeline\PipelineLayout;
+use Shieldon\Core\Probes\ProbeCatalogue;
 use Shieldon\Core\Queries\Dashboard;
 use Shieldon\Core\Rules\RequestedBans;
 use Shieldon\Core\Rules\TemporaryBans;
@@ -112,6 +119,7 @@ use Shieldon\Laravel\Http\Controllers\ChallengeController;
 use Shieldon\Laravel\Http\Middleware\ApiResponses;
 use Shieldon\Laravel\Http\Middleware\AuthenticateApiKey;
 use Shieldon\Laravel\Http\Middleware\AuthorizePanel;
+use Shieldon\Laravel\Http\Middleware\CatchProbes;
 use Shieldon\Laravel\Http\Middleware\FirewallMiddleware;
 use Shieldon\Laravel\Http\Middleware\PanelHeaders;
 use Shieldon\Laravel\Http\Middleware\RequireAccounts;
@@ -129,6 +137,8 @@ use Shieldon\Laravel\Listeners\SendFirewallAlert;
 use Shieldon\Laravel\Mcp\ShieldonServer;
 use Shieldon\Laravel\Notifications\AlertNotifier;
 use Shieldon\Laravel\Notifications\HttpWebhookPoster;
+use Shieldon\Laravel\Probes\ProbeSettings;
+use Shieldon\Laravel\Probes\RouterPaths;
 use Shieldon\Laravel\Settings\EncrypterSecretBox;
 use Shieldon\Laravel\Settings\LazySecretBox;
 use Shieldon\Laravel\Settings\SettingsLoader;
@@ -201,7 +211,12 @@ final class ShieldonServiceProvider extends ServiceProvider
                 $app->make(LaravelEventDispatcher::class),
                 $seconds === null ? null : new TemporaryBans($app->make(RuleRepository::class), $app->make(Clock::class), $seconds),
                 $app->make(Clock::class),
-                new RequestedBans($app->make(RuleRepository::class), $app->make(Clock::class)),
+                new RequestedBans(
+                    $app->make(RuleRepository::class),
+                    $app->make(Clock::class),
+                    $app->make(CounterStore::class),
+                    Options::of($app->make(Settings::class))->int('ipv6_prefix', 64),
+                ),
             );
         });
 
@@ -233,6 +248,7 @@ final class ShieldonServiceProvider extends ServiceProvider
         });
         $this->registerChallengeRoute($router);
         $this->registerHoneypotRoutes();
+        $this->catchUnroutedProbes();
         $this->registerPanel($router, $this->app->make(Gate::class));
 
         $this->registerListeners($this->app->make(Events::class));
@@ -423,6 +439,7 @@ final class ShieldonServiceProvider extends ServiceProvider
                 }
 
                 $app->make(EdgeSetup::class)->assertUsable($settings, $changed);
+                ProbeSettings::assertUsable($settings, $changed);
             },
             // Resolved only when a credential is stored, so a site without
             // APP_KEY can still change the other settings.
@@ -668,6 +685,11 @@ final class ShieldonServiceProvider extends ServiceProvider
                         $router->post('trial', [Panel\ComponentController::class, 'trial'])
                             ->middleware([$can('components:view'), ThrottleRequests::class.':60,1,shieldon-components-trial'])
                             ->name('trial');
+                        // The scanner probes' catalogue, and a path tried against it.
+                        $router->get('probes', [Panel\ProbeController::class, 'index'])->middleware($can('components:view'))->name('probes');
+                        $router->post('probes/test', [Panel\ProbeController::class, 'test'])
+                            ->middleware([$can('components:view'), ThrottleRequests::class.':60,1,shieldon-components-probes'])
+                            ->name('probes.test');
                         $router->post('/', [Panel\ComponentController::class, 'store'])->middleware($can('components:create'))->name('store');
                         $router->put('{id}', [Panel\ComponentController::class, 'update'])->where('id', '[0-9]+')->middleware($can('components:update'))->name('update');
                         $router->delete('{id}', [Panel\ComponentController::class, 'destroy'])->where('id', '[0-9]+')->middleware($can('components:delete'))->name('destroy');
@@ -997,7 +1019,16 @@ final class ShieldonServiceProvider extends ServiceProvider
         $this->app->singletonIf(TrapFile::class, static fn (Application $app): TrapFile => StageFactory::trapFile($app->make(Config::class)));
         $this->app->singletonIf(HoneypotRule::class, fn (Application $app): HoneypotRule => $factory($app)->honeypotRule(
             $app->make(TrapFile::class),
-            self::crawlersCheckedFirst($app->make(PipelineLayout::class)),
+            self::crawlersCheckedBefore($app->make(PipelineLayout::class), BuiltinStages::HONEYPOT),
+        ));
+        // The catalogue the probes stage and the global middleware
+        // (CatchProbes) share, compiled once per container.
+        $this->app->singletonIf(ProbeCatalogue::class, fn (Application $app): ProbeCatalogue => $factory($app)->probeCatalogue());
+        $this->app->singletonIf(AppRoutes::class, static fn (Application $app): AppRoutes => new RouterPaths($app->make(Router::class)));
+        $this->app->singletonIf(ProbeRule::class, fn (Application $app): ProbeRule => $factory($app)->probeRule(
+            $app->make(ProbeCatalogue::class),
+            $app->make(AppRoutes::class),
+            self::crawlersCheckedBefore($app->make(PipelineLayout::class), BuiltinStages::PROBES),
         ));
         $this->app->singletonIf(UserAgentRule::class, fn (Application $app): UserAgentRule => $factory($app)->userAgentRule());
         $this->app->singletonIf(HeaderRule::class, fn (Application $app): HeaderRule => $factory($app)->headerRule());
@@ -1025,15 +1056,44 @@ final class ShieldonServiceProvider extends ServiceProvider
     }
 
     /**
-     * Whether the trusted crawlers' stage runs before the honeypot, so a
-     * crawler reaching the honeypot unverified is one it could not check.
+     * Whether the trusted crawlers' stage runs before the stage $id (the
+     * honeypot, the probes), so a crawler reaching it unverified is one
+     * that stage could not check.
      */
-    private static function crawlersCheckedFirst(PipelineLayout $layout): bool
+    private static function crawlersCheckedBefore(PipelineLayout $layout, string $id): bool
     {
         $order = array_flip($layout->ids());
 
         return $layout->isEnabled(BuiltinStages::TRUSTED_BOTS)
-            && isset($order[BuiltinStages::TRUSTED_BOTS], $order[BuiltinStages::HONEYPOT])
-            && $order[BuiltinStages::TRUSTED_BOTS] < $order[BuiltinStages::HONEYPOT];
+            && isset($order[BuiltinStages::TRUSTED_BOTS], $order[$id])
+            && $order[BuiltinStages::TRUSTED_BOTS] < $order[$id];
+    }
+
+    /**
+     * shieldon.probes.catch_unrouted: CatchProbes at the end of the
+     * global middleware, so a probe no route serves (a 404) reaches the
+     * firewall, and on the router's RouteMatched, so a probe a catch-all
+     * route took is answered before that route runs. The middleware is
+     * pushed once, whenever the HTTP kernel is resolved (it usually is
+     * before the providers boot); an app without the framework's HTTP
+     * kernel gets none, and the doctor says so.
+     */
+    private function catchUnroutedProbes(): void
+    {
+        if (! Options::from($this->app->make(Config::class), 'probes')->bool('catch_unrouted', true)) {
+            return;
+        }
+
+        $this->callAfterResolving(HttpKernel::class, static function (mixed $kernel): void {
+            if ($kernel instanceof FoundationHttpKernel) {
+                $kernel->pushMiddleware(CatchProbes::class);
+            }
+        });
+        // Resolved from the container of the request (Octane's sandbox),
+        // not the one the dispatcher was built with, whose singletons
+        // would outlive a change of the settings.
+        $this->app->make(Events::class)->listen(RouteMatched::class, static function (RouteMatched $event): void {
+            Container::getInstance()->make(CatchProbes::class)->routeMatched($event);
+        });
     }
 }

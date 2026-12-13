@@ -11,6 +11,7 @@ return [
         'temporary_ban' => ':app: :ip is banned for a while',
         'manual_ban' => ':app: :ip was banned by an administrator',
         'honeypot_ban' => ':app: :ip requested a decoy URL and is banned',
+        'probe_ban' => ':app: :ip kept probing for paths scanners try and is banned',
         'stage_ban' => ':app: :ip is banned by an inspection stage',
     ],
     'intro' => [
@@ -18,6 +19,7 @@ return [
         'temporary_ban' => 'A visitor tripped a filter. They are challenged until the ban expires or they solve the CAPTCHA.',
         'manual_ban' => 'An administrator banned this address.',
         'honeypot_ban' => 'A client requested one of the decoy URLs hidden in your scripts, which no person follows, so it was banned. The firewall log shows which one.',
+        'probe_ban' => 'A client kept requesting paths vulnerability scanners try (such as /.env or /wp-login.php) that no route of your app answers, so it was banned. The firewall log shows which paths.',
         'stage_ban' => 'A stage of the inspection pipeline denied this address and asked for a ban. The firewall log shows the stage\'s reason.',
     ],
     'summary' => [
@@ -25,6 +27,7 @@ return [
         'temporary_ban' => ':app: :count more temporary ban during this period|:app: :count more temporary bans during this period',
         'manual_ban' => ':app: :count more manual ban during this period|:app: :count more manual bans during this period',
         'honeypot_ban' => ':app: :count more decoy URL ban during this period|:app: :count more decoy URL bans during this period',
+        'probe_ban' => ':app: :count more scanner probe ban during this period|:app: :count more scanner probe bans during this period',
         'stage_ban' => ':app: :count more stage ban during this period|:app: :count more stage bans during this period',
     ],
     'summary_intro' => 'Only the first alert of a kind in each period is sent, so a flood of bans does not flood this channel. These were held back; the firewall logs list every one.',

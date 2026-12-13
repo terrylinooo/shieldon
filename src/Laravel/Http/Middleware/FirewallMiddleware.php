@@ -9,6 +9,8 @@ use Illuminate\Contracts\Config\Repository as Config;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Http\Request;
 use Shieldon\Core\Firewall;
+use Shieldon\Core\Inspection\Stage;
+use Shieldon\Core\Inspection\Verdict;
 use Shieldon\Laravel\Http\VerdictResponder;
 use Shieldon\Laravel\Http\VisitorFactory;
 use Shieldon\Laravel\Support\Options;
@@ -35,6 +37,9 @@ final readonly class FirewallMiddleware
     /** The request attribute that marks a request already inspected. */
     public const INSPECTED = 'shieldon.inspected';
 
+    /** The request attribute that holds the verdict the firewall gave it. */
+    public const VERDICT = 'shieldon.verdict';
+
     public function __construct(
         private VisitorFactory $visitors,
         private Container $container,
@@ -46,27 +51,47 @@ final readonly class FirewallMiddleware
      */
     public function handle(Request $request, Closure $next): Response
     {
+        return $this->blocked($request) ?? $next($request);
+    }
+
+    /**
+     * The firewall's answer to a request it blocks, or null for one it
+     * lets through, one already inspected, the challenge form, or any
+     * while shieldon.enabled is off. Inspects the request at most once.
+     */
+    public function blocked(Request $request): ?Response
+    {
         if (! $this->config->get('shieldon.enabled', true) || $this->isChallengeForm($request) || $request->attributes->has(self::INSPECTED)) {
-            return $next($request);
+            return null;
         }
 
         $request->attributes->set(self::INSPECTED, true);
         $verdict = $this->container->make(Firewall::class)->inspect($this->visitors->fromRequest($request));
+        $request->attributes->set(self::VERDICT, $verdict);
 
-        if ($verdict->isAllowed()) {
-            return $next($request);
-        }
-
-        return $this->container->make(VerdictResponder::class)->respond($request, $verdict);
+        return $verdict->isAllowed() ? null : $this->container->make(VerdictResponder::class)->respond($request, $verdict);
     }
 
     /**
-     * The challenge form posts to its own route, which must reach its
-     * controller even where this middleware runs globally: a challenged
-     * visitor would otherwise be challenged again instead of answering.
-     * The path is compared as it is: Request::is() would read a "*" in it
-     * as a wildcard and let more requests skip the firewall.
+     * A second look by $stage alone at a request the firewall let through
+     * undecided (Verdict::$undecided: every stage passed it, none allowed
+     * it), answered as blocked() answers; null for any other request. See
+     * Firewall::inspectWith().
      */
+    public function reinspected(Request $request, Stage $stage): ?Response
+    {
+        $previous = $request->attributes->get(self::VERDICT);
+
+        if (! $previous instanceof Verdict || ! $previous->undecided) {
+            return null;
+        }
+
+        $verdict = $this->container->make(Firewall::class)->inspectWith($stage, $this->visitors->fromRequest($request), $previous);
+        $request->attributes->set(self::VERDICT, $verdict);
+
+        return $verdict->isAllowed() ? null : $this->container->make(VerdictResponder::class)->respond($request, $verdict);
+    }
+
     private function isChallengeForm(Request $request): bool
     {
         $path = Options::from($this->config, 'captcha')->section('route')->string('path', 'shieldon/challenge');

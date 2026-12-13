@@ -2,8 +2,8 @@ import { useMutation } from '@tanstack/react-query';
 import { useId, useState, type SyntheticEvent } from 'react';
 import { ApiError } from '../api/client';
 import { useApi } from '../api/context';
-import type { Arrangement, TrialInput, TrialResult } from '../api/types';
-import { useI18n } from '../i18n';
+import type { Arrangement, TrialBan, TrialInput, TrialResult } from '../api/types';
+import { useI18n, type I18n } from '../i18n';
 import { Badge, Button, Card, errorClass, hintClass, inputClass, labelClass, Notice, useErrorMessage, type Tone } from './ui';
 
 const OUTCOME_TONE: Record<TrialResult['steps'][number]['outcome'], Tone> = {
@@ -30,6 +30,20 @@ export function parseHeaders(text: string): Record<string, string> {
   }
 
   return headers;
+}
+
+/**
+ * The ban the deciding stage would ask for: at once, or once the address
+ * has made enough such requests within the window.
+ */
+export function banText(ban: TrialBan, { t }: I18n): string {
+  if (ban.after > 1 && ban.within !== null) {
+    return ban.seconds === null
+      ? t('components.trial.banForGoodAfter', { after: ban.after, within: ban.within })
+      : t('components.trial.banAfter', { seconds: ban.seconds, after: ban.after, within: ban.within });
+  }
+
+  return ban.seconds === null ? t('components.trial.banForGood') : t('components.trial.ban', { seconds: ban.seconds });
 }
 
 /**
@@ -185,13 +199,7 @@ export function PipelineTrial({ draft, name, methods }: { draft: Arrangement | n
                     reason: result.verdict.reason === null ? t('common.none') : (i18n.maybe(`reason.${result.verdict.reason}`) ?? result.verdict.reason),
                   })}
             </Notice>
-            {result.verdict.ban !== null && (
-              <p className="text-sm text-muted">
-                {result.verdict.ban.seconds === null
-                  ? t('components.trial.banForGood')
-                  : t('components.trial.ban', { seconds: result.verdict.ban.seconds })}
-              </p>
-            )}
+            {result.verdict.ban !== null && <p className="text-sm text-muted">{banText(result.verdict.ban, i18n)}</p>}
             {result.skipped.length > 0 && <p className="text-sm text-muted">{t('components.trial.skipped', { stages: result.skipped.map(name).join(', ') })}</p>}
             <ol className="grid gap-2" aria-label={t('components.trial.steps')}>
               {result.steps.map((step, index) => (

@@ -55,6 +55,69 @@ permanent; an admin panel; notifications) on a new code base. See
   and `shieldon:doctor` reports the trap file, traps a route took, a
   stale or missing route cache in production and a TrustProxies that
   trusts every address.
+- Scanner probes: `ProbeRule`, on by default after the honeypot, denies a
+  request (any method) for a path vulnerability scanners try and bans the
+  client at the 3rd within 10 minutes for a day (`probes.ban_after`,
+  `probes.ban_window`, `probes.ban_seconds`; 0 for good, which reaches
+  the edge firewalls): logged as `scan_probe`, alerted as `probe_ban`
+  (off in `notifications.events` by default). The probes are counted over
+  the current window and the one before, so spreading them across windows
+  does not dodge the count, and an IPv6 client by its network
+  (`ipv6_prefix`, /64); requests arriving together store one ban. The
+  paths come in groups in `Shieldon\Core\Probes\DefaultCatalogue`,
+  versioned with the package (dotfiles, WordPress, database admin tools,
+  server information, other CMSs, framework debug tools, configuration
+  files, backups, web shells, devices, and `php_files`, off by default):
+  `shieldon.probes.catalogue` defaults to it, `probes.extra` adds groups
+  and patterns to it. `DefaultCatalogue::OFF` names the groups off by
+  default, and the settings hold only the changes from it
+  (`probes.disabled_groups`, `probes.enabled_groups`), so a group a later
+  release adds keeps its default, on, or off when it ships in `OFF`,
+  while the choices a site saved stay. The
+  administrator's own patterns (`probes.patterns`) and exceptions
+  (`probes.exceptions`) are added on the Rule components page, which
+  lists each group's patterns, says whether the stage is on and tests a
+  path. Patterns are not regular expressions: `/path`, a trailing `/` for
+  everything below, `**/` at the start for any depth, `*` within a
+  segment, letter case ignored; a setting that does not compile, or would
+  take the catalogue past 5000 patterns, is refused. Paths are compared
+  decoded and resolved (`/%2eenv`, `//.env`, `/.ENV`, `/.env.` are
+  `/.env`), against an index by segment: a request costs a hash lookup
+  per segment of its path, plus a Glob comparison with each pattern that
+  has a star in every segment (about 30 shipped).
+  `Shieldon\Core\Probes\StaticAppRoutes` lists the app's own paths
+  outside Laravel. A route of the app always wins over a pattern; a
+  fallback, a catch-all route (parameters only, one taking `/`) or a
+  honeypot trap does not count, and a route that looks the path up
+  (`/{slug}`, `/{user}/{repo}`, `storage/{path}`) counts unless it
+  answers 404. Since most probes match no route, the provider adds
+  `CatchProbes` to the end of the global middleware
+  (`probes.catch_unrouted`): it runs the firewall after a request no
+  route served (a 404) whose path is a probe, or only the probes stage
+  (`Firewall::inspectWith()`) where the firewall had already let the
+  request through to a lookup route that answered 404; and, through the
+  router's `RouteMatched` event (resolved from the request's container,
+  for Octane), before a fallback or catch-all route's handler runs. A
+  request a fixed route answers costs a status read, the homepage
+  included; one a catch-all route takes, a match of the catalogue. The
+  route lookup never binds a route,
+  so the request in flight keeps its bound models, and it uses the
+  scheme and host the app sees. `shieldon:doctor` reports the catalogue,
+  a stage that cannot be built, the catalogue's paths a route answers and
+  a setup where the stage cannot see unrouted requests.
+- `honeypot.ban_cross_site` and `probes.ban_cross_site` (*Ban requests
+  made for other sites*, off by default): on, a request whose
+  `Sec-Fetch-Site` is `cross-site` or `same-site` bans too, catching a
+  naive scanner that forges the header, at the cost of letting any page
+  get its visitors banned by embedding the URL. A scanner that sends what
+  a typed address sends (`Sec-Fetch-Site: none`, `Sec-Fetch-Dest:
+  document`) is denied but never banned, whatever the switch says. The
+  Sec-Fetch and claimed crawler logic the two stages share is
+  `Shieldon\Core\Inspection\Tripwire`.
+- A ban a stage asks for can wait for several requests:
+  `BanRequest::for($seconds)->waitingFor($count, $withinSeconds)`, counted by
+  `RequestedBans` in the counter store (new optional argument; without
+  one, the first request bans). The panel's dry run says how many.
 - Bans a stage asks for: `Verdict::deny(..., ban: BanRequest::for($seconds))`
   (or `BanRequest::forGood()`) and `RequestedBans` in the `Firewall`
   store them, so the stage stays free of side effects and the ban

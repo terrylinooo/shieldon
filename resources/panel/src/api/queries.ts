@@ -18,6 +18,7 @@ export const keys = {
   audit: (filters: AuditFilters) => ['audit', filters] as const,
   settings: ['settings'] as const,
   pipeline: ['pipeline'] as const,
+  probes: ['probes'] as const,
   system: ['system'] as const,
   apiDocs: ['api-docs'] as const,
   openApi: ['openapi'] as const,

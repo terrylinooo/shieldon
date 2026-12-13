@@ -6,19 +6,23 @@ namespace Shieldon\Core\Rules;
 
 use DateTimeImmutable;
 use Shieldon\Core\Contracts\Clock;
+use Shieldon\Core\Contracts\CounterStore;
 use Shieldon\Core\Contracts\RuleRepository;
 use Shieldon\Core\Enums\Action;
 use Shieldon\Core\Enums\Reason;
 use Shieldon\Core\Enums\RuleType;
+use Shieldon\Core\Inspection\BanRequest;
 use Shieldon\Core\Inspection\Rules\RuleListRule;
 use Shieldon\Core\Inspection\Verdict;
 use Shieldon\Core\Inspection\Visitor;
+use Shieldon\Core\Net\IpAddress;
 use Shieldon\Core\Net\IpRange;
 
 /**
  * Stores the bans deny verdicts ask for (Verdict::deny(ban: ...), a
  * BanRequest), as the honeypot (HoneypotRule) asks for one for a client
- * that requested a decoy URL.
+ * that requested a decoy URL, and the scanner probes (ProbeRule) for one
+ * that keeps probing.
  *
  * The stage that asks stays free of side effects (the panel's dry run
  * may run it, and shows the ban it would ask for); the Firewall stores
@@ -39,9 +43,24 @@ use Shieldon\Core\Net\IpRange;
  * administrator's ban, which the edge firewalls get first.
  * That costs one lookup, and one write, only for a request that asked
  * for a ban; a verdict of a stored rule (RuleListRule::STORED_RULE)
- * costs nothing. As with TemporaryBans, the lookup and the save are two
- * statements: two such requests at the same moment both save, the later
- * one restarting the ban.
+ * costs nothing.
+ *
+ * A ban that waits for several requests (BanRequest::$after) is counted
+ * in $counters, by reason and client (an IPv4 address, or the IPv6
+ * network of $ipv6Prefix bits, as the filters count: a scanner rotating
+ * through its /64 is one client), in windows of BanRequest::$within
+ * seconds aligned to the epoch. The requests of the window and of the
+ * one before are added up, so a client needs to stay under $after in any
+ * two windows in a row to escape, not in each one: at most about
+ * ($after - 1) / 2 requests a window, for good. Once the sum reaches
+ * $after, each address of the client is asked to be banned once a window
+ * (a counter claimed atomically), so requests arriving together store one
+ * ban and announce it once, and each address a rotating scanner moves to
+ * is banned at its first request. That is one counter write per request
+ * that asks, two past the count. Without a counter store, the first
+ * request bans. As with TemporaryBans, the lookup and the save are two
+ * statements: two requests of a ban at once that does not wait both
+ * save, the later one restarting the ban.
  */
 final readonly class RequestedBans
 {
@@ -59,9 +78,15 @@ final readonly class RequestedBans
      */
     private array $internal;
 
+    /**
+     * @param  CounterStore|null  $counters  Counts the requests a ban waits for (BanRequest::$after); without it, the first bans.
+     * @param  int  $ipv6Prefix  The IPv6 network those requests are counted by, as the filters' ipv6Prefix.
+     */
     public function __construct(
         private RuleRepository $rules,
         private Clock $clock,
+        private ?CounterStore $counters = null,
+        private int $ipv6Prefix = 64,
     ) {
         $this->internal = array_map(IpRange::parse(...), self::INTERNAL);
     }
@@ -75,6 +100,10 @@ final readonly class RequestedBans
         $request = $verdict->ban;
 
         if ($request === null || $verdict->reason === null || ! $this->asks($visitor, $verdict)) {
+            return null;
+        }
+
+        if (! $this->due($visitor, $verdict->reason, $request)) {
             return null;
         }
 
@@ -108,6 +137,29 @@ final readonly class RequestedBans
             && $verdict->reason !== Reason::ManualBan
             && ! isset($verdict->context[RuleListRule::STORED_RULE])
             && ! $this->isInternal($visitor->ip);
+    }
+
+    /**
+     * Whether this request is the one the ban waits for: always for a ban
+     * that waits for none; else the first of its address once the client
+     * made $after requests within this window and the one before (see the
+     * class).
+     */
+    private function due(Visitor $visitor, Reason $reason, BanRequest $request): bool
+    {
+        if ($request->after < 2 || $request->within === null || $this->counters === null) {
+            return true;
+        }
+
+        $window = intdiv($this->clock->now()->getTimestamp(), $request->within);
+        $client = IpAddress::clientKey($visitor->ip, $this->ipv6Prefix);
+        $key = static fn (int $window, string $who): string => sprintf('shieldon:ban_after:%s:%d:%d:%s', $reason->value, $request->within, $window, $who);
+        // Kept for two windows: the next one adds it up too.
+        $count = $this->counters->increment($key($window, $client), 2 * $request->within)
+            + $this->counters->get($key($window - 1, $client));
+
+        return $count >= $request->after
+            && $this->counters->increment($key($window, 'asked:'.$visitor->ip), $request->within) === 1;
     }
 
     /**

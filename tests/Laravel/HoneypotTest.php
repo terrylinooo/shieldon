@@ -143,7 +143,7 @@ describe('a request for a trap', function () {
         'impostors let through' => fn () => config()->set('shieldon.rules.trusted_bots.deny_impostors', false),
         'the crawlers\' stage off' => fn () => app(SettingsRepository::class)->put(['pipeline.disabled' => ['trusted_bots']]),
         'the crawlers\' stage below the honeypot' => fn () => app(SettingsRepository::class)->put(['pipeline.order' => [
-            'ip', 'rule_list', 'honeypot', 'trusted_bots', 'user_agent', 'header', 'rdns', 'frequency', 'cookie', 'referer', 'multi_session', 'session_limit',
+            'ip', 'rule_list', 'honeypot', 'trusted_bots', 'probes', 'user_agent', 'header', 'rdns', 'frequency', 'cookie', 'referer', 'multi_session', 'session_limit',
         ]]),
     ]);
 
@@ -163,6 +163,17 @@ describe('a request for a trap', function () {
 
         // The site's own script asking is banned.
         $this->withHeaders(['Sec-Fetch-Site' => 'same-origin', 'Sec-Fetch-Dest' => 'empty', 'Sec-Fetch-Mode' => 'cors'])->getJson(HONEYPOT_TRAP)->assertForbidden();
+
+        expect(app(RuleRepository::class)->find(HONEYPOT_CLIENT)?->reason)->toBe(Reason::Honeypot);
+    });
+
+    it('bans what a browser fetched for another site once honeypot.ban_cross_site is on', function () {
+        app(SettingsRepository::class)->put(['honeypot.ban_cross_site' => true]);
+        freshHoneypot();
+
+        $this->withHeaders(['Sec-Fetch-Site' => 'cross-site', 'Sec-Fetch-Dest' => 'image', 'Sec-Fetch-Mode' => 'no-cors'])
+            ->get(HONEYPOT_TRAP)
+            ->assertForbidden();
 
         expect(app(RuleRepository::class)->find(HONEYPOT_CLIENT)?->reason)->toBe(Reason::Honeypot);
     });
@@ -187,7 +198,7 @@ describe('a request for a trap', function () {
         $response = $this->postJson('/shieldon/api/components/trial', ['ip' => '198.51.100.9', 'path' => HONEYPOT_TRAP])->assertOk();
 
         expect($response->json('stage'))->toBe('honeypot')
-            ->and($response->json('verdict'))->toBe(['action' => 'deny', 'reason' => 'honeypot', 'detail' => HONEYPOT_TRAP, 'ban' => ['seconds' => 86400]])
+            ->and($response->json('verdict'))->toBe(['action' => 'deny', 'reason' => 'honeypot', 'detail' => HONEYPOT_TRAP, 'ban' => ['seconds' => 86400, 'after' => 1, 'within' => null]])
             ->and(app(RuleRepository::class)->count())->toBe(0);
 
         // An internal address, which the Firewall never bans: no ban said either.

@@ -15,6 +15,7 @@ use Shieldon\Core\Honeypot\TrapSet;
 use Shieldon\Core\Inspection\BanRequest;
 use Shieldon\Core\Inspection\DescribedStage;
 use Shieldon\Core\Inspection\StageDescription;
+use Shieldon\Core\Inspection\Tripwire;
 use Shieldon\Core\Inspection\Verdict;
 use Shieldon\Core\Inspection\Visitor;
 
@@ -29,32 +30,22 @@ use Shieldon\Core\Inspection\Visitor;
  * the verdict (BanRequest, stored by RequestedBans); the stage itself
  * stores nothing, so the panel's dry run can run it.
  *
- * The paths are public, so a request a browser makes for another site is
- * denied but not banned: anyone could put a trap in an <img> or a link
- * and have their visitors banned. A browser says where a request comes
- * from (Sec-Fetch-Site), what it is for (Sec-Fetch-Dest), how it is made
- * (Sec-Fetch-Mode) and whether it is a prefetch (Sec-Purpose). Only a
- * script's fetch from the site itself is banned: Site same-origin or
- * none, Dest empty, Mode cors or same-origin, and no Sec-Purpose. That
- * leaves out an <a ping> or a <link rel=prefetch> on the site's own pages
- * (Mode no-cors, or a Sec-Purpose), which a sanitizer letting users post
- * HTML might allow. A request that sends none of the Sec-Fetch headers,
- * as scanners, scripts and command-line clients do, is banned too.
- *
- * The trade-off: the headers are the client's word. A scanner that sends
- * Sec-Fetch-Site: cross-site (or any of the values above) with every
- * request is never banned by this stage; each of its requests to a trap
- * is still denied and logged. A browser too old to send the headers
- * (before 2023 for Safari) is banned whatever made the request.
+ * The paths are public, so the honeypot shares the scanner probes'
+ * defences (Tripwire): a browser's request made for another site (an
+ * <img> or a link on someone else's page pointing at a trap, a link
+ * ping, a prefetch) is denied but not banned unless $banCrossSite, a
+ * script's fetch from the site itself and a request without Sec-Fetch
+ * headers are banned, and a client that claims to be one of $crawlers
+ * but reached this stage unverified is banned for
+ * CLAIMED_CRAWLER_SECONDS at most. See Tripwire for the trade-off of
+ * $banCrossSite: a scanner that sends Sec-Fetch-Site: cross-site escapes
+ * the ban while it is off, and any page embedding a trap gets its
+ * visitors banned while it is on.
  *
  * Run it after the stages that allow: an address on the IP allow list,
  * one allowed on the Rules page and a verified crawler skip it (Google
- * renders scripts and may fetch a URL it finds in one). A client that
- * claims to be one of $crawlers but reached this stage unverified (the
- * DNS lookup budget was spent, or the lookup failed) is banned for
- * CLAIMED_CRAWLER_SECONDS at most, so a real crawler is not shut out for
- * long and a scanner borrowing its name still is. No crawler is exempt
- * unless given: pass them (TrustedBot::defaults(), or the trusted
+ * renders scripts and may fetch a URL it finds in one). No crawler is
+ * exempt unless given: pass them (TrustedBot::defaults(), or the trusted
  * crawlers' stage's own list) only when that stage runs above this one
  * and denies impostors, as otherwise anyone may claim a name.
  *
@@ -69,25 +60,15 @@ use Shieldon\Core\Inspection\Visitor;
 final readonly class HoneypotRule implements DescribedStage
 {
     /** The longest ban of a client that claims to be a trusted crawler. */
-    public const CLAIMED_CRAWLER_SECONDS = 600;
+    public const CLAIMED_CRAWLER_SECONDS = Tripwire::CLAIMED_CRAWLER_SECONDS;
 
-    /** The Sec-Fetch-Site values of a request a site's own script, or the visitor, made. */
-    private const OWN = ['same-origin', 'none'];
-
-    /** The Sec-Fetch-Mode values of a script's fetch() or XMLHttpRequest. */
-    private const SCRIPTED = ['cors', 'same-origin'];
-
-    /**
-     * @var list<TrustedBot>
-     */
-    private array $crawlers;
-
-    private BanRequest $ban;
+    private Tripwire $tripwire;
 
     /**
      * @param  TrapFile|TrapSet  $traps  The trap file, read when a request reaches the stage, or the traps themselves.
      * @param  int|null  $banSeconds  How long a client that requests a trap is banned; null for good.
      * @param  iterable<mixed>  $crawlers  TrustedBot instances whose unverified claim gets a short ban only; none by default.
+     * @param  bool  $banCrossSite  Whether a browser's request made for another site bans too (Tripwire).
      *
      * @throws InvalidArgumentException when $banSeconds is out of range or a crawler is not a TrustedBot.
      */
@@ -95,6 +76,7 @@ final readonly class HoneypotRule implements DescribedStage
         private TrapFile|TrapSet $traps,
         ?int $banSeconds = 86400,
         iterable $crawlers = [],
+        bool $banCrossSite = false,
     ) {
         if ($banSeconds !== null && ($banSeconds < 1 || $banSeconds > BanIp::MAX_SECONDS)) {
             throw new InvalidArgumentException(sprintf(
@@ -102,18 +84,7 @@ final readonly class HoneypotRule implements DescribedStage
             ));
         }
 
-        $list = [];
-
-        foreach ($crawlers as $bot) {
-            if (! $bot instanceof TrustedBot) {
-                throw new InvalidArgumentException(sprintf('Trusted crawlers must be %s instances.', TrustedBot::class));
-            }
-
-            $list[] = $bot;
-        }
-
-        $this->crawlers = $list;
-        $this->ban = new BanRequest($banSeconds);
+        $this->tripwire = new Tripwire(new BanRequest($banSeconds), $crawlers, $banCrossSite);
     }
 
     public static function describe(): StageDescription
@@ -121,7 +92,7 @@ final readonly class HoneypotRule implements DescribedStage
         return new StageDescription(
             id: 'honeypot',
             name: 'Honeypot',
-            description: 'Bans a client that requests one of the decoy URLs your front-end build hides in its scripts (made by shieldon:honeypot generate), whatever the method: no person follows them, so only scanners and bots that pull URLs out of scripts ask for them. The request is denied and the address banned for a day by default; a browser\'s request for another site, such as an image on its page, is denied but not banned. Keep it below the allow list, the stored rules and the trusted crawlers, which let their visitors skip it; a client claiming to be a crawler it could not verify is banned for 10 minutes at most. Does nothing until the trap file exists. Checked in memory.',
+            description: 'Bans a client that requests one of the decoy URLs your front-end build hides in its scripts (made by shieldon:honeypot generate), whatever the method: no person follows them, so only scanners and bots that pull URLs out of scripts ask for them. The request is denied and the address banned for a day by default; a browser\'s request made for another site, such as an image on someone else\'s page, is denied but not banned unless you switch that on. Keep it below the allow list, the stored rules and the trusted crawlers, which let their visitors skip it; a client claiming to be a crawler it could not verify is banned for 10 minutes at most. Does nothing until the trap file exists. Checked in memory.',
             kind: StageKind::Rule,
             verdicts: [Action::Deny],
             cost: StageCost::Memory,
@@ -139,47 +110,6 @@ final readonly class HoneypotRule implements DescribedStage
             return null;
         }
 
-        if (! self::bannable($visitor)) {
-            return Verdict::deny(Reason::Honeypot, sprintf(
-                '%s, Sec-Fetch-Site %s, Sec-Fetch-Dest %s, Sec-Fetch-Mode %s%s: a browser\'s request, not banned',
-                $trap->path,
-                $visitor->header('sec-fetch-site') ?? '-',
-                $visitor->header('sec-fetch-dest') ?? '-',
-                $visitor->header('sec-fetch-mode') ?? '-',
-                $visitor->header('sec-purpose') === null ? '' : ', Sec-Purpose '.$visitor->header('sec-purpose'),
-            ));
-        }
-
-        foreach ($this->crawlers as $bot) {
-            if ($bot->isClaimedBy($visitor->userAgent)) {
-                $seconds = min($this->ban->seconds ?? self::CLAIMED_CRAWLER_SECONDS, self::CLAIMED_CRAWLER_SECONDS);
-
-                return Verdict::deny(Reason::Honeypot, sprintf('%s, claims %s unverified', $trap->path, $bot->name), ban: new BanRequest($seconds));
-            }
-        }
-
-        return Verdict::deny(Reason::Honeypot, $trap->path, ban: $this->ban);
-    }
-
-    /**
-     * Whether the request may be banned: it sends no Sec-Fetch header, or
-     * says it is the site's own script fetching, not a prefetch.
-     */
-    private static function bannable(Visitor $visitor): bool
-    {
-        $site = $visitor->header('sec-fetch-site');
-        $destination = $visitor->header('sec-fetch-dest');
-        $mode = $visitor->header('sec-fetch-mode');
-
-        if ($site === null && $destination === null && $mode === null) {
-            return $visitor->header('sec-purpose') === null;
-        }
-
-        $value = static fn (?string $header): string => strtolower(trim((string) $header));
-
-        return in_array($value($site), self::OWN, true)
-            && $value($destination) === 'empty'
-            && in_array($value($mode), self::SCRIPTED, true)
-            && $visitor->header('sec-purpose') === null;
+        return $this->tripwire->trip($visitor, Reason::Honeypot, $trap->path);
     }
 }

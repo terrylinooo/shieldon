@@ -143,7 +143,7 @@ it('describes the pipeline\'s order, the stages switched against the configurati
     // One write of the output satisfies one expectation only: read it whole.
     expect(Artisan::call('shieldon:doctor'))->toBe(0)
         ->and(Artisan::output())
-        ->toContain('7 of 12 on, built')
+        ->toContain('8 of 13 on, built')
         ->toContain('the order was saved on the Rule components page; it differs from shieldon.stages')
         ->toContain('switched on against shieldon.stages on the Rule components page: cookie')
         ->toContain('switched off against shieldon.stages on the Rule components page: header')
@@ -164,7 +164,7 @@ it('only warns of the components\' table missing while no component is switched 
         ->and(Artisan::output())
         ->toContain('Table shieldon_components (components)')
         ->toContain('no component is switched on, so requests do not read this table yet')
-        ->toContain('7 of 12 on, built')
+        ->toContain('8 of 13 on, built')
         ->toContain('Components built in the panel')
         ->toContain('needs the components table')
         ->toContain('the order is the one shieldon.stages gives');
@@ -221,7 +221,7 @@ it('reports a table that is not fully migrated', function () {
     // The settings table works, so what depends on it is still checked.
     $this->artisan('shieldon:doctor')
         ->expectsOutputToContain('not migrated: columns user_agent are missing')
-        ->expectsOutputToContain('1 of 12 on, built')
+        ->expectsOutputToContain('1 of 13 on, built')
         ->assertFailed();
 });
 

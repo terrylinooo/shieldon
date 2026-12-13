@@ -130,6 +130,7 @@ describe('the Rule components page', function () {
             'rule_list' => true,
             'trusted_bots' => true,
             'honeypot' => true,
+            'probes' => true,
             'user_agent' => true,
             'header' => true,
             'rdns' => false,
@@ -157,9 +158,20 @@ describe('the Rule components page', function () {
                 'class' => 'Shieldon\\Core\\Inspection\\Rules\\HoneypotRule',
                 'verdicts' => ['deny'],
                 'cost' => 'memory',
-                'settings' => ['honeypot.ban_seconds'],
+                'settings' => ['honeypot.ban_cross_site', 'honeypot.ban_seconds'],
             ])
-            ->and($response->json('stages.7.settings'))->toContain('filters.frequency.per_minute')
+            ->and($response->json('stages.4'))->toMatchArray([
+                'id' => 'probes',
+                'kind' => 'rule',
+                'class' => 'Shieldon\\Core\\Inspection\\Rules\\ProbeRule',
+                'verdicts' => ['deny'],
+                'cost' => 'memory',
+                'settings' => [
+                    'probes.ban_after', 'probes.ban_cross_site', 'probes.ban_seconds', 'probes.ban_window',
+                    'probes.disabled_groups', 'probes.enabled_groups', 'probes.exceptions', 'probes.patterns',
+                ],
+            ])
+            ->and($response->json('stages.8.settings'))->toContain('filters.frequency.per_minute')
             ->and($response->json('components'))->toBe([])
             ->and($response->json('stored'))->toBeFalse()
             ->and($response->json('differs'))->toBeFalse()
@@ -442,7 +454,7 @@ describe('a component', function () {
         freshFirewall();
         // A component is placed before the first filter by default.
         expect($this->getJson('/shieldon/api/dashboard')->assertOk()->json('status.stages'))
-            ->toBe(['IpRule', 'RuleListRule', 'TrustedBotRule', 'HoneypotRule', 'UserAgentRule', 'HeaderRule', 'RdnsRule', 'component:'.$id, 'FrequencyFilter', 'CookieFilter', 'RefererFilter', 'MultiSessionFilter', 'SessionLimitFilter']);
+            ->toBe(['IpRule', 'RuleListRule', 'TrustedBotRule', 'HoneypotRule', 'ProbeRule', 'UserAgentRule', 'HeaderRule', 'RdnsRule', 'component:'.$id, 'FrequencyFilter', 'CookieFilter', 'RefererFilter', 'MultiSessionFilter', 'SessionLimitFilter']);
 
         $log = app(LogRepository::class)->query(new LogQuery);
 
