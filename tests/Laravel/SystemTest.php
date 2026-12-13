@@ -8,7 +8,6 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
-use RuntimeException;
 use Shieldon\Core\Access\Permissions;
 use Shieldon\Core\Actions\UpdateSettings;
 use Shieldon\Core\Alerts\AlertFailed;

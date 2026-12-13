@@ -398,8 +398,8 @@ describe('the alert', function () {
     });
 
     it('falls back to English where the locale has no words for it', function () {
-        config()->set('app.fallback_locale', 'fr');
-        config()->set('shieldon.notifications.locale', 'de');
+        config()->set('app.fallback_locale', 'sv');
+        config()->set('shieldon.notifications.locale', 'nl');
         askFor($this, 'ban_ip', ['ip' => '1.2.3.4', 'seconds' => 1]);
 
         [$alert] = approvalAlerts();
