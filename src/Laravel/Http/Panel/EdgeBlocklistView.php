@@ -12,7 +12,6 @@ use Shieldon\Core\Contracts\RuleRepository;
 use Shieldon\Core\Edge\DesiredBlocklist;
 use Shieldon\Core\Edge\EdgeEntry;
 use Shieldon\Core\Edge\EdgeSyncRecord;
-use Shieldon\Core\Enums\RuleType;
 use Shieldon\Core\Rules\Rule;
 use Shieldon\Core\Storage\EdgeStateValues;
 use Shieldon\Laravel\Edge\EdgeSetup;
@@ -73,59 +72,65 @@ final readonly class EdgeBlocklistView
         $keptHeld = 0;
         $examined = 0;
         $overCap = 0;
-        $scanned = 0;
 
-        do {
-            $rules = $this->rules->list(RuleType::Deny, DesiredBlocklist::PAGE, $scanned);
-            $scanned += count($rules);
-            $states = $this->status->forProvider($name, $rules);
+        // The bans the sync pushes, in its order (DesiredBlocklist::for()):
+        // the manual bans, then the rest. A ban a stage asked for with an
+        // expiry is never pushed, so it waits for nothing here.
+        foreach ([true, false] as $manual) {
+            $after = null;
 
-            foreach ($rules as $rule) {
-                if (count($seen) >= $cap) {
-                    $overCap = max(0, $this->rules->count(RuleType::Deny) - $examined);
+            do {
+                $rules = $this->rules->edgeBans($manual, DesiredBlocklist::PAGE, $after);
+                $after = $rules === [] ? null : $rules[count($rules) - 1];
+                $states = $this->status->forProvider($name, $rules);
 
-                    break 2;
-                }
+                foreach ($rules as $rule) {
+                    if (count($seen) >= $cap) {
+                        $overCap = max(0, $this->rules->countEdgeBans() - $examined);
 
-                $examined++;
-                ['held' => $isHeld, 'reason' => $reason, 'cidr' => $cidr] = $states[$rule->ip];
-
-                // A ban whose entry the provider holds for an earlier one.
-                if ($cidr !== null && isset($seen[$cidr])) {
-                    continue;
-                }
-
-                if ($cidr !== null && array_key_exists($cidr, $held)) {
-                    $held[$cidr] = [$rule, $reason];
-                }
-
-                $status = match (true) {
-                    $reason !== null => 'excluded',
-                    $isHeld => 'held',
-                    default => 'pending',
-                };
-
-                if ($reason === null) {
-                    $seen[(string) $cidr] = true;
-                }
-
-                if ($status === 'held') {
-                    $keptHeld++;
-
-                    continue;
-                }
-
-                $counts[$status]++;
-
-                if ($status === $view && $search !== null && ($search === '' || str_contains((string) ($cidr ?? $rule->ip), $search))) {
-                    if ($total >= $offset && count($items) < $perPage) {
-                        $items[] = self::item($cidr ?? $rule->ip, $status, $reason, $rule, $now);
+                        break 3;
                     }
 
-                    $total++;
+                    $examined++;
+                    ['held' => $isHeld, 'reason' => $reason, 'cidr' => $cidr] = $states[$rule->ip];
+
+                    // A ban whose entry the provider holds for an earlier one.
+                    if ($cidr !== null && isset($seen[$cidr])) {
+                        continue;
+                    }
+
+                    if ($cidr !== null && array_key_exists($cidr, $held)) {
+                        $held[$cidr] = [$rule, $reason];
+                    }
+
+                    $status = match (true) {
+                        $reason !== null => 'excluded',
+                        $isHeld => 'held',
+                        default => 'pending',
+                    };
+
+                    if ($reason === null) {
+                        $seen[(string) $cidr] = true;
+                    }
+
+                    if ($status === 'held') {
+                        $keptHeld++;
+
+                        continue;
+                    }
+
+                    $counts[$status]++;
+
+                    if ($status === $view && $search !== null && ($search === '' || str_contains((string) ($cidr ?? $rule->ip), $search))) {
+                        if ($total >= $offset && count($items) < $perPage) {
+                            $items[] = self::item($cidr ?? $rule->ip, $status, $reason, $rule, $now);
+                        }
+
+                        $total++;
+                    }
                 }
-            }
-        } while (count($rules) === DesiredBlocklist::PAGE);
+            } while (count($rules) === DesiredBlocklist::PAGE);
+        }
 
         foreach ($held as $cidr => $match) {
             $items[] = $this->heldItem((string) $cidr, $match, $now);
@@ -183,7 +188,7 @@ final readonly class EdgeBlocklistView
         $entry = new EdgeEntry($cidr);
         $rule = $entry->isSingleAddress() ? $this->rules->find($entry->notation()) : null;
 
-        return $rule !== null && $rule->type === RuleType::Deny
+        return $rule !== null && DesiredBlocklist::pushes($rule)
             ? self::item($cidr, 'removing', 'over_cap', $rule, $now)
             : self::item($cidr, 'removing', 'no_ban', null, $now);
     }

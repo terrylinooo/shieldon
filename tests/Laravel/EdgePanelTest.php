@@ -166,6 +166,22 @@ describe('blocklist of a provider', function () {
             ->and($response->json('meta.counts'))->toBe(['held' => 0, 'pending' => 4, 'excluded' => 1, 'removing' => 0]);
     });
 
+    it('leaves out the bans a stage asked for with an expiry, which no sync pushes', function () {
+        config()->set('shieldon.edge.max_entries', 1000);
+        app(EdgeStateRepository::class)->record(new EdgeSyncResult('cloudflare', 'Cloudflare', false, held: ['5.5.5.5/32']), $this->now);
+        $this->rules->save(Rule::deny('5.5.5.5', Reason::Honeypot, $this->now, $this->now->modify('+1 day')));
+        $this->rules->save(Rule::deny('5.5.5.6', Reason::ScanProbe, $this->now, $this->now->modify('+1 day')));
+        $this->rules->save(Rule::deny('5.5.5.7', Reason::Honeypot, $this->now));
+
+        $response = ($this->list)(['view' => 'pending'])->assertOk();
+
+        expect(array_column($response->json('data'), 'address'))->toBe(['1.1.1.1', '1.1.1.2', '1.1.1.3', '1.1.1.4', '5.5.5.7'])
+            ->and($response->json('meta.counts'))->toBe(['held' => 1, 'pending' => 5, 'excluded' => 1, 'removing' => 1])
+            ->and(array_map(fn (array $item): array => [$item['cidr'], $item['status'], $item['reason']], ($this->list)()->json('data')))->toBe([
+                ['5.5.5.5/32', 'removing', 'no_ban'],
+            ]);
+    });
+
     it('shows a ban the provider cannot hold as kept off it, by its address', function () {
         config()->set('shieldon.edge.providers.aws', [
             'access_key_id' => FakeAwsWaf::KEY,
@@ -205,7 +221,8 @@ describe('blocklist of a provider', function () {
     it('skips a ban read twice, as a sync does', function () {
         $rule = Rule::deny('1.1.1.1', Reason::ManualBan, $this->now);
         $rules = Mockery::mock(RuleRepository::class);
-        $rules->shouldReceive('list')->andReturn([$rule, $rule]);
+        $rules->shouldReceive('edgeBans')->with(true, Mockery::any(), null)->andReturn([$rule, $rule]);
+        $rules->shouldReceive('edgeBans')->andReturn([]);
         $rules->shouldReceive('find')->andReturn(null);
         app()->instance(RuleRepository::class, $rules);
 
