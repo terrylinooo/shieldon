@@ -62,7 +62,7 @@ export function Layout({ children }: { children: ReactNode }) {
     <div className="min-h-screen bg-canvas text-ink md:grid md:grid-cols-[13rem_minmax(0,1fr)] xl:grid-cols-[15rem_minmax(0,1fr)]">
       <a
         href="#shieldon-main"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-20 focus:rounded-lg focus:bg-surface focus:px-4 focus:py-2 focus:shadow-card"
+        className="sr-only focus:not-sr-only focus:fixed focus:start-3 focus:top-3 focus:z-20 focus:rounded-lg focus:bg-surface focus:px-4 focus:py-2 focus:shadow-card"
       >
         {t('app.skip')}
       </a>
@@ -72,7 +72,7 @@ export function Layout({ children }: { children: ReactNode }) {
         the two read as one header row. On wider screens the column is pinned
         to the window and only the menu below scrolls, so the logo stays put.
       */}
-      <aside className="flex flex-col border-b border-line bg-surface md:sticky md:top-0 md:h-screen md:border-r md:border-b-0">
+      <aside className="flex flex-col border-b border-line bg-surface md:sticky md:top-0 md:h-screen md:border-e md:border-b-0">
         <div className="shrink-0 border-b border-line">
           {/* bg-fixed: the stripe's gradient spans the window, so it runs on into the top bar's without a seam. */}
           <div aria-hidden="true" className="h-[3px] bg-brand bg-fixed" />

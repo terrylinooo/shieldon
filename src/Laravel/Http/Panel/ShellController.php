@@ -13,6 +13,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Shieldon\Core\Branding\Logo;
 use Shieldon\Laravel\Auth\PanelAuth;
+use Shieldon\Laravel\Enums\TextDirection;
 
 /**
  * GET shieldon.panel.shell: the Blade page that loads the panel's SPA,
@@ -55,6 +56,8 @@ final readonly class ShellController
 
         return new Response($this->views->make($view, [
             'locale' => str_replace('_', '-', $locale),
+            // Until the app runs, which sets both for the language picked.
+            'dir' => TextDirection::of($locale)->value,
             'nonce' => $this->vite->cspNonce(),
             'script' => $script,
             'styles' => $this->assets->styles(),

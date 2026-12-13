@@ -19,6 +19,7 @@ use Shieldon\Core\Enums\Action;
 use Shieldon\Core\Inspection\Verdict;
 use Shieldon\Core\Settings\Settings;
 use Shieldon\Laravel\Captcha\CaptchaManager;
+use Shieldon\Laravel\Enums\TextDirection;
 use Shieldon\Laravel\Support\Options;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -137,10 +138,13 @@ final readonly class VerdictResponder
         $retryAfter = $visible['retry_after'] ?? null;
         $position = $visible['position'] ?? null;
 
+        $locale = $this->translator->getLocale();
+
         // Larastan only knows the app's views, not the shieldon:: namespace.
         // @phpstan-ignore argument.type
         $html = $this->views->make('shieldon::'.$view, $data + [
-            'locale' => str_replace('_', '-', $this->translator->getLocale()),
+            'locale' => str_replace('_', '-', $locale),
+            'dir' => TextDirection::of($locale)->value,
             'nonce' => $this->vite->cspNonce(),
             'contactUrl' => $this->contactUrl(),
             'reason' => $this->showReason() ? $verdict?->reason?->value : null,

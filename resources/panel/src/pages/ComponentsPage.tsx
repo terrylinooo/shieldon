@@ -640,7 +640,7 @@ function PipelineEditor({ pipeline, tab }: { pipeline: Pipeline; tab: Tab }) {
           />
         ))}
         <div className="flex flex-wrap items-center gap-3">
-          <p className="mr-auto text-sm text-muted">{t(pipeline.stored ? 'components.stored' : 'components.fromConfig')}</p>
+          <p className="me-auto text-sm text-muted">{t(pipeline.stored ? 'components.stored' : 'components.fromConfig')}</p>
           {canArrange &&
             pipeline.stored &&
             (resetting ? (
@@ -746,7 +746,7 @@ function PipelineEditor({ pipeline, tab }: { pipeline: Pipeline; tab: Tab }) {
       </ol>
       {canArrange && draft !== null && (
         <div className="sticky bottom-4 z-10 mt-6 flex flex-wrap items-center justify-end gap-3 rounded-2xl border border-line bg-surface/95 px-4 py-3 shadow-card backdrop-blur">
-          <p className="mr-auto text-sm text-muted">{t(errors ? 'components.fixFirst' : 'components.unsaved')}</p>
+          <p className="me-auto text-sm text-muted">{t(errors ? 'components.fixFirst' : 'components.unsaved')}</p>
           <Button
             onClick={() => {
               change(saved);

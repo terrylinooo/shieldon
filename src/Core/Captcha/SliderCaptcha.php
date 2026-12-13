@@ -287,6 +287,11 @@ final readonly class SliderCaptcha implements CaptchaInterface, HasStyles
      * the status line, saying how long to wait at most: the window counts
      * from its first try, and the store cannot say how much of it is
      * left, so :minutes in the text is the whole window, rounded up.
+     *
+     * The picture and the track are left to right on a right-to-left
+     * page too: the answer is the gap's x from the picture's left edge,
+     * the handle moves the way the piece does, and the arrow keys follow
+     * them (Right moves right). The track's text keeps its own direction.
      */
     public function form(Visitor $visitor, FormOptions $options): string
     {
@@ -310,13 +315,13 @@ final readonly class SliderCaptcha implements CaptchaInterface, HasStyles
 
         return sprintf(
             '<div class="shieldon-slider-captcha" data-max="%d" data-submit="%s" data-hint="%s" data-done="%s" data-ready="%s">'
-            .'<div class="shieldon-slider-panel">'
+            .'<div class="shieldon-slider-panel" dir="ltr">'
             .'<img class="shieldon-slider-picture" src="data:%s;base64,%s" alt="%s" width="%d" height="%d">'
             .'<img class="shieldon-slider-piece" src="data:image/png;base64,%s" alt="" width="%d" height="%d">'
             .'<button type="button" class="shieldon-slider-refresh" aria-label="%s" title="%s" hidden>%s</button>'
             .'</div>'
-            .'<div class="shieldon-slider-track" hidden>'
-            .'<span class="shieldon-slider-label" aria-hidden="true">%s</span>'
+            .'<div class="shieldon-slider-track" dir="ltr" hidden>'
+            .'<span class="shieldon-slider-label" dir="auto" aria-hidden="true">%s</span>'
             .'<div class="shieldon-slider-rail"><div class="shieldon-slider-fill"></div>'
             .'<div class="shieldon-slider-handle" role="slider" tabindex="0" aria-label="%s" aria-valuemin="0" aria-valuemax="%d" aria-valuenow="0"></div>'
             .'</div></div>'

@@ -25,7 +25,7 @@ export const SHIELDON_LOGO: string = shieldonLogo;
 export function LogoImage({ src, alt, className = '' }: { src: string; alt: string; className?: string }) {
   return (
     <span className={`flex h-10 min-w-0 items-center ${className}`}>
-      <img src={src} alt={alt} className="block h-10 w-auto max-w-full object-contain object-left" />
+      <img src={src} alt={alt} className="block h-10 w-auto max-w-full object-contain object-left rtl:object-right" />
     </span>
   );
 }

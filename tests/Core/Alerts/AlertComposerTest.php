@@ -192,6 +192,27 @@ it('words the alerts in the messages it is given, keyed as the Laravel translati
         ->and($many->subject)->toBe('範例網站：這段期間另有 3 次永久封鎖');
 });
 
+it('lets the plural rule of the messages\' language pick a summary\'s form', function () {
+    $asked = [];
+    $composer = new AlertComposer('Shop', 'UTC', [
+        'summary.manual_ban' => ':app: ещё :count блокировка|:app: ещё :count блокировки|:app: ещё :count блокировок',
+    ], plural: function (string $message, int $count, string $key) use (&$asked): string {
+        $asked[] = $key;
+        $forms = explode('|', $message);
+
+        return $forms[$count % 10 === 1 && $count % 100 !== 11 ? 0 : ($count % 10 >= 2 && $count % 10 <= 4 && ($count % 100 < 10 || $count % 100 >= 20) ? 1 : 2)];
+    });
+    $subject = fn (int $count): string => $composer->summary(new Suppressed(AlertKind::ManualBan, $count, Timestamp::at(0), Timestamp::at(600)))->subject;
+
+    expect([$subject(1), $subject(3), $subject(5), $subject(21)])->toBe([
+        'Shop: ещё 1 блокировка',
+        'Shop: ещё 3 блокировки',
+        'Shop: ещё 5 блокировок',
+        'Shop: ещё 21 блокировка',
+    ])
+        ->and($asked)->toBe(array_fill(0, 4, 'summary.manual_ban'));
+});
+
 it('tells the kind of alert a ban calls for', function () {
     $now = Timestamp::at(1_700_000_000);
 

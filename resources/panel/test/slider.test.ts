@@ -512,6 +512,30 @@ describe('the keyboard', () => {
 
     expect(sent).toEqual([{ blocked: false, buttonOff: false, duration: '220' }]);
   });
+
+  it('keeps arrow keys and dragging left-to-right on a right-to-left page', () => {
+    document.documentElement.dir = 'rtl';
+    try {
+      const form = page();
+      start(container());
+      const sent = submissions(form);
+
+      expect(document.querySelector('.shieldon-slider-panel')?.getAttribute('dir')).toBe('ltr');
+      expect(document.querySelector('.shieldon-slider-track')?.getAttribute('dir')).toBe('ltr');
+      expect(document.querySelector('.shieldon-slider-label')?.getAttribute('dir')).toBe('auto');
+
+      key('ArrowRight', { shiftKey: true });
+      key('ArrowRight', { shiftKey: true });
+      key('ArrowLeft');
+      expect(field('shieldon_slider')).toBe('19');
+
+      key('Enter');
+      vi.advanceTimersByTime(SEND_MS);
+      expect(sent).toHaveLength(1);
+    } finally {
+      document.documentElement.dir = '';
+    }
+  });
 });
 
 describe('refresh', () => {

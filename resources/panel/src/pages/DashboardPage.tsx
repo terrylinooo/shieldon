@@ -96,7 +96,7 @@ function Daily({ daily }: { daily: Dashboard['stats']['daily'] }) {
 
   return (
     <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3">
-      <div aria-hidden="true" className="flex h-44 flex-col justify-between text-right text-xs text-muted tabular-nums">
+      <div aria-hidden="true" className="flex h-44 flex-col justify-between text-end text-xs text-muted tabular-nums">
         <span className="-translate-y-1/2">{formatNumber(top, tag)}</span>
         <span>{formatNumber(top / 2, tag)}</span>
         <span className="translate-y-1/2">0</span>
@@ -107,7 +107,8 @@ function Daily({ daily }: { daily: Dashboard['stats']['daily'] }) {
           <span className="border-t border-dashed border-line" />
           <span className="border-t border-line" />
         </div>
-        <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" className="absolute inset-0 size-full overflow-visible">
+        {/* Time runs the way the page reads: right to left in Arabic, as the days below do. */}
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" className="absolute inset-0 size-full overflow-visible rtl:-scale-x-100">
           <defs>
             <linearGradient id={gradient} x1="0" y1="0" x2="0" y2="1">
               <stop offset="0" className="[stop-color:var(--sh-chart-fill)] [stop-opacity:0.28]" />
@@ -125,8 +126,8 @@ function Daily({ daily }: { daily: Dashboard['stats']['daily'] }) {
           <span
             key={since}
             aria-hidden="true"
-            className="absolute size-2.5 -translate-x-1/2 translate-y-1/2 rounded-full border-2 border-chart-from bg-surface"
-            style={{ left: `${String(x)}%`, bottom: `${String(100 - y)}%` }}
+            className="absolute size-2.5 -translate-x-1/2 translate-y-1/2 rounded-full border-2 border-chart-from bg-surface rtl:translate-x-1/2"
+            style={{ insetInlineStart: `${String(x)}%`, bottom: `${String(100 - y)}%` }}
           />
         ))}
       </div>
@@ -168,7 +169,7 @@ function Row({ term, children }: { term: string; children: ReactNode }) {
   return (
     <div className="flex items-start justify-between gap-4 border-t border-line py-3 first:border-t-0 first:pt-0">
       <dt className="text-sm text-muted">{term}</dt>
-      <dd className="text-right text-sm font-semibold text-ink">{children}</dd>
+      <dd className="text-end text-sm font-semibold text-ink">{children}</dd>
     </div>
   );
 }
@@ -279,7 +280,7 @@ export function DashboardPage() {
             </div>
           </Card>
           {can('edge:view') && <EdgeCard className="lg:col-span-3" action={<More to="/edge">{t('dashboard.viewEdge')}</More>} />}
-          <p className="text-right text-xs text-muted lg:col-span-3">
+          <p className="text-end text-xs text-muted lg:col-span-3">
             {t('dashboard.updated', { time: formatDateTime(data.stats.generated_at, tag) })}
           </p>
         </div>

@@ -29,7 +29,7 @@ it('renders a labelled image and a signed token', function () {
     $html = $this->captcha->form($this->visitor, new FormOptions);
 
     expect($html)->toContain('<label for="shieldon-captcha-answer">Type the characters shown in the image</label>')
-        ->toContain('id="shieldon-captcha-answer" name="shieldon_captcha"')
+        ->toContain('id="shieldon-captcha-answer" name="shieldon_captcha" type="text" dir="ltr"')
         ->toContain('alt="Distorted characters to type into the field below"')
         ->toContain('width="200" height="64"')
         ->and(imageToken($html))->toMatch('/^[a-f0-9]{32}\.1728000600\.[\w-]{43}\.[\w-]{43}$/')

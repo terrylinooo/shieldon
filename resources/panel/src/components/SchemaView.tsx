@@ -102,7 +102,7 @@ function Properties({ schema, schemas, seen }: { schema: JsonSchema; schemas: Sc
   }
 
   return (
-    <ul className="grid gap-2 border-l border-line pl-3">
+    <ul className="grid gap-2 border-s border-line ps-3">
       {names.map((name) => {
         const property = properties[name] as JsonSchema;
         const notes = constraints(property);
@@ -132,7 +132,7 @@ export function SchemaView({ schema, schemas }: { schema: JsonSchema; schemas: S
     <div className="grid gap-2">
       <p className="font-mono text-xs text-muted">
         {typeLabel(schema)}
-        {schema.description !== undefined && <span className="ml-2 font-sans">{schema.description}</span>}
+        {schema.description !== undefined && <span className="ms-2 font-sans">{schema.description}</span>}
       </p>
       <Properties schema={schema} schemas={schemas} seen={[]} />
     </div>

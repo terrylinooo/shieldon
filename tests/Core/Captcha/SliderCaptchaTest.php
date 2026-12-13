@@ -110,7 +110,7 @@ it('renders the puzzle, its controls and the answer fields', function () {
         ->toContain('<img class="shieldon-slider-piece" src="data:image/png;base64,')
         ->toContain('alt="" width="68" height="160">')
         ->toContain('<button type="button" class="shieldon-slider-refresh" aria-label="Get a new puzzle" title="Get a new puzzle" hidden><svg viewBox="0 0 24 24"')
-        ->toContain('<div class="shieldon-slider-track" hidden><span class="shieldon-slider-label" aria-hidden="true">Drag to fit the piece</span>')
+        ->toContain('<div class="shieldon-slider-track" dir="ltr" hidden><span class="shieldon-slider-label" dir="auto" aria-hidden="true">Drag to fit the piece</span>')
         ->toContain('<div class="shieldon-slider-rail"><div class="shieldon-slider-fill"></div>')
         ->toContain('role="slider" tabindex="0" aria-label="Position of the piece" aria-valuemin="0" aria-valuemax="252" aria-valuenow="0"')
         ->toContain('<p class="shieldon-slider-status" role="status" aria-live="polite">This check runs a script in your browser.')

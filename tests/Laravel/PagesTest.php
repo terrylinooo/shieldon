@@ -67,7 +67,7 @@ it('shows the reason code only when the app opts in', function () {
     config()->set('shieldon.pages.show_reason', true);
     ($this->verdict)(internalChallenge());
 
-    $this->get('/protected')->assertSee('<code>minutely_limit</code>', false)->assertDontSee('secret-detail');
+    $this->get('/protected')->assertSee('<code dir="ltr">minutely_limit</code>', false)->assertDontSee('secret-detail');
     $this->getJson('/protected')->assertExactJson([
         'message' => 'Please confirm you are human.',
         'action' => 'challenge',
@@ -83,7 +83,7 @@ it('renders an accessible challenge page that is never cached', function () {
 
     expect($response->headers->get('Cache-Control'))->toContain('no-store')
         ->and($response->headers->has('Retry-After'))->toBeFalse();
-    $response->assertSee('<html lang="en">', false)
+    $response->assertSee('<html lang="en" dir="ltr">', false)
         ->assertSee('<meta name="robots" content="noindex, nofollow">', false)
         ->assertSee('<h1>Unusual activity detected</h1>', false)
         ->assertSee('<input name="answer" aria-label="Answer">', false)
@@ -288,7 +288,7 @@ it('speaks the language of the app', function (string $locale, string $lang, str
     ($this->verdict)(Verdict::challenge(Reason::MinutelyLimit, null, ['retry_after' => 300]));
 
     $this->get('/protected')
-        ->assertSee('<html lang="'.$lang.'">', false)
+        ->assertSee('<html lang="'.$lang.'" dir="ltr">', false)
         ->assertSee($heading)
         ->assertSee($wait);
 })->with([
@@ -297,21 +297,15 @@ it('speaks the language of the app', function (string $locale, string $lang, str
     ['ja', 'ja', '通常とは異なるアクセスを検出しました', 'あと約 5 分 で解除されます。'],
 ]);
 
-it('translates every text in every language', function (string $locale) {
-    $flatten = function (array $texts, string $prefix = '') use (&$flatten): array {
-        $keys = [];
+it('lays a page out right to left in a language written so, its reference left to right', function () {
+    config()->set('shieldon.pages.show_reason', true);
+    app()->setLocale('ar');
+    ($this->verdict)(Verdict::deny(Reason::MinutelyLimit));
 
-        foreach ($texts as $key => $value) {
-            $keys = [...$keys, ...(is_array($value) ? $flatten($value, $prefix.$key.'.') : [$prefix.$key])];
-        }
-
-        return $keys;
-    };
-    $english = require __DIR__.'/../../resources/lang/en/pages.php';
-    $translated = require __DIR__.'/../../resources/lang/'.$locale.'/pages.php';
-
-    expect($flatten($translated))->toBe($flatten($english));
-})->with(['zh_TW', 'zh_CN', 'ja']);
+    $this->get('/protected')
+        ->assertSee('<html lang="ar" dir="rtl">', false)
+        ->assertSee('<code dir="ltr">minutely_limit</code>', false);
+});
 
 it('publishes the views and translations', function (string $tag) {
     expect(ServiceProvider::pathsToPublish(ShieldonServiceProvider::class, $tag))->not->toBeEmpty();

@@ -28,7 +28,7 @@ export function Button({
 }
 
 export const inputClass =
-  'block min-h-10 w-full min-w-0 rounded-lg border border-field bg-surface px-3 py-2 [&:is(select)]:pr-9 text-sm text-ink placeholder:text-muted disabled:cursor-not-allowed disabled:bg-subtle disabled:text-muted [&:read-only:not(select)]:bg-subtle aria-[invalid=true]:border-bad';
+  'block min-h-10 w-full min-w-0 rounded-lg border border-field bg-surface px-3 py-2 [&:is(select)]:pe-9 text-sm text-ink placeholder:text-muted disabled:cursor-not-allowed disabled:bg-subtle disabled:text-muted [&:read-only:not(select)]:bg-subtle aria-[invalid=true]:border-bad';
 
 export const labelClass = 'mb-1.5 block text-sm font-semibold text-ink';
 
@@ -230,10 +230,10 @@ export function Badge({ children, tone = 'neutral' }: { children: ReactNode; ton
   );
 }
 
-export const tableClass = 'w-full border-collapse text-left text-sm';
+export const tableClass = 'w-full border-collapse text-start text-sm';
 export const thClass =
-  'whitespace-nowrap border-y border-line bg-subtle px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-muted first:pl-5 last:pr-5 sm:first:pl-6 sm:last:pr-6';
-export const tdClass = 'border-b border-line px-3 py-3 align-top text-ink first:pl-5 last:pr-5 sm:first:pl-6 sm:last:pr-6';
+  'whitespace-nowrap border-y border-line bg-subtle px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-muted first:ps-5 last:pe-5 sm:first:ps-6 sm:last:pe-6';
+export const tdClass = 'border-b border-line px-3 py-3 align-top text-ink first:ps-5 last:pe-5 sm:first:ps-6 sm:last:pe-6';
 export const rowClass = 'transition-colors hover:bg-hover/60 [&:last-child>*]:border-b-0';
 
 /**

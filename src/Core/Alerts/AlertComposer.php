@@ -20,7 +20,9 @@ use Shieldon\Core\Events\IpBanned;
  * MESSAGES lists every key: "subject.ban_escalated", "intro.manual_ban",
  * "reason" and so on, with ":app" for the site's name and ":ip" for the
  * address. "summary.<kind>" (for each ban kind) has ":count", written
- * "one|many" when the plural differs. The labels of the details ("ip",
+ * "one|many" when the plural differs; for a language with other plural
+ * forms (Russian has three, Arabic six), pass $plural, which picks the
+ * form for the count. The labels of the details ("ip",
  * "reason", "time", "from", "site"...) should differ from one another; when
  * two come out the same, the second has its English label added in
  * brackets (and its key, if that is taken too), so no line is lost.
@@ -70,6 +72,7 @@ final readonly class AlertComposer implements AlertWriter
      * @param  DateTimeZone|string  $timezone  The zone the times are written in.
      * @param  array<string, string>|(Closure(): array<string, string>)  $messages  Messages to use instead of the English ones, by key (see above); missing keys stay English. A closure is called once per alert, when it is written, not before, for translations that are not loaded yet when the composer is built.
      * @param  string  $url  Your site's address, shown after its name in the "site" detail ("Shop (https://shop.example)") but not in the subject, so sites with the same name can be told apart.
+     * @param  (Closure(string, int, string): string)|null  $plural  Picks the form of a "summary.<kind>" message for the count, given the message with its forms ("one|many"), the count and the message's key; null takes the first form for 1 and the second for any other count, as English does.
      *
      * @throws InvalidAlertSetting when $timezone is not a known time zone. Strict on purpose: pass a constant, or validate a zone that comes from a user's settings first.
      */
@@ -78,6 +81,7 @@ final readonly class AlertComposer implements AlertWriter
         DateTimeZone|string $timezone = 'UTC',
         private array|Closure $messages = [],
         private string $url = '',
+        private ?Closure $plural = null,
     ) {
         if ($timezone instanceof DateTimeZone) {
             $this->timezone = $timezone;
@@ -122,8 +126,7 @@ final readonly class AlertComposer implements AlertWriter
     public function summary(Suppressed $suppressed): Alert
     {
         $messages = $this->messages();
-        $forms = explode('|', self::raw($messages, 'summary.'.$suppressed->kind->value));
-        $subject = $suppressed->count === 1 || count($forms) === 1 ? $forms[0] : $forms[1];
+        $subject = $this->plural($messages, 'summary.'.$suppressed->kind->value, $suppressed->count);
 
         return $this->write(
             $messages,
@@ -212,6 +215,25 @@ final readonly class AlertComposer implements AlertWriter
     private function message(array $messages, string $key, array $replace = []): string
     {
         return $this->replace(self::raw($messages, $key), $replace);
+    }
+
+    /**
+     * The form of the message $key for $count, before its placeholders
+     * are replaced.
+     *
+     * @param  array<string, string>  $messages
+     */
+    private function plural(array $messages, string $key, int $count): string
+    {
+        $message = self::raw($messages, $key);
+
+        if ($this->plural !== null) {
+            return ($this->plural)($message, $count, $key);
+        }
+
+        $forms = explode('|', $message);
+
+        return $count === 1 || count($forms) === 1 ? $forms[0] : $forms[1];
     }
 
     /**

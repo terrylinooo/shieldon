@@ -123,9 +123,18 @@ it('speaks the app locale', function () {
     app()->setLocale('zh_TW');
 
     $this->actingAs($this->admin)->get('/shieldon')
-        ->assertSee('<html lang="zh-TW">', false)
+        ->assertSee('<html lang="zh-TW" dir="ltr">', false)
         ->assertSee('管理面板的檔案還沒有發佈')
         ->assertSee('"locale":"zh_TW"', false);
+});
+
+it('lays the shell out right to left in a language written so, its command left to right', function () {
+    app()->setLocale('ar');
+
+    $this->actingAs($this->admin)->get('/shieldon')
+        ->assertSee('<html lang="ar" dir="rtl">', false)
+        ->assertSee('<code dir="ltr">php artisan vendor:publish --tag=shieldon-assets --force</code>', false)
+        ->assertSee('"locale":"ar"', false);
 });
 
 it('puts the panel at the configured path and domain, or nowhere', function () {

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Shieldon\Laravel\Http\Panel;
 
 use Illuminate\Contracts\Translation\Translator;
+use Shieldon\Laravel\Enums\Locale;
 
 /**
  * The panel's API docs in the panel's language. The OpenAPI document and
@@ -21,22 +22,21 @@ use Illuminate\Contracts\Translation\Translator;
  */
 final readonly class DocsTranslator
 {
-    /** The languages the panel speaks; English is the docs' own. */
-    public const LOCALES = ['en', 'ja', 'zh_CN', 'zh_TW'];
-
     /** The keys whose text is prose to translate. */
     private const PROSE = ['title', 'summary', 'description', 'instructions'];
 
     public function __construct(private Translator $translator) {}
 
     /**
-     * The panel's language when it is one the panel speaks, or null for
-     * English and anything else: only a known name reaches the translator,
-     * which reads a file by it.
+     * The panel's language when it is one the package ships (Locale), or
+     * null for English, the docs' own, and anything else: only a known
+     * name reaches the translator, which reads a file by it.
      */
     public static function locale(mixed $given): ?string
     {
-        return is_string($given) && $given !== 'en' && in_array($given, self::LOCALES, true) ? $given : null;
+        $locale = is_string($given) ? Locale::tryFrom($given) : null;
+
+        return $locale === null || $locale === Locale::English ? null : $locale->value;
     }
 
     /**

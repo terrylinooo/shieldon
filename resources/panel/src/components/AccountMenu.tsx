@@ -13,7 +13,7 @@ export function initials(name: string): string {
 }
 
 const itemClass =
-  'flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium text-ink outline-none hover:bg-hover focus-visible:bg-hover focus-visible:ring-2 focus-visible:ring-accent/40';
+  'flex w-full items-center gap-3 rounded-lg px-3 py-2 text-start text-sm font-medium text-ink outline-none hover:bg-hover focus-visible:bg-hover focus-visible:ring-2 focus-visible:ring-accent/40';
 
 function ItemContent({ icon, children }: { icon: IconName | null; children: ReactNode }) {
   return (
@@ -32,16 +32,19 @@ function ItemContent({ icon, children }: { icon: IconName | null; children: Reac
  * and a click outside closes it.
  *
  * The language is one item that names the language in use and opens the
- * languages in a submenu beside it: a click, Enter, Space or the right
- * arrow opens it on the language in use, and Escape or the left arrow
- * closes it and gives focus back to the item.
+ * languages in a submenu beside it: a click, Enter, Space or the arrow
+ * pointing at it (right, or left when the page reads right to left) opens
+ * it on the language in use, and Escape or the opposite arrow closes it
+ * and gives focus back to the item.
  *
  * In gate mode it names the app's user and offers only the language: the
  * account, its password and second factor are the app's, and so is
  * signing out (the app's session is not the panel's to end).
  */
 export function AccountMenu() {
-  const { t, locale, setLocale } = useI18n();
+  const { t, locale, dir, setLocale } = useI18n();
+  // The key that opens the submenu points at it: right, or left right to left.
+  const [inward, outward] = dir === 'rtl' ? ['ArrowLeft', 'ArrowRight'] : ['ArrowRight', 'ArrowLeft'];
   const { session, can, replace } = useAuth();
   const api = useApi();
   const [open, setOpen] = useState(false);
@@ -129,13 +132,13 @@ export function AccountMenu() {
       all[(to + all.length) % all.length]?.focus();
     };
 
+    if (event.key === inward && document.activeElement === languageItem.current) {
+      event.preventDefault();
+      setLanguagesOpen(true);
+      return;
+    }
+
     switch (event.key) {
-      case 'ArrowRight':
-        if (document.activeElement === languageItem.current) {
-          event.preventDefault();
-          setLanguagesOpen(true);
-        }
-        break;
       case 'ArrowDown':
         move(index + 1);
         break;
@@ -186,7 +189,7 @@ export function AccountMenu() {
       case 'End':
         move(all.length - 1);
         break;
-      case 'ArrowLeft':
+      case outward:
       case 'Escape':
         closeLanguages();
         break;
@@ -216,7 +219,7 @@ export function AccountMenu() {
           }
         }}
         onKeyDown={onButtonKey}
-        className={`flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left transition-colors hover:bg-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 ${open ? 'bg-hover' : ''}`}
+        className={`flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-start transition-colors hover:bg-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 ${open ? 'bg-hover' : ''}`}
       >
         <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-accent-soft text-sm font-bold text-accent-ink">
           {initials(name)}
@@ -273,7 +276,7 @@ export function AccountMenu() {
               }}
             >
               <ItemContent icon="language">{t('accountMenu.language')}</ItemContent>
-              <span lang={current.locale.replace('_', '-')} className="shrink-0 text-xs text-muted">
+              <span lang={current.lang} dir={current.dir} className="shrink-0 text-xs text-muted">
                 {current.name}
               </span>
               <Glyph name="chevron" className="size-4 shrink-0 text-muted" />
@@ -287,7 +290,7 @@ export function AccountMenu() {
                 onKeyDown={onLanguagesKey}
                 // Beside the item where the column is pinned; over the items
                 // below it on a small screen, where there is no room beside.
-                className="absolute right-0 top-full z-40 mt-1 w-48 rounded-xl border border-line bg-surface p-1.5 shadow-card md:top-auto md:right-auto md:bottom-0 md:left-full md:mt-0 md:ml-3"
+                className="absolute end-0 top-full z-40 mt-1 max-h-[min(32rem,70vh)] w-52 overflow-y-auto rounded-xl border border-line bg-surface p-1.5 shadow-card md:top-auto md:end-auto md:bottom-0 md:start-full md:mt-0 md:ms-3"
               >
                 {LANGUAGES.map((language) => (
                   <button
@@ -296,14 +299,16 @@ export function AccountMenu() {
                     role="menuitemradio"
                     tabIndex={-1}
                     aria-checked={language.locale === locale}
-                    lang={language.locale.replace('_', '-')}
+                    lang={language.lang}
                     className={itemClass}
                     onClick={() => {
                       setLocale(language.locale);
                       close(true);
                     }}
                   >
-                    <ItemContent icon={language.locale === locale ? 'check' : null}>{language.name}</ItemContent>
+                    <ItemContent icon={language.locale === locale ? 'check' : null}>
+                      <bdi>{language.name}</bdi>
+                    </ItemContent>
                   </button>
                 ))}
               </div>

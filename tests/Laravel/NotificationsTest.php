@@ -20,6 +20,7 @@ use Shieldon\Core\Inspection\Filters\FrequencyFilter;
 use Shieldon\Core\Inspection\Rules\RuleListRule;
 use Shieldon\Core\Settings\Settings;
 use Shieldon\Core\Settings\SettingsSchema;
+use Shieldon\Laravel\Enums\Locale;
 use Shieldon\Laravel\Facades\Shieldon;
 use Shieldon\Laravel\Notifications\AlertNotifier;
 use Shieldon\Laravel\Notifications\FirewallAlert;
@@ -242,4 +243,4 @@ it('has every message Core\'s composer words, in every locale it ships', functio
         // The approval_requested alert's own messages, as in English.
         ->and(array_keys(array_filter($translations, fn ($line, string $key) => $approval($key), ARRAY_FILTER_USE_BOTH)))
         ->toEqualCanonicalizing(array_keys(array_filter($english, fn ($line, string $key) => $approval($key), ARRAY_FILTER_USE_BOTH)));
-})->with(['en', 'zh_TW', 'zh_CN', 'ja']);
+})->with(Locale::values());

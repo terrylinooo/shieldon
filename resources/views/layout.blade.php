@@ -4,7 +4,7 @@
     and edit the copies in resources/views/vendor/shieldon.
 --}}
 <!DOCTYPE html>
-<html lang="{{ $locale }}">
+<html lang="{{ $locale }}" dir="{{ $dir }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -81,7 +81,7 @@
         @endif
 
         @if ($reason)
-            <p class="muted">{{ __('shieldon::pages.reason') }} <code>{{ $reason }}</code></p>
+            <p class="muted">{{ __('shieldon::pages.reason') }} <code dir="ltr">{{ $reason }}</code></p>
         @endif
     </main>
 </body>

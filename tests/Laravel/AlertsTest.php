@@ -242,6 +242,52 @@ it('writes the summaries in the configured locale, or the app\'s', function (?st
     'a locale of its own' => ['zh_TW', 'Shop：這段期間另有 1 次管理員封鎖'],
 ]);
 
+it('words a summary in the plural form its language has for the count', function (string $locale, int $bans, string $subject) {
+    Notification::fake();
+    Queue::fake();
+    config()->set('shieldon.notifications.locale', $locale);
+    app('translator')->addLines(['notifications.summary.manual_ban' => match ($locale) {
+        'ru' => ':app: ещё :count блокировка|:app: ещё :count блокировки|:app: ещё :count блокировок',
+        'ar' => ':app: لا حظر|:app: حظر واحد|:app: حظران|:app: :count حالات حظر|:app: :count حالة حظر|:app: :count حالة حظر',
+    }], $locale, 'shieldon');
+
+    for ($i = 0; $i <= $bans; $i++) {
+        Shieldon::ban('192.0.2.'.($i + 1));
+    }
+
+    Carbon::setTestNow(Carbon::createFromTimestamp(1_700_000_600));
+    app(AlertNotifier::class)->flush();
+
+    expect(sentAlerts()[1]->subject)->toBe($subject);
+})->with([
+    'Russian, 1' => ['ru', 1, 'Shop: ещё 1 блокировка'],
+    'Russian, 3' => ['ru', 3, 'Shop: ещё 3 блокировки'],
+    'Russian, 5' => ['ru', 5, 'Shop: ещё 5 блокировок'],
+    'Arabic, 2' => ['ar', 2, 'Shop: حظران'],
+    'Arabic, 3' => ['ar', 3, 'Shop: 3 حالات حظر'],
+    'Arabic, 11' => ['ar', 11, 'Shop: 11 حالة حظر'],
+]);
+
+it('words a summary by English\'s plural rule where its message is English', function (string $fallback) {
+    Notification::fake();
+    Queue::fake();
+    // No Thai translation, whose rule has one form: the English message,
+    // from the fallback locale or from Core, keeps English's rule.
+    config()->set('shieldon.notifications.locale', 'th');
+    app('translator')->setFallback($fallback);
+
+    Shieldon::ban('192.0.2.1');
+    Shieldon::ban('192.0.2.2');
+    Shieldon::ban('192.0.2.3');
+    Carbon::setTestNow(Carbon::createFromTimestamp(1_700_000_600));
+    app(AlertNotifier::class)->flush();
+
+    expect(sentAlerts()[1]->subject)->toBe('Shop: 2 more manual bans during this period');
+})->with([
+    'the fallback locale\'s' => 'en',
+    'Core\'s' => 'th',
+]);
+
 it('keeps webhook secrets out of the queued notification', function () {
     Notification::fake();
     config()->set('shieldon.notifications.routes', ['mail' => 'ops@example.com'] + webhookRoutes());

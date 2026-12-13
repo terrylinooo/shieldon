@@ -59,7 +59,7 @@ function SyncRow({ name, sync, problem, on }: { name: string; sync: EdgeSync | u
     <tr className={rowClass}>
       <th scope="row" className={`${tdClass} whitespace-nowrap font-medium`}>
         {title}
-        {title !== name && <code className="ml-2 font-mono text-xs text-muted">{name}</code>}
+        {title !== name && <code className="ms-2 font-mono text-xs text-muted">{name}</code>}
       </th>
       <td className={`${tdClass} whitespace-nowrap text-muted`}>
         {sync === undefined ? t('edge.notYet') : formatDateTime(sync.synced_at, tag)}

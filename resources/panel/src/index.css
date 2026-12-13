@@ -93,7 +93,7 @@
    */
   select {
     appearance: none;
-    padding-right: 2.25rem;
+    padding-inline-end: 2.25rem;
     background-image:
       linear-gradient(45deg, transparent 50%, var(--sh-muted) 50%),
       linear-gradient(135deg, var(--sh-muted) 50%, transparent 50%);
@@ -102,6 +102,35 @@
       calc(100% - 0.8rem) 50%;
     background-size: 0.3rem 0.3rem;
     background-repeat: no-repeat;
+  }
+
+  /* The chevron at the end of the line, which is the left right to left. */
+  [dir='rtl'] select {
+    background-position:
+      0.8rem 50%,
+      1.1rem 50%;
+  }
+
+  /*
+   * Code, addresses, paths, keys and user agents read left to right on a
+   * right-to-left page too. Inline, each is an isolated left-to-right run,
+   * so "::1" or "/wp-login.php" keep their order among Arabic words. A
+   * block of them takes its direction from its own text (plaintext) but
+   * keeps the page's, which its logical paddings follow, and lines up
+   * with the page's start; a code block (pre) is left to right whole.
+   */
+  :where(code, kbd, samp, pre, input.font-mono, span.font-mono, a.font-mono) {
+    direction: ltr;
+    unicode-bidi: isolate;
+  }
+
+  :where(p, li, dd, dt, td, th, div, ul).font-mono,
+  :where(.font-mono > li) {
+    unicode-bidi: plaintext;
+  }
+
+  [dir='rtl'] :where(.font-mono:not(pre)) {
+    text-align: right;
   }
 
   :focus-visible {

@@ -185,6 +185,9 @@ const paths: Record<IconName, ReactNode> = {
   ),
 };
 
+/** Icons that point along the line of text: mirrored right to left, so they point the way the page reads. */
+const DIRECTIONAL: ReadonlySet<IconName> = new Set<IconName>(['arrow', 'chevron', 'logout']);
+
 export function Glyph({ name, className = 'size-5' }: { name: IconName; className?: string }) {
   return (
     <svg
@@ -196,7 +199,7 @@ export function Glyph({ name, className = 'size-5' }: { name: IconName; classNam
       strokeLinejoin="round"
       aria-hidden="true"
       focusable="false"
-      className={`shrink-0 ${className}`}
+      className={`shrink-0 ${DIRECTIONAL.has(name) ? 'rtl:-scale-x-100 ' : ''}${className}`}
     >
       {paths[name]}
     </svg>

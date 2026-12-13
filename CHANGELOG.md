@@ -206,8 +206,9 @@ permanent; an admin panel; notifications) on a new code base. See
   migrate` runs from the package (nothing to publish; an upgrade brings
   its new ones, and a copy the app published runs instead of the
   package's), publishable Blade pages
-  for challenges, rejections and the online queue (en, zh_TW, zh_CN, ja,
-  dark mode, accessible), JSON answers with `Retry-After`, queued logging,
+  for challenges, rejections and the online queue (15 locales: en, zh_TW,
+  zh_CN, ja, ko, fr, de, es, pt_BR, it, ru, tr, vi, id, and ar with RTL
+  support; dark mode, accessible), JSON answers with `Retry-After`, queued logging,
   Laravel Notifications (mail, Slack, Discord, Telegram), the `Shieldon` facade, a
   `CaptchaManager` apps can extend, and `php artisan about` support.
 - Alerts without Laravel: `Shieldon\Core\Alerts` sends ban alerts to
@@ -413,7 +414,7 @@ permanent; an admin panel; notifications) on a new code base. See
   writes, `dry_run`, approval), served to the panel's session at
   `{panel.path}/api/docs`.
 - An account menu at the foot of the panel's menu: the account, the API
-  keys, the language (English, 繁體中文, 简体中文, 日本語, kept in the
+  keys, the language (15 languages including Arabic with RTL layout, kept in the
   browser) and Sign out; in gate mode, the app's user by name.
 - `shieldon:admin create|password|delete|list|reset-2fa`;
   `shieldon:install` offers to create the first Owner; `shieldon:doctor`

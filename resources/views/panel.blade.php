@@ -11,7 +11,7 @@
     page or dark native controls before the app loads.
 --}}
 <!DOCTYPE html>
-<html lang="{{ $locale }}">
+<html lang="{{ $locale }}" dir="{{ $dir }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -35,7 +35,7 @@
     @if ($problem !== null)
         <div role="alert" class="shieldon-shell-note shieldon-shell-alert">
             <p>{{ __('shieldon::panel.'.$problem) }}</p>
-            <code>php artisan vendor:publish --tag=shieldon-assets --force</code>
+            <code dir="ltr">php artisan vendor:publish --tag=shieldon-assets --force</code>
         </div>
     @endif
     <div id="shieldon-panel">

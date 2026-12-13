@@ -9,6 +9,7 @@ use Illuminate\Contracts\Config\Repository as Config;
 use Illuminate\Contracts\Notifications\Dispatcher as Notifications;
 use Illuminate\Contracts\Translation\Translator;
 use Illuminate\Notifications\AnonymousNotifiable;
+use Illuminate\Translation\MessageSelector;
 use InvalidArgumentException;
 use Shieldon\Core\Alerts\AlertComposer;
 use Shieldon\Core\Alerts\AlertThrottle;
@@ -262,13 +263,29 @@ final readonly class AlertNotifier
     private function composer(Options $options): AlertComposer
     {
         $locale = $options->nullableString('locale');
+        $locale = $locale === '' ? null : $locale;
 
         return new AlertComposer(
             $this->stringConfig('app.name', 'Laravel'),
             $this->stringConfig('app.timezone', 'UTC'),
-            fn (): array => $this->messages($locale === '' ? null : $locale),
+            fn (): array => $this->messages($locale),
             $this->stringConfig('app.url', ''),
+            fn (string $message, int $count, string $key): string => $this->plural($message, $count, $key, $locale),
         );
+    }
+
+    /**
+     * The form of the message $key for $count by Laravel's plural rules,
+     * as trans_choice() picks it (three forms in Russian, six in Arabic,
+     * one in Japanese; the fallback locale's rules for a message only it
+     * has); English's for Core's own English, which no locale has.
+     */
+    private function plural(string $message, int $count, string $key, ?string $locale): string
+    {
+        $name = 'shieldon::notifications.'.$key;
+        $line = $this->translator->choice($name, $count, [], $locale);
+
+        return $line !== $name ? $line : (new MessageSelector)->choose($message, $count, 'en');
     }
 
     /**

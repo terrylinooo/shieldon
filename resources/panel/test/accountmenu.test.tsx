@@ -68,12 +68,24 @@ describe('the account menu', () => {
     const languages = await openLanguages(menu);
     expect(item).toHaveAttribute('aria-expanded', 'true');
     expect(item).toHaveAttribute('aria-controls', languages.id);
-    expect(languages).toHaveClass('md:left-full');
-    expect(within(languages).getAllByRole('menuitemradio').map((radio) => [radio.textContent, radio.getAttribute('aria-checked')])).toEqual([
-      ['English', 'true'],
-      ['繁體中文', 'false'],
-      ['简体中文', 'false'],
-      ['日本語', 'false'],
+    // Beside the item on the side the page reads towards, scrolling when the screen is short.
+    expect(languages).toHaveClass('md:start-full', 'overflow-y-auto');
+    expect(within(languages).getAllByRole('menuitemradio').map((radio) => [radio.textContent, radio.getAttribute('lang'), radio.getAttribute('aria-checked')])).toEqual([
+      ['English', 'en', 'true'],
+      ['繁體中文', 'zh-TW', 'false'],
+      ['简体中文', 'zh-CN', 'false'],
+      ['日本語', 'ja', 'false'],
+      ['한국어', 'ko', 'false'],
+      ['Français', 'fr', 'false'],
+      ['Deutsch', 'de', 'false'],
+      ['Español', 'es', 'false'],
+      ['Português (Brasil)', 'pt-BR', 'false'],
+      ['Italiano', 'it', 'false'],
+      ['Русский', 'ru', 'false'],
+      ['Türkçe', 'tr', 'false'],
+      ['Tiếng Việt', 'vi', 'false'],
+      ['Bahasa Indonesia', 'id', 'false'],
+      ['العربية', 'ar', 'false'],
     ]);
     expect(within(languages).getByRole('menuitemradio', { name: 'English' })).toHaveFocus();
     // Only the menu's own items are among the menu's.
@@ -103,11 +115,11 @@ describe('the account menu', () => {
     const radio = (name: string) => within(languages).getByRole('menuitemradio', { name });
     expect(radio('English')).toHaveFocus();
     await userEvent.keyboard('{ArrowUp}');
-    expect(radio('日本語')).toHaveFocus();
+    expect(radio('العربية')).toHaveFocus();
     await userEvent.keyboard('{ArrowDown}');
     expect(radio('English')).toHaveFocus();
     await userEvent.keyboard('{End}');
-    expect(radio('日本語')).toHaveFocus();
+    expect(radio('العربية')).toHaveFocus();
     await userEvent.keyboard('{Home}{ArrowDown}');
     expect(radio('繁體中文')).toHaveFocus();
     // Other keys are left alone, and do not reach the menu.
@@ -131,6 +143,41 @@ describe('the account menu', () => {
     await userEvent.click(screen.getByRole('button', { name: MENU_BUTTON }));
     await openMenu();
     expect(screen.queryByRole('menu', { name: /^Language/ })).toBeNull();
+  });
+
+  it('reads right to left in Arabic: the left arrow opens the languages, the right one closes them', async () => {
+    const { fetcher } = fakeFetch({ 'GET /shieldon/api/dashboard': { body: dashboard } });
+    await renderPanel('/', fetcher, 'ar');
+
+    await waitFor(() => {
+      expect(document.documentElement).toHaveAttribute('dir', 'rtl');
+    });
+    expect(document.documentElement.lang).toBe('ar');
+    await userEvent.click(screen.getByRole('button', { name: /Ada Admin/ }));
+    const menu = screen.getByRole('menu');
+    const item = within(menu)
+      .getAllByRole('menuitem')
+      .find((entry) => entry.getAttribute('aria-haspopup') === 'menu') as HTMLElement;
+
+    await userEvent.keyboard('{ArrowDown}{ArrowDown}');
+    expect(item).toHaveFocus();
+    // The right arrow points away from the submenu here.
+    await userEvent.keyboard('{ArrowRight}');
+    expect(item).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.keyboard('{ArrowLeft}');
+    expect(item).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('menuitemradio', { name: 'العربية' })).toHaveFocus();
+    await userEvent.keyboard('{ArrowRight}');
+    expect(item).toHaveAttribute('aria-expanded', 'false');
+    expect(item).toHaveFocus();
+
+    // Back to a language read left to right.
+    await userEvent.keyboard('{Enter}');
+    await userEvent.click(screen.getByRole('menuitemradio', { name: 'English' }));
+    await waitFor(() => {
+      expect(document.documentElement).toHaveAttribute('dir', 'ltr');
+    });
+    expect(document.documentElement.lang).toBe('en');
   });
 
   it('goes to the account page and closes', async () => {
@@ -192,7 +239,7 @@ describe('the account menu', () => {
     await userEvent.keyboard('{End}{ArrowUp}');
     expect(screen.getByRole('menuitem', { name: /^Language/ })).toHaveFocus();
     await userEvent.keyboard(' ');
-    await userEvent.keyboard('{End}{ArrowUp}');
+    await userEvent.keyboard('{Home}{ArrowDown}{ArrowDown}');
     expect(screen.getByRole('menuitemradio', { name: '简体中文' })).toHaveFocus();
     await userEvent.keyboard(' ');
 
@@ -304,7 +351,7 @@ describe('the account menu', () => {
 
     const menu = screen.getByRole('menu');
     expect(within(menu).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['LanguageEnglish']);
-    expect(within(await openLanguages(menu)).getAllByRole('menuitemradio')).toHaveLength(4);
+    expect(within(await openLanguages(menu)).getAllByRole('menuitemradio')).toHaveLength(15);
     expect(within(menu).queryAllByRole('separator')).toHaveLength(1);
     expect(menu).toHaveTextContent('Grace Hoppergrace@example.com');
   });

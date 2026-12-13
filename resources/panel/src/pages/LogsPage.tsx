@@ -215,7 +215,7 @@ export function LogsPage() {
                         )}
                       </td>
                       <td className={`${tdClass} max-w-xs min-w-44 font-mono text-xs wrap-break-word`}>
-                        <span className="mr-1.5 rounded-md bg-subtle px-1.5 py-0.5 text-[11px] font-bold text-muted ring-1 ring-line ring-inset">
+                        <span className="me-1.5 rounded-md bg-subtle px-1.5 py-0.5 text-[11px] font-bold text-muted ring-1 ring-line ring-inset">
                           {entry.method}
                         </span>{' '}
                         <PathText path={entry.path} />

@@ -204,7 +204,7 @@ export function PipelineTrial({ draft, name, methods }: { draft: Arrangement | n
             <ol className="grid gap-2" aria-label={t('components.trial.steps')}>
               {result.steps.map((step, index) => (
                 <li key={step.stage} className="flex flex-wrap items-center gap-3 text-sm">
-                  <span className="w-6 text-right text-muted tabular-nums">{index + 1}</span>
+                  <span className="w-6 text-end text-muted tabular-nums">{index + 1}</span>
                   <span className="min-w-0 flex-1 font-medium text-ink">{name(step.stage)}</span>
                   <Badge tone={OUTCOME_TONE[step.outcome]}>{t(`components.outcome.${step.outcome}`)}</Badge>
                 </li>

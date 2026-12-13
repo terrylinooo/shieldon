@@ -171,7 +171,7 @@ export function ConnectAgentCard({ mcp }: { mcp: McpInfo }) {
           </div>
           <div className="grid gap-2">
             <h3 className="text-sm font-semibold text-ink">{t('mcp.recommended')}</h3>
-            <ol className="ml-5 grid list-decimal gap-1.5 text-sm text-muted marker:text-ink">
+            <ol className="ms-5 grid list-decimal gap-1.5 text-sm text-muted marker:text-ink">
               <li>{t('mcp.step1')}</li>
               <li>{t('mcp.step2')}</li>
               <li>{t('mcp.step3')}</li>

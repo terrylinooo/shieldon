@@ -13,6 +13,7 @@ use Shieldon\Laravel\Auth\Accounts;
 use Shieldon\Laravel\Auth\ApiKeys;
 use Shieldon\Laravel\Enums\ApiStatus;
 use Shieldon\Laravel\Enums\BanRefusal;
+use Shieldon\Laravel\Enums\Locale;
 use Shieldon\Laravel\Enums\McpTool;
 use Shieldon\Laravel\Http\Api\ApiEndpoint;
 use Shieldon\Laravel\Http\Api\OpenApi;
@@ -263,7 +264,7 @@ describe('the docs in the panel\'s language', function () {
 
         expect($texts)->toContain('Ban an IP address', McpTool::INSTRUCTIONS, 'The key in use.');
 
-        foreach (array_diff(DocsTranslator::LOCALES, ['en']) as $locale) {
+        foreach (array_diff(Locale::values(), ['en']) as $locale) {
             $dictionary = $translator->dictionary($locale);
 
             // Without the JSON Schema builder (before Laravel 12.41) the

@@ -120,7 +120,7 @@ final readonly class ImageCaptcha implements CaptchaInterface
             '<div class="shieldon-image-captcha">'
             .'<img src="data:image/png;base64,%s" alt="%s" width="%d" height="%d">'
             .'<label for="shieldon-captcha-answer">%s</label>'
-            .'<input id="shieldon-captcha-answer" name="%s" type="text" required autofocus'
+            .'<input id="shieldon-captcha-answer" name="%s" type="text" dir="ltr" required autofocus'
             .' autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="%d">'
             .'<input type="hidden" name="%s" value="%s">'
             .'</div>',

@@ -122,7 +122,7 @@ export function describe(setting: Setting, value: SettingValue, i18n: I18n): str
 
 /** A checkbox drawn as an on/off switch; it stays a checkbox for assistive technology. */
 export const switchClass =
-  "relative h-5 w-9 shrink-0 cursor-pointer appearance-none rounded-full bg-field transition-colors after:absolute after:top-0.5 after:left-0.5 after:size-4 after:rounded-full after:bg-white after:shadow-sm after:transition-[left] after:content-[''] checked:bg-brand-from checked:after:left-[1.125rem] disabled:cursor-not-allowed disabled:opacity-50";
+  "relative h-5 w-9 shrink-0 cursor-pointer appearance-none rounded-full bg-field transition-colors after:absolute after:top-0.5 after:start-0.5 after:size-4 after:rounded-full after:bg-white after:shadow-sm after:transition-[inset-inline-start] after:content-[''] checked:bg-brand-from checked:after:start-[1.125rem] disabled:cursor-not-allowed disabled:opacity-50";
 
 /** Where the value in force comes from, and the way back to the configuration's. */
 export function SourceActions({

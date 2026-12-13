@@ -100,7 +100,7 @@ export function TwoFactorSetup({ onDone, onCancel }: { onDone: () => void; onCan
 
   return (
     <form onSubmit={confirm} noValidate className="grid gap-5">
-      <ol className="grid list-decimal gap-1.5 pl-5 text-sm text-muted">
+      <ol className="grid list-decimal gap-1.5 ps-5 text-sm text-muted">
         <li>{t('twoFactor.stepScan')}</li>
         <li>{t('twoFactor.stepCode')}</li>
       </ol>

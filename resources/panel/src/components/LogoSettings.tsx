@@ -138,7 +138,7 @@ export function LogoSettings() {
             disabled={busy}
             aria-invalid={error !== null}
             aria-describedby={`${id}-hint${error === null ? '' : ` ${id}-error`}`}
-            className="block w-full min-w-0 cursor-pointer rounded-lg border border-field bg-surface text-sm text-muted file:mr-3 file:cursor-pointer file:border-0 file:border-r file:border-line file:bg-subtle file:px-4 file:py-2.5 file:text-sm file:font-semibold file:text-ink hover:file:bg-hover disabled:cursor-not-allowed aria-[invalid=true]:border-bad"
+            className="block w-full min-w-0 cursor-pointer rounded-lg border border-field bg-surface text-sm text-muted file:me-3 file:cursor-pointer file:border-0 file:border-e file:border-line file:bg-subtle file:px-4 file:py-2.5 file:text-sm file:font-semibold file:text-ink hover:file:bg-hover disabled:cursor-not-allowed aria-[invalid=true]:border-bad"
             onChange={choose}
           />
           <p id={`${id}-hint`} className={hintClass}>
@@ -168,7 +168,7 @@ export function LogoSettings() {
             {logo.custom && (
               <Button
                 disabled={busy}
-                className="sm:ml-auto"
+                className="sm:ms-auto"
                 onClick={() => {
                   setMessage(null);
                   remove.mutate();

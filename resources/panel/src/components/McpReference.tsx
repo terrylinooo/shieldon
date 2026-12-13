@@ -40,7 +40,7 @@ function Tool({ tool, schemas }: { tool: McpDocTool; schemas: boolean }) {
         (names.length === 0 ? (
           <p className="text-sm text-muted">{t('apiDocs.mcp.noParams')}</p>
         ) : (
-          <ul aria-label={t('apiDocs.parameters')} className="grid gap-2 border-l border-line pl-3">
+          <ul aria-label={t('apiDocs.parameters')} className="grid gap-2 border-s border-line ps-3">
             {names.map((name) => {
               const property = properties[name] as JsonSchema;
               const notes = constraints(property);
@@ -125,7 +125,7 @@ export function McpReference({ mcp }: { mcp: McpDocs }) {
             <p>{t('apiDocs.mcp.dryRunText')}</p>
             <p>{t('apiDocs.mcp.approvalText')}</p>
             <p>{t('apiDocs.mcp.limitsText')}</p>
-            <ul className="ml-5 grid list-disc gap-1 marker:text-ink">
+            <ul className="ms-5 grid list-disc gap-1 marker:text-ink">
               {mcp.hard_limits.map((limit) => (
                 <li key={limit}>{maybe(`apiDocs.mcp.limit.${limit}`) ?? limit}</li>
               ))}

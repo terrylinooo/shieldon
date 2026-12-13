@@ -132,7 +132,7 @@ function Request({ approval, onMessage }: { approval: Approval; onMessage: (mess
         <Badge tone={TONES[approval.status]}>{t(`approvals.status.${approval.status}`)}</Badge>
       </div>
       {approval.note !== null && (
-        <blockquote className="border-l-2 border-line pl-3 text-sm text-ink">
+        <blockquote className="border-s-2 border-line ps-3 text-sm text-ink">
           <span className="sr-only">{t('approvals.note')}: </span>
           {approval.note}
         </blockquote>

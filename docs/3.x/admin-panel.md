@@ -61,7 +61,7 @@ what an account may not use.
 The account you are signed in with sits at the foot of the menu: its
 button opens a menu with your **Account** (password and two-factor
 authentication), the **API keys** (with `api_keys:view`), the language
-(English, 繁體中文, 简体中文 or 日本語; the app's locale until you pick
+(English, 繁體中文, 简体中文, 日本語, 한국어, Français, Deutsch, Español, Português (Brasil), Italiano, Русский, Türkçe, Tiếng Việt, Bahasa Indonesia, or العربية with right-to-left layout; the app's locale until you pick
 one, which this browser remembers) and **Sign out**. The **API docs** link
 at the top right (with `api_keys:view`) opens the [REST API](api.md#in-the-panel)
 and [MCP](mcp.md#in-the-panel) reference.
