@@ -324,7 +324,7 @@ describe('panel actions', function () {
         $this->actingAs($this->admin)->postJson('/shieldon/api/edge/test/cloudflare')
             ->assertOk()
             ->assertJsonPath('ok', false)
-            ->assertJsonPath('message', 'The Cloudflare edge has no credentials: set them on the panel\'s Edge firewalls page or in .env (shieldon.edge.providers.cloudflare, docs/3.x/EDGE.md).');
+            ->assertJsonPath('message', 'The Cloudflare edge has no credentials: set them on the panel\'s Edge firewalls page or in .env (shieldon.edge.providers.cloudflare, docs/3.x/edge-firewalls.md).');
     });
 
     it('tests only the built-in providers', function () {

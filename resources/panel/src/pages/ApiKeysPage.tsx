@@ -514,7 +514,7 @@ export function ApiKeysPage() {
                               <span className="mt-1 block text-muted">{t('apiKeys.onlyFrom', { list: apiKey.allowed_ips.join(', ') })}</span>
                             )}
                           </td>
-                          <td className={tdClass}>
+                          <td className={`${tdClass} whitespace-nowrap`}>
                             {apiKey.expired ? (
                               <Badge tone="bad">{t('apiKeys.expired')}</Badge>
                             ) : apiKey.expires_at === null ? (
@@ -528,7 +528,7 @@ export function ApiKeysPage() {
                               t('common.never')
                             ) : (
                               <>
-                                <span className="block">{formatDateTime(apiKey.last_used_at, tag)}</span>
+                                <span className="block whitespace-nowrap">{formatDateTime(apiKey.last_used_at, tag)}</span>
                                 <span className="block font-mono text-xs">{apiKey.last_used_ip}</span>
                               </>
                             )}

@@ -1,7 +1,20 @@
 # Shieldon 3.x architecture
 
+[All documentation](../README.md)
+
 This is the design contract for 3.x. Code, reviews and architecture reviews
 are judged against it. Change it only deliberately, in its own commit.
+
+- [Goals](#goals)
+- [Platform](#platform)
+- [Layers](#layers)
+- [Request flow](#request-flow)
+- [Patterns](#patterns)
+- [Directory layout](#directory-layout)
+- [Security baseline](#security-baseline)
+- [Performance baseline](#performance-baseline)
+- [Frontend (admin panel)](#frontend-admin-panel)
+- [Testing and quality](#testing-and-quality)
 
 ## Goals
 
@@ -68,7 +81,7 @@ The core never reads superglobals, never sends headers, never exits.
 | Settings | Layered resolution | Laravel: `config/shieldon.php` for static settings, a `SettingsRepository` for values edited in the panel, merged into a typed, validated `Settings` object. Credentials that may be edited (`SettingType::Secret`, the edge firewalls' only) are stored sealed by a `SecretBox` (Laravel: the encrypter, `APP_KEY`), opened by `Settings::secret()` only where a driver is built, and never returned by the panel's API. |
 | Responses | Responder per platform | Laravel: publishable Blade views for HTML, JSON for `expectsJson()` requests. |
 | Alerts outside Laravel | Listener + senders in `Shieldon\Core\Alerts` | Throttled through `CounterStore`; see [Alerts](#alerts) below. |
-| Several servers | Shared stores, no per-server state | Rules, logs, settings, the logo, the refreshed edge ranges and the edge sync state live in the database; counters, the settings cache and locks in a cache store every server must share. The honeypot's trap file is part of the app and ships with each deploy, like the code. A single server needs nothing more; `shieldon:doctor` warns about per-server stores. See [SCALING.md](SCALING.md). |
+| Several servers | Shared stores, no per-server state | Rules, logs, settings, the logo, the refreshed edge ranges and the edge sync state live in the database; counters, the settings cache and locks in a cache store every server must share. The honeypot's trap file is part of the app and ships with each deploy, like the code. A single server needs nothing more; `shieldon:doctor` warns about per-server stores. See [Running on several servers](../several-servers.md). |
 | Edge firewalls | Reconciler + drivers in `Shieldon\Core\Edge` | Permanent bans synced to Cloudflare, AWS WAF, Google Cloud Armor or Azure WAF by diffing the desired set against the provider's; the `SyncEdge` action records each run through `EdgeStateRepository`; see [EDGE.md](EDGE.md). |
 | Facade | Thin, Laravel only | `Shieldon::ban($ip)` resolves from the container; no static state. |
 
@@ -105,7 +118,8 @@ the same pieces (see [Alerts in Laravel](#alerts-in-laravel)).
   `lookback` windows. A ban therefore sends at most two messages per
   channel, and the request waits at worst about 2 × channels × timeout;
   `DeferredAlerts` holds the events so a plain PHP site sends them from a
-  shutdown function after `fastcgi_finish_request()` (README; the call
+  shutdown function after `fastcgi_finish_request()`
+  ([Without Laravel](../without-laravel.md#sending-alerts-after-the-response); the call
   that ends the response is the platform's, so it stays in user code),
   Laravel from a queue. The counts are keyed by the window's length and
   the scope, so changing either drops the summaries still waiting, and a
@@ -168,13 +182,48 @@ the same pieces (see [Alerts in Laravel](#alerts-in-laravel)).
   delayed `SendAlertSummaries` job per window (claimed in the same store)
   sends the summary a few seconds after the window ends; a later ban
   sends it first if it comes sooner. On a `sync` connection no job is
-  queued (it would run before the window ends), so the next ban sends it. A store that fails sends nothing and is reported.
+  queued (it would run before the window ends), so the next ban sends it.
+  A store that fails sends nothing and is reported.
 - **Secrets.** The listener routes the webhook channels to
   `AlertRoutes::CONFIGURED`, and the channel reads the URL or token from
   the configuration when it sends, so the queue and `failed_jobs` never
   hold them. The channels throw only Core's exceptions, whose messages are
   safe; `shieldon:alert-test` and `shieldon:doctor` show only those
   (`AlertRoutes::describe()`), and log anything else.
+
+### Panel API docs and the MCP catalog
+
+The panel's **API docs** page and the **Connect an AI agent (MCP)** card
+on its API keys page are built from the same definitions the API and the
+MCP server use, so they cannot drift (users: [REST API](../api.md#in-the-panel),
+[AI agents and MCP](../mcp.md#in-the-panel)):
+
+- The **REST API** tab reads `GET {panel.path}/api/docs/openapi.json`,
+  built by `OpenApi::document()`, as the API's own copy and the committed
+  [openapi.json](../openapi.json) are (`tests/Laravel/RestApiTest.php` fails
+  when the committed copy is stale).
+- The **MCP** tab reads `GET {panel.path}/api/docs`, built by
+  `Shieldon\Laravel\Agents\McpCatalog` from `McpTool`, which holds each
+  tool's title, description and input schema: the server's tools take
+  theirs from it, so what the tab shows is what `tools/list` answers. It
+  needs nothing from `laravel/mcp`, so the tools are listed before the
+  package is installed; their input schemas are built with Illuminate's
+  JSON Schema builder (Laravel 12.41 and later), and the tab says so on
+  an older Laravel.
+- Both tabs read in the panel's language: the panel asks with
+  `?locale=`, and `Shieldon\Laravel\Http\Panel\DocsTranslator` puts each
+  title, summary, description and the instructions into it from
+  `resources/lang/{locale}/api_docs.php`, which maps each English text to
+  its translation (override one in `lang/vendor/shieldon/{locale}/`). What
+  an agent and a key read, and the downloaded `openapi.json`, stay
+  English. A test fails when an English text has no translation, so
+  changing a description means updating the three language files too.
+- The card reads `GET {panel.path}/api/api-keys` (`api_keys:view`), whose
+  `mcp` field holds `status` (`available`, `disabled`, `not_installed`, or
+  `not_routed` when cached routes predate `/mcp`),
+  `url` and `tools` (each with its `name`, `scopes` and whether it
+  `writes`). The tool list comes from `Shieldon\Laravel\Enums\McpTool`,
+  the same list the server registers its tools from.
 
 Anti-patterns that must not appear in new code: service locators or static
 containers, global helper functions holding state, traits used to compose
@@ -328,7 +377,7 @@ tests/Core  tests/Laravel  tests/ArchTest.php
   ban made with a key on the REST API too: never a reserved range, an
   address in `edge.never_block`, an allowed address or a verified
   crawler, refused outright when those lists cannot be read, and at most
-  the key's bans an hour. See [AGENTS.md](AGENTS.md).
+  the key's bans an hour. See [AI agents and MCP](../mcp.md).
 - Cookies are `HttpOnly`, `SameSite=Lax`, `Secure` when the request is secure.
   Random values come from `random_bytes()`.
 - File writes are atomic (temp file + rename) with restrictive permissions;

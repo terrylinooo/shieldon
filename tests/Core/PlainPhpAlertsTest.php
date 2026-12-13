@@ -25,8 +25,8 @@ use Shieldon\Core\Storage\Pdo\PdoSchema;
 use Shieldon\Tests\Core\Fakes\FakeHttpClient;
 
 /*
- * The alerts of the "Without Laravel" section in README.md, wired the
- * same way: only the HTTP client, the PDO DSN and the clock differ.
+ * The alerts of docs/3.x/without-laravel.md, wired the same way: only the
+ * HTTP client, the PDO DSN and the clock differ.
  */
 
 beforeEach(function () {

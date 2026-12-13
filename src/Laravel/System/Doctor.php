@@ -109,7 +109,7 @@ final readonly class Doctor
      */
     public const RANGES_MAX_AGE_DAYS = 90;
 
-    private const SCALING = 'docs/3.x/SCALING.md';
+    private const SEVERAL_SERVERS = 'docs/3.x/several-servers.md';
 
     public function __construct(private Container $app, private Config $config) {}
 
@@ -359,13 +359,13 @@ final readonly class Doctor
                 'changes on the Rule components page lock in "%s", whose %s driver holds no lock from one request to the next: two people saving at once may store what neither check allowed. Use a store every server shares (%s)',
                 $store,
                 $driver,
-                self::SCALING,
+                self::SEVERAL_SERVERS,
             )),
             'file', 'apc' => $out->add('', HealthStatus::Ok, sprintf(
                 'note: changes on the Rule components page lock in "%s", whose %s driver locks on one server only. Fine on a single server (%s)',
                 $store,
                 $driver,
-                self::SCALING,
+                self::SEVERAL_SERVERS,
             )),
             default => null,
         };
@@ -750,7 +750,7 @@ final readonly class Doctor
                 $out->add('Counter cache store', HealthStatus::Warn, sprintf(
                     '"%s" uses the file driver, so each server counts on its own: requests spread over servers slip under the limits. Fine on a single server (%s)',
                     $store,
-                    self::SCALING,
+                    self::SEVERAL_SERVERS,
                 ));
             }
         }
@@ -773,7 +773,7 @@ final readonly class Doctor
             $out->add('Settings cache store', HealthStatus::Warn, sprintf(
                 '"%s" uses the file driver: a change in the panel reaches the other servers only when their cache expires. Fine on a single server (%s)',
                 $store,
-                self::SCALING,
+                self::SEVERAL_SERVERS,
             ));
         }
 
@@ -784,12 +784,12 @@ final readonly class Doctor
                 'array' => $out->add('Edge sync lock store', HealthStatus::Warn, sprintf(
                     '"%s" uses the array driver, which locks within one process only: the command and the queued job may sync at once (%s)',
                     $store,
-                    self::SCALING,
+                    self::SEVERAL_SERVERS,
                 )),
                 'file' => $out->add('Edge sync lock store', HealthStatus::Warn, sprintf(
                     '"%s" uses the file driver, which locks on one server only: two servers may sync at once. Fine on a single server (%s)',
                     $store,
-                    self::SCALING,
+                    self::SEVERAL_SERVERS,
                 )),
                 default => null,
             };

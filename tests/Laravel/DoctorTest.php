@@ -413,7 +413,7 @@ describe('several servers', function () {
 
     it('says nothing when the stores are shared, whatever the session driver', function () {
         $this->artisan('shieldon:doctor')
-            ->doesntExpectOutputToContain('SCALING.md')
+            ->doesntExpectOutputToContain('several-servers.md')
             ->doesntExpectOutputToContain('Session driver')
             ->assertSuccessful();
     });

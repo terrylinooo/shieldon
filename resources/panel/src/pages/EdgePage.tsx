@@ -6,7 +6,7 @@ import { useApi } from '../api/context';
 import { useCan } from '../auth';
 import { keys, useEdge, useSettings } from '../api/queries';
 import type { EdgeTestResult, Setting, SettingValue } from '../api/types';
-import { EdgeCard } from '../components/Edge';
+import { EdgeCard, PROVIDER_TITLES, providerTitle } from '../components/Edge';
 import { EdgeRangesCard } from '../components/EdgeRanges';
 import { PageHeading } from '../components/Layout';
 import { changedValues, SettingField, SourceActions, switchClass, withDraft, type Raw } from '../components/SettingField';
@@ -14,21 +14,21 @@ import { Button, Card, ErrorNotice, Loading, Notice, useErrorMessage } from '../
 import { formatNumber } from '../format';
 import { useI18n } from '../i18n';
 
-/** docs/3.x/EDGE.md, where each provider's setup and its minimal permissions are described. */
-export const EDGE_DOCS = 'https://github.com/terrylinooo/shieldon/blob/3.x/docs/3.x/EDGE.md';
+/** docs/3.x/edge-firewalls.md, where each provider's setup and its minimal permissions are described. */
+export const EDGE_DOCS = 'https://github.com/terrylinooo/shieldon/blob/3.x/docs/3.x/edge-firewalls.md';
 
 const DRIVERS = 'edge.drivers';
 
 /** The options that apply to every provider, in the order shown. */
 const GENERAL = ['edge.dry_run', 'edge.sync_on_change', 'edge.skip_trusted_bots', 'edge.max_entries', 'edge.never_block'];
 
-/** Each provider: its name, the section of EDGE.md on its setup, and its fields in the order shown. */
+/** Each provider: its name, the section of edge-firewalls.md on its setup, and its fields in the order shown. */
 const PROVIDERS = [
-  { name: 'cloudflare', title: 'Cloudflare', anchor: 'cloudflare-p1-done', fields: ['api_token', 'account_id', 'list_id'] },
+  { name: 'cloudflare', title: PROVIDER_TITLES.cloudflare, anchor: 'cloudflare', fields: ['api_token', 'account_id', 'list_id'] },
   {
     name: 'aws',
-    title: 'AWS WAF',
-    anchor: 'aws-waf-p2-done',
+    title: PROVIDER_TITLES.aws,
+    anchor: 'aws-waf',
     fields: [
       'access_key_id',
       'secret_access_key',
@@ -43,14 +43,14 @@ const PROVIDERS = [
   },
   {
     name: 'google',
-    title: 'Google Cloud Armor',
-    anchor: 'google-cloud-armor-p2-done',
+    title: PROVIDER_TITLES.google,
+    anchor: 'google-cloud-armor',
     fields: ['credentials', 'project_id', 'location', 'ipv4_group', 'ipv6_group'],
   },
   {
     name: 'azure',
-    title: 'Azure WAF',
-    anchor: 'azure-waf-p2-done',
+    title: PROVIDER_TITLES.azure,
+    anchor: 'azure-waf',
     fields: [
       'tenant_id',
       'client_id',
@@ -328,7 +328,7 @@ function EdgeTabs({ provider: current }: { provider: Provider | undefined }) {
                       <p className="mt-1 text-sm text-ink">
                         {switchedOn.length === 0
                           ? t('edgePage.driversNone')
-                          : switchedOn.map((name) => PROVIDERS.find((provider) => provider.name === name)?.title ?? name).join(', ')}
+                          : switchedOn.map((name) => providerTitle(name)).join(', ')}
                       </p>
                       <p className="mt-1.5 text-xs text-muted">{t('edgePage.driversHint')}</p>
                       <fieldset disabled={!canSave}>

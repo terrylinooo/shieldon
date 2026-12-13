@@ -481,13 +481,13 @@ export function RulesPage() {
                         </span>
                       </td>
                       <td className={tdClass}>{t(`reason.${rule.reason}`)}</td>
-                      <td className={`${tdClass} hidden whitespace-nowrap text-muted xl:table-cell`}>{formatDateTime(rule.created_at, tag)}</td>
-                      <td className={`${tdClass} text-muted xl:whitespace-nowrap`}>
+                      <td className={`${tdClass} hidden min-w-24 text-muted xl:table-cell min-[90rem]:whitespace-nowrap`}>{formatDateTime(rule.created_at, tag)}</td>
+                      <td className={`${tdClass} min-w-24 text-muted min-[90rem]:whitespace-nowrap`}>
                         {rule.expires_at === null ? t('common.never') : formatDateTime(rule.expires_at, tag)}
                       </td>
                       <td className={`${tdClass} hidden tabular-nums xl:table-cell`}>{rule.attempts}</td>
                       <td className={tdClass}>
-                        <span className="inline-flex flex-wrap gap-2">
+                        <span className="inline-flex flex-wrap gap-2 min-[90rem]:flex-nowrap">
                           {can('rules:update') && (
                             <Button
                               small

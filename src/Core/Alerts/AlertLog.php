@@ -16,7 +16,7 @@ use Throwable;
  * are logged in full. Anything else, such as an HTTP client's exception
  * thrown by your own sender, may quote a webhook URL or a bot token, so
  * only its class is named. describe() is public for a report closure of
- * your own, so it logs the same safe text (see README).
+ * your own, so it logs the same safe text (see docs/3.x/without-laravel.md).
  */
 final class AlertLog
 {

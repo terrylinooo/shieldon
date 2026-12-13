@@ -324,7 +324,7 @@ describe('the endpoints', function () {
         $committed = __DIR__.'/../../docs/3.x/openapi.json';
         $document = json_encode(OpenApi::document(), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)."\n";
 
-        // After changing the API, write it again (README, "API"):
+        // After changing the API, write it again (docs/3.x/api.md):
         // php -r 'require "vendor/autoload.php"; echo json_encode(Shieldon\Laravel\Http\Api\OpenApi::document(), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), "\n";' > docs/3.x/openapi.json
         expect(file_get_contents($committed))->toBe($document);
     });

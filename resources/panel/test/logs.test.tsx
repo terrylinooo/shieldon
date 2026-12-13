@@ -33,6 +33,24 @@ describe('LogsPage', () => {
     expect(row).toHaveTextContent('curl/8');
   });
 
+  it('wraps a long path only after its slashes and keeps the whole user agent in a tooltip', async () => {
+    const userAgent = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
+    const { fetcher } = fakeFetch({
+      'GET /shieldon/api/logs': {
+        body: { data: [{ ...entry, path: '/checkout/746133c37/complete', user_agent: userAgent }], meta: { total: 1, page: 1, per_page: 25, last_page: 1 } },
+      },
+    });
+    await renderPanel('/logs', fetcher);
+
+    const row = within(await screen.findByRole('table', { name: 'Log entries' })).getAllByRole('row')[1] as HTMLElement;
+    expect(row).toHaveTextContent('POST /checkout/746133c37/complete');
+    // A break may come after each inner slash, never after the leading one.
+    const cell = within(row).getByText('POST').parentElement as HTMLElement;
+    expect(cell.querySelectorAll('wbr')).toHaveLength(2);
+    expect(cell.innerHTML).toContain('/checkout/<wbr>746133c37/<wbr>complete');
+    expect(within(row).getByTitle(userAgent)).toHaveTextContent(userAgent);
+  });
+
   it('sends the filters, with times in ISO 8601, and clears them', async () => {
     const { fetcher, calls } = fakeFetch({
       'GET /shieldon/api/logs': ({ url }) => {

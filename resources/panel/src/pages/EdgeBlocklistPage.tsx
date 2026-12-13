@@ -6,6 +6,7 @@ import { useApi } from '../api/context';
 import { useCan } from '../auth';
 import { keys, useBlocklist } from '../api/queries';
 import type { BlocklistItem, BlocklistPage, BlocklistView } from '../api/types';
+import { providerTitle } from '../components/Edge';
 import { PageHeading } from '../components/Layout';
 import { Glyph } from '../components/icons';
 import {
@@ -251,7 +252,7 @@ export function EdgeBlocklistPage() {
   const [message, setMessage] = useState<Message>(null);
   const list = useBlocklist(provider, { view, search: applied, page });
   const data = list.data;
-  const name = data?.meta.provider ?? provider;
+  const name = data?.meta.provider ?? providerTitle(provider);
   const invalid = list.error instanceof ApiError && list.error.status === 422 ? list.error : null;
   const selectable = (data?.data ?? []).filter((item) => canDelete && removable(item)).map((item) => (item.rule as { ip: string }).ip);
   const allSelected = selectable.length > 0 && selectable.every((ip) => selected.includes(ip));

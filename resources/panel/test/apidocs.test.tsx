@@ -372,7 +372,7 @@ describe('the MCP tab', () => {
     expect(screen.getByText('Ready')).toBeInTheDocument();
     expect(screen.getByText(/Streamable HTTP: JSON-RPC 2.0/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Make a key and connect an agent on the API keys page' })).toHaveAttribute('href', '/shieldon/api-keys#connect-agent');
-    expect(screen.getByRole('link', { name: 'Read the guide' })).toHaveAttribute('href', expect.stringContaining('AGENTS.md') as string);
+    expect(screen.getByRole('link', { name: 'Read the guide' })).toHaveAttribute('href', expect.stringContaining('mcp.md') as string);
     expect(screen.getByLabelText('Claude Code')).toHaveTextContent('claude mcp add --transport http shieldon https://waf.example.com/shieldon/mcp');
     expect(screen.getByText('Shieldon is the web application firewall of this site.')).toBeInTheDocument();
     expect(screen.getByText(/the server's own addresses/)).toBeInTheDocument();

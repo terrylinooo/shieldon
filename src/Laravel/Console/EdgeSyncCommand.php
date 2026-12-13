@@ -31,7 +31,7 @@ final class EdgeSyncCommand extends Command
     protected $help = <<<'HELP'
         Schedule it in routes/console.php. With several servers, run it on one of them only
         (onOneServer() needs a default cache store every server shares, such as redis,
-        memcached or database; see docs/3.x/SCALING.md):
+        memcached or database; see docs/3.x/several-servers.md):
 
             Schedule::command('shieldon:edge-sync')->everyFiveMinutes()->withoutOverlapping()->onOneServer();
         HELP;

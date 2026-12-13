@@ -150,7 +150,7 @@ describe('EdgeSetup', function () {
                 'cloudflare' => 'The Cloudflare list id must be 32 hexadecimal characters. (shieldon.edge.providers.cloudflare.list_id)',
                 // The default location makes Google's settings incomplete, not empty.
                 'google' => 'The Google Cloud Armor edge needs google_credentials and an address group. (shieldon.edge.providers.google.credentials)',
-                'aws' => 'The AWS WAF edge has no credentials: set them on the panel\'s Edge firewalls page or in .env (shieldon.edge.providers.aws, docs/3.x/EDGE.md).',
+                'aws' => 'The AWS WAF edge has no credentials: set them on the panel\'s Edge firewalls page or in .env (shieldon.edge.providers.aws, docs/3.x/edge-firewalls.md).',
             ])
             ->and(app(EdgeSetup::class)->providers())->toBe([$built, $failed]);
     });

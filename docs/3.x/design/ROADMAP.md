@@ -1,5 +1,7 @@
 # Shieldon 3.x roadmap
 
+[All documentation](../README.md)
+
 Phase 0 (tooling, Core and Laravel skeletons, Docker matrix) is done.
 Each phase below must pass code review and architecture review at 9.5/10
 before the next one starts. The legacy code in `src/Firewall`, `templates/`
@@ -12,6 +14,24 @@ directly. Notifications replace `shieldon/messenger`: Laravel sends them
 through Laravel Notifications, and Core ships `Shieldon\Core\Alerts` (Slack,
 Discord and Telegram over PSR-18, throttled through the `CounterStore`) for
 setups without Laravel.
+
+- [Phase 1: Core inspection](#phase-1-core-inspection)
+- [Phase 2: Storage](#phase-2-storage)
+- [Phase 3: Challenges and visitor-facing pages](#phase-3-challenges-and-visitor-facing-pages)
+- [Phase 4: Actions, events, CLI, notifications](#phase-4-actions-events-cli-notifications)
+- [Phase 5: Admin panel](#phase-5-admin-panel)
+- [Phase 6: Cleanup and release preparation](#phase-6-cleanup-and-release-preparation)
+- [Alerts (after 3.0)](#alerts-after-30)
+- [Edge firewalls (after 3.0)](#edge-firewalls-after-30)
+- [Panel accounts (done)](#panel-accounts-done)
+- [API keys and REST API v1 (done)](#api-keys-and-rest-api-v1-done)
+- [Audit log (done)](#audit-log-done)
+- [AI agents and MCP (done)](#ai-agents-and-mcp-done)
+- [System page (done)](#system-page-done)
+- [API docs and the account menu in the panel (done)](#api-docs-and-the-account-menu-in-the-panel-done)
+- [Several servers (done)](#several-servers-done)
+- [Self-hosted CAPTCHAs](#self-hosted-captchas)
+- [Rule components (done)](#rule-components-done)
 
 ## Phase 1: Core inspection
 
@@ -207,13 +227,12 @@ P2 decisions:
 
 ## Edge firewalls (after 3.0)
 
-Design and setup: [EDGE.md](EDGE.md). Decided: only permanent bans are
+Design: [EDGE.md](EDGE.md); setup: [Edge firewalls](../edge-firewalls.md). Decided: only permanent bans are
 pushed; the sync reconciles (desired set diffed against the provider's,
 applied in batches, dry run) instead of streaming changes; no cloud SDK
 dependencies; no system layer (nftables, iptables): it needs root, and
 behind a proxy it would block the proxy. A single server reached
-directly can use fail2ban (README, "Blocking on the server with
-fail2ban").
+directly can use fail2ban ([fail2ban](../fail2ban.md)).
 
 P1 (Core, done): the `EdgeBlocklist` and `EdgeHttp` contracts, `EdgeEntry`
 and `EdgeSet`, `EdgeSafety` (special-purpose ranges, never-block
@@ -308,7 +327,7 @@ P3 decisions:
   `shieldon:edge-ranges azure` takes `--file`; Google documents its
   ranges in prose, so they change with a release.
 - No system layer (nftables): fail2ban reading a log of bans covers a
-  single server reached directly (README).
+  single server reached directly ([fail2ban](../fail2ban.md)).
 
 ## Panel accounts (done)
 
@@ -330,7 +349,7 @@ API keys made on the panel's API keys page (`api_keys:*`), and a REST
 API at `{panel.path}/api/v1` for scripts and agents: the dashboard, the
 rules, the logs, the edge firewalls (status, sync, test, blocklists),
 the settings in force and the audit log, with an OpenAPI 3.1 document
-(`/api/v1/openapi.json`, committed as [openapi.json](openapi.json)).
+(`/api/v1/openapi.json`, committed as [openapi.json](../openapi.json)).
 
 Decisions:
 
@@ -426,7 +445,7 @@ An MCP server at `{panel.path}/mcp` for AI agents, on the same API keys
 as the REST API, with guardrails: `dry_run` on every write tool, keys
 whose writes wait for a person's approval on the panel's Approvals page
 (`approvals:*`), hard limits on what a key may ban, and a cap on bans an
-hour per key. See [AGENTS.md](AGENTS.md).
+hour per key. See [AI agents and MCP](../mcp.md).
 
 Decisions:
 
@@ -575,7 +594,8 @@ Future work:
 
 ## Several servers (done)
 
-Running behind a load balancer is documented in [SCALING.md](SCALING.md):
+Running behind a load balancer is documented in
+[Running on several servers](../several-servers.md):
 what lives in the database and the cache store, what must be shared, queue workers, `onOneServer()` and trusted proxies.
 
 Decisions:
@@ -748,7 +768,8 @@ Decisions:
   refuses them, so `settings:update` cannot go round the order check.
   Storing overrides rather than a whole switch list keeps a later change
   to `shieldon.stages` working after a save, both ways. `PipelineLayout`
-  merges them with the configuration (README, "Rule components").
+  merges them with the configuration
+  ([Rule components](../rule-components.md#where-the-order-comes-from)).
   `DELETE components/pipeline` and `shieldon:pipeline --reset` forget
   them; the Doctor and the System page name the stages switched there.
 - Every change to the order or to the components runs under one cache

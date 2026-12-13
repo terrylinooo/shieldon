@@ -39,7 +39,7 @@ final readonly class DesiredBlocklist
     public const PAGE = 500;
 
     /**
-     * @param  int  $maxEntries  The most entries pushed to one provider; the most recent bans are kept. Keep it within the provider's own limit (docs/3.x/EDGE.md).
+     * @param  int  $maxEntries  The most entries pushed to one provider; the most recent bans are kept. Keep it within the provider's own limit (docs/3.x/edge-firewalls.md).
      *
      * @throws InvalidEdgeSetting when $maxEntries is below one.
      */

@@ -33,6 +33,8 @@ describe('AuditPage', () => {
     expect(row).toHaveTextContent('viewer');
     expect(row).toHaveTextContent('203.0.113.9');
     expect(row).toHaveTextContent('Firefox/140');
+    // Cut to one line; the whole of it is in the tooltip.
+    expect(within(row).getByTitle('Firefox/140')).toHaveClass('truncate');
 
     await userEvent.click(within(row).getByText('Show the changes'));
 

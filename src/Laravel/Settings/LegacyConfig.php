@@ -339,7 +339,7 @@ final class LegacyConfig
         }
 
         if ($this->flag('events.failed_attempts_in_a_row.system_firewall.enable')) {
-            $this->note('events.failed_attempts_in_a_row.system_firewall: the iptables bridge was removed; a ban stays in the firewall\'s rule table (README, "Blocking on the server with fail2ban").');
+            $this->note('events.failed_attempts_in_a_row.system_firewall: the iptables bridge was removed; a ban stays in the firewall\'s rule table (docs/3.x/fail2ban.md).');
         }
     }
 
@@ -446,7 +446,7 @@ final class LegacyConfig
         }
 
         if ($this->flag('iptables.enable') || $this->flag('ip6tables.enable')) {
-            $this->note('iptables, ip6tables: the system firewall bridge was removed; on a server reached directly, let fail2ban read a log of bans (README, "Blocking on the server with fail2ban").');
+            $this->note('iptables, ip6tables: the system firewall bridge was removed; on a server reached directly, let fail2ban read a log of bans (docs/3.x/fail2ban.md).');
         }
     }
 

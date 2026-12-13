@@ -6,7 +6,7 @@ import type { MessageKey } from '../i18n/en';
 import { Badge, Button, Card, errorClass, hintClass, labelClass, linkClass, tableClass, tdClass, thClass, rowClass } from './ui';
 
 /** The guide to the MCP server, on GitHub. */
-export const MCP_DOCS = 'https://github.com/terrylinooo/shieldon/blob/3.x/docs/3.x/AGENTS.md';
+export const MCP_DOCS = 'https://github.com/terrylinooo/shieldon/blob/3.x/docs/3.x/mcp.md';
 
 /** Stands in for the key wherever the real one is not known. */
 export const KEY_PLACEHOLDER = 'shd_YOUR_KEY';

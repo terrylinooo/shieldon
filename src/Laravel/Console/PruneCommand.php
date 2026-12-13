@@ -35,7 +35,7 @@ final class PruneCommand extends Command
     /** @var string */
     protected $help = <<<'HELP'
         Schedule it in routes/console.php. The rules, logs and audit log are in the database, so with
-        several servers run it on one of them only (see docs/3.x/SCALING.md):
+        several servers run it on one of them only (see docs/3.x/several-servers.md):
 
             Schedule::command('shieldon:prune')->daily()->onOneServer();
         HELP;

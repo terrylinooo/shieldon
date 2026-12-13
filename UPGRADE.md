@@ -55,13 +55,14 @@ code, configuration and the database together.
    once its keys are in `.env`; until then the command stores the rest and
    says so.
 
-4. Add the middleware (see the README) and run `php artisan shieldon:doctor`.
+4. Add the middleware (see [Installation](docs/3.x/installation.md#protect-your-routes))
+   and run `php artisan shieldon:doctor`.
 
 5. Schedule `php artisan shieldon:prune` daily (`->onOneServer()` when
    there are several servers) and run a queue worker: logs and
    notifications are queued. On several servers behind a load balancer,
    share the database and the cache store, and use one `APP_KEY`: see
-   `docs/3.x/SCALING.md`.
+   [docs/3.x/several-servers.md](docs/3.x/several-servers.md).
 
 6. Optional: push the permanent bans to an edge firewall (Cloudflare, AWS
    WAF, Google Cloud Armor, Azure WAF) and read the client IP behind it.
@@ -72,13 +73,13 @@ code, configuration and the database together.
    `php artisan shieldon:edge-sync` (`->onOneServer()`). Behind an edge, set
    `SHIELDON_TRUSTED_PROXY_PRESET` so Shieldon bans the client, not the
    edge, and schedule `php artisan shieldon:edge-ranges` weekly
-   (`->onOneServer()`). See `docs/3.x/EDGE.md`.
+   (`->onOneServer()`). See [docs/3.x/edge-firewalls.md](docs/3.x/edge-firewalls.md).
 
 7. Create the first admin panel account, an Owner, with
    `php artisan shieldon:admin create` and sign in at `/shieldon/login`.
    2.x kept one user name and password in `config.json`; 3.x has accounts
-   with roles, permissions and an optional second factor (see the
-   README's Admin panel section). To let your app's users in instead, set
+   with roles, permissions and an optional second factor (see
+   [Panel accounts](docs/3.x/panel-accounts.md)). To let your app's users in instead, set
    `SHIELDON_PANEL_AUTH=gate` and define the `viewShieldon` gate.
    Changes made in the panel, and every sign-in, are kept in an audit log
    (`shieldon_audit`, created by the same migrations) for
@@ -103,7 +104,7 @@ code, configuration and the database together.
 | `filters.session` (sessions per IP) | `Filters\MultiSessionFilter` |
 | `online_session_limit` | `Filters\SessionLimitFilter`; `unique_only` is gone |
 | `events.failed_attempts_in_a_row.data_circle`, `record_attempt` | `bans.escalation.*` |
-| `captcha_modules` | `captcha.driver`: `image`, `recaptcha`, `recaptcha_v3` or `turnstile` |
+| `captcha_modules` | `captcha.driver`. `shieldon:migrate-config` sets `image`, `recaptcha` or `recaptcha_v3` from the 2.x modules; `turnstile` and the new `pow` and `slider` are yours to choose afterwards |
 | `dialog_ui` | Publish the Blade views (`--tag=shieldon-views`) |
 | `dialog_info_disclosure.reason_code` | `pages.show_reason` |
 | `messengers` | Laravel Notifications: `notifications.routes` (mail, Slack and Discord webhooks, a Telegram bot, or any channel with a `FirewallAlert` subclass); `php artisan shieldon:alert-test` checks them |
@@ -125,10 +126,10 @@ code, configuration and the database together.
 - Messenger modules without a built-in route (LINE Notify, Rocket.Chat):
   send them through a community notification channel and a
   `FirewallAlert` subclass. Slack, Discord and Telegram are built in, in
-  Laravel and outside it (`Shieldon\Core\Alerts`, see "Without Laravel"
-  in the README).
+  Laravel and outside it (`Shieldon\Core\Alerts`, see
+  [Without Laravel](docs/3.x/without-laravel.md#alerts)).
 - Integrations for other frameworks. Outside Laravel, use `Shieldon\Core`
-  directly (see "Without Laravel" in the README).
+  directly (see [Without Laravel](docs/3.x/without-laravel.md)).
 - 2.x data: the rule table, logs and counters are not imported. Bans start
   empty; ban addresses again with `php artisan shieldon:ban` if you need
   them.

@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 // google: written by Shieldon\Core\Http\EdgeRanges::export(); refresh it with
-// php artisan shieldon:edge-ranges (docs/3.x/EDGE.md).
+// php artisan shieldon:edge-ranges (docs/3.x/edge-firewalls.md).
 
 return [
     'updated' => '2026-12-11',

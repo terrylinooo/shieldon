@@ -13,7 +13,7 @@ use Shieldon\Laravel\Enums\McpTool;
  * HTTP transport), for AI agents signed in with an API key. Its tools
  * call the same Core Actions and controllers as the panel and the REST
  * API, under the key's scopes; the write tools go through the
- * guardrails of AgentRequests. See docs/3.x/AGENTS.md.
+ * guardrails of AgentRequests. See docs/3.x/mcp.md.
  */
 final class ShieldonServer extends Server
 {

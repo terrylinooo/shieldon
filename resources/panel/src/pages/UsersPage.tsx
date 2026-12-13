@@ -496,7 +496,7 @@ export function UsersPage() {
                         <td className={tdClass}>
                           <Badge tone={account.two_factor ? 'good' : 'neutral'}>{account.two_factor ? t('twoFactor.on') : t('twoFactor.off')}</Badge>
                         </td>
-                        <td className={`${tdClass} hidden text-muted lg:table-cell`}>
+                        <td className={`${tdClass} hidden whitespace-nowrap text-muted lg:table-cell`}>
                           {account.last_login_at === null ? t('common.never') : formatDateTime(account.last_login_at, tag)}
                         </td>
                         <td className={tdClass}>

@@ -1,64 +1,20 @@
 # AI agents and MCP
 
+[All documentation](README.md)
+
 Shieldon serves an [MCP](https://modelcontextprotocol.io) (Model Context
 Protocol) server at `{panel.path}/mcp` (`/shieldon/mcp`), so an AI agent
 such as Claude Code, or any other MCP client, can see what the firewall
 blocks and why, and, when you allow it, ban or unban an address or push
 the bans to the edge firewalls. It signs in with an API key, the same
-keys as the [REST API](../../README.md#api), and it can do no more than
-the key's scopes.
-
-## In the panel
-
-The panel's **API keys** page has a **Connect an AI agent (MCP)** card
-(the button at the top of the page jumps to it). It shows:
-
-- this install's endpoint URL, built from the address the panel is
-  reached at and `shieldon.panel.path` (and `shieldon.panel.domain`);
-- whether the server is ready, turned off with
-  `SHIELDON_MCP_ENABLED=false`, or waiting for `laravel/mcp`, with the
-  `composer require` line to run;
-- the recommended key (below), the tools with the scopes each needs, and
-  the Claude Code command and an `mcpServers` block to copy, with
-  `shd_YOUR_KEY` in place of the key.
-
-Right after a key is made, the same command and block are shown with the
-new key filled in. That is the only time: Shieldon keeps only the key's
-hash, so once the card is closed the key cannot be shown again.
-
-The panel's **API docs** (the link at the top right, `api_keys:view`)
-has an **MCP** tab with the full reference: the endpoint and its state,
-the transport and the key header, the client setups, the guardrails and
-hard limits, the instructions the server gives agents, and every tool
-with its title, description, input parameters, scopes, whether it
-writes, `dry_run` and approval. It reads `GET {panel.path}/api/docs`,
-built by `Shieldon\Laravel\Agents\McpCatalog` from `McpTool`, which
-holds each tool's title, description and input schema: the server's
-tools take theirs from it, so what the tab shows is what `tools/list`
-answers. It needs nothing from `laravel/mcp`, so the tools are listed
-before the package is installed; their input schemas are built with
-Illuminate's JSON Schema builder (Laravel 12.41 and later), and the tab
-says so on an older Laravel.
-
-Both tabs read in the panel's language: the panel asks with
-`?locale=`, and `Shieldon\Laravel\Http\Panel\DocsTranslator` puts each
-title, summary, description and the instructions into it from
-`resources/lang/{locale}/api_docs.php`, which maps each English text to
-its translation (override one in `lang/vendor/shieldon/{locale}/`). What
-an agent and a key read, and the downloaded `openapi.json`, stay
-English. A test fails when an English text has no translation, so
-changing a description means updating the three language files too.
-
-The card reads `GET {panel.path}/api/api-keys` (`api_keys:view`), whose
-`mcp` field holds `status` (`available`, `disabled` or `not_installed`),
-`url` and `tools` (each with its `name`, `scopes` and whether it
-`writes`). The tool list comes from `Shieldon\Laravel\Enums\McpTool`,
-the same list the server registers its tools from.
+keys as the [REST API](api.md), and it can do no more than the key's
+scopes. This page covers turning the server on, making a key for an
+agent, the tools, approvals, the hard limits, and connecting a client.
 
 ## Turning it on
 
 The server is built on the official [laravel/mcp](https://github.com/laravel/mcp)
-package, which Shieldon suggests but does not require:
+package (`^1.4`), which Shieldon suggests but does not require:
 
 ```bash
 composer require laravel/mcp
@@ -84,9 +40,40 @@ token, a key on every request (`Authorization: Bearer shd_...`), the
 key's rate limit a minute, and nothing in gate mode, where keys do not
 exist. `shieldon.mcp.middleware` runs before the key is checked.
 
+## In the panel
+
+The panel's **API keys** page has a **Connect an AI agent (MCP)** card
+(the button at the top of the page jumps to it). It shows:
+
+- this install's endpoint URL, built from the address the panel is
+  reached at and `shieldon.panel.path` (and `shieldon.panel.domain`);
+- whether the server is ready, turned off with
+  `SHIELDON_MCP_ENABLED=false`, waiting for `laravel/mcp` (with the
+  `composer require` line to run), or missing from cached routes;
+- the recommended key (below), the tools with the scopes each needs, and
+  the Claude Code command and an `mcpServers` block to copy, with
+  `shd_YOUR_KEY` in place of the key.
+
+Right after a key is made, the same command and block are shown with the
+new key filled in. That is the only time: Shieldon keeps only the key's
+hash, so once the card is closed the key cannot be shown again.
+
+The **MCP** tab of the panel's **API docs** (the link at the top right,
+`api_keys:view`) is the reference: the endpoint and whether it is there,
+the transport (Streamable HTTP) and the key header, the client setups,
+the guardrails and hard limits, the instructions the server gives agents,
+and every tool with its title, description, parameters (name, type,
+whether required, description), the scopes it needs, whether it writes,
+`dry_run` and approval. It is built from the server's own tool
+definitions (`Shieldon\Laravel\Enums\McpTool`, the list the server
+registers), so it lists the tools and their parameters even before
+`laravel/mcp` is installed, and says what is missing. The parameters need
+Laravel 12.41 or later; the tab says so on an older Laravel. The tab
+reads in the panel's language; what an agent reads stays in English.
+
 ## Making a key for an agent
 
-Make the key on the panel's API keys page, as for a script:
+Make the key on the panel's [API keys](api.md#keys) page, as for a script:
 
 1. Name it after the agent and where it runs ("Claude Code on Ada's
    laptop"), so the audit log and the Approvals page say who asked.
@@ -140,8 +127,7 @@ Every write tool takes:
 
 The answer is `status: "done"` with what was done, or, for a key whose
 writes need approval, `status: "pending"` with the request's id and its
-expiry: nothing has happened yet, and the agent should not ask again. A
-key may have 50 requests waiting at once.
+expiry: nothing has happened yet, and the agent should not ask again.
 
 A refusal (a hard limit, an address that already has a rule, no ban to
 lift, no edge firewall on) is a tool error with a message the agent can
@@ -149,38 +135,42 @@ act on.
 
 ## Approvals
 
+![The Approvals page: what agents asked for, each with the change in words, the agent's note, the key, when and from where it asked, when it expires, and buttons to approve or reject it.](../images/panel-approvals.png)
+
 The panel's Approvals page (`approvals:view`) lists what agents asked
 for: the change in words, the agent's note, the key, when and from where
 it asked, and when the request expires. Approving one (`approvals:update`
 and the change's own permission, so no one approves what they could not
 do themselves) makes the change at once, recorded under the person who
 approved it; rejecting one does nothing. Each request is decided once.
+The Operator and Admin presets can approve; Viewers can see the list.
 
-Nobody has to watch the page: each request is sent to the alert routes
-of `shieldon.notifications` (mail, Slack, Discord, Telegram) as it comes
-in, naming the key, the change, the address and the agent's note, with a
-link to the page. It is the `approval_requested` event, on by default;
-take it out of `notifications.events` (config or the Settings page) to
-stop it. These alerts are not throttled, since each one waits for a
-decision; a key may have 50 requests waiting at once (one decided or
-expired frees its place), counted under a lock so requests sent together
-cannot pass it. The lock is in the settings cache store, which must be
-one every server shares: redis or database (file only on a single host;
-never array). The link is under `app.url`, so include in it any
-subdirectory the app is served from. Each request also dispatches
-`Shieldon\Laravel\Events\ApprovalRequested`, for a listener of your
-own. Without a route set up, nothing is sent and the requests expire
-unseen, so set one up before handing out keys with approval on.
+Nobody has to watch the page: each request is sent to the
+[alert routes](alerts.md) as it comes in, naming the key, the change, the
+address and the agent's note, with a link to the page. It is the
+`approval_requested` event, on by default; take it out of
+`notifications.events` (config or the Settings page) to stop it. These
+alerts are not throttled, since each one waits for a decision. The link
+is under `app.url`, so include in it any subdirectory the app is served
+from. Each request also dispatches
+`Shieldon\Laravel\Events\ApprovalRequested`, for a listener of your own.
+Without a route set up, nothing is sent and the requests expire unseen,
+so set one up before handing out keys with approval on.
+
+A key may have 50 requests waiting at once (one decided or expired frees
+its place), counted under a lock so requests sent together cannot pass
+it. The lock is in the settings cache store, which must be one every
+server shares: redis or database (file only on a single host; never
+array).
 
 Before an approved request runs it is checked again: the key must still
-exist, not have expired and hold the scope, and the change must still be possible, hard
-limits included. If not, it is marked failed, nothing is done, and the
-page says why. A request not decided within `shieldon.mcp.approval_minutes`
-(1440, a day) expires. `shieldon:prune` deletes requests decided or
-expired more than `shieldon.mcp.approval_retention_days` (30) ago; the
-audit log keeps the decisions.
-
-The Operator and Admin presets can approve; Viewers can see the list.
+exist, not have expired and hold the scope, and the change must still be
+possible, hard limits included. If not, it is marked failed, nothing is
+done, and the page says why. A request not decided within
+`shieldon.mcp.approval_minutes` (1440, a day) expires. `shieldon:prune`
+deletes requests decided or expired more than
+`shieldon.mcp.approval_retention_days` (30) ago; the audit log keeps the
+decisions.
 
 ## Hard limits
 
@@ -193,8 +183,8 @@ REST API alike. A key may never ban:
   its load balancers, the office;
 - an allowed address, on the allow list in the settings or as an allow
   rule;
-- a search engine or social network crawler verified by DNS
-  (`TrustedBotRule`), whatever `edge.skip_trusted_bots` says.
+- a trusted crawler, a search engine or social network crawler verified
+  by DNS (`TrustedBotRule`), whatever `edge.skip_trusted_bots` says.
 
 If those lists cannot be read, every ban made with a key is refused until
 they can. And each key makes at most `shieldon.api.bans_per_hour` (20)
@@ -202,19 +192,20 @@ bans an hour, or the number it was given (0 to 1000; 0 for none); past
 it, a ban is refused until the hour is up (429 with `Retry-After` on the
 REST API). A dry run does not count. With approval on, each ban counts
 when it is asked for, whether it is later approved, rejected or left to
-expire: the limit holds how many bans an agent may propose, too. People banning in the panel are not held to these: they see
-what they ban.
+expire: the limit holds how many bans an agent may propose, too. People
+banning in the panel are not held to these: they see what they ban.
 
 `check_ip` tells an agent in advance whether an address is protected
 (`never_banned_by_keys`), so it need not try.
 
 ## Audit log
 
-Every change made through the MCP server is recorded as one made with
-the key (its public id, its name and its account): the ban, unban or
-sync itself, each request for approval (`approvals.request`), and each
-ban a hard limit refused (`rules.ban_refused`). Decisions are recorded
-under the person who made them (`approvals.approve`, `approvals.reject`,
+Every change made through the MCP server is recorded in the
+[audit log](admin-panel.md#audit-log) as one made with the key (its
+public id, its name and its account): the ban, unban or sync itself, each
+request for approval (`approvals.request`), and each ban a hard limit
+refused (`rules.ban_refused`). Decisions are recorded under the person
+who made them (`approvals.approve`, `approvals.reject`,
 `approvals.approve_failed`), and the change an approval makes names the
 request it came from.
 
@@ -282,3 +273,9 @@ Approvals page for you to approve.
 - An agent reads untrusted text (log paths, user agents); with approval
   on, a prompt injected into a log can at worst propose a change that a
   person then reads.
+
+## See also
+
+- [REST API](api.md): the keys and the same actions over HTTP.
+- [ARCHITECTURE.md](design/ARCHITECTURE.md#panel-api-docs-and-the-mcp-catalog):
+  how the tool catalog and the API docs are built, for contributors.

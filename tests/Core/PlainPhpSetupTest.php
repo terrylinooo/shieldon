@@ -21,8 +21,8 @@ use Shieldon\Core\Storage\Pdo\PdoSchema;
 use Shieldon\Tests\Core\Fakes\FakeCaptcha;
 
 /*
- * The "Plain PHP" setup in README.md, wired the same way, so the example
- * there keeps working: only the PDO DSN and the clock differ.
+ * The front controller in docs/3.x/without-laravel.md, wired the same way,
+ * so the example there keeps working: only the PDO DSN and the clock differ.
  */
 
 beforeEach(function () {

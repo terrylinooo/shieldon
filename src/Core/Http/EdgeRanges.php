@@ -223,7 +223,7 @@ final class EdgeRanges
         $lines = array_map(static fn (string $range): string => sprintf("        '%s',\n", $range), $ranges);
 
         return "<?php\n\ndeclare(strict_types=1);\n\n"
-            .sprintf("// %s: written by Shieldon\\Core\\Http\\EdgeRanges::export(); refresh it with\n// php artisan shieldon:edge-ranges (docs/3.x/EDGE.md).\n\n", $edge->value)
+            .sprintf("// %s: written by Shieldon\\Core\\Http\\EdgeRanges::export(); refresh it with\n// php artisan shieldon:edge-ranges (docs/3.x/edge-firewalls.md).\n\n", $edge->value)
             ."return [\n"
             .sprintf("    'updated' => %s,\n", var_export($updated, true))
             .sprintf("    'source' => %s,\n", var_export($source, true))

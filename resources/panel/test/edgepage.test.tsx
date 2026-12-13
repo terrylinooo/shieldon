@@ -122,7 +122,7 @@ describe('EdgePage', () => {
     expect(screen.queryByRole('heading', { name: 'Sync status' })).not.toBeInTheDocument();
     expect(within(aws).getByRole('link', { name: 'How to set up AWS WAF with the least permissions' })).toHaveAttribute(
       'href',
-      `${EDGE_DOCS}#aws-waf-p2-done`,
+      `${EDGE_DOCS}#aws-waf`,
     );
     expect(within(aws).getByRole('checkbox', { name: 'Push bans to AWS WAF' })).not.toBeChecked();
     expect(within(aws).getByRole('combobox', { name: 'Scope' })).toHaveValue('REGIONAL');

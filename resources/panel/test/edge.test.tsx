@@ -58,7 +58,7 @@ describe('the edge firewalls on the dashboard', () => {
     expect(rows.map((row) => within(row).getByRole('rowheader').textContent)).toEqual([
       'Cloudflarecloudflare',
       'AWS WAFaws',
-      'azureazure',
+      'Azure WAFazure',
       'Google Cloud Armorgoogle',
     ]);
 
@@ -86,7 +86,24 @@ describe('the edge firewalls on the dashboard', () => {
   it('opens the addresses of a provider not synced yet', async () => {
     const card = await edgeCard({ body: overview({ drivers: ['cloudflare'] }) });
 
-    expect(await within(card).findByRole('link', { name: 'View the addresses cloudflare blocks' })).toBeInTheDocument();
+    expect(await within(card).findByRole('link', { name: 'View the addresses Cloudflare blocks' })).toBeInTheDocument();
+  });
+
+  it('names each provider by its title before any sync, not by its key twice', async () => {
+    const card = await edgeCard({ body: overview({ drivers: ['cloudflare', 'aws', 'google', 'azure', 'fastly'] }) });
+
+    await within(card).findAllByText('Not synced yet');
+    const headers = within(card).getAllByRole('rowheader');
+    expect(headers.map((header) => header.textContent)).toEqual([
+      'Cloudflarecloudflare',
+      'AWS WAFaws',
+      'Google Cloud Armorgoogle',
+      'Azure WAFazure',
+      // One the panel does not know is named once, by its key.
+      'fastly',
+    ]);
+    expect(within(headers[0] as HTMLElement).getByText('cloudflare').tagName).toBe('CODE');
+    expect(within(headers[4] as HTMLElement).queryByText('fastly', { selector: 'code' })).not.toBeInTheDocument();
   });
 
   it('says how to configure one when none is', async () => {
@@ -156,10 +173,10 @@ describe('the edge state of each rule', () => {
 
     const row = async (ip: string) => (await screen.findByRole('rowheader', { name: ip })).closest('tr') as HTMLElement;
 
-    expect(within(await row('1.1.1.7')).getByTitle('cloudflare: synced, aws: synced')).toHaveTextContent('At the edge');
-    expect(within(await row('1.1.1.8')).getByTitle('cloudflare: synced, aws: waiting')).toHaveTextContent('Partly at the edge');
+    expect(within(await row('1.1.1.7')).getByTitle('Cloudflare: synced, AWS WAF: synced')).toHaveTextContent('At the edge');
+    expect(within(await row('1.1.1.8')).getByTitle('Cloudflare: synced, AWS WAF: waiting')).toHaveTextContent('Partly at the edge');
     expect(await row('1.1.1.9')).toHaveTextContent('Waiting for the edge');
-    expect(within(await row('2.2.2.2')).getByTitle('in never_block · cloudflare: left out')).toHaveTextContent('Kept off the edge');
+    expect(within(await row('2.2.2.2')).getByTitle('in never_block · Cloudflare: left out')).toHaveTextContent('Kept off the edge');
     expect(await row('3.3.3.3')).not.toHaveTextContent('edge');
   });
 });

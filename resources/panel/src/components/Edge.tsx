@@ -6,6 +6,19 @@ import { formatDateTime, formatNumber } from '../format';
 import { useI18n } from '../i18n';
 import { Badge, Card, Empty, linkClass, Loading, rowClass, tableClass, tdClass, thClass, useErrorMessage, type Tone } from './ui';
 
+/** Each edge provider's name as people know it, by its driver key; the server sends the same once it has synced. */
+export const PROVIDER_TITLES = {
+  cloudflare: 'Cloudflare',
+  aws: 'AWS WAF',
+  google: 'Google Cloud Armor',
+  azure: 'Azure WAF',
+} as const;
+
+/** A provider's title by its driver key, or the key itself for one this panel does not know. */
+export function providerTitle(name: string): string {
+  return Object.hasOwn(PROVIDER_TITLES, name) ? PROVIDER_TITLES[name as keyof typeof PROVIDER_TITLES] : name;
+}
+
 const STATE_TONE: Record<RuleEdge['state'], Tone> = {
   synced: 'good',
   partial: 'warn',
@@ -19,7 +32,7 @@ export function EdgeBadge({ edge }: { edge: RuleEdge }) {
   const label = t(`edge.state.${edge.state}`);
   const reason = edge.reason === null ? null : t(`edge.reason.${edge.reason}`);
   const providers = Object.entries(edge.providers)
-    .map(([name, state]) => `${name}: ${t(`edge.provider.${state}`)}`)
+    .map(([name, state]) => `${providerTitle(name)}: ${t(`edge.provider.${state}`)}`)
     .join(', ');
   const detail = [reason, providers].filter((part) => part !== null && part !== '').join(' · ');
 
@@ -39,12 +52,14 @@ function SyncRow({ name, sync, problem, on }: { name: string; sync: EdgeSync | u
   const { t, tag } = useI18n();
   const failed = problem !== undefined || (sync !== undefined && !sync.succeeded);
   const message = problem ?? sync?.error ?? null;
+  // Before the first sync there is no recorded title, so the panel's own stands in.
+  const title = sync?.provider ?? providerTitle(name);
 
   return (
     <tr className={rowClass}>
       <th scope="row" className={`${tdClass} whitespace-nowrap font-medium`}>
-        {sync?.provider ?? name}
-        <code className="ml-2 font-mono text-xs text-muted">{name}</code>
+        {title}
+        {title !== name && <code className="ml-2 font-mono text-xs text-muted">{name}</code>}
       </th>
       <td className={`${tdClass} whitespace-nowrap text-muted`}>
         {sync === undefined ? t('edge.notYet') : formatDateTime(sync.synced_at, tag)}
@@ -66,7 +81,7 @@ function SyncRow({ name, sync, problem, on }: { name: string; sync: EdgeSync | u
             <Link
               to={`/edge/blocklist/${name}`}
               className={`${linkClass} whitespace-nowrap text-xs`}
-              aria-label={t('edge.viewAddressesOf', { provider: sync?.provider ?? name })}
+              aria-label={t('edge.viewAddressesOf', { provider: title })}
             >
               {t('edge.viewAddresses')}
             </Link>

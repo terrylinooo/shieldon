@@ -327,8 +327,8 @@ describe('EdgeBlocklistPage', () => {
     await renderPanel('/edge/blocklist/cloudflare', fetcher);
 
     expect(await screen.findByText('Search by an address or a part of one.')).toBeInTheDocument();
-    // The heading names the provider as the address does until its list comes.
-    expect(screen.getByRole('heading', { level: 1, name: 'cloudflare: blocked addresses' })).toBeInTheDocument();
+    // The heading names the provider by its title, known in the panel, until its list comes.
+    expect(screen.getByRole('heading', { level: 1, name: 'Cloudflare: blocked addresses' })).toBeInTheDocument();
 
     await user.type(screen.getByLabelText('Address or part of one'), '198');
     await user.click(screen.getByRole('button', { name: 'Find' }));

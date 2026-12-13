@@ -47,7 +47,7 @@ use stdClass;
  * not check, the last write wins and the next run converges.
  *
  * Signs in with an Entra ID app's client secret (AzureClientCredentials);
- * the app needs read and write on the one policy (see docs/3.x/EDGE.md).
+ * the app needs read and write on the one policy (see docs/3.x/edge-firewalls.md).
  */
 final readonly class AzureWafPolicy implements EdgeBlocklist
 {

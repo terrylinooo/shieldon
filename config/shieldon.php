@@ -193,7 +193,8 @@ return [
         // with every request, AJAX included. A client without it (no
         // JavaScript: curl, scripts, apps) is challenged after 'limit'
         // requests within 'window' seconds. Keep API routes for such
-        // clients out of the shieldon middleware. See the README.
+        // clients out of the shieldon middleware. See
+        // docs/3.x/javascript-cookie.md.
         'cookie' => [
             'name' => 'ssjd',
             'value' => '1',
@@ -210,7 +211,7 @@ return [
         // run before Shieldon's. A solved CAPTCHA starts the count over.
         // On several servers, both session filters need the shared counter
         // store and one APP_KEY (they count by the id in the session
-        // cookie), whatever the session driver: docs/3.x/SCALING.md.
+        // cookie), whatever the session driver: docs/3.x/several-servers.md.
         'multi_session' => [
             'limit' => 5,
             'window' => 3600,
@@ -663,7 +664,8 @@ return [
     |               sudo mode too: the panel does not ask for the password
     |               again before a sensitive change. Guard those
     |               permissions with "shieldon:<resource>:<action>" gates
-    |               if they need a recent confirmation (see the README).
+    |               if they need a recent confirmation (see
+    |               docs/3.x/panel-accounts.md).
     |
     | "middleware" must start a session and check the CSRF token, as "web"
     | does: the API is called with the session's cookie, so without the
@@ -754,7 +756,7 @@ return [
     | search engine crawler or a private or reserved range, and a key bans
     | at most its own limit an hour (api.bans_per_hour unless it was given
     | one). shieldon:prune deletes requests decided or expired more than
-    | "approval_retention_days" ago. See docs/3.x/AGENTS.md.
+    | "approval_retention_days" ago. See docs/3.x/mcp.md.
     |
     */
 
@@ -817,7 +819,7 @@ return [
     |
     | "retention_days" is how long shieldon:prune keeps entries (null keeps
     | them forever). Schedule it in routes/console.php, on one server when
-    | there are several (docs/3.x/SCALING.md):
+    | there are several (docs/3.x/several-servers.md):
     |
     |     Schedule::command('shieldon:prune')->daily()->onOneServer();
     |
@@ -958,7 +960,7 @@ return [
     | bans never) to an edge firewall, so those clients are dropped before
     | they reach the server: a Cloudflare IP list, AWS WAF IP sets, Google
     | Cloud Armor address groups or an Azure WAF policy. Set up each
-    | provider as docs/3.x/EDGE.md says, then list it in "drivers"
+    | provider as docs/3.x/edge-firewalls.md says, then list it in "drivers"
     | (cloudflare, aws, google or gcp, azure:
     | SHIELDON_EDGE_DRIVERS=cloudflare,aws). Nothing is pushed while
     | "drivers" is empty.
@@ -969,7 +971,7 @@ return [
     | put right by the next one. Shieldon owns the list it is given and
     | removes anything it did not put there. Schedule it, once for all your
     | servers (onOneServer() needs a default cache store every server
-    | shares, such as redis, memcached or database; docs/3.x/SCALING.md):
+    | shares, such as redis, memcached or database; docs/3.x/several-servers.md):
     |
     |     Schedule::command('shieldon:edge-sync')->everyFiveMinutes()->withoutOverlapping()->onOneServer();
     |
@@ -985,7 +987,8 @@ return [
     | list, crawlers TrustedBotRule verified ("skip_trusted_bots") and the
     | addresses in "never_block": list your servers, load balancers and
     | office there. At most "max_entries" bans go to each provider, the
-    | most recent first; keep it within the provider's limit (EDGE.md).
+    | most recent first; keep it within the provider's limit
+    | (docs/3.x/edge-firewalls.md).
     | "dry_run" makes every run only report what it would change, as
     | shieldon:edge-sync --dry-run does.
     |
@@ -1082,7 +1085,7 @@ return [
     |
     | They are never fetched on a request. This covers Shieldon only: the
     | rest of the app still reads Request::ip(), so configure TrustProxies
-    | as well (docs/3.x/EDGE.md).
+    | as well (docs/3.x/edge-firewalls.md).
     |
     */
 
@@ -1150,7 +1153,7 @@ return [
     | worker that serves the site: redis, memcached or database, or file on
     | a single server. Behind a load balancer a file store counts on each
     | server apart, so a client spreading its requests over the servers
-    | slips under the limits (docs/3.x/SCALING.md). The array store forgets
+    | slips under the limits (docs/3.x/several-servers.md). The array store forgets
     | everything after each request, so under PHP-FPM nothing would ever
     | trip.
     |

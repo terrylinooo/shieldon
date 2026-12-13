@@ -10,7 +10,7 @@ use Shieldon\Core\Inspection\Verdict;
 use Shieldon\Core\Inspection\Visitor;
 
 /**
- * The stage of your own shown in the README.
+ * The stage of your own shown in docs/3.x/extending.md.
  */
 final class BlockWpLoginProbes implements Stage
 {

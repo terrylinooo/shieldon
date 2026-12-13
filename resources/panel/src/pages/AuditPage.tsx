@@ -293,7 +293,12 @@ export function AuditPage() {
                       </td>
                       <td className={`${tdClass} hidden max-w-xs lg:table-cell`}>
                         <span className={entry.ip === null ? 'block text-muted' : 'block font-mono text-[13px]'}>{entry.ip ?? t('audit.server')}</span>
-                        {entry.user_agent !== null && <span className="mt-0.5 block break-all text-xs text-muted">{entry.user_agent}</span>}
+                        {/* One line, the whole of it in the tooltip, so a long one does not make the row tall. */}
+                        {entry.user_agent !== null && (
+                          <span title={entry.user_agent} className="mt-0.5 block max-w-64 truncate text-xs text-muted">
+                            {entry.user_agent}
+                          </span>
+                        )}
                       </td>
                     </tr>
                   ))}

@@ -356,7 +356,7 @@ final class EdgeSetup
 
     private static function empty(string $name): string
     {
-        return sprintf('The %s edge has no credentials: set them on the panel\'s Edge firewalls page or in .env (shieldon.edge.providers.%s, docs/3.x/EDGE.md).', self::DRIVERS[$name], $name);
+        return sprintf('The %s edge has no credentials: set them on the panel\'s Edge firewalls page or in .env (shieldon.edge.providers.%s, docs/3.x/edge-firewalls.md).', self::DRIVERS[$name], $name);
     }
 
     /**

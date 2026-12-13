@@ -43,7 +43,7 @@ final class EdgeRangesCommand extends Command
     /** @var string */
     protected $help = <<<'HELP'
         The ranges are stored in the database, where every server reads the same copy, so
-        with several servers run it on one of them only (see docs/3.x/SCALING.md):
+        with several servers run it on one of them only (see docs/3.x/several-servers.md):
 
             Schedule::command('shieldon:edge-ranges')->weekly()->onOneServer();
 

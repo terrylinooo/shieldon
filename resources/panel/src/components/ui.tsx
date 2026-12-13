@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, ReactNode, Ref } from 'react';
+import { Fragment, type ButtonHTMLAttributes, type ReactNode, type Ref } from 'react';
 import { ApiError } from '../api/client';
 import { useI18n } from '../i18n';
 import { Glyph, type IconName } from './icons';
@@ -235,6 +235,24 @@ export const thClass =
   'whitespace-nowrap border-y border-line bg-subtle px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-muted first:pl-5 last:pr-5 sm:first:pl-6 sm:last:pr-6';
 export const tdClass = 'border-b border-line px-3 py-3 align-top text-ink first:pl-5 last:pr-5 sm:first:pl-6 sm:last:pr-6';
 export const rowClass = 'transition-colors hover:bg-hover/60 [&:last-child>*]:border-b-0';
+
+/**
+ * A URL path that wraps only after its slashes, so a narrow column breaks
+ * /checkout/paypal between segments rather than inside a word. A segment
+ * too long for the column still wraps (the cell sets wrap-break-word).
+ */
+export function PathText({ path }: { path: string }) {
+  const parts = path.split('/');
+
+  return parts.map((part, index) => (
+    <Fragment key={index}>
+      {part}
+      {index < parts.length - 1 && '/'}
+      {/* Not after a leading slash, which would leave it alone on a line. */}
+      {index > 0 && index < parts.length - 1 && <wbr />}
+    </Fragment>
+  ));
+}
 
 /**
  * Asks before a change that removes something: the question, any choice

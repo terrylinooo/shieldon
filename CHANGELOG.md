@@ -267,7 +267,7 @@ permanent; an admin panel; notifications) on a new code base. See
   ranges, never-block addresses, the allow list and verified crawlers
   (`TrustedBotRule::isVerified()`) are never pushed; the API token is
   kept in a `Secret` and redacted from every error. See
-  `docs/3.x/EDGE.md`.
+  [docs/3.x/edge-firewalls.md](docs/3.x/edge-firewalls.md).
 - Edge firewalls in Laravel: a `shieldon.edge` config section (drivers,
   credentials from `SHIELDON_EDGE_*` keys in `.env`, cap, `never_block`,
   dry run, queue), `php artisan shieldon:edge-sync [--dry-run]` (one line
@@ -288,7 +288,7 @@ permanent; an admin panel; notifications) on a new code base. See
 - An Edge firewalls page in the panel: the sync status, the options
   every sync follows (dry run, sync on change, verified crawlers, cap,
   `never_block`), and one card per provider with its switch, its fields,
-  a link to its least-privilege setup in `docs/3.x/EDGE.md`, a "Test
+  a link to its least-privilege setup in `docs/3.x/edge-firewalls.md`, a "Test
   connection" button (reads the provider's list, changes nothing) and
   "Sync now" (queues the usual job; the dry run applies). Both actions
   are POST, CSRF-checked, behind `viewShieldon` and rate limited. The
@@ -334,7 +334,7 @@ permanent; an admin panel; notifications) on a new code base. See
   `EdgeRanges::toArray()`/`fromArray()` keep them in a store of your
   own. `VisitorFactory` can skip the entries a proxy appends after
   the client's address (Google's load balancer).
-- [docs/3.x/SCALING.md](docs/3.x/SCALING.md): running on several servers
+- [docs/3.x/several-servers.md](docs/3.x/several-servers.md): running on several servers
   behind a load balancer (what lives in the database and the cache store;
   what must be shared; queue workers; `onOneServer()`;
   trusted proxies; plain PHP). `shieldon:doctor` warns, without failing,
@@ -398,7 +398,7 @@ permanent; an admin panel; notifications) on a new code base. See
   reserved range, an address in `edge.never_block`, an allowed address or
   a verified crawler, or more than its bans an hour
   (`shieldon.api.bans_per_hour`, 20). `shieldon.mcp` configures it; see
-  [docs/3.x/AGENTS.md](docs/3.x/AGENTS.md). The panel's API keys page
+  [docs/3.x/mcp.md](docs/3.x/mcp.md). The panel's API keys page
   shows how to connect an agent: the endpoint URL, whether the server is
   ready, turned off or missing `laravel/mcp`, the tools and their scopes,
   and the client setup to copy, with the key filled in right after it is
@@ -463,11 +463,11 @@ permanent; an admin panel; notifications) on a new code base. See
   `shieldon/psr-http`, `shieldon/event-dispatcher`,
   `shieldon/messenger` and `shieldon/web-security` dependencies.
 - Integrations for frameworks other than Laravel. Other platforms use
-  `Shieldon\Core` directly (see the README).
+  `Shieldon\Core` directly (see [Without Laravel](docs/3.x/without-laravel.md)).
 - The XSS input filter, the CSRF check and HTTP basic authentication:
   Laravel provides all three.
 - The iptables bridge (it needed a root helper, and behind a proxy it
-  blocked the proxy; the README shows fail2ban reading a log of bans
+  blocked the proxy; [fail2ban.md](docs/3.x/fail2ban.md) shows fail2ban reading a log of bans
   instead), and the 2.x storage drivers (file, Redis, MySQL,
   SQLite) with their data formats: 3.x stores through PDO, Eloquent and
   caches, and 2.x data is not imported.

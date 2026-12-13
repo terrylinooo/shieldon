@@ -16,6 +16,7 @@ import {
   Notice,
   Pagination,
   rowClass,
+  PathText,
   tableClass,
   tdClass,
   thClass,
@@ -206,21 +207,27 @@ export function LogsPage() {
                       <td className={tdClass}>
                         <Badge tone={ACTION_TONE[entry.action]}>{t(`action.${entry.action}`)}</Badge>
                       </td>
-                      <td className={tdClass}>
+                      <td className={`${tdClass} min-w-36`}>
                         {entry.reason === null ? t('common.none') : t(`reason.${entry.reason}`)}
+                        {/* Capped, so a long explanation wraps rather than squeezing the request and user agent. */}
                         {entry.detail !== null && (
-                          <span className="mt-0.5 block font-mono text-xs text-muted">{entry.detail}</span>
+                          <span className="mt-0.5 block max-w-sm font-mono text-xs wrap-anywhere text-muted">{entry.detail}</span>
                         )}
                       </td>
-                      <td className={`${tdClass} max-w-xs min-w-28 break-all font-mono text-xs`}>
+                      <td className={`${tdClass} max-w-xs min-w-44 font-mono text-xs wrap-break-word`}>
                         <span className="mr-1.5 rounded-md bg-subtle px-1.5 py-0.5 text-[11px] font-bold text-muted ring-1 ring-line ring-inset">
                           {entry.method}
                         </span>{' '}
-                        {entry.path}
+                        <PathText path={entry.path} />
                         {/* Narrower screens drop the user agent column and show it here. */}
                         <span className="mt-1 block font-sans text-muted xl:hidden">{entry.user_agent}</span>
                       </td>
-                      <td className={`${tdClass} hidden max-w-xs break-all text-xs text-muted xl:table-cell`}>{entry.user_agent}</td>
+                      <td className={`${tdClass} hidden max-w-xs min-w-40 text-xs wrap-anywhere text-muted xl:table-cell`}>
+                        {/* Three lines at most; the whole of it in the tooltip. */}
+                        <span title={entry.user_agent} className="line-clamp-3">
+                          {entry.user_agent}
+                        </span>
+                      </td>
                     </tr>
                   ))}
                 </tbody>

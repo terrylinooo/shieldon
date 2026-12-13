@@ -15,13 +15,14 @@ use Shieldon\Core\Storage\Pdo\PdoSchema;
 use Shieldon\Tests\Core\Fakes\FakeCloudflare;
 
 /*
- * Runs the edge firewall example of README.md as it is written, with the
- * Guzzle client swapped for a PSR-18 client that answers as Cloudflare.
+ * Runs the edge firewall example of docs/3.x/without-laravel.md as it is
+ * written, with the Guzzle client swapped for a PSR-18 client that answers
+ * as Cloudflare.
  */
 
 function readmeEdgeExample(): string
 {
-    $readme = (string) file_get_contents(__DIR__.'/../../README.md');
+    $readme = (string) file_get_contents(__DIR__.'/../../docs/3.x/without-laravel.md');
     $marker = '<!-- tests/Core/PlainPhpEdgeTest.php runs this example. -->';
     $start = strpos($readme, $marker);
 
