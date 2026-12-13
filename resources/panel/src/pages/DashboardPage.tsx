@@ -9,6 +9,7 @@ import { PageHeading } from '../components/Layout';
 import { Badge, Card, cardClass, Empty, ErrorNotice, Loading, toneClass, type Tone } from '../components/ui';
 import { formatDate, formatDateTime, formatNumber, formatSeconds } from '../format';
 import { useI18n } from '../i18n';
+import type { MessageKey } from '../i18n/en';
 
 const ACTIONS: { action: Exclude<LogAction, 'allow'>; icon: IconName; tone: Tone }[] = [
   { action: 'deny', icon: 'deny', tone: 'bad' },
@@ -20,6 +21,22 @@ const RULE_TYPES = [
   { type: 'deny', tone: 'bad' },
   { type: 'temporary_deny', tone: 'warn' },
 ] as const;
+
+const BUILTIN_STAGE_KEYS: Readonly<Record<string, MessageKey>> = {
+  IpRule: 'stage.ip.name',
+  RuleListRule: 'stage.rule_list.name',
+  TrustedBotRule: 'stage.trusted_bots.name',
+  HoneypotRule: 'stage.honeypot.name',
+  ProbeRule: 'stage.probes.name',
+  UserAgentRule: 'stage.user_agent.name',
+  HeaderRule: 'stage.header.name',
+  RdnsRule: 'stage.rdns.name',
+  FrequencyFilter: 'stage.frequency.name',
+  CookieFilter: 'stage.cookie.name',
+  RefererFilter: 'stage.referer.name',
+  MultiSessionFilter: 'stage.multi_session.name',
+  SessionLimitFilter: 'stage.session_limit.name',
+};
 
 /** One kind of blocked request: its count for the period and the last day. */
 function Kpi({ stats, entry }: { stats: Dashboard['stats']; entry: (typeof ACTIONS)[number] }) {
@@ -265,15 +282,23 @@ export function DashboardPage() {
                 <dt className="text-sm text-muted">{t('dashboard.stages')}</dt>
                 <dd className="mt-3">
                   <ol className="flex flex-wrap gap-2">
-                    {data.status.stages.map((stage, index) => (
-                      <li
-                        key={`${stage}-${String(index)}`}
-                        className="inline-flex items-center gap-2 rounded-lg bg-subtle px-2.5 py-1 text-xs ring-1 ring-line ring-inset"
-                      >
-                        <span className="font-semibold text-muted tabular-nums">{index + 1}</span>
-                        <code className="font-mono text-ink">{stage}</code>
-                      </li>
-                    ))}
+                    {data.status.stages.map((stage, index) => {
+                      const labelKey = Object.hasOwn(BUILTIN_STAGE_KEYS, stage) ? BUILTIN_STAGE_KEYS[stage] : undefined;
+
+                      return (
+                        <li
+                          key={`${stage}-${String(index)}`}
+                          className="inline-flex items-center gap-2 rounded-lg bg-subtle px-2.5 py-1 text-xs ring-1 ring-line ring-inset"
+                        >
+                          <span className="font-semibold text-muted tabular-nums">{index + 1}</span>
+                          {labelKey !== undefined ? (
+                            <span className="font-medium text-ink">{t(labelKey)}</span>
+                          ) : (
+                            <code className="font-mono text-ink">{stage}</code>
+                          )}
+                        </li>
+                      );
+                    })}
                   </ol>
                 </dd>
               </dl>

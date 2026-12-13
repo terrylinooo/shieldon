@@ -23,7 +23,8 @@ describe('DashboardPage', () => {
     const chart = screen.getByRole('heading', { name: 'Blocked requests per day' }).closest('section') as HTMLElement;
     expect(chart).toHaveTextContent('63 in all');
     expect(screen.getByRole('link', { name: 'Change settings' })).toHaveAttribute('href', '/shieldon/settings');
-    expect(screen.getByText('FrequencyFilter')).toBeInTheDocument();
+    expect(screen.getByText('IP addresses')).toBeInTheDocument();
+    expect(screen.getByText('Request frequency')).toBeInTheDocument();
     expect(screen.getByText('1 hour')).toBeInTheDocument();
   });
 
@@ -95,11 +96,17 @@ describe('DashboardPage', () => {
   it('leaves the edge firewalls out for someone who may not see them', async () => {
     const { fetcher } = fakeFetch({
       'GET /shieldon/api/auth/session': { body: session({ user: account({ role: 'viewer', permissions: ['dashboard:view', 'rules:view'] }) }) },
-      'GET /shieldon/api/dashboard': { body: dashboard },
+      'GET /shieldon/api/dashboard': {
+        body: {
+          ...dashboard,
+          status: { ...dashboard.status, stages: [...dashboard.status.stages, 'CustomStage'] },
+        },
+      },
     });
     await renderPanel('/', fetcher);
 
     expect(await screen.findByRole('heading', { name: 'Active rules' })).toBeInTheDocument();
+    expect(screen.getByText('CustomStage')).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Edge firewalls' })).toBeNull();
   });
 });

@@ -4,7 +4,7 @@
     "src": "src/assets/shieldon-logo.svg"
   },
   "src/main.tsx": {
-    "file": "assets/main-DECZvZRD.js",
+    "file": "assets/main-Bm9AAX-D.js",
     "name": "main",
     "src": "src/main.tsx",
     "isEntry": true,
@@ -19,7 +19,7 @@
     ]
   },
   "src/pages/ApiDocsPage.tsx": {
-    "file": "assets/ApiDocsPage-CAi45kwo.js",
+    "file": "assets/ApiDocsPage-CImO-ksI.js",
     "name": "ApiDocsPage",
     "src": "src/pages/ApiDocsPage.tsx",
     "isDynamicEntry": true,
