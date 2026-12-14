@@ -2635,6 +2635,7 @@ export default defineConfig({
     },
     socialLinks: [
       { icon: 'github', link: 'https://github.com/terrylinooo/shieldon' },
+      { icon: 'x', link: 'https://x.com/terrylinooo' },
     ],
   },
 });

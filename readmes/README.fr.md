@@ -202,7 +202,7 @@ commençant par `php artisan shieldon:migrate-config`.
 
 ## Auteur
 
-Créé par **Terry Lin** — [terryl.in](https://terryl.in) · [Blog (Français)](https://terryl.in/fr/blog)
+Créé par **Terry Lin** — [terryl.in](https://terryl.in) · [Blog (Français)](https://terryl.in/fr/blog) · [X (@terrylinooo)](https://x.com/terrylinooo)
 
 ## Licence
 

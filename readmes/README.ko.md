@@ -143,7 +143,7 @@ php artisan shieldon:doctor
 
 ## 제작자
 
-**Terry Lin** 제작 — [terryl.in](https://terryl.in) · [Blog (한국어)](https://terryl.in/ko/blog)
+**Terry Lin** 제작 — [terryl.in](https://terryl.in) · [Blog (한국어)](https://terryl.in/ko/blog) · [X (@terrylinooo)](https://x.com/terrylinooo)
 
 ## 라이선스
 

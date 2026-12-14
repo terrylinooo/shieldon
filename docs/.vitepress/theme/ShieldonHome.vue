@@ -408,6 +408,8 @@ async function copySetup() {
           <span>{{ t.footerAuthor }}: <a href="https://terryl.in" target="_blank" rel="noopener">Terry Lin</a></span>
           <span class="sh-sep" aria-hidden="true">·</span>
           <a :href="t.blogUrl" target="_blank" rel="noopener">{{ t.footerBlog }}</a>
+          <span class="sh-sep" aria-hidden="true">·</span>
+          <a href="https://x.com/terrylinooo" target="_blank" rel="noopener" aria-label="X (@terrylinooo)">X</a>
         </div>
         <p class="sh-license">
           {{ t.footerLicensePrefix }}<a href="https://github.com/terrylinooo/shieldon/blob/3.x/LICENSE" target="_blank" rel="noopener">{{ t.footerLicenseLink }}</a>.

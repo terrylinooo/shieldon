@@ -128,7 +128,7 @@ php artisan shieldon:doctor
 
 ## 著者
 
-**Terry Lin** によって開発されました — [terryl.in](https://terryl.in) · [Blog (日本語)](https://terryl.in/ja/blog)
+**Terry Lin** によって開発されました — [terryl.in](https://terryl.in) · [Blog (日本語)](https://terryl.in/ja/blog) · [X (@terrylinooo)](https://x.com/terrylinooo)
 
 ## ライセンス
 

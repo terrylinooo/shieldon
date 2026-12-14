@@ -193,7 +193,7 @@ cosa è cambiato e come migrare un'installazione 2.x, a partire da
 
 ## Autore
 
-Creato da **Terry Lin** — [terryl.in](https://terryl.in) · [Blog (Italiano)](https://terryl.in/it/blog)
+Creato da **Terry Lin** — [terryl.in](https://terryl.in) · [Blog (Italiano)](https://terryl.in/it/blog) · [X (@terrylinooo)](https://x.com/terrylinooo)
 
 ## Licenza
 

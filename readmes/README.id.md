@@ -187,7 +187,7 @@ memindahkan pengaturan 2.x, dimulai dengan `php artisan shieldon:migrate-config`
 
 ## Penulis
 
-Dibuat oleh **Terry Lin** — [terryl.in](https://terryl.in) · [Blog (Bahasa Indonesia)](https://terryl.in/id/blog)
+Dibuat oleh **Terry Lin** — [terryl.in](https://terryl.in) · [Blog (Bahasa Indonesia)](https://terryl.in/id/blog) · [X (@terrylinooo)](https://x.com/terrylinooo)
 
 ## Lisensi
 
