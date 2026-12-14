@@ -147,4 +147,4 @@ php artisan shieldon:doctor
 
 ## 라이선스
 
-MIT. 자세한 내용은 [LICENSE](../LICENSE)를 참고하세요.
+MIT

@@ -199,4 +199,4 @@ php artisan shieldon:doctor
 
 ## Лицензия
 
-MIT. См. [LICENSE](../LICENSE).
+MIT

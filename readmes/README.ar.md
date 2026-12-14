@@ -147,4 +147,4 @@ php artisan shieldon:doctor
 
 ## الرخصة
 
-رخصة MIT. راجع [LICENSE](../LICENSE).
+MIT

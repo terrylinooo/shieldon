@@ -201,4 +201,4 @@ Criado por **Terry Lin** — [terryl.in](https://terryl.in) · [Blog (Português
 
 ## Licença
 
-MIT. Consulte [LICENSE](../LICENSE).
+MIT

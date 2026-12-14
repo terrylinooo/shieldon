@@ -193,4 +193,4 @@ Created by **Terry Lin** — [terryl.in](https://terryl.in) · [Blog (English)](
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT

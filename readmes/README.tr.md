@@ -203,4 +203,4 @@ başına değişiklikleri listeler.
 
 ## Lisans
 
-MIT. Bkz. [LICENSE](../LICENSE).
+MIT

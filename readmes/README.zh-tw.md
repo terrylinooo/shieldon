@@ -132,4 +132,4 @@ php artisan shieldon:doctor
 
 ## 授權條款
 
-MIT 授權。請參閱 [LICENSE](../LICENSE)。
+MIT

@@ -191,4 +191,4 @@ Dibuat oleh **Terry Lin** — [terryl.in](https://terryl.in) · [Blog (Bahasa In
 
 ## Lisensi
 
-MIT. Lihat [LICENSE](../LICENSE).
+MIT

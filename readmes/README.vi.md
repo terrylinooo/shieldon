@@ -194,4 +194,4 @@ Phát triển bởi **Terry Lin** — [terryl.in](https://terryl.in) · [Blog (T
 
 ## Giấy phép
 
-MIT. Xem [LICENSE](../LICENSE).
+MIT

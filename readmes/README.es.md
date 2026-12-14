@@ -197,4 +197,4 @@ Creado por **Terry Lin** — [terryl.in](https://terryl.in) · [Blog (Español)]
 
 ## Licencia
 
-MIT. Consulta [LICENSE](../LICENSE).
+MIT

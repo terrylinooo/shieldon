@@ -199,4 +199,4 @@ Erstellt von **Terry Lin** — [terryl.in](https://terryl.in) · [Blog (Deutsch)
 
 ## Lizenz
 
-MIT. Siehe [LICENSE](../LICENSE).
+MIT
