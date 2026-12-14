@@ -6,4 +6,7 @@ composer.lock
 .phpunit.result.cache
 resources/panel/node_modules
 resources/panel/coverage
+docs/node_modules
+docs/.vitepress/cache
+docs/.vitepress/dist
 test.sh

@@ -1,0 +1,13 @@
+{
+  "name": "shieldon-docs",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "docs:dev": "vitepress dev .",
+    "docs:build": "vitepress build . && cp 3.x/openapi.json .vitepress/dist/3.x/openapi.json",
+    "docs:preview": "vitepress preview ."
+  },
+  "devDependencies": {
+    "vitepress": "^1.6.3"
+  }
+}
