@@ -28,6 +28,35 @@ export default defineConfig({
     /openapi\.json$/,
     /design\/(ARCHITECTURE|EDGE|ROADMAP)(\.md)?$/,
   ],
+  markdown: {
+    config(md) {
+      md.core.ruler.after('inline', 'rewrite-doc-links', (state) => {
+        for (const token of state.tokens) {
+          if (token.type !== 'inline' || !token.children) continue;
+          for (const child of token.children) {
+            if (child.type !== 'link_open') continue;
+            const href = child.attrGet('href');
+            if (!href) continue;
+            if (/^(\.\/)?README\.md(#.*)?$/.test(href)) {
+              child.attrSet('href', href.replace(/^(\.\/)?README\.md/, './index.md'));
+            } else if (/^(\.\.\/)+README\.md$/.test(href)) {
+              child.attrSet('href', 'https://github.com/terrylinooo/shieldon#readme');
+            } else if (/^(\.\.\/)+(UPGRADE|CHANGELOG)\.md(#.*)?$/.test(href)) {
+              const m = href.match(/(UPGRADE|CHANGELOG)\.md(#.*)?$/);
+              if (m) {
+                child.attrSet('href', `https://github.com/terrylinooo/shieldon/blob/3.x/${m[1]}.md${m[2] ?? ''}`);
+              }
+            } else if (/^(\.\/)?design\/(ARCHITECTURE|EDGE|ROADMAP)\.md(#.*)?$/.test(href)) {
+              const m = href.match(/design\/(ARCHITECTURE|EDGE|ROADMAP)\.md(#.*)?$/);
+              if (m) {
+                child.attrSet('href', `https://github.com/terrylinooo/shieldon/blob/3.x/docs/3.x/design/${m[1]}.md${m[2] ?? ''}`);
+              }
+            }
+          }
+        }
+      });
+    },
+  },
   head: [
     ['link', { rel: 'icon', type: 'image/svg+xml', href: '/shieldon/logo.svg' }],
   ],
