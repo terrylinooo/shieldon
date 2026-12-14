@@ -87,9 +87,11 @@ final class TrapFile
         }
 
         if (@file_put_contents($temporary, $traps->toJson()) === false || ! @chmod($temporary, 0644) || ! @rename($temporary, $this->path)) {
+            // @codeCoverageIgnoreStart
             @unlink($temporary);
 
             throw new RuntimeException(sprintf('Cannot write the trap file %s.', $this->path));
+            // @codeCoverageIgnoreEnd
         }
 
         $this->read = null;

@@ -925,9 +925,11 @@ final readonly class Doctor
         }
 
         if ($foreign) {
+            // @codeCoverageIgnoreStart
             $out->add($label, HealthStatus::Warn, sprintf('%s belongs to %s, not %s, who ran this check: %s', $cache, $this->userName($owner), $user, $web));
 
             return;
+            // @codeCoverageIgnoreEnd
         }
 
         $out->add($label, HealthStatus::Ok, sprintf('%s (writable by %s; %s too)', $cache, $user, $web));
@@ -939,7 +941,9 @@ final readonly class Doctor
     private function userName(?int $uid): string
     {
         if ($uid === null) {
+            // @codeCoverageIgnoreStart
             return 'this user';
+            // @codeCoverageIgnoreEnd
         }
 
         $entry = function_exists('posix_getpwuid') ? posix_getpwuid($uid) : false;

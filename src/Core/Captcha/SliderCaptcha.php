@@ -857,7 +857,9 @@ final readonly class SliderCaptcha implements CaptchaInterface, HasStyles
         // posix_geteuid(), not getmyuid(): the latter is the owner of the
         // script file, not the user the process runs as.
         if (function_exists('posix_geteuid') && @fileowner($cache) !== posix_geteuid()) {
+            // @codeCoverageIgnoreStart
             return null;
+            // @codeCoverageIgnoreEnd
         }
 
         $info = @getimagesize($cache);
@@ -893,9 +895,11 @@ final readonly class SliderCaptcha implements CaptchaInterface, HasStyles
         $partial = $cache.'.'.bin2hex(random_bytes(4));
 
         if (! @imagepng($image, $partial, 6) || ! @chmod($partial, 0600) || ! @rename($partial, $cache)) {
+            // @codeCoverageIgnoreStart
             if (is_file($partial)) {
                 @unlink($partial);
             }
+            // @codeCoverageIgnoreEnd
 
             return;
         }

@@ -141,9 +141,8 @@ final readonly class TrapGenerator
         $template = str_replace('{k}', $keyword, $templates[$this->random->getInt(0, count($templates) - 1)]);
         $prefix = self::PREFIXES[$this->random->getInt(0, count(self::PREFIXES) - 1)];
 
-        $path = (string) preg_replace_callback('/\{(p|v|hex|id)\}/', fn (array $match): string => match ($match[1]) {
+        $path = (string) preg_replace_callback('/\{(p|hex|id)\}/', fn (array $match): string => match ($match[1]) {
             'p' => str_replace('{v}', $this->version(), $prefix),
-            'v' => $this->version(),
             'hex' => $this->hex($this->random->getInt(6, 10)),
             default => (string) $this->random->getInt(10_000, 9_999_999),
         }, $template);
