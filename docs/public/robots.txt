@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://terrylinooo.github.io/shieldon/sitemap.xml

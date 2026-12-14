@@ -1,0 +1,65 @@
+# Shieldon
+
+> Shieldon 3.x is an open-source (MIT) web application firewall (WAF) for PHP 8.2+ with first-class Laravel 12/13 integration, edge firewall synchronization, honeypot traps, scanner probe detection, a React 19 admin panel, and an MCP server for AI agents.
+
+- Repository: https://github.com/terrylinooo/shieldon
+- Documentation: https://terrylinooo.github.io/shieldon/
+- Packagist: https://packagist.org/packages/shieldon/shieldon
+- License: MIT
+- Author: Terry Lin (https://terryl.in)
+
+## Quick Install
+
+```bash
+composer require shieldon/shieldon
+php artisan shieldon:install
+```
+
+## Core Documentation (3.x)
+
+- [Documentation Index](https://terrylinooo.github.io/shieldon/3.x/): Overview of all Shieldon 3.x guides.
+- [Installation](https://terrylinooo.github.io/shieldon/3.x/installation.html): Composer installation, migrations, middleware, and initial setup for Laravel 12/13.
+- [How It Works](https://terrylinooo.github.io/shieldon/3.x/how-it-works.html): Defense layers, inspection pipeline, rules, filters, verdicts, and bans.
+- [Configuration](https://terrylinooo.github.io/shieldon/3.x/configuration.html): Full `config/shieldon.php` reference and environment variables.
+- [Admin Panel](https://terrylinooo.github.io/shieldon/3.x/admin-panel.html): Dashboard, rules, logs, audit trail, and system health UI.
+- [Rule Components](https://terrylinooo.github.io/shieldon/3.x/rule-components.html): Reordering stages, toggling built-in rules, dry-run testing, and custom no-code components.
+- [Panel Accounts](https://terrylinooo.github.io/shieldon/3.x/panel-accounts.html): Multi-user roles, granular permissions, 2FA, and sudo mode.
+
+## Defense & Mitigation
+
+- [CAPTCHA](https://terrylinooo.github.io/shieldon/3.x/captcha.html): Built-in slider puzzle, proof-of-work, Cloudflare Turnstile, Google reCAPTCHA, and hCaptcha drivers.
+- [Honeypot](https://terrylinooo.github.io/shieldon/3.x/honeypot.html): Decoy URLs injected into HTML responses that automatically ban crawlers hitting them.
+- [Scanner Probes](https://terrylinooo.github.io/shieldon/3.x/scanner-probes.html): Built-in catalogue of vulnerability scanner paths (`/.env`, `/wp-login.php`, etc.) and auto-banning.
+- [Cross-site Bans](https://terrylinooo.github.io/shieldon/3.x/cross-site-bans.html): Handling requests sent for foreign Host headers.
+- [JavaScript Cookie](https://terrylinooo.github.io/shieldon/3.x/javascript-cookie.html): Lightweight client-side JavaScript cookie verification filter.
+- [Alerts](https://terrylinooo.github.io/shieldon/3.x/alerts.html): Throttled notifications via email, Slack, Telegram, Discord, and webhooks.
+
+## Integrations & Operations
+
+- [Edge Firewalls](https://terrylinooo.github.io/shieldon/3.x/edge-firewalls.html): Automatic blocklist sync to Cloudflare, AWS WAF, Google Cloud Armor, and Azure WAF.
+- [fail2ban](https://terrylinooo.github.io/shieldon/3.x/fail2ban.html): Writing permanent bans to a structured log for server-level fail2ban blocking.
+- [Several Servers](https://terrylinooo.github.io/shieldon/3.x/several-servers.html): Multi-server deployment, trusted proxy presets, shared cache counters, and database locking.
+- [Artisan & Facade](https://terrylinooo.github.io/shieldon/3.x/artisan.html): CLI commands (`shieldon:ban`, `shieldon:doctor`, `shieldon:honeypot`, etc.) and Laravel Facade API.
+- [REST API](https://terrylinooo.github.io/shieldon/3.x/api.html): Stateless Bearer-token API keys with scoped permissions and rate limits.
+- [MCP (AI Agents)](https://terrylinooo.github.io/shieldon/3.x/mcp.html): Model Context Protocol endpoint with human-in-the-loop approval queue for write operations.
+- [Extending Shieldon](https://terrylinooo.github.io/shieldon/3.x/extending.html): Writing custom `Stage` classes, storage drivers, and CAPTCHA drivers.
+- [Without Laravel](https://terrylinooo.github.io/shieldon/3.x/without-laravel.html): Using framework-agnostic `Shieldon\Core` in plain PHP, WordPress, or PSR-15 apps.
+- [Known Limitations](https://terrylinooo.github.io/shieldon/3.x/known-limitations.html): Architectural trade-offs and operational boundaries.
+
+## Localized Documentation (15 Languages)
+
+- English: https://terrylinooo.github.io/shieldon/
+- 繁體中文: https://terrylinooo.github.io/shieldon/zh-tw/
+- 简体中文: https://terrylinooo.github.io/shieldon/zh-cn/
+- 日本語: https://terrylinooo.github.io/shieldon/ja/
+- 한국어: https://terrylinooo.github.io/shieldon/ko/
+- Français: https://terrylinooo.github.io/shieldon/fr/
+- Deutsch: https://terrylinooo.github.io/shieldon/de/
+- Español: https://terrylinooo.github.io/shieldon/es/
+- Português: https://terrylinooo.github.io/shieldon/pt/
+- Italiano: https://terrylinooo.github.io/shieldon/it/
+- Русский: https://terrylinooo.github.io/shieldon/ru/
+- Türkçe: https://terrylinooo.github.io/shieldon/tr/
+- Tiếng Việt: https://terrylinooo.github.io/shieldon/vi/
+- Bahasa Indonesia: https://terrylinooo.github.io/shieldon/id/
+- العربية (RTL): https://terrylinooo.github.io/shieldon/ar/

@@ -57,9 +57,36 @@ export default defineConfig({
       });
     },
   },
+  sitemap: {
+    hostname: 'https://terrylinooo.github.io/shieldon/',
+  },
   head: [
     ['link', { rel: 'icon', type: 'image/svg+xml', href: '/shieldon/logo.svg' }],
+    ['meta', { name: 'theme-color', content: '#0f3d33' }],
+    ['meta', { property: 'og:type', content: 'website' }],
+    ['meta', { property: 'og:site_name', content: 'Shieldon' }],
+    ['meta', { property: 'og:image', content: 'https://terrylinooo.github.io/shieldon/og-card.png' }],
+    ['meta', { property: 'og:image:width', content: '1200' }],
+    ['meta', { property: 'og:image:height', content: '630' }],
+    ['meta', { property: 'og:image:alt', content: 'Shieldon 3.0 — Application-Layer WAF for PHP & Laravel' }],
+    ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
+    ['meta', { name: 'twitter:creator', content: '@terrylinooo' }],
+    ['meta', { name: 'twitter:image', content: 'https://terrylinooo.github.io/shieldon/og-card.png' }],
   ],
+  transformHead({ pageData, title, description }) {
+    const rel = pageData.relativePath
+      .replace(/(^|\/)index\.md$/, '$1')
+      .replace(/\.md$/, '.html');
+    const url = `https://terrylinooo.github.io/shieldon/${rel}`;
+    return [
+      ['link', { rel: 'canonical', href: url }],
+      ['meta', { property: 'og:url', content: url }],
+      ['meta', { property: 'og:title', content: title }],
+      ['meta', { property: 'og:description', content: description }],
+      ['meta', { name: 'twitter:title', content: title }],
+      ['meta', { name: 'twitter:description', content: description }],
+    ];
+  },
   locales: {
     "root": {
         "label": "English",
