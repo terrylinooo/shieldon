@@ -75,6 +75,7 @@ export default defineConfig({
                 "/3.x/": [
                     {
                         "text": "Getting Started",
+                        "collapsed": false,
                         "items": [
                             {
                                 "text": "Overview",
@@ -96,6 +97,7 @@ export default defineConfig({
                     },
                     {
                         "text": "Protection",
+                        "collapsed": true,
                         "items": [
                             {
                                 "text": "Rule components",
@@ -125,6 +127,7 @@ export default defineConfig({
                     },
                     {
                         "text": "Operations",
+                        "collapsed": true,
                         "items": [
                             {
                                 "text": "Alerts",
@@ -150,6 +153,7 @@ export default defineConfig({
                     },
                     {
                         "text": "Admin Panel & Automation",
+                        "collapsed": true,
                         "items": [
                             {
                                 "text": "Admin panel",
@@ -175,6 +179,7 @@ export default defineConfig({
                     },
                     {
                         "text": "Beyond Laravel",
+                        "collapsed": true,
                         "items": [
                             {
                                 "text": "Extending",
@@ -243,6 +248,7 @@ export default defineConfig({
                 "/zh-tw/3.x/": [
                     {
                         "text": "快速開始",
+                        "collapsed": false,
                         "items": [
                             {
                                 "text": "概覽",
@@ -264,6 +270,7 @@ export default defineConfig({
                     },
                     {
                         "text": "防護機制",
+                        "collapsed": true,
                         "items": [
                             {
                                 "text": "規則元件",
@@ -293,6 +300,7 @@ export default defineConfig({
                     },
                     {
                         "text": "維運管理",
+                        "collapsed": true,
                         "items": [
                             {
                                 "text": "警報通知",
@@ -318,6 +326,7 @@ export default defineConfig({
                     },
                     {
                         "text": "管理面板與自動化",
+                        "collapsed": true,
                         "items": [
                             {
                                 "text": "管理面板",
@@ -343,6 +352,7 @@ export default defineConfig({
                     },
                     {
                         "text": "Laravel 以外的環境",
+                        "collapsed": true,
                         "items": [
                             {
                                 "text": "擴充功能",
@@ -411,6 +421,7 @@ export default defineConfig({
                 "/zh-cn/3.x/": [
                     {
                         "text": "快速开始",
+                        "collapsed": false,
                         "items": [
                             {
                                 "text": "概览",
@@ -432,6 +443,7 @@ export default defineConfig({
                     },
                     {
                         "text": "防护功能",
+                        "collapsed": true,
                         "items": [
                             {
                                 "text": "规则组件",
@@ -461,6 +473,7 @@ export default defineConfig({
                     },
                     {
                         "text": "运维部署",
+                        "collapsed": true,
                         "items": [
                             {
                                 "text": "告警通知",
@@ -486,6 +499,7 @@ export default defineConfig({
                     },
                     {
                         "text": "管理面板与自动化",
+                        "collapsed": true,
                         "items": [
                             {
                                 "text": "管理面板",
@@ -511,6 +525,7 @@ export default defineConfig({
                     },
                     {
                         "text": "Laravel 之外",
+                        "collapsed": true,
                         "items": [
                             {
                                 "text": "扩展开发",
@@ -579,6 +594,7 @@ export default defineConfig({
                 "/ja/3.x/": [
                     {
                         "text": "はじめに",
+                        "collapsed": false,
                         "items": [
                             {
                                 "text": "概要",
@@ -600,6 +616,7 @@ export default defineConfig({
                     },
                     {
                         "text": "保護機能",
+                        "collapsed": true,
                         "items": [
                             {
                                 "text": "ルールコンポーネント",
@@ -629,6 +646,7 @@ export default defineConfig({
                     },
                     {
                         "text": "運用",
+                        "collapsed": true,
                         "items": [
                             {
                                 "text": "アラート",
@@ -654,6 +672,7 @@ export default defineConfig({
                     },
                     {
                         "text": "管理パネルと自動化",
+                        "collapsed": true,
                         "items": [
                             {
                                 "text": "管理パネル",
@@ -679,6 +698,7 @@ export default defineConfig({
                     },
                     {
                         "text": "Laravel 以外の環境",
+                        "collapsed": true,
                         "items": [
                             {
                                 "text": "拡張",
@@ -747,6 +767,7 @@ export default defineConfig({
                 "/ko/3.x/": [
                     {
                         "text": "시작하기",
+                        "collapsed": false,
                         "items": [
                             {
                                 "text": "개요",
@@ -768,6 +789,7 @@ export default defineConfig({
                     },
                     {
                         "text": "보안 기능",
+                        "collapsed": true,
                         "items": [
                             {
                                 "text": "규칙 구성 요소",
@@ -797,6 +819,7 @@ export default defineConfig({
                     },
                     {
                         "text": "운영",
+                        "collapsed": true,
                         "items": [
                             {
                                 "text": "알림",
@@ -822,6 +845,7 @@ export default defineConfig({
                     },
                     {
                         "text": "관리자 패널 및 자동화",
+                        "collapsed": true,
                         "items": [
                             {
                                 "text": "관리자 패널",
@@ -847,6 +871,7 @@ export default defineConfig({
                     },
                     {
                         "text": "Laravel 외 환경",
+                        "collapsed": true,
                         "items": [
                             {
                                 "text": "확장하기",
@@ -915,6 +940,7 @@ export default defineConfig({
                 "/fr/3.x/": [
                     {
                         "text": "Démarrage",
+                        "collapsed": false,
                         "items": [
                             {
                                 "text": "Vue d'ensemble",
@@ -936,6 +962,7 @@ export default defineConfig({
                     },
                     {
                         "text": "Protection",
+                        "collapsed": true,
                         "items": [
                             {
                                 "text": "Composants de règles",
@@ -965,6 +992,7 @@ export default defineConfig({
                     },
                     {
                         "text": "Opérations",
+                        "collapsed": true,
                         "items": [
                             {
                                 "text": "Alertes",
@@ -990,6 +1018,7 @@ export default defineConfig({
                     },
                     {
                         "text": "Panneau d'admin & Automatisation",
+                        "collapsed": true,
                         "items": [
                             {
                                 "text": "Panneau d'administration",
@@ -1015,6 +1044,7 @@ export default defineConfig({
                     },
                     {
                         "text": "Au-delà de Laravel",
+                        "collapsed": true,
                         "items": [
                             {
                                 "text": "Extension",
@@ -1083,6 +1113,7 @@ export default defineConfig({
                 "/de/3.x/": [
                     {
                         "text": "Erste Schritte",
+                        "collapsed": false,
                         "items": [
                             {
                                 "text": "Übersicht",
@@ -1104,6 +1135,7 @@ export default defineConfig({
                     },
                     {
                         "text": "Schutz",
+                        "collapsed": true,
                         "items": [
                             {
                                 "text": "Regelkomponenten",
@@ -1133,6 +1165,7 @@ export default defineConfig({
                     },
                     {
                         "text": "Betrieb",
+                        "collapsed": true,
                         "items": [
                             {
                                 "text": "Benachrichtigungen",
@@ -1158,6 +1191,7 @@ export default defineConfig({
                     },
                     {
                         "text": "Admin-Panel & Automatisierung",
+                        "collapsed": true,
                         "items": [
                             {
                                 "text": "Admin-Panel",
@@ -1183,6 +1217,7 @@ export default defineConfig({
                     },
                     {
                         "text": "Über Laravel hinaus",
+                        "collapsed": true,
                         "items": [
                             {
                                 "text": "Erweiterung",
@@ -1251,6 +1286,7 @@ export default defineConfig({
                 "/es/3.x/": [
                     {
                         "text": "Primeros pasos",
+                        "collapsed": false,
                         "items": [
                             {
                                 "text": "Descripción general",
@@ -1272,6 +1308,7 @@ export default defineConfig({
                     },
                     {
                         "text": "Protección",
+                        "collapsed": true,
                         "items": [
                             {
                                 "text": "Componentes de reglas",
@@ -1301,6 +1338,7 @@ export default defineConfig({
                     },
                     {
                         "text": "Operaciones",
+                        "collapsed": true,
                         "items": [
                             {
                                 "text": "Alertas",
@@ -1326,6 +1364,7 @@ export default defineConfig({
                     },
                     {
                         "text": "Panel de administración y automatización",
+                        "collapsed": true,
                         "items": [
                             {
                                 "text": "Panel de administración",
@@ -1351,6 +1390,7 @@ export default defineConfig({
                     },
                     {
                         "text": "Más allá de Laravel",
+                        "collapsed": true,
                         "items": [
                             {
                                 "text": "Extensión",
@@ -1419,6 +1459,7 @@ export default defineConfig({
                 "/pt/3.x/": [
                     {
                         "text": "Primeiros Passos",
+                        "collapsed": false,
                         "items": [
                             {
                                 "text": "Visão geral",
@@ -1440,6 +1481,7 @@ export default defineConfig({
                     },
                     {
                         "text": "Proteção",
+                        "collapsed": true,
                         "items": [
                             {
                                 "text": "Componentes de regras",
@@ -1469,6 +1511,7 @@ export default defineConfig({
                     },
                     {
                         "text": "Operações",
+                        "collapsed": true,
                         "items": [
                             {
                                 "text": "Alertas",
@@ -1494,6 +1537,7 @@ export default defineConfig({
                     },
                     {
                         "text": "Painel Admin & Automação",
+                        "collapsed": true,
                         "items": [
                             {
                                 "text": "Painel administrativo",
@@ -1519,6 +1563,7 @@ export default defineConfig({
                     },
                     {
                         "text": "Além do Laravel",
+                        "collapsed": true,
                         "items": [
                             {
                                 "text": "Extensão",
@@ -1587,6 +1632,7 @@ export default defineConfig({
                 "/it/3.x/": [
                     {
                         "text": "Per iniziare",
+                        "collapsed": false,
                         "items": [
                             {
                                 "text": "Panoramica",
@@ -1608,6 +1654,7 @@ export default defineConfig({
                     },
                     {
                         "text": "Protezione",
+                        "collapsed": true,
                         "items": [
                             {
                                 "text": "Componenti delle regole",
@@ -1637,6 +1684,7 @@ export default defineConfig({
                     },
                     {
                         "text": "Operazioni",
+                        "collapsed": true,
                         "items": [
                             {
                                 "text": "Avvisi",
@@ -1662,6 +1710,7 @@ export default defineConfig({
                     },
                     {
                         "text": "Pannello Admin e Automazione",
+                        "collapsed": true,
                         "items": [
                             {
                                 "text": "Pannello di amministrazione",
@@ -1687,6 +1736,7 @@ export default defineConfig({
                     },
                     {
                         "text": "Oltre Laravel",
+                        "collapsed": true,
                         "items": [
                             {
                                 "text": "Estensione",
@@ -1755,6 +1805,7 @@ export default defineConfig({
                 "/ru/3.x/": [
                     {
                         "text": "Начало работы",
+                        "collapsed": false,
                         "items": [
                             {
                                 "text": "Обзор",
@@ -1776,6 +1827,7 @@ export default defineConfig({
                     },
                     {
                         "text": "Защита",
+                        "collapsed": true,
                         "items": [
                             {
                                 "text": "Компоненты правил",
@@ -1805,6 +1857,7 @@ export default defineConfig({
                     },
                     {
                         "text": "Эксплуатация",
+                        "collapsed": true,
                         "items": [
                             {
                                 "text": "Уведомления",
@@ -1830,6 +1883,7 @@ export default defineConfig({
                     },
                     {
                         "text": "Панель администратора и автоматизация",
+                        "collapsed": true,
                         "items": [
                             {
                                 "text": "Панель администратора",
@@ -1855,6 +1909,7 @@ export default defineConfig({
                     },
                     {
                         "text": "Вне Laravel",
+                        "collapsed": true,
                         "items": [
                             {
                                 "text": "Расширение",
@@ -1923,6 +1978,7 @@ export default defineConfig({
                 "/tr/3.x/": [
                     {
                         "text": "Başlarken",
+                        "collapsed": false,
                         "items": [
                             {
                                 "text": "Genel Bakış",
@@ -1944,6 +2000,7 @@ export default defineConfig({
                     },
                     {
                         "text": "Koruma",
+                        "collapsed": true,
                         "items": [
                             {
                                 "text": "Kural bileşenleri",
@@ -1973,6 +2030,7 @@ export default defineConfig({
                     },
                     {
                         "text": "Operasyonlar",
+                        "collapsed": true,
                         "items": [
                             {
                                 "text": "Uyarılar",
@@ -1998,6 +2056,7 @@ export default defineConfig({
                     },
                     {
                         "text": "Yönetim Paneli ve Otomasyon",
+                        "collapsed": true,
                         "items": [
                             {
                                 "text": "Yönetim paneli",
@@ -2023,6 +2082,7 @@ export default defineConfig({
                     },
                     {
                         "text": "Laravel Dışında",
+                        "collapsed": true,
                         "items": [
                             {
                                 "text": "Genişletme",
@@ -2091,6 +2151,7 @@ export default defineConfig({
                 "/vi/3.x/": [
                     {
                         "text": "Bắt đầu",
+                        "collapsed": false,
                         "items": [
                             {
                                 "text": "Tổng quan",
@@ -2112,6 +2173,7 @@ export default defineConfig({
                     },
                     {
                         "text": "Bảo vệ",
+                        "collapsed": true,
                         "items": [
                             {
                                 "text": "Thành phần quy tắc",
@@ -2141,6 +2203,7 @@ export default defineConfig({
                     },
                     {
                         "text": "Vận hành",
+                        "collapsed": true,
                         "items": [
                             {
                                 "text": "Cảnh báo",
@@ -2166,6 +2229,7 @@ export default defineConfig({
                     },
                     {
                         "text": "Bảng quản trị & Tự động hóa",
+                        "collapsed": true,
                         "items": [
                             {
                                 "text": "Bảng quản trị",
@@ -2191,6 +2255,7 @@ export default defineConfig({
                     },
                     {
                         "text": "Ngoài Laravel",
+                        "collapsed": true,
                         "items": [
                             {
                                 "text": "Mở rộng",
@@ -2259,6 +2324,7 @@ export default defineConfig({
                 "/id/3.x/": [
                     {
                         "text": "Memulai",
+                        "collapsed": false,
                         "items": [
                             {
                                 "text": "Ringkasan",
@@ -2280,6 +2346,7 @@ export default defineConfig({
                     },
                     {
                         "text": "Perlindungan",
+                        "collapsed": true,
                         "items": [
                             {
                                 "text": "Komponen aturan",
@@ -2309,6 +2376,7 @@ export default defineConfig({
                     },
                     {
                         "text": "Operasi",
+                        "collapsed": true,
                         "items": [
                             {
                                 "text": "Peringatan",
@@ -2334,6 +2402,7 @@ export default defineConfig({
                     },
                     {
                         "text": "Panel Admin & Otomatisasi",
+                        "collapsed": true,
                         "items": [
                             {
                                 "text": "Panel admin",
@@ -2359,6 +2428,7 @@ export default defineConfig({
                     },
                     {
                         "text": "Di Luar Laravel",
+                        "collapsed": true,
                         "items": [
                             {
                                 "text": "Ekstensi",
@@ -2427,6 +2497,7 @@ export default defineConfig({
                 "/ar/3.x/": [
                     {
                         "text": "البدء",
+                        "collapsed": false,
                         "items": [
                             {
                                 "text": "نظرة عامة",
@@ -2448,6 +2519,7 @@ export default defineConfig({
                     },
                     {
                         "text": "الحماية",
+                        "collapsed": true,
                         "items": [
                             {
                                 "text": "مكوّنات القواعد",
@@ -2477,6 +2549,7 @@ export default defineConfig({
                     },
                     {
                         "text": "العمليات",
+                        "collapsed": true,
                         "items": [
                             {
                                 "text": "التنبيهات",
@@ -2502,6 +2575,7 @@ export default defineConfig({
                     },
                     {
                         "text": "لوحة التحكم والأتمتة",
+                        "collapsed": true,
                         "items": [
                             {
                                 "text": "لوحة التحكم",
@@ -2527,6 +2601,7 @@ export default defineConfig({
                     },
                     {
                         "text": "ما وراء Laravel",
+                        "collapsed": true,
                         "items": [
                             {
                                 "text": "التوسيع",

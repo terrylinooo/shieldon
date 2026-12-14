@@ -401,17 +401,17 @@ async function copySetup() {
               <li><a href="https://github.com/terrylinooo/shieldon" target="_blank" rel="noopener">GitHub</a></li>
               <li><a href="https://github.com/terrylinooo/shieldon/issues" target="_blank" rel="noopener">Issues</a></li>
               <li><a href="https://github.com/terrylinooo/shieldon/blob/3.x/CHANGELOG.md" target="_blank" rel="noopener">{{ t.footerChangelog }}</a></li>
-              <li>
-                <a href="https://terryl.in" target="_blank" rel="noopener">terryl.in</a>
-                ·
-                <a :href="t.blogUrl" target="_blank" rel="noopener">{{ t.footerBlog }}</a>
-              </li>
             </ul>
           </div>
         </nav>
+        <div class="sh-author-bar">
+          <span>{{ t.footerAuthor }}</span>
+          <span class="sh-sep" aria-hidden="true">·</span>
+          <a href="https://terryl.in" target="_blank" rel="noopener">terryl.in</a>
+          <span class="sh-sep" aria-hidden="true">·</span>
+          <a :href="t.blogUrl" target="_blank" rel="noopener">{{ t.footerBlog }} ({{ t.blogUrl.replace('https://', '') }})</a>
+        </div>
         <p class="sh-license">
-          {{ t.footerAuthor }} (<a href="https://terryl.in" target="_blank" rel="noopener">terryl.in</a> ·
-          <a :href="t.blogUrl" target="_blank" rel="noopener">{{ t.blogUrl.replace('https://', '') }}</a>) ·
           {{ t.footerLicensePrefix }}<a href="https://github.com/terrylinooo/shieldon/blob/3.x/LICENSE" target="_blank" rel="noopener">{{ t.footerLicenseLink }}</a>.
         </p>
       </div>
@@ -973,10 +973,36 @@ async function copySetup() {
   margin-top: 4px;
 }
 
+.sh-author-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 0;
+  border-top: 1px solid var(--sh-line);
+  font-size: 13px;
+  color: var(--sh-ink);
+}
+
+.sh-author-bar a {
+  color: var(--sh-teal);
+  font-weight: 500;
+}
+
+.sh-author-bar a:hover {
+  color: var(--sh-blue);
+}
+
+.sh-sep {
+  color: var(--sh-muted);
+}
+
 .sh-license {
   padding: 10px 0 14px;
   border-top: 1px solid var(--sh-line);
   font-size: 12px;
+  text-align: center;
 }
 
 .sh-license a {

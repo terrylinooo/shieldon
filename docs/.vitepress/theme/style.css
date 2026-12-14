@@ -64,3 +64,20 @@
 .VPNavBarTitle .logo {
   height: 26px;
 }
+
+/* Keep sidebar compact so all groups fit comfortably without hiding bottom items */
+.VPSidebar {
+  padding-bottom: 64px !important;
+}
+
+.VPSidebar .group + .group {
+  padding-top: 8px;
+}
+
+.VPSidebarItem.level-0 {
+  padding-bottom: 10px;
+}
+
+.VPSidebarItem.level-1 .link {
+  padding: 3px 0;
+}
