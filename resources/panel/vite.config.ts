@@ -34,7 +34,7 @@ export default defineConfig({
       include: ['src/**', '../../src/Core/Captcha/scripts/**', '../vite/**'],
       exclude: ['../../src/Core/Captcha/scripts/inline.js'],
       allowExternal: true,
-      reporter: ['text', 'html'],
+      reporter: ['text', 'html', 'lcov'],
       reportsDirectory: './coverage',
       thresholds: {
         statements: 100,

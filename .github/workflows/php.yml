@@ -83,7 +83,17 @@ jobs:
           composer update --prefer-dist --no-interaction
 
       - name: Tests
-        run: composer test -- ${{ matrix.coverage && '--coverage --min=100' || '' }}
+        run: composer test -- ${{ matrix.coverage && '--coverage --min=100 --coverage-clover=coverage.xml' || '' }}
+
+      - name: Upload PHP coverage to Codecov
+        if: ${{ !cancelled() && matrix.coverage }}
+        uses: codecov/codecov-action@v5
+        with:
+          files: coverage.xml
+          flags: php
+          fail_ci_if_error: false
+        env:
+          CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
 
   quality:
     runs-on: ubuntu-latest
@@ -127,6 +137,16 @@ jobs:
       - run: npm run typecheck
       # Runs the tests and fails below 100% coverage (see vite.config.ts).
       - run: npm run coverage
+
+      - name: Upload panel coverage to Codecov
+        if: ${{ !cancelled() }}
+        uses: codecov/codecov-action@v5
+        with:
+          files: resources/panel/coverage/lcov.info
+          flags: panel
+          fail_ci_if_error: false
+        env:
+          CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
       - run: npm run build
 
       # The package ships the built panel; a source change without a
