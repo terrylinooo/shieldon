@@ -436,11 +436,7 @@ async function copySetup() {
   color: var(--sh-teal);
 }
 
-.sh-home h1,
-.sh-home h2,
-.sh-home h3,
-.sh-home p,
-.sh-home figure {
+:where(.sh-home h1, .sh-home h2, .sh-home h3, .sh-home p, .sh-home figure) {
   margin: 0;
 }
 
@@ -515,7 +511,7 @@ async function copySetup() {
   font-weight: 600;
   letter-spacing: -0.025em;
   line-height: 1.25;
-  margin-bottom: 13px;
+  margin-bottom: 16px;
   color: var(--sh-ink);
 }
 
@@ -680,9 +676,9 @@ async function copySetup() {
 }
 
 .sh-pipeline-detail {
-  margin-top: 8px;
+  margin-top: 10px;
   min-height: 35px;
-  padding: 7px 11px;
+  padding: 8px 12px;
   border: 1px solid var(--sh-line);
   border-radius: 7px;
   background: var(--sh-surface);
