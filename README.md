@@ -1,5 +1,23 @@
 <h1><img src="docs/images/logo.svg" alt="Shieldon" width="314" height="75"></h1>
 
+<p>
+  <strong>English</strong> ·
+  <a href="readmes/README.zh-tw.md">繁體中文</a> ·
+  <a href="readmes/README.zh-cn.md">简体中文</a> ·
+  <a href="readmes/README.ja.md">日本語</a> ·
+  <a href="readmes/README.ko.md">한국어</a> ·
+  <a href="readmes/README.fr.md">Français</a> ·
+  <a href="readmes/README.de.md">Deutsch</a> ·
+  <a href="readmes/README.es.md">Español</a> ·
+  <a href="readmes/README.pt.md">Português</a> ·
+  <a href="readmes/README.it.md">Italiano</a> ·
+  <a href="readmes/README.ru.md">Русский</a> ·
+  <a href="readmes/README.tr.md">Türkçe</a> ·
+  <a href="readmes/README.vi.md">Tiếng Việt</a> ·
+  <a href="readmes/README.id.md">Bahasa Indonesia</a> ·
+  <a href="readmes/README.ar.md">العربية</a>
+</p>
+
 A web application firewall for PHP, with first-class Laravel integration.
 
 Shieldon looks at every request before your application does. It denies
@@ -158,6 +176,10 @@ lists the design documents for contributors.
 3.0 is a rewrite. [UPGRADE.md](UPGRADE.md) lists what changed and how to
 move a 2.x setup, starting with `php artisan shieldon:migrate-config`.
 [CHANGELOG.md](CHANGELOG.md) lists the changes per release.
+
+## Author
+
+Created by **Terry Lin** — [terryl.in](https://terryl.in) · [Blog (English)](https://terryl.in/en/blog)
 
 ## License
 

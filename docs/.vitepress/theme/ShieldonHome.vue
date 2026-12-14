@@ -1,57 +1,17 @@
 <script setup lang="ts">
-import { ref } from 'vue';
-import { withBase } from 'vitepress';
+import { computed, ref } from 'vue';
+import { useData, withBase } from 'vitepress';
+import { homeI18n } from './homeI18n';
 import layersSvg from '../../images/layers.svg';
 import panelDashboard from '../../images/panel-dashboard.png';
 import panelLogs from '../../images/panel-logs.png';
 import panelRules from '../../images/panel-rules.png';
 import panelEdge from '../../images/panel-edge.png';
 
-interface StageItem {
-  num: string;
-  label: string;
-  inspection: string;
-  trigger: string;
-  verdict: string;
-}
+const { localeIndex } = useData();
 
-const stages: StageItem[] = [
-  {
-    num: '01',
-    label: 'Edge & IP Rules',
-    inspection: 'Checks client IPs against stored rules.',
-    trigger: 'An allowlist or ban match.',
-    verdict: 'Allow / Deny 403',
-  },
-  {
-    num: '02',
-    label: 'Behavioral Filters',
-    inspection: 'Checks request rates and configured session limits.',
-    trigger: 'A burst of requests or a full visitor queue.',
-    verdict: 'Challenge / Queue 503',
-  },
-  {
-    num: '03',
-    label: 'Honeypot',
-    inspection: 'Checks requests to generated decoy URLs.',
-    trigger: 'A bot follows a hidden link.',
-    verdict: 'Deny 403',
-  },
-  {
-    num: '04',
-    label: 'Probe Traps',
-    inspection: 'Checks paths against known scanner probes.',
-    trigger: 'A request for an exposed configuration path.',
-    verdict: 'Deny 403',
-  },
-  {
-    num: '05',
-    label: 'CAPTCHA',
-    inspection: 'Checks the visitor’s challenge response.',
-    trigger: 'A behavioral filter requests a CAPTCHA.',
-    verdict: 'Challenge',
-  },
-];
+const t = computed(() => homeI18n[localeIndex.value] ?? homeI18n.root);
+const docsBase = computed(() => (localeIndex.value === 'root' ? '/3.x' : `/${localeIndex.value}/3.x`));
 
 const activeStageIndex = ref(0);
 
@@ -74,12 +34,7 @@ php artisan shieldon:edge-sync --dry-run`,
 type PreviewTabKey = 'architecture' | 'panel';
 const activePreviewTab = ref<PreviewTabKey>('architecture');
 
-const panelScreens = [
-  { key: 'dashboard', label: 'Dashboard', src: panelDashboard },
-  { key: 'logs', label: 'Logs', src: panelLogs },
-  { key: 'rules', label: 'Rules', src: panelRules },
-  { key: 'edge', label: 'Edge Blocklist', src: panelEdge },
-];
+const panelScreenAssets = [panelDashboard, panelLogs, panelRules, panelEdge];
 const activeScreenIndex = ref(0);
 
 const installCopied = ref(false);
@@ -129,21 +84,19 @@ async function copySetup() {
 </script>
 
 <template>
-  <div class="sh-home">
+  <div class="sh-home" :dir="t.dir">
     <section class="sh-hero" aria-labelledby="sh-hero-title">
       <div class="sh-wrap">
-        <span class="sh-badge">v3.0 · PHP 8.2+ · Laravel 12 &amp; 13 · PSR-15</span>
-        <h1 id="sh-hero-title" class="sh-h1">Application-layer firewall for PHP &amp; Laravel</h1>
-        <p class="sh-subtitle">
-          Five ordered defense layers, a built-in admin panel in 15 languages, and edge blocklist
-          export — running directly inside your app with zero SaaS dependency.
-        </p>
+        <span class="sh-badge">{{ t.badge }}</span>
+        <h1 id="sh-hero-title" class="sh-h1">{{ t.title }}</h1>
+        <p class="sh-subtitle">{{ t.subtitle }}</p>
 
         <div class="sh-actions">
           <button
             type="button"
             class="sh-control sh-install"
             aria-label="Copy Composer install command"
+            dir="ltr"
             @click="copyInstall"
           >
             <span class="sh-prompt sh-mono" aria-hidden="true">$</span>
@@ -159,18 +112,18 @@ async function copySetup() {
               <rect x="7" y="7" width="9" height="9" rx="2" />
               <path d="M12 4H6a2 2 0 0 0-2 2v6" />
             </svg>
-            <span v-if="installCopied" class="sh-copied">Copied</span>
+            <span v-if="installCopied" class="sh-copied">{{ t.copied }}</span>
           </button>
 
-          <a class="sh-primary" :href="withBase('/3.x/installation')">
-            Get Started <span aria-hidden="true">→</span>
+          <a class="sh-primary" :href="withBase(`${docsBase}/installation`)">
+            {{ t.getStarted }} <span aria-hidden="true">{{ t.dir === 'rtl' ? '←' : '→' }}</span>
           </a>
-          <a class="sh-text-link" :href="withBase('/3.x/')">Read Docs</a>
+          <a class="sh-text-link" :href="withBase(`${docsBase}/`)">{{ t.readDocs }}</a>
         </div>
 
         <div class="sh-pipeline" role="group" aria-label="Defense layers">
           <button
-            v-for="(stage, idx) in stages"
+            v-for="(stage, idx) in t.stages"
             :key="stage.num"
             type="button"
             class="sh-stage"
@@ -180,20 +133,20 @@ async function copySetup() {
             <span>{{ stage.num }}</span>{{ stage.label }}
           </button>
           <div class="sh-result">
-            <small>Verdict</small>
-            <span>{{ stages[activeStageIndex].verdict }}</span>
+            <small>{{ t.verdictLabel }}</small>
+            <span>{{ t.stages[activeStageIndex].verdict }}</span>
           </div>
         </div>
         <p class="sh-pipeline-detail" aria-live="polite">
-          {{ stages[activeStageIndex].inspection }}
-          <strong>Trigger</strong> {{ stages[activeStageIndex].trigger }}
-          <strong>Verdict</strong> {{ stages[activeStageIndex].verdict }}.
+          {{ t.stages[activeStageIndex].inspection }}
+          <strong>{{ t.triggerLabel }}</strong> {{ t.stages[activeStageIndex].trigger }}
+          <strong>{{ t.verdictLabel }}</strong> {{ t.stages[activeStageIndex].verdict }}
         </p>
       </div>
     </section>
 
     <section class="sh-wrap sh-section" id="features" aria-labelledby="sh-features-title">
-      <h2 id="sh-features-title" class="sh-h2">Core Capabilities</h2>
+      <h2 id="sh-features-title" class="sh-h2">{{ t.capabilitiesTitle }}</h2>
       <div class="sh-cards">
         <article class="sh-card">
           <span class="sh-glyph">
@@ -202,8 +155,8 @@ async function copySetup() {
             </svg>
           </span>
           <div>
-            <h3>Ordered 5-Layer Inspection</h3>
-            <p>Evaluate configured rules in a deterministic order and see what drove each verdict.</p>
+            <h3>{{ t.capabilities[0].title }}</h3>
+            <p>{{ t.capabilities[0].desc }}</p>
           </div>
         </article>
 
@@ -215,8 +168,8 @@ async function copySetup() {
             </svg>
           </span>
           <div>
-            <h3>Built-in Admin Panel</h3>
-            <p>React 19 SPA with a live dashboard, request logs, and 15 languages including Arabic RTL.</p>
+            <h3>{{ t.capabilities[1].title }}</h3>
+            <p>{{ t.capabilities[1].desc }}</p>
           </div>
         </article>
 
@@ -227,8 +180,8 @@ async function copySetup() {
             </svg>
           </span>
           <div>
-            <h3>Edge Blocklist Sync</h3>
-            <p>Export permanent bans to Cloudflare, AWS WAF, Google Cloud Armor, Azure WAF, or fail2ban.</p>
+            <h3>{{ t.capabilities[2].title }}</h3>
+            <p>{{ t.capabilities[2].desc }}</p>
           </div>
         </article>
 
@@ -239,8 +192,8 @@ async function copySetup() {
             </svg>
           </span>
           <div>
-            <h3>Honeypot &amp; Probe Traps</h3>
-            <p>Decoy form fields and hidden trap paths catch bots and scanners automatically.</p>
+            <h3>{{ t.capabilities[3].title }}</h3>
+            <p>{{ t.capabilities[3].desc }}</p>
           </div>
         </article>
 
@@ -252,8 +205,8 @@ async function copySetup() {
             </svg>
           </span>
           <div>
-            <h3>Self-Hosted Storage</h3>
-            <p>Store rules and logs in SQLite, MySQL, or PostgreSQL. Use Redis for counters. Run inside your own app.</p>
+            <h3>{{ t.capabilities[4].title }}</h3>
+            <p>{{ t.capabilities[4].desc }}</p>
           </div>
         </article>
 
@@ -264,15 +217,15 @@ async function copySetup() {
             </svg>
           </span>
           <div>
-            <h3>REST API, CLI &amp; MCP</h3>
-            <p>Automate with OpenAPI-documented endpoints, Artisan commands, and an MCP server for AI agents.</p>
+            <h3>{{ t.capabilities[5].title }}</h3>
+            <p>{{ t.capabilities[5].desc }}</p>
           </div>
         </article>
       </div>
     </section>
 
     <section class="sh-wrap sh-section" id="quick-start" aria-labelledby="sh-setup-title">
-      <h2 id="sh-setup-title" class="sh-h2">Quick Setup</h2>
+      <h2 id="sh-setup-title" class="sh-h2">{{ t.setupTitle }}</h2>
       <div class="sh-setup">
         <div class="sh-frame">
           <div class="sh-toolbar">
@@ -306,54 +259,38 @@ async function copySetup() {
               </button>
             </div>
             <button type="button" class="sh-control" @click="copySetup">
-              {{ setupCopied ? 'Copied' : 'Copy' }}
+              {{ setupCopied ? t.copied : t.copy }}
             </button>
           </div>
 
           <div v-if="activeSetupTab === 'laravel'" class="sh-snippet" role="tabpanel">
             <p>
-              Install and migrate, then
-              <a :href="withBase('/3.x/installation#protect-your-routes')">register the middleware</a>.
+              {{ t.setupLaravelNote[0] }}<a :href="withBase(`${docsBase}/installation`)">{{ t.setupLaravelNote[1] }}</a>{{ t.setupLaravelNote[2] ?? '' }}
             </p>
-            <pre><code>{{ setupSnippets.laravel }}</code></pre>
+            <pre dir="ltr"><code>{{ setupSnippets.laravel }}</code></pre>
           </div>
 
           <div v-else-if="activeSetupTab === 'psr'" class="sh-snippet" role="tabpanel">
             <p>
-              In your PSR-15 adapter, use your configured firewall and
-              <a :href="withBase('/3.x/without-laravel#a-front-controller')">map the verdict to a response</a>.
+              {{ t.setupPsrNote[0] }}<a :href="withBase(`${docsBase}/without-laravel`)">{{ t.setupPsrNote[1] }}</a>{{ t.setupPsrNote[2] ?? '' }}
             </p>
-            <pre><code>{{ setupSnippets.psr }}</code></pre>
+            <pre dir="ltr"><code>{{ setupSnippets.psr }}</code></pre>
           </div>
 
           <div v-else class="sh-snippet" role="tabpanel">
             <p>
-              <a :href="withBase('/3.x/edge-firewalls')">Configure an edge provider</a>, then verify
-              access and preview the sync.
+              <a :href="withBase(`${docsBase}/edge-firewalls`)">{{ t.setupEdgeNote[0] }}</a>{{ t.setupEdgeNote[1] ?? '' }}
             </p>
-            <pre><code>{{ setupSnippets.edge }}</code></pre>
+            <pre dir="ltr"><code>{{ setupSnippets.edge }}</code></pre>
           </div>
         </div>
 
-        <aside class="sh-checklist" aria-label="Laravel defaults">
-          <h3>Laravel defaults</h3>
+        <aside class="sh-checklist" :aria-label="t.defaultsTitle">
+          <h3>{{ t.defaultsTitle }}</h3>
           <ul>
-            <li>
+            <li v-for="(item, idx) in t.defaults" :key="idx">
               <span>
-                <strong>Request inspection.</strong> Protected web routes check stored IP rules,
-                probe paths, and request frequency.
-              </span>
-            </li>
-            <li>
-              <span>
-                <strong>Local state.</strong> Migrations create tables in your app’s database for
-                rules, settings, and logs.
-              </span>
-            </li>
-            <li>
-              <span>
-                <strong>Panel assets.</strong> The installer publishes the admin SPA and offers to
-                create the first panel account.
+                <strong>{{ item.strong }}</strong> {{ item.text }}
               </span>
             </li>
           </ul>
@@ -362,7 +299,7 @@ async function copySetup() {
     </section>
 
     <section class="sh-wrap sh-section" id="architecture" aria-labelledby="sh-preview-title">
-      <h2 id="sh-preview-title" class="sh-h2">Architecture &amp; Panel Preview</h2>
+      <h2 id="sh-preview-title" class="sh-h2">{{ t.previewTitle }}</h2>
       <div class="sh-frame">
         <div class="sh-toolbar">
           <div class="sh-tabs" role="tablist" aria-label="Preview options">
@@ -373,7 +310,7 @@ async function copySetup() {
               :aria-selected="activePreviewTab === 'architecture'"
               @click="activePreviewTab = 'architecture'"
             >
-              Architecture
+              {{ t.tabArchitecture }}
             </button>
             <button
               type="button"
@@ -382,7 +319,7 @@ async function copySetup() {
               :aria-selected="activePreviewTab === 'panel'"
               @click="activePreviewTab = 'panel'"
             >
-              Admin Panel
+              {{ t.tabPanel }}
             </button>
           </div>
         </div>
@@ -390,36 +327,31 @@ async function copySetup() {
         <div v-if="activePreviewTab === 'architecture'" class="sh-preview-body" role="tabpanel">
           <figure class="sh-diagram">
             <a :href="layersSvg" target="_blank" rel="noopener" aria-label="Open the full architecture diagram">
-              <img
-                :src="layersSvg"
-                alt="Traffic flows through an optional edge blocklist and fail2ban to the PHP middleware. Temporary bans stay in the app and permanent bans can be exported."
-                loading="lazy"
-              />
+              <img :src="layersSvg" alt="Shieldon architecture layers diagram" loading="lazy" />
             </a>
           </figure>
           <p class="sh-preview-note">
-            The diagram groups defenses by role. See the
-            <a :href="withBase('/3.x/how-it-works')">default middleware order and verdicts</a>.
+            {{ t.diagramNote[0] }}<a :href="withBase(`${docsBase}/how-it-works`)">{{ t.diagramNote[1] }}</a>{{ t.diagramNote[2] ?? '' }}
           </p>
         </div>
 
         <div v-else class="sh-preview-body" role="tabpanel">
           <div class="sh-screens" role="group" aria-label="Admin panel screenshots">
             <button
-              v-for="(screen, idx) in panelScreens"
-              :key="screen.key"
+              v-for="(label, idx) in t.screens"
+              :key="idx"
               type="button"
               class="sh-screen"
               :aria-pressed="activeScreenIndex === idx"
               @click="activeScreenIndex = idx"
             >
-              <img :src="screen.src" alt="" loading="lazy" />{{ screen.label }}
+              <img :src="panelScreenAssets[idx]" alt="" loading="lazy" />{{ label }}
             </button>
           </div>
           <figure class="sh-screenshot">
             <img
-              :src="panelScreens[activeScreenIndex].src"
-              :alt="`Shieldon admin panel — ${panelScreens[activeScreenIndex].label}`"
+              :src="panelScreenAssets[activeScreenIndex]"
+              :alt="`Shieldon admin panel — ${t.screens[activeScreenIndex]}`"
               loading="lazy"
             />
           </figure>
@@ -429,54 +361,18 @@ async function copySetup() {
 
     <section class="sh-wrap sh-section" aria-label="Design principles">
       <div class="sh-principles">
-        <div>
-          <h3>Inside your application</h3>
-          <p>Run checks alongside your routes and session handling.</p>
-        </div>
-        <div>
-          <h3>First decisive rule wins</h3>
-          <p>Follow each blocked request back to the deciding rule or filter.</p>
-        </div>
-        <div>
-          <h3>Keep your own data</h3>
-          <p>Manage settings, counters, and logs on infrastructure you control.</p>
+        <div v-for="(p, idx) in t.principles" :key="idx">
+          <h3>{{ p.title }}</h3>
+          <p>{{ p.desc }}</p>
         </div>
       </div>
     </section>
 
     <section class="sh-wrap sh-section sh-faq" aria-labelledby="sh-faq-title">
-      <h2 id="sh-faq-title" class="sh-h2">Frequently Asked Questions</h2>
-      <details>
-        <summary>Can I run Shieldon without Laravel?</summary>
-        <p>
-          Yes. Wire the PHP core into your request handler, supply storage and inspection stages,
-          and translate each verdict into an HTTP response.
-        </p>
-      </details>
-      <details>
-        <summary>Do I need a CDN or reverse proxy?</summary>
-        <p>
-          Shieldon runs in your application. Edge synchronization is optional. If you already use a
-          proxy, configure trusted proxies before enabling the firewall so rules see the real client
-          IP.
-        </p>
-      </details>
-      <details>
-        <summary>Does every visitor see a CAPTCHA?</summary>
-        <p>
-          A CAPTCHA appears when an inspection returns a challenge verdict. Requests that pass
-          inspection continue to the application.
-        </p>
-      </details>
-      <details>
-        <summary>Which bans are sent to the edge?</summary>
-        <p>
-          Configured edge providers receive permanent bans. Temporary bans expire inside Shieldon.
-        </p>
-      </details>
-      <details>
-        <summary>Can I protect selected Laravel routes?</summary>
-        <p>Yes. Apply the <code>shieldon</code> middleware to the route group you want to inspect.</p>
+      <h2 id="sh-faq-title" class="sh-h2">{{ t.faqTitle }}</h2>
+      <details v-for="(faq, idx) in t.faqs" :key="idx">
+        <summary>{{ faq.q }}</summary>
+        <p>{{ faq.a }}</p>
       </details>
     </section>
 
@@ -484,33 +380,39 @@ async function copySetup() {
       <div class="sh-wrap">
         <nav class="sh-foot-grid" aria-label="Footer navigation">
           <div>
-            <h3>Documentation</h3>
+            <h3>{{ t.footerDocs }}</h3>
             <ul>
-              <li><a :href="withBase('/3.x/')">Documentation index</a></li>
-              <li><a :href="withBase('/3.x/installation')">Installation</a></li>
-              <li><a :href="withBase('/3.x/configuration')">Configuration</a></li>
+              <li><a :href="withBase(`${docsBase}/`)">{{ t.footerDocIndex }}</a></li>
+              <li><a :href="withBase(`${docsBase}/installation`)">{{ t.footerInstall }}</a></li>
+              <li><a :href="withBase(`${docsBase}/configuration`)">{{ t.footerConfig }}</a></li>
             </ul>
           </div>
           <div>
-            <h3>Integrations</h3>
+            <h3>{{ t.footerIntegrations }}</h3>
             <ul>
-              <li><a :href="withBase('/3.x/edge-firewalls')">Edge firewalls</a></li>
-              <li><a :href="withBase('/3.x/fail2ban')">fail2ban</a></li>
-              <li><a :href="withBase('/3.x/mcp')">MCP server</a></li>
+              <li><a :href="withBase(`${docsBase}/edge-firewalls`)">{{ t.footerEdge }}</a></li>
+              <li><a :href="withBase(`${docsBase}/fail2ban`)">{{ t.footerFail2ban }}</a></li>
+              <li><a :href="withBase(`${docsBase}/mcp`)">{{ t.footerMcp }}</a></li>
             </ul>
           </div>
           <div>
-            <h3>Project</h3>
+            <h3>{{ t.footerProject }}</h3>
             <ul>
               <li><a href="https://github.com/terrylinooo/shieldon" target="_blank" rel="noopener">GitHub</a></li>
               <li><a href="https://github.com/terrylinooo/shieldon/issues" target="_blank" rel="noopener">Issues</a></li>
-              <li><a href="https://github.com/terrylinooo/shieldon/blob/3.x/CHANGELOG.md" target="_blank" rel="noopener">Changelog</a></li>
+              <li><a href="https://github.com/terrylinooo/shieldon/blob/3.x/CHANGELOG.md" target="_blank" rel="noopener">{{ t.footerChangelog }}</a></li>
+              <li>
+                <a href="https://terryl.in" target="_blank" rel="noopener">terryl.in</a>
+                ·
+                <a :href="t.blogUrl" target="_blank" rel="noopener">{{ t.footerBlog }}</a>
+              </li>
             </ul>
           </div>
         </nav>
         <p class="sh-license">
-          Shieldon is released under the
-          <a href="https://github.com/terrylinooo/shieldon/blob/3.x/LICENSE" target="_blank" rel="noopener">MIT License</a>.
+          {{ t.footerAuthor }} (<a href="https://terryl.in" target="_blank" rel="noopener">terryl.in</a> ·
+          <a :href="t.blogUrl" target="_blank" rel="noopener">{{ t.blogUrl.replace('https://', '') }}</a>) ·
+          {{ t.footerLicensePrefix }}<a href="https://github.com/terrylinooo/shieldon/blob/3.x/LICENSE" target="_blank" rel="noopener">{{ t.footerLicenseLink }}</a>.
         </p>
       </div>
     </footer>
@@ -722,7 +624,7 @@ async function copySetup() {
   border-radius: 8px;
   background: var(--sh-surface);
   color: var(--sh-ink);
-  text-align: left;
+  text-align: start;
   font-size: 12px;
   font-weight: 600;
   line-height: 1.28;
@@ -739,10 +641,14 @@ async function copySetup() {
 .sh-stage::after {
   content: '›';
   position: absolute;
-  left: calc(100% + 3px);
+  inset-inline-start: calc(100% + 3px);
   top: 50%;
   transform: translateY(-50%);
   color: var(--sh-muted);
+}
+
+.sh-home[dir='rtl'] .sh-stage::after {
+  content: '‹';
 }
 
 .sh-stage[aria-pressed='true'] {
@@ -780,14 +686,14 @@ async function copySetup() {
   border: 1px solid var(--sh-line);
   border-radius: 7px;
   background: var(--sh-surface);
-  text-align: left;
+  text-align: start;
   font-size: 12px;
 }
 
 .sh-pipeline-detail strong {
   color: var(--sh-ink);
   font-weight: 600;
-  margin-left: 6px;
+  margin-inline-start: 6px;
 }
 
 .sh-section {
@@ -907,6 +813,7 @@ async function copySetup() {
   border-radius: 6px;
   font: 12px/1.65 var(--vp-font-family-mono, ui-monospace, monospace);
   color: var(--sh-ink);
+  text-align: left;
 }
 
 .sh-checklist {
@@ -1018,7 +925,7 @@ async function copySetup() {
 }
 
 .sh-principles div + div {
-  border-left: 1px solid var(--sh-line);
+  border-inline-start: 1px solid var(--sh-line);
 }
 
 .sh-faq {
@@ -1076,6 +983,10 @@ async function copySetup() {
   font-size: 12px;
 }
 
+.sh-license a {
+  color: var(--sh-blue);
+}
+
 @media (max-width: 850px) {
   .sh-pipeline {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1109,7 +1020,7 @@ async function copySetup() {
     grid-template-columns: minmax(0, 1fr);
   }
   .sh-principles div + div {
-    border-left: 0;
+    border-inline-start: 0;
     border-top: 1px solid var(--sh-line);
   }
   .sh-actions {
@@ -1122,7 +1033,7 @@ async function copySetup() {
     gap: 8px;
   }
   .sh-stage::after {
-    left: calc(100% + 1px);
+    inset-inline-start: calc(100% + 1px);
   }
   .sh-foot-grid {
     gap: 7px;
