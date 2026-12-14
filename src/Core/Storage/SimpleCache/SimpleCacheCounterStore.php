@@ -107,7 +107,7 @@ final readonly class SimpleCacheCounterStore implements CounterStore
 
     private function key(string $kind, string $name): string
     {
-        return $this->prefix.$kind.'.'.sha1($name);
+        return $this->prefix.$kind.'.'.substr(hash('sha256', $name), 0, 40);
     }
 
     private function now(): int

@@ -144,7 +144,7 @@ function plural(options: string, value: string | number, intl: string): string |
   // A formatted number ("1,234", "1 234") counts by its digits.
   const count = typeof value === 'number' ? value : Number(value.replace(/\D/g, ''));
   const forms = new Map<string, string>();
-  const selector = /\s*(=\d+|[a-z]+)\s*\{/gy;
+  const selector = /\s*(=\d+|[a-z]+)\s*\{/y;
   let match: RegExpExecArray | null;
 
   while ((match = selector.exec(options)) !== null) {

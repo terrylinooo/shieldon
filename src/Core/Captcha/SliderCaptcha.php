@@ -629,8 +629,8 @@ final readonly class SliderCaptcha implements CaptchaInterface, HasStyles
                 $green += (255 - $green) * $light;
                 $blue += (255 - $blue) * $light;
             } else {
-                // Grain, not secrecy: mt_rand() is cheap enough per pixel.
-                $noise = mt_rand(-$grain, $grain);
+                // Subtle pixel grain inside the cut-out.
+                $noise = random_int(-$grain, $grain);
                 $red = $red * $keep + $tintRed + $noise;
                 $green = $green * $keep + $tintGreen + $noise;
                 $blue = $blue * $keep + $tintBlue + $noise;
@@ -761,7 +761,7 @@ final readonly class SliderCaptcha implements CaptchaInterface, HasStyles
 
         for ($i = intdiv($this->width * $this->height, 40); $i > 0; $i--) {
             // GD's packed colour, as in draw(): a translucent grey.
-            imagesetpixel($image, mt_rand(0, $this->width - 1), mt_rand(0, $this->height - 1), 100 << 24 | mt_rand(0, 255) * 0x010101);
+            imagesetpixel($image, random_int(0, $this->width - 1), random_int(0, $this->height - 1), 100 << 24 | random_int(0, 255) * 0x010101);
         }
 
         imagealphablending($image, false);

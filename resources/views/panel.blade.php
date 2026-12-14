@@ -7,7 +7,7 @@
     without 'unsafe-inline' for styles keeps them.
 
     The panel is light only: color-scheme is "light", and nothing here
-    puts a dark class on <html>, so a dark system does not flash a dark
+    puts a dark class on the root element, so a dark system does not flash a dark
     page or dark native controls before the app loads.
 --}}
 <!DOCTYPE html>

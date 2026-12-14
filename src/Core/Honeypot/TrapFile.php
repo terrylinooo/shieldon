@@ -86,7 +86,7 @@ final class TrapFile
                 : sprintf('Cannot write the trap file in %s: the directory is not writable.', $directory));
         }
 
-        if (@file_put_contents($temporary, $traps->toJson()) === false || ! @chmod($temporary, 0644) || ! @rename($temporary, $this->path)) {
+        if (@file_put_contents($temporary, $traps->toJson()) === false || ! @chmod($temporary, 0640) || ! @rename($temporary, $this->path)) {
             // @codeCoverageIgnoreStart
             @unlink($temporary);
 

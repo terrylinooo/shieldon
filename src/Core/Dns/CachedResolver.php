@@ -41,7 +41,7 @@ final readonly class CachedResolver implements HostnameResolver
 
     public function hostname(string $ip): ?string
     {
-        $key = $this->prefix.'ptr.'.sha1($ip);
+        $key = $this->prefix.'ptr.'.substr(hash('sha256', $ip), 0, 40);
         $cached = $this->cache->get($key);
 
         if (is_string($cached)) {
@@ -56,7 +56,7 @@ final readonly class CachedResolver implements HostnameResolver
 
     public function addresses(string $hostname): array
     {
-        $key = $this->prefix.'addr.'.sha1(Hostname::normalize($hostname));
+        $key = $this->prefix.'addr.'.substr(hash('sha256', Hostname::normalize($hostname)), 0, 40);
         $cached = $this->cache->get($key);
 
         if (is_array($cached) && array_is_list($cached) && array_filter($cached, 'is_string') === $cached) {

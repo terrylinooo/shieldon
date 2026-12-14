@@ -108,7 +108,7 @@ it('writes refreshed ranges that load() prefers', function () {
     $ranges = EdgeRanges::load(TrustedEdge::Cloudflare, $this->dir);
 
     expect($file)->toBe($this->dir.'/cloudflare.php')
-        ->and(substr(sprintf('%o', fileperms($file)), -4))->toBe('0644')
+        ->and(substr(sprintf('%o', fileperms($file)), -4))->toBe('0640')
         ->and($ranges->ranges)->toBe(['173.245.48.0/20', '198.41.128.0/17'])
         ->and($ranges->updated)->toBe('2026-12-12')
         ->and($ranges->refreshed)->toBeTrue()

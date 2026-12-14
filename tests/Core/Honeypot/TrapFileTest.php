@@ -30,7 +30,7 @@ it('writes the traps and reads them back', function () {
         ->and($file->load()?->traps)->toEqual($this->traps->traps)
         ->and($file->problem())->toBeNull()
         ->and(file_get_contents($this->path))->toBe($this->traps->toJson())
-        ->and(fileperms($this->path) & 0777)->toBe(0644)
+        ->and(fileperms($this->path) & 0777)->toBe(0640)
         // Only the file: the temporary one was renamed into place.
         ->and(array_values(array_diff(scandir($this->directory) ?: [], ['.', '..'])))->toBe(['shieldon-honeypot.json']);
 });

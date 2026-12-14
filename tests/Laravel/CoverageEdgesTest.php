@@ -99,7 +99,7 @@ final class CoverageDupStageB implements DescribedStage
 
 function registerNoLockCacheStore(): void
 {
-    Cache::extend('nolock', static function (): CacheRepository {
+    Cache::extend('nolock', function (): CacheRepository {
         $store = new class implements CacheStoreContract
         {
             /** @var array<string, mixed> */
@@ -203,18 +203,20 @@ test('PipelineChanges::locked and AgentRequests run without locking when cache s
         requiresApproval: true,
     );
 
-    $this->postJson('/shieldon/mcp', [
+    $result = $this->postJson('/shieldon/mcp', [
         'jsonrpc' => '2.0',
         'id' => 1,
         'method' => 'tools/call',
         'params' => [
             'name' => 'ban_ip',
-            'arguments' => ['ip' => '203.0.113.42', 'reason' => 'test'],
+            'arguments' => (object) ['ip' => '1.2.3.4', 'seconds' => 600, 'note' => 'scanning'],
         ],
     ], [
         'Authorization' => 'Bearer '.$token,
         'Accept' => 'application/json, text/event-stream',
-    ])->assertOk();
+    ])->assertOk()->json('result.structuredContent');
+
+    expect($result['approval']['id'] ?? null)->not->toBeNull();
 });
 
 test('ComponentStore handles update without id, refresh without cache, and cache put failures', function (): void {
@@ -369,9 +371,16 @@ test('Doctor covers database lock store, corrupt honeypot off, missing kernel/vi
     imagepng($img, $bgPng);
 
     try {
-        // 1. Custom shared-like cache driver hits default => null in noteChangeLock.
+        // 1. Custom shared-like cache driver with a stored component hits default => null in noteChangeLock.
         registerNoLockCacheStore();
         config()->set('shieldon.settings.cache_store', 'nolock');
+        app(ComponentRepository::class)->add(Component::fromArray([
+            'name' => 'Lock check component',
+            'description' => '',
+            'match' => 'all',
+            'action' => 'deny',
+            'conditions' => [['field' => 'path', 'operator' => 'equals', 'value' => '/lock-check']],
+        ]));
         config()->set('app.key', 'base64:'.base64_encode(str_repeat('k', 32)));
         config()->set('shieldon.captcha.driver', 'slider');
         config()->set('shieldon.captcha.drivers.slider.backgrounds', [$bgPng]);
@@ -380,11 +389,13 @@ test('Doctor covers database lock store, corrupt honeypot off, missing kernel/vi
         app()->forgetInstance(PipelineLayout::class);
         app()->forgetInstance(\Shieldon\Laravel\Captcha\CaptchaManager::class);
 
-        // 2. Honeypot off with corrupt trap file hits catch (Throwable) in honeypotOff.
+        // 2. Honeypot off with TrapFile throwing hits catch (Throwable) in honeypotOff.
         $corruptTrap = $dir.'/corrupt-traps.json';
         file_put_contents($corruptTrap, '{not-json');
         config()->set('shieldon.honeypot.file', $corruptTrap);
-        app()->instance(TrapFile::class, new TrapFile($corruptTrap));
+        app()->bind(TrapFile::class, static function (): never {
+            throw new RuntimeException('unreadable trap config');
+        });
         config()->set('shieldon.stages', array_values(array_filter(
             (array) config('shieldon.stages', []),
             static fn (string $c): bool => $c !== HoneypotRule::class,
@@ -393,6 +404,7 @@ test('Doctor covers database lock store, corrupt honeypot off, missing kernel/vi
 
         $report = app(Doctor::class)->run();
         expect($report->checks())->not->toBeEmpty();
+        app()->instance(TrapFile::class, new TrapFile($corruptTrap));
 
         // 3. Existing writable slider cache directory -> Ok.
         $writable = $dir.'/writable-slider';
