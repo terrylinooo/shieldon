@@ -30,7 +30,9 @@ use Shieldon\Core\Settings\Settings;
 use Shieldon\Core\Settings\SettingsSchema;
 use Shieldon\Laravel\Auth\Accounts;
 use Shieldon\Laravel\Auth\ApiKeys;
+use Shieldon\Laravel\Captcha\CaptchaManager;
 use Shieldon\Laravel\Enums\HealthStatus;
+use Shieldon\Laravel\Http\Panel\ComponentController;
 use Shieldon\Laravel\Inspection\PipelineCatalog;
 use Shieldon\Laravel\Inspection\PipelineChanges;
 use Shieldon\Laravel\Probes\ProbeSettings;
@@ -323,7 +325,7 @@ test('ComponentController::update rejects non-positive ids and missing rows duri
     $mock->shouldReceive('count')->andReturnUsing(static fn () => $real->count());
     $mock->shouldReceive('update')->once()->andReturnFalse();
     app()->instance(ComponentRepository::class, $mock);
-    app()->forgetInstance(\Shieldon\Laravel\Http\Panel\ComponentController::class);
+    app()->forgetInstance(ComponentController::class);
     app()->forgetInstance(PipelineChanges::class);
     foreach (app(Router::class)->getRoutes()->getRoutes() as $route) {
         $route->flushController();
@@ -387,7 +389,7 @@ test('Doctor covers database lock store, corrupt honeypot off, missing kernel/vi
         config()->set('shieldon.captcha.drivers.slider.cache_path', $dir.'/nested/deep/slider');
         app()->forgetInstance(Settings::class);
         app()->forgetInstance(PipelineLayout::class);
-        app()->forgetInstance(\Shieldon\Laravel\Captcha\CaptchaManager::class);
+        app()->forgetInstance(CaptchaManager::class);
 
         // 2. Honeypot off with TrapFile throwing hits catch (Throwable) in honeypotOff.
         $corruptTrap = $dir.'/corrupt-traps.json';
@@ -411,7 +413,7 @@ test('Doctor covers database lock store, corrupt honeypot off, missing kernel/vi
         mkdir($writable, 0777, true);
         config()->set('shieldon.captcha.drivers.slider.cache_path', $writable);
         app()->forgetInstance(Settings::class);
-        app()->forgetInstance(\Shieldon\Laravel\Captcha\CaptchaManager::class);
+        app()->forgetInstance(CaptchaManager::class);
         $report2 = app(Doctor::class)->run();
         $sliderLine = collect($report2->checks())->firstWhere('label', 'Slider background cache');
         expect($sliderLine?->status)->toBe(HealthStatus::Ok);
@@ -425,7 +427,7 @@ test('Doctor covers database lock store, corrupt honeypot off, missing kernel/vi
         }
         config()->set('shieldon.captcha.drivers.slider.cache_path', $readonly);
         app()->forgetInstance(Settings::class);
-        app()->forgetInstance(\Shieldon\Laravel\Captcha\CaptchaManager::class);
+        app()->forgetInstance(CaptchaManager::class);
         $report3 = app(Doctor::class)->run();
         $sliderConsole = collect($report3->checks())->firstWhere('label', 'Slider background cache');
         expect($sliderConsole?->status)->toBe(HealthStatus::Ok)

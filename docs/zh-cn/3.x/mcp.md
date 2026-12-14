@@ -20,7 +20,7 @@ composer require laravel/mcp
 
 ## 在面板中查看
 
-面板的 **API 密钥**页面提供了一张**连接 AI 代理（MCP）**卡片（点击页面顶部的按钮即可跳转至此）。其中显示：
+面板的 **API 密钥**页面提供了一张 **连接 AI 代理（MCP）** 卡片（点击页面顶部的按钮即可跳转至此）。其中显示：
 
 - 当前安装的端点 URL，根据面板访问地址以及 `shieldon.panel.path`（和 `shieldon.panel.domain`）拼接生成；
 - 服务器当前状态：已可用、被 `SHIELDON_MCP_ENABLED=false` 关闭、等待安装 `laravel/mcp`（附带可运行的 `composer require` 命令），或缓存的路由中没有；
