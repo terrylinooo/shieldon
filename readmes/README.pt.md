@@ -197,7 +197,7 @@ O arquivo [CHANGELOG.md](../CHANGELOG.md) lista as alterações de cada lançame
 
 ## Autor
 
-Criado por **Terry Lin** — [terryl.in](https://terryl.in) · [Blog (Português)](https://terryl.in/pt/blog) · [X (@terrylinooo)](https://x.com/terrylinooo)
+Criado por **Terry Lin** — [terryl.in](https://terryl.in) · [Blog (Português)](https://terryl.in/pt/blog) · [X (@terrylinooo)](https://x.com/terrylinooo) · [PCDIY](https://pcdiy.com)
 
 ## Licença
 

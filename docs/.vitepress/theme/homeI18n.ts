@@ -50,6 +50,10 @@ export interface HomeCopy {
   footerBlog: string;
   footerLicensePrefix: string;
   footerLicenseLink: string;
+  pcdiyEyebrow: string;
+  pcdiyTitle: string;
+  pcdiyDesc: string;
+  pcdiyCta: string;
 }
 
 export const homeI18n: Record<string, HomeCopy> = {
@@ -224,7 +228,11 @@ export const homeI18n: Record<string, HomeCopy> = {
     "footerAuthor": "Author",
     "footerBlog": "Blog",
     "footerLicensePrefix": "Shieldon is released under the ",
-    "footerLicenseLink": "MIT License"
+    "footerLicenseLink": "MIT License",
+    "pcdiyEyebrow": "Also by the Author",
+    "pcdiyTitle": "PCDIY — Free Browser-Based Online Tools",
+    "pcdiyDesc": "Developer utilities, network diagnostics, media conversion, image & video processing, 3D models, and local AI tools. File tools run locally in your browser with no uploads and no sign-up.",
+    "pcdiyCta": "Explore pcdiy.com"
   },
   "zh-tw": {
     "badge": "v3.0 · PHP 8.2+ · Laravel 12 & 13 · PSR-15",
@@ -397,7 +405,11 @@ export const homeI18n: Record<string, HomeCopy> = {
     "footerLicenseLink": "MIT License",
     "code": "zh-tw",
     "dir": "ltr",
-    "blogUrl": "https://terryl.in/zh-tw/blog"
+    "blogUrl": "https://terryl.in/zh-tw/blog",
+    "pcdiyEyebrow": "作者的另一個專案",
+    "pcdiyTitle": "PCDIY — 免費瀏覽器線上工具集",
+    "pcdiyDesc": "收錄開發者工具、網路診斷、影音轉檔、圖片與影片處理、3D 模型與本機 AI 工具。檔案類工具全程在您的裝置本機處理，免上傳、免註冊。",
+    "pcdiyCta": "前往 pcdiy.com"
   },
   "zh-cn": {
     "badge": "v3.0 · PHP 8.2+ · Laravel 12 & 13 · PSR-15",
@@ -570,7 +582,11 @@ export const homeI18n: Record<string, HomeCopy> = {
     "footerLicenseLink": "MIT License",
     "code": "zh-cn",
     "dir": "ltr",
-    "blogUrl": "https://terryl.in/zh-cn/blog"
+    "blogUrl": "https://terryl.in/zh-cn/blog",
+    "pcdiyEyebrow": "作者的另一个项目",
+    "pcdiyTitle": "PCDIY — 免费浏览器在线工具集",
+    "pcdiyDesc": "提供开发者工具、网络诊断、媒体转换、图片与视频处理、3D 模型与本地 AI 工具。文件类工具全程在本地浏览器处理，无需上传、无需注册。",
+    "pcdiyCta": "访问 pcdiy.com"
   },
   "ja": {
     "badge": "v3.0 · PHP 8.2+ · Laravel 12 & 13 · PSR-15",
@@ -743,7 +759,11 @@ export const homeI18n: Record<string, HomeCopy> = {
     "footerLicenseLink": "MIT License",
     "code": "ja",
     "dir": "ltr",
-    "blogUrl": "https://terryl.in/ja/blog"
+    "blogUrl": "https://terryl.in/ja/blog",
+    "pcdiyEyebrow": "作者の別プロジェクト",
+    "pcdiyTitle": "PCDIY — 無料のブラウザ完結オンラインツール",
+    "pcdiyDesc": "開発者向けユーティリティ、ネットワーク診断、メディア変換、画像・動画処理、3Dモデル、ローカルAIツールを提供。ファイル処理は端末内で完結し、アップロードや登録は不要です。",
+    "pcdiyCta": "pcdiy.com を見る"
   },
   "ko": {
     "badge": "v3.0 · PHP 8.2+ · Laravel 12 & 13 · PSR-15",
@@ -916,7 +936,11 @@ export const homeI18n: Record<string, HomeCopy> = {
     "footerLicenseLink": "MIT License",
     "code": "ko",
     "dir": "ltr",
-    "blogUrl": "https://terryl.in/ko/blog"
+    "blogUrl": "https://terryl.in/ko/blog",
+    "pcdiyEyebrow": "제작자의 또 다른 프로젝트",
+    "pcdiyTitle": "PCDIY — 무료 브라우저 기반 온라인 도구",
+    "pcdiyDesc": "개발자 유틸리티, 네트워크 진단, 미디어 변환, 이미지·동영상 처리, 3D 모델 및 로컬 AI 도구를 제공합니다. 파일 도구는 업로드나 회원가입 없이 기기에서 로컬로 처리됩니다.",
+    "pcdiyCta": "pcdiy.com 방문하기"
   },
   "fr": {
     "badge": "v3.0 · PHP 8.2+ · Laravel 12 & 13 · PSR-15",
@@ -1089,7 +1113,11 @@ export const homeI18n: Record<string, HomeCopy> = {
     "footerLicenseLink": "MIT License",
     "code": "fr",
     "dir": "ltr",
-    "blogUrl": "https://terryl.in/fr/blog"
+    "blogUrl": "https://terryl.in/fr/blog",
+    "pcdiyEyebrow": "Aussi par l’auteur",
+    "pcdiyTitle": "PCDIY — Outils en ligne gratuits dans le navigateur",
+    "pcdiyDesc": "Utilitaires développeur, diagnostics réseau, conversion média, traitement image & vidéo, modèles 3D et IA locale. Les outils de fichiers fonctionnent localement sur votre appareil, sans téléversement ni inscription.",
+    "pcdiyCta": "Découvrir pcdiy.com"
   },
   "de": {
     "badge": "v3.0 · PHP 8.2+ · Laravel 12 & 13 · PSR-15",
@@ -1262,7 +1290,11 @@ export const homeI18n: Record<string, HomeCopy> = {
     "footerLicenseLink": "MIT License",
     "code": "de",
     "dir": "ltr",
-    "blogUrl": "https://terryl.in/de/blog"
+    "blogUrl": "https://terryl.in/de/blog",
+    "pcdiyEyebrow": "Ebenfalls vom Autor",
+    "pcdiyTitle": "PCDIY — Kostenlose Browser-Tools",
+    "pcdiyDesc": "Entwickler-Utilities, Netzwerkdiagnose, Medienkonvertierung, Bild- & Videobearbeitung, 3D-Modelle und lokale KI-Tools. Dateitools laufen lokal auf Ihrem Gerät — ohne Upload und ohne Anmeldung.",
+    "pcdiyCta": "pcdiy.com entdecken"
   },
   "es": {
     "badge": "v3.0 · PHP 8.2+ · Laravel 12 & 13 · PSR-15",
@@ -1435,7 +1467,11 @@ export const homeI18n: Record<string, HomeCopy> = {
     "footerLicenseLink": "MIT License",
     "code": "es",
     "dir": "ltr",
-    "blogUrl": "https://terryl.in/es/blog"
+    "blogUrl": "https://terryl.in/es/blog",
+    "pcdiyEyebrow": "También del autor",
+    "pcdiyTitle": "PCDIY — Herramientas online gratuitas en el navegador",
+    "pcdiyDesc": "Utilidades para desarrolladores, diagnóstico de red, conversión multimedia, procesamiento de imagen y vídeo, modelos 3D e IA local. Los archivos se procesan localmente en tu dispositivo, sin subidas ni registro.",
+    "pcdiyCta": "Explorar pcdiy.com"
   },
   "pt": {
     "badge": "v3.0 · PHP 8.2+ · Laravel 12 & 13 · PSR-15",
@@ -1608,7 +1644,11 @@ export const homeI18n: Record<string, HomeCopy> = {
     "footerLicenseLink": "MIT License",
     "code": "pt",
     "dir": "ltr",
-    "blogUrl": "https://terryl.in/pt/blog"
+    "blogUrl": "https://terryl.in/pt/blog",
+    "pcdiyEyebrow": "Também pelo autor",
+    "pcdiyTitle": "PCDIY — Ferramentas online gratuitas no navegador",
+    "pcdiyDesc": "Utilitários para desenvolvedores, diagnóstico de rede, conversão de mídia, edição de imagem e vídeo, modelos 3D e IA local. As ferramentas de arquivo rodam localmente no seu dispositivo, sem uploads nem cadastro.",
+    "pcdiyCta": "Explorar pcdiy.com"
   },
   "it": {
     "badge": "v3.0 · PHP 8.2+ · Laravel 12 & 13 · PSR-15",
@@ -1781,7 +1821,11 @@ export const homeI18n: Record<string, HomeCopy> = {
     "footerLicenseLink": "MIT License",
     "code": "it",
     "dir": "ltr",
-    "blogUrl": "https://terryl.in/it/blog"
+    "blogUrl": "https://terryl.in/it/blog",
+    "pcdiyEyebrow": "Anche dall’autore",
+    "pcdiyTitle": "PCDIY — Strumenti online gratuiti nel browser",
+    "pcdiyDesc": "Utility per sviluppatori, diagnostica di rete, conversione media, elaborazione immagini e video, modelli 3D e IA locale. I file vengono elaborati localmente sul tuo dispositivo, senza caricamenti né registrazione.",
+    "pcdiyCta": "Scopri pcdiy.com"
   },
   "ru": {
     "badge": "v3.0 · PHP 8.2+ · Laravel 12 & 13 · PSR-15",
@@ -1954,7 +1998,11 @@ export const homeI18n: Record<string, HomeCopy> = {
     "footerLicenseLink": "MIT License",
     "code": "ru",
     "dir": "ltr",
-    "blogUrl": "https://terryl.in/ru/blog"
+    "blogUrl": "https://terryl.in/ru/blog",
+    "pcdiyEyebrow": "Также от автора",
+    "pcdiyTitle": "PCDIY — Бесплатные онлайн-инструменты в браузере",
+    "pcdiyDesc": "Утилиты для разработчиков, диагностика сети, конвертация медиа, обработка фото и видео, 3D-модели и локальный ИИ. Файлы обрабатываются локально на вашем устройстве — без загрузки на сервер и регистрации.",
+    "pcdiyCta": "Перейти на pcdiy.com"
   },
   "tr": {
     "badge": "v3.0 · PHP 8.2+ · Laravel 12 & 13 · PSR-15",
@@ -2127,7 +2175,11 @@ export const homeI18n: Record<string, HomeCopy> = {
     "footerLicenseLink": "MIT License",
     "code": "tr",
     "dir": "ltr",
-    "blogUrl": "https://terryl.in/tr/blog"
+    "blogUrl": "https://terryl.in/tr/blog",
+    "pcdiyEyebrow": "Yazardan başka bir proje",
+    "pcdiyTitle": "PCDIY — Ücretsiz tarayıcı tabanlı çevrimiçi araçlar",
+    "pcdiyDesc": "Geliştirici araçları, ağ tanılama, medya dönüştürme, görsel ve video işleme, 3D modeller ve yerel yapay zeka araçları. Dosya araçları yükleme veya kayıt olmadan doğrudan cihazınızda çalışır.",
+    "pcdiyCta": "pcdiy.com sitesini keşfet"
   },
   "vi": {
     "badge": "v3.0 · PHP 8.2+ · Laravel 12 & 13 · PSR-15",
@@ -2300,7 +2352,11 @@ export const homeI18n: Record<string, HomeCopy> = {
     "footerLicenseLink": "MIT License",
     "code": "vi",
     "dir": "ltr",
-    "blogUrl": "https://terryl.in/vi/blog"
+    "blogUrl": "https://terryl.in/vi/blog",
+    "pcdiyEyebrow": "Cũng từ tác giả",
+    "pcdiyTitle": "PCDIY — Bộ công cụ trực tuyến miễn phí trên trình duyệt",
+    "pcdiyDesc": "Tiện ích lập trình, chẩn đoán mạng, chuyển đổi đa phương tiện, xử lý ảnh & video, mô hình 3D và AI cục bộ. Công cụ xử lý tệp chạy trực tiếp trên thiết bị, không tải lên và không cần đăng ký.",
+    "pcdiyCta": "Khám phá pcdiy.com"
   },
   "id": {
     "badge": "v3.0 · PHP 8.2+ · Laravel 12 & 13 · PSR-15",
@@ -2473,7 +2529,11 @@ export const homeI18n: Record<string, HomeCopy> = {
     "footerLicenseLink": "MIT License",
     "code": "id",
     "dir": "ltr",
-    "blogUrl": "https://terryl.in/id/blog"
+    "blogUrl": "https://terryl.in/id/blog",
+    "pcdiyEyebrow": "Juga dari penulis",
+    "pcdiyTitle": "PCDIY — Alat online gratis berbasis browser",
+    "pcdiyDesc": "Utilitas pengembang, diagnostik jaringan, konversi media, pemrosesan gambar & video, model 3D, dan AI lokal. Alat file berjalan secara lokal di perangkat Anda tanpa unggahan dan tanpa pendaftaran.",
+    "pcdiyCta": "Jelajahi pcdiy.com"
   },
   "ar": {
     "badge": "v3.0 · PHP 8.2+ · Laravel 12 & 13 · PSR-15",
@@ -2646,6 +2706,10 @@ export const homeI18n: Record<string, HomeCopy> = {
     "footerLicenseLink": "MIT License",
     "code": "ar",
     "dir": "rtl",
-    "blogUrl": "https://terryl.in/ar/blog"
+    "blogUrl": "https://terryl.in/ar/blog",
+    "pcdiyEyebrow": "أيضاً من نفس المؤلف",
+    "pcdiyTitle": "PCDIY — أدوات مجانية عبر المتصفح",
+    "pcdiyDesc": "أدوات للمطورين، تشخيص الشبكة، تحويل الوسائط، معالجة الصور والفيديو، نماذج ثلاثية الأبعاد، والذكاء الاصطناعي المحلي. تعمل أدوات الملفات محلياً على جهازك دون رفع ملفات أو تسجيل.",
+    "pcdiyCta": "تصفح pcdiy.com"
   }
 };

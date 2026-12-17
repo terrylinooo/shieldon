@@ -12,6 +12,10 @@ const { localeIndex } = useData();
 
 const t = computed(() => homeI18n[localeIndex.value] ?? homeI18n.root);
 const docsBase = computed(() => (localeIndex.value === 'root' ? '/3.x' : `/${localeIndex.value}/3.x`));
+const pcdiyLocales = new Set(['zh-tw', 'ja', 'ko']);
+const pcdiyUrl = computed(() =>
+  pcdiyLocales.has(localeIndex.value) ? `https://pcdiy.com/${localeIndex.value}/` : 'https://pcdiy.com'
+);
 
 const activeStageIndex = ref(0);
 
@@ -368,6 +372,19 @@ async function copySetup() {
       </div>
     </section>
 
+    <section class="sh-wrap sh-section" aria-labelledby="sh-pcdiy-title">
+      <div class="sh-pcdiy">
+        <div class="sh-pcdiy-body">
+          <span class="sh-pcdiy-eyebrow">{{ t.pcdiyEyebrow }}</span>
+          <h2 id="sh-pcdiy-title" class="sh-pcdiy-title">{{ t.pcdiyTitle }}</h2>
+          <p class="sh-pcdiy-desc">{{ t.pcdiyDesc }}</p>
+        </div>
+        <a :href="pcdiyUrl" class="sh-pcdiy-cta" target="_blank" rel="noopener">
+          {{ t.pcdiyCta }} <span aria-hidden="true">→</span>
+        </a>
+      </div>
+    </section>
+
     <section class="sh-wrap sh-section sh-faq" aria-labelledby="sh-faq-title">
       <h2 id="sh-faq-title" class="sh-h2">{{ t.faqTitle }}</h2>
       <details v-for="(faq, idx) in t.faqs" :key="idx">
@@ -410,6 +427,8 @@ async function copySetup() {
           <a :href="t.blogUrl" target="_blank" rel="noopener">{{ t.footerBlog }}</a>
           <span class="sh-sep" aria-hidden="true">·</span>
           <a href="https://x.com/terrylinooo" target="_blank" rel="noopener" aria-label="X (@terrylinooo)">X</a>
+          <span class="sh-sep" aria-hidden="true">·</span>
+          <a :href="pcdiyUrl" target="_blank" rel="noopener">PCDIY</a>
         </div>
         <p class="sh-license">
           {{ t.footerLicensePrefix }}<a href="https://github.com/terrylinooo/shieldon/blob/3.x/LICENSE" target="_blank" rel="noopener">{{ t.footerLicenseLink }}</a>.
@@ -922,6 +941,77 @@ async function copySetup() {
 
 .sh-principles div + div {
   border-inline-start: 1px solid var(--sh-line);
+}
+
+.sh-pcdiy {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 20px 24px;
+  border: 1px solid var(--sh-line);
+  border-inline-start: 3px solid var(--sh-teal);
+  border-radius: 10px;
+  background: var(--sh-surface);
+}
+
+.sh-pcdiy-body {
+  min-width: 0;
+}
+
+.sh-pcdiy-eyebrow {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--sh-teal);
+  margin-bottom: 4px;
+}
+
+.sh-pcdiy-title {
+  margin: 0 0 6px;
+  font-size: 18px;
+  line-height: 1.3;
+  font-weight: 700;
+  color: var(--sh-ink);
+}
+
+.sh-pcdiy-desc {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--sh-muted);
+  max-width: 660px;
+}
+
+.sh-pcdiy-cta {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 16px;
+  border-radius: 7px;
+  border: 1px solid var(--sh-teal);
+  background: transparent;
+  color: var(--sh-teal);
+  font-size: 13.5px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.sh-pcdiy-cta:hover {
+  background: var(--sh-teal);
+  color: #fff;
+}
+
+@media (max-width: 720px) {
+  .sh-pcdiy {
+    flex-direction: column;
+    align-items: flex-start;
+  }
 }
 
 .sh-faq {
