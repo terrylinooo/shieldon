@@ -425,10 +425,6 @@ async function copySetup() {
           <span>{{ t.footerAuthor }}: <a href="https://terryl.in" target="_blank" rel="noopener">Terry Lin</a></span>
           <span class="sh-sep" aria-hidden="true">·</span>
           <a :href="t.blogUrl" target="_blank" rel="noopener">{{ t.footerBlog }}</a>
-          <span class="sh-sep" aria-hidden="true">·</span>
-          <a href="https://x.com/terrylinooo" target="_blank" rel="noopener" aria-label="X (@terrylinooo)">X</a>
-          <span class="sh-sep" aria-hidden="true">·</span>
-          <a :href="pcdiyUrl" target="_blank" rel="noopener">PCDIY</a>
         </div>
         <p class="sh-license">
           {{ t.footerLicensePrefix }}<a href="https://github.com/terrylinooo/shieldon/blob/3.x/LICENSE" target="_blank" rel="noopener">{{ t.footerLicenseLink }}</a>.
@@ -1002,9 +998,13 @@ async function copySetup() {
   transition: background-color 0.15s ease, color 0.15s ease;
 }
 
-.sh-pcdiy-cta:hover {
+.sh-home a.sh-pcdiy-cta:hover {
   background: var(--sh-teal);
-  color: #fff;
+  color: #ffffff;
+}
+
+:global(.dark) .sh-home a.sh-pcdiy-cta:hover {
+  color: #061a17;
 }
 
 @media (max-width: 720px) {
