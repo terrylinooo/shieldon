@@ -53,40 +53,40 @@ berdasarkan tampilan permintaan, sementara filter berdasarkan perilaku klien. Kl
 mencurigakan mendapatkan CAPTCHA dan pemblokiran sementara; klien yang terus memaksa
 akan diblokir selamanya, dan pemblokiran permanen dikirim keluar ke firewall edge Anda,
 sehingga klien ditolak sebelum mencapai server. Pada satu server tanpa edge di depannya,
-[fail2ban](../docs/id/3.x/fail2ban.md) dapat menolaknya di firewall server itu sendiri. Lihat
-[Cara kerja](../docs/id/3.x/how-it-works.md).
+[fail2ban](https://terrylinooo.github.io/shieldon/id/3.x/fail2ban.html) dapat menolaknya di firewall server itu sendiri. Lihat
+[Cara kerja](https://terrylinooo.github.io/shieldon/id/3.x/how-it-works.html).
 
 ## Fitur
 
-- **[Aturan](../docs/id/3.x/how-it-works.md)**: daftar izin dan daftar tolak IP,
+- **[Aturan](https://terrylinooo.github.io/shieldon/id/3.x/how-it-works.html)**: daftar izin dan daftar tolak IP,
   pemblokiran tersimpan, user agent, header, dan reverse DNS.
-- **[Crawler tepercaya](../docs/id/3.x/how-it-works.md)**: Google, Bing,
+- **[Crawler tepercaya](https://terrylinooo.github.io/shieldon/id/3.x/how-it-works.html)**: Google, Bing,
   dan lainnya diverifikasi melalui DNS; peniru akan ditolak.
-- **[Filter perilaku](../docs/id/3.x/how-it-works.md)**: laju permintaan,
+- **[Filter perilaku](https://terrylinooo.github.io/shieldon/id/3.x/how-it-works.html)**: laju permintaan,
   cookie JavaScript, referer, sesi per klien, dan pengunjung
   online.
-- **[CAPTCHA](../docs/id/3.x/captcha.md)**: gambar, proof of work, atau teka-teki
+- **[CAPTCHA](https://terrylinooo.github.io/shieldon/id/3.x/captcha.html)**: gambar, proof of work, atau teka-teki
   geser tanpa pihak ketiga, maupun reCAPTCHA dan Turnstile.
-- **[Honeypot](../docs/id/3.x/honeypot.md)**: URL umpan yang tersembunyi di dalam
+- **[Honeypot](https://terrylinooo.github.io/shieldon/id/3.x/honeypot.html)**: URL umpan yang tersembunyi di dalam
   JavaScript Anda memblokir pemindai yang memintanya.
-- **[Probe pemindai](../docs/id/3.x/scanner-probes.md)**: `/.env`,
+- **[Probe pemindai](https://terrylinooo.github.io/shieldon/id/3.x/scanner-probes.html)**: `/.env`,
   `/wp-login.php`, dan jalur lain yang dicoba pemindai akan ditolak, dan
   pemindai yang terus mencoba akan diblokir.
-- **[Komponen aturan](../docs/id/3.x/rule-components.md)**: susun ulang dan ubah
+- **[Komponen aturan](https://terrylinooo.github.io/shieldon/id/3.x/rule-components.html)**: susun ulang dan ubah
   urutan tahapan, serta buat aturan Anda sendiri di dalam panel.
-- **[Firewall edge](../docs/id/3.x/edge-firewalls.md)**: pemblokiran permanen dikirim
+- **[Firewall edge](https://terrylinooo.github.io/shieldon/id/3.x/edge-firewalls.html)**: pemblokiran permanen dikirim
   ke Cloudflare, AWS WAF, Google Cloud Armor, atau Azure WAF.
-- **[Peringatan](../docs/id/3.x/alerts.md)**: email, Slack, Discord, dan Telegram,
+- **[Peringatan](https://terrylinooo.github.io/shieldon/id/3.x/alerts.html)**: email, Slack, Discord, dan Telegram,
   dengan perlindungan banjir notifikasi.
-- **[Panel admin](../docs/id/3.x/admin-panel.md)**: dasbor, aturan, log,
+- **[Panel admin](https://terrylinooo.github.io/shieldon/id/3.x/admin-panel.html)**: dasbor, aturan, log,
   pengaturan, log audit, dan pemeriksaan kesehatan, dengan
-  [akun, peran, dan autentikasi dua faktor](../docs/id/3.x/panel-accounts.md).
-- **[REST API](../docs/id/3.x/api.md)** dan **[server MCP](../docs/id/3.x/mcp.md)**:
+  [akun, peran, dan autentikasi dua faktor](https://terrylinooo.github.io/shieldon/id/3.x/panel-accounts.html).
+- **[REST API](https://terrylinooo.github.io/shieldon/id/3.x/api.html)** dan **[server MCP](https://terrylinooo.github.io/shieldon/id/3.x/mcp.html)**:
   skrip dan agen AI bekerja menggunakan kunci API, dengan persetujuan dan batas
   ketat untuk agen.
-- **[Beberapa server](../docs/id/3.x/several-servers.md)**: penyimpanan bersama, satu
+- **[Beberapa server](https://terrylinooo.github.io/shieldon/id/3.x/several-servers.html)**: penyimpanan bersama, satu
   sinkronisasi terjadwal, tanpa status per server.
-- **[Tanpa Laravel](../docs/id/3.x/without-laravel.md)**: firewall yang sama di
+- **[Tanpa Laravel](https://terrylinooo.github.io/shieldon/id/3.x/without-laravel.html)**: firewall yang sama di
   PHP murni atau WordPress.
 
 ## Persyaratan
@@ -98,7 +98,7 @@ sehingga klien ditolak sebelum mencapai server. Pada satu server tanpa edge di d
   penyimpanan file pada satu server).
 - Ekstensi GD untuk CAPTCHA gambar default.
 
-[Instalasi](../docs/id/3.x/installation.md) memuat detail lengkapnya.
+[Instalasi](https://terrylinooo.github.io/shieldon/id/3.x/installation.html) memuat detail lengkapnya.
 
 ## Mulai cepat
 
@@ -127,7 +127,7 @@ Di balik CDN atau load balancer, beri tahu Shieldon terlebih dahulu
 (`SHIELDON_TRUSTED_PROXY_PRESET` untuk edge seperti Cloudflare, atau
 `TrustProxies` milik Laravel untuk load balancer), jika tidak setiap pengunjung akan terlihat seperti
 alamat proxy dan proxy itu sendiri yang akan diblokir; lihat
-[Instalasi](../docs/id/3.x/installation.md).
+[Instalasi](https://terrylinooo.github.io/shieldon/id/3.x/installation.html).
 
 Jalankan queue worker, karena permintaan yang diblokir dicatat oleh job antrean:
 
@@ -151,33 +151,33 @@ php artisan shieldon:admin create admin
 php artisan shieldon:doctor
 ```
 
-[Instalasi](../docs/id/3.x/installation.md) membahas setiap langkah secara lengkap.
+[Instalasi](https://terrylinooo.github.io/shieldon/id/3.x/installation.html) membahas setiap langkah secara lengkap.
 
 ## Dokumentasi
 
-[Indeks dokumentasi](../docs/id/3.x/README.md) menjelaskan setiap dokumen dan
+[Indeks dokumentasi](https://terrylinooo.github.io/shieldon/id/3.x/) menjelaskan setiap dokumen dan
 mencantumkan dokumen desain bagi para kontributor.
 
-- **Memulai:** [Instalasi](../docs/id/3.x/installation.md),
-  [Cara kerja](../docs/id/3.x/how-it-works.md),
-  [Konfigurasi](../docs/id/3.x/configuration.md).
-- **Perlindungan:** [Komponen aturan](../docs/id/3.x/rule-components.md),
-  [Honeypot](../docs/id/3.x/honeypot.md),
-  [Probe pemindai](../docs/id/3.x/scanner-probes.md),
-  [Memblokir permintaan untuk situs lain](../docs/id/3.x/cross-site-bans.md),
-  [Cookie JavaScript](../docs/id/3.x/javascript-cookie.md),
-  [Driver CAPTCHA](../docs/id/3.x/captcha.md).
-- **Operasi:** [Peringatan](../docs/id/3.x/alerts.md),
-  [Firewall edge](../docs/id/3.x/edge-firewalls.md),
-  [Pemblokiran di server dengan fail2ban](../docs/id/3.x/fail2ban.md),
-  [Berjalan di beberapa server](../docs/id/3.x/several-servers.md),
-  [Batasan yang diketahui](../docs/id/3.x/known-limitations.md).
-- **Panel admin dan otomatisasi:** [Panel admin](../docs/id/3.x/admin-panel.md),
-  [Akun panel](../docs/id/3.x/panel-accounts.md),
-  [REST API](../docs/id/3.x/api.md), [Agen AI dan MCP](../docs/id/3.x/mcp.md),
-  [Perintah Artisan dan facade](../docs/id/3.x/artisan.md).
-- **Di luar Laravel:** [Ekstensi](../docs/id/3.x/extending.md),
-  [Tanpa Laravel](../docs/id/3.x/without-laravel.md).
+- **Memulai:** [Instalasi](https://terrylinooo.github.io/shieldon/id/3.x/installation.html),
+  [Cara kerja](https://terrylinooo.github.io/shieldon/id/3.x/how-it-works.html),
+  [Konfigurasi](https://terrylinooo.github.io/shieldon/id/3.x/configuration.html).
+- **Perlindungan:** [Komponen aturan](https://terrylinooo.github.io/shieldon/id/3.x/rule-components.html),
+  [Honeypot](https://terrylinooo.github.io/shieldon/id/3.x/honeypot.html),
+  [Probe pemindai](https://terrylinooo.github.io/shieldon/id/3.x/scanner-probes.html),
+  [Memblokir permintaan untuk situs lain](https://terrylinooo.github.io/shieldon/id/3.x/cross-site-bans.html),
+  [Cookie JavaScript](https://terrylinooo.github.io/shieldon/id/3.x/javascript-cookie.html),
+  [Driver CAPTCHA](https://terrylinooo.github.io/shieldon/id/3.x/captcha.html).
+- **Operasi:** [Peringatan](https://terrylinooo.github.io/shieldon/id/3.x/alerts.html),
+  [Firewall edge](https://terrylinooo.github.io/shieldon/id/3.x/edge-firewalls.html),
+  [Pemblokiran di server dengan fail2ban](https://terrylinooo.github.io/shieldon/id/3.x/fail2ban.html),
+  [Berjalan di beberapa server](https://terrylinooo.github.io/shieldon/id/3.x/several-servers.html),
+  [Batasan yang diketahui](https://terrylinooo.github.io/shieldon/id/3.x/known-limitations.html).
+- **Panel admin dan otomatisasi:** [Panel admin](https://terrylinooo.github.io/shieldon/id/3.x/admin-panel.html),
+  [Akun panel](https://terrylinooo.github.io/shieldon/id/3.x/panel-accounts.html),
+  [REST API](https://terrylinooo.github.io/shieldon/id/3.x/api.html), [Agen AI dan MCP](https://terrylinooo.github.io/shieldon/id/3.x/mcp.html),
+  [Perintah Artisan dan facade](https://terrylinooo.github.io/shieldon/id/3.x/artisan.html).
+- **Di luar Laravel:** [Ekstensi](https://terrylinooo.github.io/shieldon/id/3.x/extending.html),
+  [Tanpa Laravel](https://terrylinooo.github.io/shieldon/id/3.x/without-laravel.html).
 
 ## Upgrade dari 2.x
 

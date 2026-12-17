@@ -56,39 +56,39 @@ hành vi của máy khách. Một máy khách đáng ngờ sẽ nhận CAPTCHA v
 tạm thời; máy khách vẫn tiếp tục vi phạm sẽ bị cấm vĩnh viễn, và các lệnh cấm
 vĩnh viễn được đẩy ra tường lửa biên để máy khách bị chặn trước khi chạm tới
 máy chủ. Trên một máy chủ đơn lẻ không có lớp biên phía trước,
-[fail2ban](../docs/vi/3.x/fail2ban.md) có thể chặn chúng ngay tại tường lửa
-của máy chủ. Xem [Cách hoạt động](../docs/vi/3.x/how-it-works.md).
+[fail2ban](https://terrylinooo.github.io/shieldon/vi/3.x/fail2ban.html) có thể chặn chúng ngay tại tường lửa
+của máy chủ. Xem [Cách hoạt động](https://terrylinooo.github.io/shieldon/vi/3.x/how-it-works.html).
 
 ## Tính năng
 
-- **[Quy tắc](../docs/vi/3.x/how-it-works.md)**: danh sách IP cho phép và
+- **[Quy tắc](https://terrylinooo.github.io/shieldon/vi/3.x/how-it-works.html)**: danh sách IP cho phép và
   từ chối, lệnh cấm đã lưu, User-Agent, tiêu đề HTTP và DNS ngược.
-- **[Trình thu thập dữ liệu tin cậy](../docs/vi/3.x/how-it-works.md)**:
+- **[Trình thu thập dữ liệu tin cậy](https://terrylinooo.github.io/shieldon/vi/3.x/how-it-works.html)**:
   Google, Bing và các bot khác được xác thực qua DNS; kẻ giả mạo sẽ bị từ chối.
-- **[Bộ lọc hành vi](../docs/vi/3.x/how-it-works.md)**: tần suất yêu cầu,
+- **[Bộ lọc hành vi](https://terrylinooo.github.io/shieldon/vi/3.x/how-it-works.html)**: tần suất yêu cầu,
   cookie JavaScript, Referer, số phiên trên mỗi máy khách và số khách đang trực tuyến.
-- **[CAPTCHA](../docs/vi/3.x/captcha.md)**: hình ảnh, bằng chứng công việc
+- **[CAPTCHA](https://terrylinooo.github.io/shieldon/vi/3.x/captcha.html)**: hình ảnh, bằng chứng công việc
   (proof of work) hoặc câu đố trượt không cần bên thứ ba, hoặc reCAPTCHA và Turnstile.
-- **[Honeypot](../docs/vi/3.x/honeypot.md)**: các URL mồi nhử ẩn trong
+- **[Honeypot](https://terrylinooo.github.io/shieldon/vi/3.x/honeypot.html)**: các URL mồi nhử ẩn trong
   JavaScript của bạn sẽ cấm các trình quét gửi yêu cầu tới chúng.
-- **[Thăm dò trình quét](../docs/vi/3.x/scanner-probes.md)**: `/.env`,
+- **[Thăm dò trình quét](https://terrylinooo.github.io/shieldon/vi/3.x/scanner-probes.html)**: `/.env`,
   `/wp-login.php` và các đường dẫn khác mà trình quét thường thử sẽ bị từ chối,
   và trình quét cố tình thử lặp lại sẽ bị cấm.
-- **[Thành phần quy tắc](../docs/vi/3.x/rule-components.md)**: sắp xếp lại,
+- **[Thành phần quy tắc](https://terrylinooo.github.io/shieldon/vi/3.x/rule-components.html)**: sắp xếp lại,
   bật/tắt các giai đoạn và tự xây dựng quy tắc của riêng bạn ngay trong bảng quản trị.
-- **[Tường lửa biên](../docs/vi/3.x/edge-firewalls.md)**: đẩy lệnh cấm vĩnh viễn
+- **[Tường lửa biên](https://terrylinooo.github.io/shieldon/vi/3.x/edge-firewalls.html)**: đẩy lệnh cấm vĩnh viễn
   lên Cloudflare, AWS WAF, Google Cloud Armor hoặc Azure WAF.
-- **[Cảnh báo](../docs/vi/3.x/alerts.md)**: email, Slack, Discord và Telegram,
+- **[Cảnh báo](https://terrylinooo.github.io/shieldon/vi/3.x/alerts.html)**: email, Slack, Discord và Telegram,
   kèm bảo vệ chống ngập thông báo.
-- **[Bảng quản trị](../docs/vi/3.x/admin-panel.md)**: bảng điều khiển, quy tắc,
+- **[Bảng quản trị](https://terrylinooo.github.io/shieldon/vi/3.x/admin-panel.html)**: bảng điều khiển, quy tắc,
   nhật ký, cài đặt, nhật ký kiểm toán và kiểm tra tình trạng hệ thống, cùng
-  [tài khoản, vai trò và xác thực hai yếu tố](../docs/vi/3.x/panel-accounts.md).
-- **[REST API](../docs/vi/3.x/api.md)** và **[máy chủ MCP](../docs/vi/3.x/mcp.md)**:
+  [tài khoản, vai trò và xác thực hai yếu tố](https://terrylinooo.github.io/shieldon/vi/3.x/panel-accounts.html).
+- **[REST API](https://terrylinooo.github.io/shieldon/vi/3.x/api.html)** và **[máy chủ MCP](https://terrylinooo.github.io/shieldon/vi/3.x/mcp.html)**:
   kịch bản tự động và các tác nhân AI làm việc qua khóa API, kèm cơ chế phê duyệt
   và giới hạn cứng cho tác nhân.
-- **[Nhiều máy chủ](../docs/vi/3.x/several-servers.md)**: bộ lưu trữ dùng chung,
+- **[Nhiều máy chủ](https://terrylinooo.github.io/shieldon/vi/3.x/several-servers.html)**: bộ lưu trữ dùng chung,
   một tác vụ đồng bộ theo lịch, không lưu trạng thái riêng trên từng máy chủ.
-- **[Không dùng Laravel](../docs/vi/3.x/without-laravel.md)**: cùng một tường lửa
+- **[Không dùng Laravel](https://terrylinooo.github.io/shieldon/vi/3.x/without-laravel.html)**: cùng một tường lửa
   hoạt động trên PHP thuần hoặc WordPress.
 
 ## Yêu cầu hệ thống
@@ -100,7 +100,7 @@ của máy chủ. Xem [Cách hoạt động](../docs/vi/3.x/how-it-works.md).
   bộ lưu trữ tệp trên một máy chủ đơn lẻ).
 - Tiện ích mở rộng GD cho CAPTCHA hình ảnh mặc định.
 
-Xem chi tiết tại [Cài đặt](../docs/vi/3.x/installation.md).
+Xem chi tiết tại [Cài đặt](https://terrylinooo.github.io/shieldon/vi/3.x/installation.html).
 
 ## Bắt đầu nhanh
 
@@ -129,7 +129,7 @@ Khi đặt sau CDN hoặc bộ cân bằng tải, hãy khai báo trước cho Sh
 (`SHIELDON_TRUSTED_PROXY_PRESET` cho lớp biên như Cloudflare, hoặc `TrustProxies`
 của Laravel cho bộ cân bằng tải), nếu không mọi khách truy cập đều trông như
 địa chỉ của proxy và chính proxy đó sẽ bị cấm; xem
-[Cài đặt](../docs/vi/3.x/installation.md).
+[Cài đặt](https://terrylinooo.github.io/shieldon/vi/3.x/installation.html).
 
 Chạy một queue worker, vì các yêu cầu bị chặn được ghi nhật ký bằng tác vụ hàng đợi:
 
@@ -153,33 +153,33 @@ php artisan shieldon:admin create admin
 php artisan shieldon:doctor
 ```
 
-[Cài đặt](../docs/vi/3.x/installation.md) hướng dẫn đầy đủ từng bước.
+[Cài đặt](https://terrylinooo.github.io/shieldon/vi/3.x/installation.html) hướng dẫn đầy đủ từng bước.
 
 ## Tài liệu
 
-[Mục lục tài liệu](../docs/vi/3.x/README.md) mô tả từng tài liệu và liệt kê
+[Mục lục tài liệu](https://terrylinooo.github.io/shieldon/vi/3.x/) mô tả từng tài liệu và liệt kê
 các tài liệu thiết kế dành cho người đóng góp.
 
-- **Bắt đầu:** [Cài đặt](../docs/vi/3.x/installation.md),
-  [Cách hoạt động](../docs/vi/3.x/how-it-works.md),
-  [Cấu hình](../docs/vi/3.x/configuration.md).
-- **Bảo vệ:** [Thành phần quy tắc](../docs/vi/3.x/rule-components.md),
-  [Honeypot](../docs/vi/3.x/honeypot.md),
-  [Thăm dò trình quét](../docs/vi/3.x/scanner-probes.md),
-  [Cấm yêu cầu gửi tới trang khác](../docs/vi/3.x/cross-site-bans.md),
-  [Cookie JavaScript](../docs/vi/3.x/javascript-cookie.md),
-  [Trình điều khiển CAPTCHA](../docs/vi/3.x/captcha.md).
-- **Vận hành:** [Cảnh báo](../docs/vi/3.x/alerts.md),
-  [Tường lửa biên](../docs/vi/3.x/edge-firewalls.md),
-  [Chặn trên máy chủ với fail2ban](../docs/vi/3.x/fail2ban.md),
-  [Chạy trên nhiều máy chủ](../docs/vi/3.x/several-servers.md),
-  [Giới hạn đã biết](../docs/vi/3.x/known-limitations.md).
-- **Bảng quản trị và tự động hóa:** [Bảng quản trị](../docs/vi/3.x/admin-panel.md),
-  [Tài khoản bảng quản trị](../docs/vi/3.x/panel-accounts.md),
-  [REST API](../docs/vi/3.x/api.md), [Tác nhân AI và MCP](../docs/vi/3.x/mcp.md),
-  [Lệnh Artisan và Facade](../docs/vi/3.x/artisan.md).
-- **Ngoài Laravel:** [Mở rộng](../docs/vi/3.x/extending.md),
-  [Không dùng Laravel](../docs/vi/3.x/without-laravel.md).
+- **Bắt đầu:** [Cài đặt](https://terrylinooo.github.io/shieldon/vi/3.x/installation.html),
+  [Cách hoạt động](https://terrylinooo.github.io/shieldon/vi/3.x/how-it-works.html),
+  [Cấu hình](https://terrylinooo.github.io/shieldon/vi/3.x/configuration.html).
+- **Bảo vệ:** [Thành phần quy tắc](https://terrylinooo.github.io/shieldon/vi/3.x/rule-components.html),
+  [Honeypot](https://terrylinooo.github.io/shieldon/vi/3.x/honeypot.html),
+  [Thăm dò trình quét](https://terrylinooo.github.io/shieldon/vi/3.x/scanner-probes.html),
+  [Cấm yêu cầu gửi tới trang khác](https://terrylinooo.github.io/shieldon/vi/3.x/cross-site-bans.html),
+  [Cookie JavaScript](https://terrylinooo.github.io/shieldon/vi/3.x/javascript-cookie.html),
+  [Trình điều khiển CAPTCHA](https://terrylinooo.github.io/shieldon/vi/3.x/captcha.html).
+- **Vận hành:** [Cảnh báo](https://terrylinooo.github.io/shieldon/vi/3.x/alerts.html),
+  [Tường lửa biên](https://terrylinooo.github.io/shieldon/vi/3.x/edge-firewalls.html),
+  [Chặn trên máy chủ với fail2ban](https://terrylinooo.github.io/shieldon/vi/3.x/fail2ban.html),
+  [Chạy trên nhiều máy chủ](https://terrylinooo.github.io/shieldon/vi/3.x/several-servers.html),
+  [Giới hạn đã biết](https://terrylinooo.github.io/shieldon/vi/3.x/known-limitations.html).
+- **Bảng quản trị và tự động hóa:** [Bảng quản trị](https://terrylinooo.github.io/shieldon/vi/3.x/admin-panel.html),
+  [Tài khoản bảng quản trị](https://terrylinooo.github.io/shieldon/vi/3.x/panel-accounts.html),
+  [REST API](https://terrylinooo.github.io/shieldon/vi/3.x/api.html), [Tác nhân AI và MCP](https://terrylinooo.github.io/shieldon/vi/3.x/mcp.html),
+  [Lệnh Artisan và Facade](https://terrylinooo.github.io/shieldon/vi/3.x/artisan.html).
+- **Ngoài Laravel:** [Mở rộng](https://terrylinooo.github.io/shieldon/vi/3.x/extending.html),
+  [Không dùng Laravel](https://terrylinooo.github.io/shieldon/vi/3.x/without-laravel.html).
 
 ## Nâng cấp từ 2.x
 

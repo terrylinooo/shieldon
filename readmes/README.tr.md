@@ -55,46 +55,46 @@ nasıl göründüğüne göre, filtreler ise istemcinin nasıl davrandığına g
 verir. Şüpheli bir istemci CAPTCHA ve geçici bir engelleme alır; devam edenler
 kalıcı olarak engellenir ve kalıcı engellemeler uç güvenlik duvarınıza
 gönderilerek istemci sunucuya ulaşmadan düşürülür. Önünde uç katmanı bulunmayan
-tek bir sunucuda, bunun yerine [fail2ban](../docs/tr/3.x/fail2ban.md) bu
+tek bir sunucuda, bunun yerine [fail2ban](https://terrylinooo.github.io/shieldon/tr/3.x/fail2ban.html) bu
 istemcileri sunucunun kendi güvenlik duvarında düşürebilir. Bkz.
-[Nasıl çalışır](../docs/tr/3.x/how-it-works.md).
+[Nasıl çalışır](https://terrylinooo.github.io/shieldon/tr/3.x/how-it-works.html).
 
 ## Özellikler
 
-- **[Kurallar](../docs/tr/3.x/how-it-works.md)**: IP izin ve engelleme
+- **[Kurallar](https://terrylinooo.github.io/shieldon/tr/3.x/how-it-works.html)**: IP izin ve engelleme
   listeleri, kayıtlı engellemeler, kullanıcı aracıları (user agent), üstbilgiler
   ve ters DNS.
-- **[Güvenilir tarayıcılar](../docs/tr/3.x/how-it-works.md)**: Google, Bing ve
+- **[Güvenilir tarayıcılar](https://terrylinooo.github.io/shieldon/tr/3.x/how-it-works.html)**: Google, Bing ve
   diğerleri DNS ile doğrulanır; taklitçiler reddedilir.
-- **[Davranış filtreleri](../docs/tr/3.x/how-it-works.md)**: istek hızları,
+- **[Davranış filtreleri](https://terrylinooo.github.io/shieldon/tr/3.x/how-it-works.html)**: istek hızları,
   bir JavaScript çerezi, yönlendiren (referer), istemci başına oturumlar ve
   çevrimiçi ziyaretçiler.
-- **[CAPTCHA](../docs/tr/3.x/captcha.md)**: üçüncü taraf gerektirmeyen görsel,
+- **[CAPTCHA](https://terrylinooo.github.io/shieldon/tr/3.x/captcha.html)**: üçüncü taraf gerektirmeyen görsel,
   iş kanıtı (proof of work) veya kaydırmalı bulmaca ya da reCAPTCHA ve
   Turnstile.
-- **[Bal Küpü (Honeypot)](../docs/tr/3.x/honeypot.md)**: JavaScript
+- **[Bal Küpü (Honeypot)](https://terrylinooo.github.io/shieldon/tr/3.x/honeypot.html)**: JavaScript
   kodunuzun içine gizlenen tuzak URL'ler, bunları isteyen tarayıcıları
   engeller.
-- **[Tarayıcı yoklamaları](../docs/tr/3.x/scanner-probes.md)**: `/.env`,
+- **[Tarayıcı yoklamaları](https://terrylinooo.github.io/shieldon/tr/3.x/scanner-probes.html)**: `/.env`,
   `/wp-login.php` ve tarayıcıların denediği diğer yollar reddedilir; denemeye
   devam eden tarayıcı engellenir.
-- **[Kural bileşenleri](../docs/tr/3.x/rule-components.md)**: panelde
+- **[Kural bileşenleri](https://terrylinooo.github.io/shieldon/tr/3.x/rule-components.html)**: panelde
   aşamaların sırasını değiştirin, açıp kapatın ve kendi kurallarınızı
   oluşturun.
-- **[Uç güvenlik duvarları](../docs/tr/3.x/edge-firewalls.md)**: kalıcı
+- **[Uç güvenlik duvarları](https://terrylinooo.github.io/shieldon/tr/3.x/edge-firewalls.html)**: kalıcı
   engellemeler Cloudflare, AWS WAF, Google Cloud Armor veya Azure WAF'a
   gönderilir.
-- **[Uyarılar](../docs/tr/3.x/alerts.md)**: taşma korumalı (flood
+- **[Uyarılar](https://terrylinooo.github.io/shieldon/tr/3.x/alerts.html)**: taşma korumalı (flood
   protection) e-posta, Slack, Discord ve Telegram bildirimleri.
-- **[Yönetim paneli](../docs/tr/3.x/admin-panel.md)**: pano, kurallar,
+- **[Yönetim paneli](https://terrylinooo.github.io/shieldon/tr/3.x/admin-panel.html)**: pano, kurallar,
   günlükler, ayarlar, denetim günlüğü ve sistem durumu denetimi; ayrıca
-  [hesaplar, roller ve iki faktörlü kimlik doğrulama](../docs/tr/3.x/panel-accounts.md).
-- **[REST API](../docs/tr/3.x/api.md)** ve
-  **[MCP sunucusu](../docs/tr/3.x/mcp.md)**: betikler ve yapay zeka ajanları
+  [hesaplar, roller ve iki faktörlü kimlik doğrulama](https://terrylinooo.github.io/shieldon/tr/3.x/panel-accounts.html).
+- **[REST API](https://terrylinooo.github.io/shieldon/tr/3.x/api.html)** ve
+  **[MCP sunucusu](https://terrylinooo.github.io/shieldon/tr/3.x/mcp.html)**: betikler ve yapay zeka ajanları
   API anahtarlarıyla, ajanlar için onaylar ve kesin sınırlar dahilinde çalışır.
-- **[Birden fazla sunucu](../docs/tr/3.x/several-servers.md)**: paylaşılan
+- **[Birden fazla sunucu](https://terrylinooo.github.io/shieldon/tr/3.x/several-servers.html)**: paylaşılan
   depolar, tek bir zamanlanmış senkronizasyon, sunucuya özgü durum yok.
-- **[Laravel olmadan](../docs/tr/3.x/without-laravel.md)**: aynı güvenlik
+- **[Laravel olmadan](https://terrylinooo.github.io/shieldon/tr/3.x/without-laravel.html)**: aynı güvenlik
   duvarı saf PHP veya WordPress içinde.
 
 ## Gereksinimler
@@ -107,7 +107,7 @@ istemcileri sunucunun kendi güvenlik duvarında düşürebilir. Bkz.
   veritabanı; tek sunucuda dosya deposu).
 - Varsayılan görsel CAPTCHA için GD eklentisi.
 
-Ayrıntılar için [Kurulum](../docs/tr/3.x/installation.md) sayfasına bakın.
+Ayrıntılar için [Kurulum](https://terrylinooo.github.io/shieldon/tr/3.x/installation.html) sayfasına bakın.
 
 ## Hızlı başlangıç
 
@@ -136,7 +136,7 @@ Bir CDN veya yük dengeleyici arkasındaysanız önce Shieldon'a bunu bildirin
 (Cloudflare gibi bir uç katman için `SHIELDON_TRUSTED_PROXY_PRESET`, bir yük
 dengeleyici için Laravel'in `TrustProxies` yapılandırması); aksi halde her
 ziyaretçi proxy'nin adresi gibi görünür ve proxy'nin kendisi engellenir. Bkz.
-[Kurulum](../docs/tr/3.x/installation.md).
+[Kurulum](https://terrylinooo.github.io/shieldon/tr/3.x/installation.html).
 
 Engellenen istekler kuyruklu işlerle günlüğe kaydedildiği için bir kuyruk
 çalışanı çalıştırın:
@@ -161,34 +161,34 @@ php artisan shieldon:admin create admin
 php artisan shieldon:doctor
 ```
 
-[Kurulum](../docs/tr/3.x/installation.md) her adımı ayrıntılı olarak kapsar.
+[Kurulum](https://terrylinooo.github.io/shieldon/tr/3.x/installation.html) her adımı ayrıntılı olarak kapsar.
 
 ## Dokümantasyon
 
-[Dokümantasyon dizini](../docs/tr/3.x/README.md) her belgeyi açıklar ve katkıda
+[Dokümantasyon dizini](https://terrylinooo.github.io/shieldon/tr/3.x/) her belgeyi açıklar ve katkıda
 bulunacaklar için tasarım belgelerini listeler.
 
-- **Başlarken:** [Kurulum](../docs/tr/3.x/installation.md),
-  [Nasıl çalışır](../docs/tr/3.x/how-it-works.md),
-  [Yapılandırma](../docs/tr/3.x/configuration.md).
-- **Koruma:** [Kural bileşenleri](../docs/tr/3.x/rule-components.md),
-  [Bal Küpü (Honeypot)](../docs/tr/3.x/honeypot.md),
-  [Tarayıcı yoklamaları](../docs/tr/3.x/scanner-probes.md),
-  [Başka sitelere yönelik istekleri engelleme](../docs/tr/3.x/cross-site-bans.md),
-  [JavaScript çerezi](../docs/tr/3.x/javascript-cookie.md),
-  [CAPTCHA sürücüleri](../docs/tr/3.x/captcha.md).
-- **Operasyonlar:** [Uyarılar](../docs/tr/3.x/alerts.md),
-  [Uç güvenlik duvarları](../docs/tr/3.x/edge-firewalls.md),
-  [fail2ban ile sunucuda engelleme](../docs/tr/3.x/fail2ban.md),
-  [Birden fazla sunucuda çalıştırma](../docs/tr/3.x/several-servers.md),
-  [Bilinen sınırlamalar](../docs/tr/3.x/known-limitations.md).
-- **Yönetim paneli ve otomasyon:** [Yönetim paneli](../docs/tr/3.x/admin-panel.md),
-  [Panel hesapları](../docs/tr/3.x/panel-accounts.md),
-  [REST API](../docs/tr/3.x/api.md),
-  [Yapay zeka ajanları ve MCP](../docs/tr/3.x/mcp.md),
-  [Artisan komutları ve facade](../docs/tr/3.x/artisan.md).
-- **Laravel dışında:** [Genişletme](../docs/tr/3.x/extending.md),
-  [Laravel olmadan](../docs/tr/3.x/without-laravel.md).
+- **Başlarken:** [Kurulum](https://terrylinooo.github.io/shieldon/tr/3.x/installation.html),
+  [Nasıl çalışır](https://terrylinooo.github.io/shieldon/tr/3.x/how-it-works.html),
+  [Yapılandırma](https://terrylinooo.github.io/shieldon/tr/3.x/configuration.html).
+- **Koruma:** [Kural bileşenleri](https://terrylinooo.github.io/shieldon/tr/3.x/rule-components.html),
+  [Bal Küpü (Honeypot)](https://terrylinooo.github.io/shieldon/tr/3.x/honeypot.html),
+  [Tarayıcı yoklamaları](https://terrylinooo.github.io/shieldon/tr/3.x/scanner-probes.html),
+  [Başka sitelere yönelik istekleri engelleme](https://terrylinooo.github.io/shieldon/tr/3.x/cross-site-bans.html),
+  [JavaScript çerezi](https://terrylinooo.github.io/shieldon/tr/3.x/javascript-cookie.html),
+  [CAPTCHA sürücüleri](https://terrylinooo.github.io/shieldon/tr/3.x/captcha.html).
+- **Operasyonlar:** [Uyarılar](https://terrylinooo.github.io/shieldon/tr/3.x/alerts.html),
+  [Uç güvenlik duvarları](https://terrylinooo.github.io/shieldon/tr/3.x/edge-firewalls.html),
+  [fail2ban ile sunucuda engelleme](https://terrylinooo.github.io/shieldon/tr/3.x/fail2ban.html),
+  [Birden fazla sunucuda çalıştırma](https://terrylinooo.github.io/shieldon/tr/3.x/several-servers.html),
+  [Bilinen sınırlamalar](https://terrylinooo.github.io/shieldon/tr/3.x/known-limitations.html).
+- **Yönetim paneli ve otomasyon:** [Yönetim paneli](https://terrylinooo.github.io/shieldon/tr/3.x/admin-panel.html),
+  [Panel hesapları](https://terrylinooo.github.io/shieldon/tr/3.x/panel-accounts.html),
+  [REST API](https://terrylinooo.github.io/shieldon/tr/3.x/api.html),
+  [Yapay zeka ajanları ve MCP](https://terrylinooo.github.io/shieldon/tr/3.x/mcp.html),
+  [Artisan komutları ve facade](https://terrylinooo.github.io/shieldon/tr/3.x/artisan.html).
+- **Laravel dışında:** [Genişletme](https://terrylinooo.github.io/shieldon/tr/3.x/extending.html),
+  [Laravel olmadan](https://terrylinooo.github.io/shieldon/tr/3.x/without-laravel.html).
 
 ## 2.x'ten Yükseltme
 

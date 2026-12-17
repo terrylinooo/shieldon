@@ -40,23 +40,23 @@ Shieldon 會在您的應用程式處理之前檢查每一筆請求。它能拒�
 
 ![Shieldon 防禦層架構：請求先經過邊緣封鎖名單（Cloudflare、AWS WAF、Google Cloud Armor、Azure WAF）丟棄已被封鎖的用戶端，接著可選配執行 fail2ban 的伺服器防禦層，再進入 PHP 應用程式的防火牆中介軟體與檢查管線，回傳允許、拒絕 403、驗證碼驗證或排隊 503；會過期的暫時封鎖留在應用程式內，而永久封鎖（透過升級機制，預設關閉）與手動封鎖則會推送至邊緣防護並寫入日誌供 fail2ban 讀取。](../docs/images/layers.svg)
 
-每一筆請求都會在您的應用程式內依序通過由多個階段組成的檢查管線。規則依據請求外觀進行判斷，過濾器則依據用戶端行為進行判斷。可疑的用戶端會收到驗證碼與暫時封鎖；持續違規者將遭到永久封鎖，而永久封鎖名單會推送至您的邊緣防火牆，讓用戶端在抵達伺服器前即被攔截。若您在沒有前端邊緣防護的單台伺服器上執行，可改用 [fail2ban](../docs/zh-tw/3.x/fail2ban.md) 直接在伺服器自身的防火牆層進行阻擋。詳情請參閱[運作原理](../docs/zh-tw/3.x/how-it-works.md)。
+每一筆請求都會在您的應用程式內依序通過由多個階段組成的檢查管線。規則依據請求外觀進行判斷，過濾器則依據用戶端行為進行判斷。可疑的用戶端會收到驗證碼與暫時封鎖；持續違規者將遭到永久封鎖，而永久封鎖名單會推送至您的邊緣防火牆，讓用戶端在抵達伺服器前即被攔截。若您在沒有前端邊緣防護的單台伺服器上執行，可改用 [fail2ban](https://terrylinooo.github.io/shieldon/zh-tw/3.x/fail2ban.html) 直接在伺服器自身的防火牆層進行阻擋。詳情請參閱[運作原理](https://terrylinooo.github.io/shieldon/zh-tw/3.x/how-it-works.html)。
 
 ## 功能特色
 
-- **[規則](../docs/zh-tw/3.x/how-it-works.md)**：IP 允許與拒絕名單、已儲存的封鎖紀錄、User-Agent、標頭與反向 DNS。
-- **[受信任的爬蟲](../docs/zh-tw/3.x/how-it-works.md)**：透過 DNS 驗證 Google、Bing 等搜尋引擎爬蟲；冒充者將一律拒絕。
-- **[行為過濾器](../docs/zh-tw/3.x/how-it-works.md)**：請求頻率限制、JavaScript Cookie 驗證、Referer 檢查、單一用戶端工作階段數量與線上訪客人數管制。
-- **[驗證碼](../docs/zh-tw/3.x/captcha.md)**：無需第三方服務的圖形驗證碼、工作量證明（Proof of Work）或滑塊拼圖，亦支援 reCAPTCHA 與 Turnstile。
-- **[蜜罐陷阱](../docs/zh-tw/3.x/honeypot.md)**：隱藏於 JavaScript 中的誘餌網址，可自動封鎖前來請求的掃描器。
-- **[掃描探測](../docs/zh-tw/3.x/scanner-probes.md)**：攔截對 `/.env`、`/wp-login.php` 等常見掃描路徑的請求，並封鎖持續嘗試探測的掃描器。
-- **[規則元件](../docs/zh-tw/3.x/rule-components.md)**：可在管理面板中重新排序、開關各個防禦階段，並建立自訂規則。
-- **[邊緣防火牆](../docs/zh-tw/3.x/edge-firewalls.md)**：將永久封鎖名單推送至 Cloudflare、AWS WAF、Google Cloud Armor 或 Azure WAF。
-- **[警報通知](../docs/zh-tw/3.x/alerts.md)**：支援電子郵件、Slack、Discord 與 Telegram 通知，並具備防洗版保護機制。
-- **[管理面板](../docs/zh-tw/3.x/admin-panel.md)**：包含儀表板、規則、日誌、設定、稽核日誌與系統健康檢查，並支援[帳號、角色權限與雙重驗證](../docs/zh-tw/3.x/panel-accounts.md)。
-- **[REST API](../docs/zh-tw/3.x/api.md) 與 [MCP 伺服器](../docs/zh-tw/3.x/mcp.md)**：腳本與 AI 代理可透過 API 金鑰進行操作，並為代理提供審核機制與嚴格的操作限制。
-- **[多伺服器部署](../docs/zh-tw/3.x/several-servers.md)**：共用儲存區與單一排程同步，不依賴單機狀態。
-- **[不使用 Laravel](../docs/zh-tw/3.x/without-laravel.md)**：在純 PHP 或 WordPress 環境中使用相同的防火牆核心。
+- **[規則](https://terrylinooo.github.io/shieldon/zh-tw/3.x/how-it-works.html)**：IP 允許與拒絕名單、已儲存的封鎖紀錄、User-Agent、標頭與反向 DNS。
+- **[受信任的爬蟲](https://terrylinooo.github.io/shieldon/zh-tw/3.x/how-it-works.html)**：透過 DNS 驗證 Google、Bing 等搜尋引擎爬蟲；冒充者將一律拒絕。
+- **[行為過濾器](https://terrylinooo.github.io/shieldon/zh-tw/3.x/how-it-works.html)**：請求頻率限制、JavaScript Cookie 驗證、Referer 檢查、單一用戶端工作階段數量與線上訪客人數管制。
+- **[驗證碼](https://terrylinooo.github.io/shieldon/zh-tw/3.x/captcha.html)**：無需第三方服務的圖形驗證碼、工作量證明（Proof of Work）或滑塊拼圖，亦支援 reCAPTCHA 與 Turnstile。
+- **[蜜罐陷阱](https://terrylinooo.github.io/shieldon/zh-tw/3.x/honeypot.html)**：隱藏於 JavaScript 中的誘餌網址，可自動封鎖前來請求的掃描器。
+- **[掃描探測](https://terrylinooo.github.io/shieldon/zh-tw/3.x/scanner-probes.html)**：攔截對 `/.env`、`/wp-login.php` 等常見掃描路徑的請求，並封鎖持續嘗試探測的掃描器。
+- **[規則元件](https://terrylinooo.github.io/shieldon/zh-tw/3.x/rule-components.html)**：可在管理面板中重新排序、開關各個防禦階段，並建立自訂規則。
+- **[邊緣防火牆](https://terrylinooo.github.io/shieldon/zh-tw/3.x/edge-firewalls.html)**：將永久封鎖名單推送至 Cloudflare、AWS WAF、Google Cloud Armor 或 Azure WAF。
+- **[警報通知](https://terrylinooo.github.io/shieldon/zh-tw/3.x/alerts.html)**：支援電子郵件、Slack、Discord 與 Telegram 通知，並具備防洗版保護機制。
+- **[管理面板](https://terrylinooo.github.io/shieldon/zh-tw/3.x/admin-panel.html)**：包含儀表板、規則、日誌、設定、稽核日誌與系統健康檢查，並支援[帳號、角色權限與雙重驗證](https://terrylinooo.github.io/shieldon/zh-tw/3.x/panel-accounts.html)。
+- **[REST API](https://terrylinooo.github.io/shieldon/zh-tw/3.x/api.html) 與 [MCP 伺服器](https://terrylinooo.github.io/shieldon/zh-tw/3.x/mcp.html)**：腳本與 AI 代理可透過 API 金鑰進行操作，並為代理提供審核機制與嚴格的操作限制。
+- **[多伺服器部署](https://terrylinooo.github.io/shieldon/zh-tw/3.x/several-servers.html)**：共用儲存區與單一排程同步，不依賴單機狀態。
+- **[不使用 Laravel](https://terrylinooo.github.io/shieldon/zh-tw/3.x/without-laravel.html)**：在純 PHP 或 WordPress 環境中使用相同的防火牆核心。
 
 ## 系統需求
 
@@ -65,7 +65,7 @@ Shieldon 會在您的應用程式處理之前檢查每一筆請求。它能拒�
 - 資料庫（MySQL、MariaDB、PostgreSQL 或 SQLite）以及所有 Worker 共用的快取儲存區以記錄計數器（Redis、Memcached 或資料庫；單台伺服器亦可使用檔案快取）。
 - 預設的圖形驗證碼需要 PHP GD 擴充套件。
 
-詳細需求請參閱[安裝指南](../docs/zh-tw/3.x/installation.md)。
+詳細需求請參閱[安裝指南](https://terrylinooo.github.io/shieldon/zh-tw/3.x/installation.html)。
 
 ## 快速開始
 
@@ -87,7 +87,7 @@ use Shieldon\Laravel\Http\Middleware\FirewallMiddleware;
 })
 ```
 
-若您的網站位於 CDN 或負載平衡器後方，請先告知 Shieldon（針對 Cloudflare 等邊緣服務設定 `SHIELDON_TRUSTED_PROXY_PRESET`，針對負載平衡器則設定 Laravel 的 `TrustProxies`），否則所有訪客都會被視為代理伺服器的位址，進而導致代理伺服器本身遭到封鎖；請參閱[安裝指南](../docs/zh-tw/3.x/installation.md)。
+若您的網站位於 CDN 或負載平衡器後方，請先告知 Shieldon（針對 Cloudflare 等邊緣服務設定 `SHIELDON_TRUSTED_PROXY_PRESET`，針對負載平衡器則設定 Laravel 的 `TrustProxies`），否則所有訪客都會被視為代理伺服器的位址，進而導致代理伺服器本身遭到封鎖；請參閱[安裝指南](https://terrylinooo.github.io/shieldon/zh-tw/3.x/installation.html)。
 
 由於被攔截的請求是透過佇列工作記錄的，請執行一個佇列 Worker：
 
@@ -110,17 +110,17 @@ php artisan shieldon:admin create admin
 php artisan shieldon:doctor
 ```
 
-[安裝指南](../docs/zh-tw/3.x/installation.md)包含每個步驟的完整說明。
+[安裝指南](https://terrylinooo.github.io/shieldon/zh-tw/3.x/installation.html)包含每個步驟的完整說明。
 
 ## 說明文件
 
-[文件索引](../docs/zh-tw/3.x/README.md)介紹了各份文件的內容，並為貢獻者列出設計文件清單。
+[文件索引](https://terrylinooo.github.io/shieldon/zh-tw/3.x/)介紹了各份文件的內容，並為貢獻者列出設計文件清單。
 
-- **快速開始：** [安裝指南](../docs/zh-tw/3.x/installation.md)、[運作原理](../docs/zh-tw/3.x/how-it-works.md)、[組態設定](../docs/zh-tw/3.x/configuration.md)。
-- **防護機制：** [規則元件](../docs/zh-tw/3.x/rule-components.md)、[蜜罐陷阱](../docs/zh-tw/3.x/honeypot.md)、[掃描探測](../docs/zh-tw/3.x/scanner-probes.md)、[封鎖跨站請求](../docs/zh-tw/3.x/cross-site-bans.md)、[JavaScript Cookie](../docs/zh-tw/3.x/javascript-cookie.md)、[驗證碼驅動程式](../docs/zh-tw/3.x/captcha.md)。
-- **維運管理：** [警報通知](../docs/zh-tw/3.x/alerts.md)、[邊緣防火牆](../docs/zh-tw/3.x/edge-firewalls.md)、[搭配 fail2ban 在伺服器層封鎖](../docs/zh-tw/3.x/fail2ban.md)、[多伺服器部署](../docs/zh-tw/3.x/several-servers.md)、[已知限制](../docs/zh-tw/3.x/known-limitations.md)。
-- **管理面板與自動化：** [管理面板](../docs/zh-tw/3.x/admin-panel.md)、[面板帳號](../docs/zh-tw/3.x/panel-accounts.md)、[REST API](../docs/zh-tw/3.x/api.md)、[AI 代理與 MCP](../docs/zh-tw/3.x/mcp.md)、[Artisan 指令與 Facade](../docs/zh-tw/3.x/artisan.md)。
-- **Laravel 以外的環境：** [擴充功能](../docs/zh-tw/3.x/extending.md)、[不使用 Laravel](../docs/zh-tw/3.x/without-laravel.md)。
+- **快速開始：** [安裝指南](https://terrylinooo.github.io/shieldon/zh-tw/3.x/installation.html)、[運作原理](https://terrylinooo.github.io/shieldon/zh-tw/3.x/how-it-works.html)、[組態設定](https://terrylinooo.github.io/shieldon/zh-tw/3.x/configuration.html)。
+- **防護機制：** [規則元件](https://terrylinooo.github.io/shieldon/zh-tw/3.x/rule-components.html)、[蜜罐陷阱](https://terrylinooo.github.io/shieldon/zh-tw/3.x/honeypot.html)、[掃描探測](https://terrylinooo.github.io/shieldon/zh-tw/3.x/scanner-probes.html)、[封鎖跨站請求](https://terrylinooo.github.io/shieldon/zh-tw/3.x/cross-site-bans.html)、[JavaScript Cookie](https://terrylinooo.github.io/shieldon/zh-tw/3.x/javascript-cookie.html)、[驗證碼驅動程式](https://terrylinooo.github.io/shieldon/zh-tw/3.x/captcha.html)。
+- **維運管理：** [警報通知](https://terrylinooo.github.io/shieldon/zh-tw/3.x/alerts.html)、[邊緣防火牆](https://terrylinooo.github.io/shieldon/zh-tw/3.x/edge-firewalls.html)、[搭配 fail2ban 在伺服器層封鎖](https://terrylinooo.github.io/shieldon/zh-tw/3.x/fail2ban.html)、[多伺服器部署](https://terrylinooo.github.io/shieldon/zh-tw/3.x/several-servers.html)、[已知限制](https://terrylinooo.github.io/shieldon/zh-tw/3.x/known-limitations.html)。
+- **管理面板與自動化：** [管理面板](https://terrylinooo.github.io/shieldon/zh-tw/3.x/admin-panel.html)、[面板帳號](https://terrylinooo.github.io/shieldon/zh-tw/3.x/panel-accounts.html)、[REST API](https://terrylinooo.github.io/shieldon/zh-tw/3.x/api.html)、[AI 代理與 MCP](https://terrylinooo.github.io/shieldon/zh-tw/3.x/mcp.html)、[Artisan 指令與 Facade](https://terrylinooo.github.io/shieldon/zh-tw/3.x/artisan.html)。
+- **Laravel 以外的環境：** [擴充功能](https://terrylinooo.github.io/shieldon/zh-tw/3.x/extending.html)、[不使用 Laravel](https://terrylinooo.github.io/shieldon/zh-tw/3.x/without-laravel.html)。
 
 ## 從 2.x 升級
 

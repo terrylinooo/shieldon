@@ -40,23 +40,23 @@
 
 ![طبقات Shieldon: تمر الطلبات عبر قائمة الحظر الطرفية (Cloudflare أو AWS WAF أو Google Cloud Armor أو Azure WAF) التي تسقط العملاء المحظورين، ثم طبقة خادم اختيارية تشغّل fail2ban، ثم البرمجية الوسيطة لجدار الحماية ومسار الفحص في تطبيق PHP لديك الذي يُرجع سماح أو رفض 403 أو تحدي CAPTCHA أو طابور 503؛ وتبقى حالات الحظر المؤقتة التي تنتهي صلاحيتها داخل التطبيق بينما تُدفَع حالات الحظر الدائمة (بالتصعيد، وهو معطّل افتراضيًا) وحالات الحظر اليدوية إلى الحافة وتُكتب في سجل ليقرأه fail2ban.](../docs/images/layers.svg)
 
-يمر كل طلب عبر سلسلة من المراحل داخل تطبيقك. تتخذ القواعد قرارها بناءً على شكل الطلب، بينما تعتمد المرشّحات على سلوك العميل. يحصل العميل المشبوه على اختبار CAPTCHA وحظر مؤقت؛ ومن يستمر في المحاولة يُحظر نهائيًا، وتُدفَع حالات الحظر الدائم إلى جدار الحماية الطرفي لديك لإسقاط العميل قبل أن يصل إلى الخادم أصلًا. وعلى خادم واحد دون طبقة طرفية أمامه، يمكن لـ [fail2ban](../docs/ar/3.x/fail2ban.md) إسقاطه على مستوى جدار حماية الخادم نفسه. راجع [آلية العمل](../docs/ar/3.x/how-it-works.md).
+يمر كل طلب عبر سلسلة من المراحل داخل تطبيقك. تتخذ القواعد قرارها بناءً على شكل الطلب، بينما تعتمد المرشّحات على سلوك العميل. يحصل العميل المشبوه على اختبار CAPTCHA وحظر مؤقت؛ ومن يستمر في المحاولة يُحظر نهائيًا، وتُدفَع حالات الحظر الدائم إلى جدار الحماية الطرفي لديك لإسقاط العميل قبل أن يصل إلى الخادم أصلًا. وعلى خادم واحد دون طبقة طرفية أمامه، يمكن لـ [fail2ban](https://terrylinooo.github.io/shieldon/ar/3.x/fail2ban.html) إسقاطه على مستوى جدار حماية الخادم نفسه. راجع [آلية العمل](https://terrylinooo.github.io/shieldon/ar/3.x/how-it-works.html).
 
 ## المميزات
 
-- **[القواعد](../docs/ar/3.x/how-it-works.md)**: قوائم السماح والرفض لعناوين IP، وحالات الحظر المخزّنة، ووكلاء المستخدم (User Agents)، والترويسات، وعمليات DNS العكسي.
-- **[برامج الزحف الموثوقة](../docs/ar/3.x/how-it-works.md)**: التحقق من Google و Bing وغيرهما عبر DNS؛ مع رفض المنتحلين.
-- **[مرشّحات السلوك](../docs/ar/3.x/how-it-works.md)**: معدلات الطلبات، وملف تعريف الارتباط JavaScript، والمُحيل (Referer)، وعدد الجلسات لكل عميل، والزوار المتصلون حاليًا.
-- **[CAPTCHA](../docs/ar/3.x/captcha.md)**: اختبار بالصورة أو إثبات العمل (Proof of Work) أو لغز منزلق دون أي طرف ثالث، أو استخدام reCAPTCHA و Turnstile.
-- **[مصيدة Honeypot](../docs/ar/3.x/honeypot.md)**: روابط طُعمية مخفية داخل JavaScript تحظر أدوات الفحص التي تطلبها.
-- **[مسابر الفحص](../docs/ar/3.x/scanner-probes.md)**: يتم رفض `/.env` و `/wp-login.php` وبقية المسارات التي تحاول أدوات الفحص استهدافها، وإذا استمر الفاحص في المحاولة يتم حظره.
-- **[مكوّنات القواعد](../docs/ar/3.x/rule-components.md)**: أعد ترتيب المراحل وشغّلها أو عطّلها، وأنشئ قواعدك الخاصة من داخل لوحة التحكم.
-- **[جدران الحماية الطرفية](../docs/ar/3.x/edge-firewalls.md)**: دفع حالات الحظر الدائم إلى Cloudflare أو AWS WAF أو Google Cloud Armor أو Azure WAF.
-- **[التنبيهات](../docs/ar/3.x/alerts.md)**: عبر البريد الإلكتروني و Slack و Discord و Telegram، مع حماية من إغراق التنبيهات.
-- **[لوحة التحكم](../docs/ar/3.x/admin-panel.md)**: لوحة معلومات، قواعد، سجلات، إعدادات، سجل تدقيق، وفحص صحة النظام، مع [حسابات وأدوار ومصادقة ثنائية](../docs/ar/3.x/panel-accounts.md).
-- **[واجهة REST API](../docs/ar/3.x/api.md)** و **[خادم MCP](../docs/ar/3.x/mcp.md)**: تعمل السكربتات ووكلاء الذكاء الاصطناعي عبر مفاتيح API، مع نظام موافقات وحدود صارمة للوكلاء.
-- **[التشغيل على عدة خوادم](../docs/ar/3.x/several-servers.md)**: مخازن مشتركة، ومزامنة مجدولة واحدة، دون حالة محلية خاصة بكل خادم.
-- **[بدون Laravel](../docs/ar/3.x/without-laravel.md)**: نفس جدار الحماية في PHP الخالصة أو WordPress.
+- **[القواعد](https://terrylinooo.github.io/shieldon/ar/3.x/how-it-works.html)**: قوائم السماح والرفض لعناوين IP، وحالات الحظر المخزّنة، ووكلاء المستخدم (User Agents)، والترويسات، وعمليات DNS العكسي.
+- **[برامج الزحف الموثوقة](https://terrylinooo.github.io/shieldon/ar/3.x/how-it-works.html)**: التحقق من Google و Bing وغيرهما عبر DNS؛ مع رفض المنتحلين.
+- **[مرشّحات السلوك](https://terrylinooo.github.io/shieldon/ar/3.x/how-it-works.html)**: معدلات الطلبات، وملف تعريف الارتباط JavaScript، والمُحيل (Referer)، وعدد الجلسات لكل عميل، والزوار المتصلون حاليًا.
+- **[CAPTCHA](https://terrylinooo.github.io/shieldon/ar/3.x/captcha.html)**: اختبار بالصورة أو إثبات العمل (Proof of Work) أو لغز منزلق دون أي طرف ثالث، أو استخدام reCAPTCHA و Turnstile.
+- **[مصيدة Honeypot](https://terrylinooo.github.io/shieldon/ar/3.x/honeypot.html)**: روابط طُعمية مخفية داخل JavaScript تحظر أدوات الفحص التي تطلبها.
+- **[مسابر الفحص](https://terrylinooo.github.io/shieldon/ar/3.x/scanner-probes.html)**: يتم رفض `/.env` و `/wp-login.php` وبقية المسارات التي تحاول أدوات الفحص استهدافها، وإذا استمر الفاحص في المحاولة يتم حظره.
+- **[مكوّنات القواعد](https://terrylinooo.github.io/shieldon/ar/3.x/rule-components.html)**: أعد ترتيب المراحل وشغّلها أو عطّلها، وأنشئ قواعدك الخاصة من داخل لوحة التحكم.
+- **[جدران الحماية الطرفية](https://terrylinooo.github.io/shieldon/ar/3.x/edge-firewalls.html)**: دفع حالات الحظر الدائم إلى Cloudflare أو AWS WAF أو Google Cloud Armor أو Azure WAF.
+- **[التنبيهات](https://terrylinooo.github.io/shieldon/ar/3.x/alerts.html)**: عبر البريد الإلكتروني و Slack و Discord و Telegram، مع حماية من إغراق التنبيهات.
+- **[لوحة التحكم](https://terrylinooo.github.io/shieldon/ar/3.x/admin-panel.html)**: لوحة معلومات، قواعد، سجلات، إعدادات، سجل تدقيق، وفحص صحة النظام، مع [حسابات وأدوار ومصادقة ثنائية](https://terrylinooo.github.io/shieldon/ar/3.x/panel-accounts.html).
+- **[واجهة REST API](https://terrylinooo.github.io/shieldon/ar/3.x/api.html)** و **[خادم MCP](https://terrylinooo.github.io/shieldon/ar/3.x/mcp.html)**: تعمل السكربتات ووكلاء الذكاء الاصطناعي عبر مفاتيح API، مع نظام موافقات وحدود صارمة للوكلاء.
+- **[التشغيل على عدة خوادم](https://terrylinooo.github.io/shieldon/ar/3.x/several-servers.html)**: مخازن مشتركة، ومزامنة مجدولة واحدة، دون حالة محلية خاصة بكل خادم.
+- **[بدون Laravel](https://terrylinooo.github.io/shieldon/ar/3.x/without-laravel.html)**: نفس جدار الحماية في PHP الخالصة أو WordPress.
 
 ## المتطلبات
 
@@ -65,7 +65,7 @@
 - قاعدة بيانات (MySQL أو MariaDB أو PostgreSQL أو SQLite) ومخزن ذاكرة مؤقتة (Cache) يتشاركه كل العمال لحفظ العدّادات (Redis أو Memcached أو قاعدة البيانات؛ أو مخزن الملفات على خادم واحد).
 - إضافة GD لاستخدام اختبار CAPTCHA الافتراضي بالصور.
 
-يحتوي قسم [التثبيت](../docs/ar/3.x/installation.md) على التفاصيل الكاملة.
+يحتوي قسم [التثبيت](https://terrylinooo.github.io/shieldon/ar/3.x/installation.html) على التفاصيل الكاملة.
 
 ## البدء السريع
 
@@ -87,7 +87,7 @@ use Shieldon\Laravel\Http\Middleware\FirewallMiddleware;
 })
 ```
 
-عند التشغيل خلف شبكة CDN أو موازِن أحمال، أخبر Shieldon أولًا (`SHIELDON_TRUSTED_PROXY_PRESET` لطبقة طرفية مثل Cloudflare، أو `TrustProxies` في Laravel لموازِن الأحمال)، وإلا فسيبدو كل زائر وكأنه عنوان الوكيل نفسه وسيُحظر الوكيل؛ راجع [التثبيت](../docs/ar/3.x/installation.md).
+عند التشغيل خلف شبكة CDN أو موازِن أحمال، أخبر Shieldon أولًا (`SHIELDON_TRUSTED_PROXY_PRESET` لطبقة طرفية مثل Cloudflare، أو `TrustProxies` في Laravel لموازِن الأحمال)، وإلا فسيبدو كل زائر وكأنه عنوان الوكيل نفسه وسيُحظر الوكيل؛ راجع [التثبيت](https://terrylinooo.github.io/shieldon/ar/3.x/installation.html).
 
 شغّل عامل طابور (Queue Worker)، لأن الطلبات المحظورة تُسجَّل عبر مهام في الطابور:
 
@@ -110,32 +110,32 @@ php artisan shieldon:admin create admin
 php artisan shieldon:doctor
 ```
 
-يغطي دليل [التثبيت](../docs/ar/3.x/installation.md) كل خطوة بالتفصيل.
+يغطي دليل [التثبيت](https://terrylinooo.github.io/shieldon/ar/3.x/installation.html) كل خطوة بالتفصيل.
 
 ## التوثيق
 
-يصف [فهرس التوثيق](../docs/ar/3.x/README.md) كل مستند ويسرد وثائق التصميم للمساهمين.
+يصف [فهرس التوثيق](https://terrylinooo.github.io/shieldon/ar/3.x/) كل مستند ويسرد وثائق التصميم للمساهمين.
 
-- **البدء:** [التثبيت](../docs/ar/3.x/installation.md)،
-  [آلية العمل](../docs/ar/3.x/how-it-works.md)،
-  [الإعدادات](../docs/ar/3.x/configuration.md).
-- **الحماية:** [مكوّنات القواعد](../docs/ar/3.x/rule-components.md)،
-  [مصيدة Honeypot](../docs/ar/3.x/honeypot.md)،
-  [مسابر الفحص](../docs/ar/3.x/scanner-probes.md)،
-  [حظر الطلبات الموجّهة لمواقع أخرى](../docs/ar/3.x/cross-site-bans.md)،
-  [ملف تعريف الارتباط JavaScript](../docs/ar/3.x/javascript-cookie.md)،
-  [محركات CAPTCHA](../docs/ar/3.x/captcha.md).
-- **العمليات:** [التنبيهات](../docs/ar/3.x/alerts.md)،
-  [جدران الحماية الطرفية](../docs/ar/3.x/edge-firewalls.md)،
-  [الحظر على الخادم باستخدام fail2ban](../docs/ar/3.x/fail2ban.md)،
-  [التشغيل على عدة خوادم](../docs/ar/3.x/several-servers.md)،
-  [القيود المعروفة](../docs/ar/3.x/known-limitations.md).
-- **لوحة التحكم والأتمتة:** [لوحة التحكم](../docs/ar/3.x/admin-panel.md)،
-  [حسابات لوحة التحكم](../docs/ar/3.x/panel-accounts.md)،
-  [واجهة REST API](../docs/ar/3.x/api.md)، [وكلاء الذكاء الاصطناعي و MCP](../docs/ar/3.x/mcp.md)،
-  [أوامر Artisan والواجهة (Facade)](../docs/ar/3.x/artisan.md).
-- **ما وراء Laravel:** [التوسيع](../docs/ar/3.x/extending.md)،
-  [بدون Laravel](../docs/ar/3.x/without-laravel.md).
+- **البدء:** [التثبيت](https://terrylinooo.github.io/shieldon/ar/3.x/installation.html)،
+  [آلية العمل](https://terrylinooo.github.io/shieldon/ar/3.x/how-it-works.html)،
+  [الإعدادات](https://terrylinooo.github.io/shieldon/ar/3.x/configuration.html).
+- **الحماية:** [مكوّنات القواعد](https://terrylinooo.github.io/shieldon/ar/3.x/rule-components.html)،
+  [مصيدة Honeypot](https://terrylinooo.github.io/shieldon/ar/3.x/honeypot.html)،
+  [مسابر الفحص](https://terrylinooo.github.io/shieldon/ar/3.x/scanner-probes.html)،
+  [حظر الطلبات الموجّهة لمواقع أخرى](https://terrylinooo.github.io/shieldon/ar/3.x/cross-site-bans.html)،
+  [ملف تعريف الارتباط JavaScript](https://terrylinooo.github.io/shieldon/ar/3.x/javascript-cookie.html)،
+  [محركات CAPTCHA](https://terrylinooo.github.io/shieldon/ar/3.x/captcha.html).
+- **العمليات:** [التنبيهات](https://terrylinooo.github.io/shieldon/ar/3.x/alerts.html)،
+  [جدران الحماية الطرفية](https://terrylinooo.github.io/shieldon/ar/3.x/edge-firewalls.html)،
+  [الحظر على الخادم باستخدام fail2ban](https://terrylinooo.github.io/shieldon/ar/3.x/fail2ban.html)،
+  [التشغيل على عدة خوادم](https://terrylinooo.github.io/shieldon/ar/3.x/several-servers.html)،
+  [القيود المعروفة](https://terrylinooo.github.io/shieldon/ar/3.x/known-limitations.html).
+- **لوحة التحكم والأتمتة:** [لوحة التحكم](https://terrylinooo.github.io/shieldon/ar/3.x/admin-panel.html)،
+  [حسابات لوحة التحكم](https://terrylinooo.github.io/shieldon/ar/3.x/panel-accounts.html)،
+  [واجهة REST API](https://terrylinooo.github.io/shieldon/ar/3.x/api.html)، [وكلاء الذكاء الاصطناعي و MCP](https://terrylinooo.github.io/shieldon/ar/3.x/mcp.html)،
+  [أوامر Artisan والواجهة (Facade)](https://terrylinooo.github.io/shieldon/ar/3.x/artisan.html).
+- **ما وراء Laravel:** [التوسيع](https://terrylinooo.github.io/shieldon/ar/3.x/extending.html)،
+  [بدون Laravel](https://terrylinooo.github.io/shieldon/ar/3.x/without-laravel.html).
 
 ## الترقية من 2.x
 

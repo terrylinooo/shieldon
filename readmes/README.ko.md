@@ -40,23 +40,23 @@ Shieldon은 애플리케이션이 요청을 처리하기 전에 모든 요청을
 
 ![Shieldon의 방어 계층: 요청은 먼저 차단된 클라이언트를 드롭하는 엣지 차단 목록(Cloudflare, AWS WAF, Google Cloud Armor, Azure WAF)을 거치고, 선택적 서버 계층인 fail2ban을 통과한 뒤, PHP 앱의 방화벽 미들웨어와 검사 파이프라인에 도달해 허용, 403 거부, CAPTCHA 챌린지 또는 503 대기열을 반환합니다. 만료되는 임시 차단은 앱 내부에 유지되며, 에스컬레이션에 의한 영구 차단(기본 비활성화)과 수동 차단은 엣지로 푸시되고 fail2ban용 로그에 기록됩니다.](../docs/images/layers.svg)
 
-모든 요청은 애플리케이션 내부의 단계별 파이프라인을 거칩니다. 규칙(Rules)은 요청의 외형적 속성을 기준으로 판정하고, 필터(Filters)는 클라이언트의 행동 패턴을 기준으로 판정합니다. 의심스러운 클라이언트에게는 CAPTCHA와 임시 차단이 적용되며, 계속해서 위협 행위를 반복하면 영구 차단됩니다. 영구 차단은 엣지 방화벽으로 전파되어 해당 클라이언트가 서버에 도달하기 전에 차단됩니다. 앞단에 엣지가 없는 단일 서버 환경에서는 [fail2ban](../docs/ko/3.x/fail2ban.md)이 서버 자체 방화벽에서 대신 차단할 수 있습니다. 자세한 내용은 [동작 방식](../docs/ko/3.x/how-it-works.md)을 참고하세요.
+모든 요청은 애플리케이션 내부의 단계별 파이프라인을 거칩니다. 규칙(Rules)은 요청의 외형적 속성을 기준으로 판정하고, 필터(Filters)는 클라이언트의 행동 패턴을 기준으로 판정합니다. 의심스러운 클라이언트에게는 CAPTCHA와 임시 차단이 적용되며, 계속해서 위협 행위를 반복하면 영구 차단됩니다. 영구 차단은 엣지 방화벽으로 전파되어 해당 클라이언트가 서버에 도달하기 전에 차단됩니다. 앞단에 엣지가 없는 단일 서버 환경에서는 [fail2ban](https://terrylinooo.github.io/shieldon/ko/3.x/fail2ban.html)이 서버 자체 방화벽에서 대신 차단할 수 있습니다. 자세한 내용은 [동작 방식](https://terrylinooo.github.io/shieldon/ko/3.x/how-it-works.html)을 참고하세요.
 
 ## 주요 기능
 
-- **[규칙](../docs/ko/3.x/how-it-works.md)**: IP 허용 및 차단 목록, 저장된 차단 내역, User-Agent, 헤더, 역방향 DNS 검사.
-- **[신뢰할 수 있는 크롤러](../docs/ko/3.x/how-it-works.md)**: DNS 검증을 통해 Google, Bing 등을 인증하며 사칭 봇은 거부.
-- **[행동 필터](../docs/ko/3.x/how-it-works.md)**: 요청 빈도, JavaScript 쿠키, Referer, 클라이언트당 세션 수, 동시 접속자 수 제어.
-- **[CAPTCHA](../docs/ko/3.x/captcha.md)**: 외부 서비스가 필요 없는 이미지, 작업 증명(Proof of Work), 슬라이더 퍼즐 또는 reCAPTCHA 및 Turnstile 지원.
-- **[허니팟](../docs/ko/3.x/honeypot.md)**: JavaScript에 숨겨진 미끼 URL을 요청하는 스캐너를 자동 차단.
-- **[스캐너 프로브](../docs/ko/3.x/scanner-probes.md)**: `/.env`, `/wp-login.php` 등 스캐너가 탐색하는 경로를 거부하고 반복 시도하는 스캐너를 차단.
-- **[규칙 구성 요소](../docs/ko/3.x/rule-components.md)**: 패널에서 검사 단계의 순서를 변경하거나 활성화/비활성화하고 사용자 정의 규칙을 생성.
-- **[엣지 방화벽](../docs/ko/3.x/edge-firewalls.md)**: 영구 차단 목록을 Cloudflare, AWS WAF, Google Cloud Armor 또는 Azure WAF로 푸시.
-- **[알림](../docs/ko/3.x/alerts.md)**: 폭주 방지(flood protection)가 적용된 이메일, Slack, Discord, Telegram 알림.
-- **[관리자 패널](../docs/ko/3.x/admin-panel.md)**: 대시보드, 규칙, 로그, 설정, 감사 로그, 상태 점검과 함께 [계정, 역할 및 2단계 인증](../docs/ko/3.x/panel-accounts.md) 제공.
-- **[REST API](../docs/ko/3.x/api.md)** 및 **[MCP 서버](../docs/ko/3.x/mcp.md)**: 스크립트와 AI 에이전트가 API 키를 사용해 연동하며, 에이전트용 승인 절차와 엄격한 제한 정책을 지원.
-- **[다중 서버 운영](../docs/ko/3.x/several-servers.md)**: 공유 저장소와 단일 예약 동기화로 서버별 개별 상태 없이 운영.
-- **[Laravel 외 환경](../docs/ko/3.x/without-laravel.md)**: 순수 PHP 또는 WordPress에서도 동일한 방화벽을 사용.
+- **[규칙](https://terrylinooo.github.io/shieldon/ko/3.x/how-it-works.html)**: IP 허용 및 차단 목록, 저장된 차단 내역, User-Agent, 헤더, 역방향 DNS 검사.
+- **[신뢰할 수 있는 크롤러](https://terrylinooo.github.io/shieldon/ko/3.x/how-it-works.html)**: DNS 검증을 통해 Google, Bing 등을 인증하며 사칭 봇은 거부.
+- **[행동 필터](https://terrylinooo.github.io/shieldon/ko/3.x/how-it-works.html)**: 요청 빈도, JavaScript 쿠키, Referer, 클라이언트당 세션 수, 동시 접속자 수 제어.
+- **[CAPTCHA](https://terrylinooo.github.io/shieldon/ko/3.x/captcha.html)**: 외부 서비스가 필요 없는 이미지, 작업 증명(Proof of Work), 슬라이더 퍼즐 또는 reCAPTCHA 및 Turnstile 지원.
+- **[허니팟](https://terrylinooo.github.io/shieldon/ko/3.x/honeypot.html)**: JavaScript에 숨겨진 미끼 URL을 요청하는 스캐너를 자동 차단.
+- **[스캐너 프로브](https://terrylinooo.github.io/shieldon/ko/3.x/scanner-probes.html)**: `/.env`, `/wp-login.php` 등 스캐너가 탐색하는 경로를 거부하고 반복 시도하는 스캐너를 차단.
+- **[규칙 구성 요소](https://terrylinooo.github.io/shieldon/ko/3.x/rule-components.html)**: 패널에서 검사 단계의 순서를 변경하거나 활성화/비활성화하고 사용자 정의 규칙을 생성.
+- **[엣지 방화벽](https://terrylinooo.github.io/shieldon/ko/3.x/edge-firewalls.html)**: 영구 차단 목록을 Cloudflare, AWS WAF, Google Cloud Armor 또는 Azure WAF로 푸시.
+- **[알림](https://terrylinooo.github.io/shieldon/ko/3.x/alerts.html)**: 폭주 방지(flood protection)가 적용된 이메일, Slack, Discord, Telegram 알림.
+- **[관리자 패널](https://terrylinooo.github.io/shieldon/ko/3.x/admin-panel.html)**: 대시보드, 규칙, 로그, 설정, 감사 로그, 상태 점검과 함께 [계정, 역할 및 2단계 인증](https://terrylinooo.github.io/shieldon/ko/3.x/panel-accounts.html) 제공.
+- **[REST API](https://terrylinooo.github.io/shieldon/ko/3.x/api.html)** 및 **[MCP 서버](https://terrylinooo.github.io/shieldon/ko/3.x/mcp.html)**: 스크립트와 AI 에이전트가 API 키를 사용해 연동하며, 에이전트용 승인 절차와 엄격한 제한 정책을 지원.
+- **[다중 서버 운영](https://terrylinooo.github.io/shieldon/ko/3.x/several-servers.html)**: 공유 저장소와 단일 예약 동기화로 서버별 개별 상태 없이 운영.
+- **[Laravel 외 환경](https://terrylinooo.github.io/shieldon/ko/3.x/without-laravel.html)**: 순수 PHP 또는 WordPress에서도 동일한 방화벽을 사용.
 
 ## 요구 사항
 
@@ -65,7 +65,7 @@ Shieldon은 애플리케이션이 요청을 처리하기 전에 모든 요청을
 - 데이터베이스(MySQL, MariaDB, PostgreSQL 또는 SQLite) 및 모든 워커가 카운터를 공유할 수 있는 캐시 저장소(Redis, Memcached 또는 데이터베이스, 단일 서버의 경우 파일 저장소).
 - 기본 이미지 CAPTCHA 사용을 위한 GD 확장 모듈.
 
-자세한 내용은 [설치 가이드](../docs/ko/3.x/installation.md)를 확인하세요.
+자세한 내용은 [설치 가이드](https://terrylinooo.github.io/shieldon/ko/3.x/installation.html)를 확인하세요.
 
 ## 빠른 시작
 
@@ -87,7 +87,7 @@ use Shieldon\Laravel\Http\Middleware\FirewallMiddleware;
 })
 ```
 
-CDN 또는 로드 밸런서 뒤에서 실행 중인 경우 먼저 Shieldon에 프록시 설정을 알려야 합니다(Cloudflare 같은 엣지 서비스는 `SHIELDON_TRUSTED_PROXY_PRESET`, 로드 밸런서는 Laravel의 `TrustProxies` 사용). 그렇지 않으면 모든 방문자가 프록시 IP로 인식되어 프록시 자체가 차단될 수 있습니다. 자세한 내용은 [설치 가이드](../docs/ko/3.x/installation.md)를 참고하세요.
+CDN 또는 로드 밸런서 뒤에서 실행 중인 경우 먼저 Shieldon에 프록시 설정을 알려야 합니다(Cloudflare 같은 엣지 서비스는 `SHIELDON_TRUSTED_PROXY_PRESET`, 로드 밸런서는 Laravel의 `TrustProxies` 사용). 그렇지 않으면 모든 방문자가 프록시 IP로 인식되어 프록시 자체가 차단될 수 있습니다. 자세한 내용은 [설치 가이드](https://terrylinooo.github.io/shieldon/ko/3.x/installation.html)를 참고하세요.
 
 차단된 요청은 큐 작업(queued job)을 통해 기록되므로 큐 워커를 실행하세요:
 
@@ -110,32 +110,32 @@ php artisan shieldon:admin create admin
 php artisan shieldon:doctor
 ```
 
-각 단계의 전체 설명은 [설치 가이드](../docs/ko/3.x/installation.md)에서 확인할 수 있습니다.
+각 단계의 전체 설명은 [설치 가이드](https://terrylinooo.github.io/shieldon/ko/3.x/installation.html)에서 확인할 수 있습니다.
 
 ## 문서
 
-[문서 색인](../docs/ko/3.x/README.md)에서는 각 문서의 설명과 기여자를 위한 설계 문서를 안내합니다.
+[문서 색인](https://terrylinooo.github.io/shieldon/ko/3.x/)에서는 각 문서의 설명과 기여자를 위한 설계 문서를 안내합니다.
 
-- **시작하기:** [설치](../docs/ko/3.x/installation.md),
-  [동작 방식](../docs/ko/3.x/how-it-works.md),
-  [설정](../docs/ko/3.x/configuration.md).
-- **보안 기능:** [규칙 구성 요소](../docs/ko/3.x/rule-components.md),
-  [허니팟](../docs/ko/3.x/honeypot.md),
-  [스캐너 프로브](../docs/ko/3.x/scanner-probes.md),
-  [다른 사이트 대상 요청 차단](../docs/ko/3.x/cross-site-bans.md),
-  [JavaScript 쿠키](../docs/ko/3.x/javascript-cookie.md),
-  [CAPTCHA 드라이버](../docs/ko/3.x/captcha.md).
-- **운영:** [알림](../docs/ko/3.x/alerts.md),
-  [엣지 방화벽](../docs/ko/3.x/edge-firewalls.md),
-  [fail2ban으로 서버에서 차단](../docs/ko/3.x/fail2ban.md),
-  [다중 서버 환경에서 실행](../docs/ko/3.x/several-servers.md),
-  [알려진 제한 사항](../docs/ko/3.x/known-limitations.md).
-- **관리자 패널 및 자동화:** [관리자 패널](../docs/ko/3.x/admin-panel.md),
-  [패널 계정](../docs/ko/3.x/panel-accounts.md),
-  [REST API](../docs/ko/3.x/api.md), [AI 에이전트 및 MCP](../docs/ko/3.x/mcp.md),
-  [Artisan 명령어 및 퍼사드](../docs/ko/3.x/artisan.md).
-- **Laravel 외 환경:** [확장하기](../docs/ko/3.x/extending.md),
-  [Laravel 없이 사용하기](../docs/ko/3.x/without-laravel.md).
+- **시작하기:** [설치](https://terrylinooo.github.io/shieldon/ko/3.x/installation.html),
+  [동작 방식](https://terrylinooo.github.io/shieldon/ko/3.x/how-it-works.html),
+  [설정](https://terrylinooo.github.io/shieldon/ko/3.x/configuration.html).
+- **보안 기능:** [규칙 구성 요소](https://terrylinooo.github.io/shieldon/ko/3.x/rule-components.html),
+  [허니팟](https://terrylinooo.github.io/shieldon/ko/3.x/honeypot.html),
+  [스캐너 프로브](https://terrylinooo.github.io/shieldon/ko/3.x/scanner-probes.html),
+  [다른 사이트 대상 요청 차단](https://terrylinooo.github.io/shieldon/ko/3.x/cross-site-bans.html),
+  [JavaScript 쿠키](https://terrylinooo.github.io/shieldon/ko/3.x/javascript-cookie.html),
+  [CAPTCHA 드라이버](https://terrylinooo.github.io/shieldon/ko/3.x/captcha.html).
+- **운영:** [알림](https://terrylinooo.github.io/shieldon/ko/3.x/alerts.html),
+  [엣지 방화벽](https://terrylinooo.github.io/shieldon/ko/3.x/edge-firewalls.html),
+  [fail2ban으로 서버에서 차단](https://terrylinooo.github.io/shieldon/ko/3.x/fail2ban.html),
+  [다중 서버 환경에서 실행](https://terrylinooo.github.io/shieldon/ko/3.x/several-servers.html),
+  [알려진 제한 사항](https://terrylinooo.github.io/shieldon/ko/3.x/known-limitations.html).
+- **관리자 패널 및 자동화:** [관리자 패널](https://terrylinooo.github.io/shieldon/ko/3.x/admin-panel.html),
+  [패널 계정](https://terrylinooo.github.io/shieldon/ko/3.x/panel-accounts.html),
+  [REST API](https://terrylinooo.github.io/shieldon/ko/3.x/api.html), [AI 에이전트 및 MCP](https://terrylinooo.github.io/shieldon/ko/3.x/mcp.html),
+  [Artisan 명령어 및 퍼사드](https://terrylinooo.github.io/shieldon/ko/3.x/artisan.html).
+- **Laravel 외 환경:** [확장하기](https://terrylinooo.github.io/shieldon/ko/3.x/extending.html),
+  [Laravel 없이 사용하기](https://terrylinooo.github.io/shieldon/ko/3.x/without-laravel.html).
 
 ## 2.x에서 업그레이드
 

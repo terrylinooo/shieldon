@@ -57,42 +57,42 @@ Artisan-команды, события, уведомления, логирова
 блокировки передаются на ваш периферийный файрвол (edge firewall), чтобы
 трафик отбрасывался ещё до попадания на сервер. На одном сервере без
 периферийного слоя перед ним блокировку на уровне собственного файрвола
-сервера может выполнять [fail2ban](../docs/ru/3.x/fail2ban.md). Подробнее см. в
-разделе [Принцип работы](../docs/ru/3.x/how-it-works.md).
+сервера может выполнять [fail2ban](https://terrylinooo.github.io/shieldon/ru/3.x/fail2ban.html). Подробнее см. в
+разделе [Принцип работы](https://terrylinooo.github.io/shieldon/ru/3.x/how-it-works.html).
 
 ## Возможности
 
-- **[Правила](../docs/ru/3.x/how-it-works.md)**: списки разрешённых и
+- **[Правила](https://terrylinooo.github.io/shieldon/ru/3.x/how-it-works.html)**: списки разрешённых и
   запрещённых IP-адресов, сохранённые блокировки, User-Agent, заголовки и
   обратный DNS.
-- **[Доверенные краулеры](../docs/ru/3.x/how-it-works.md)**: проверка Google,
+- **[Доверенные краулеры](https://terrylinooo.github.io/shieldon/ru/3.x/how-it-works.html)**: проверка Google,
   Bing и других поисковых роботов по DNS; самозванцы отклоняются.
-- **[Поведенческие фильтры](../docs/ru/3.x/how-it-works.md)**: частота
+- **[Поведенческие фильтры](https://terrylinooo.github.io/shieldon/ru/3.x/how-it-works.html)**: частота
   запросов, JavaScript-cookie, Referer, количество сессий на клиента и
   число посетителей онлайн.
-- **[CAPTCHA](../docs/ru/3.x/captcha.md)**: изображение, proof-of-work или
+- **[CAPTCHA](https://terrylinooo.github.io/shieldon/ru/3.x/captcha.html)**: изображение, proof-of-work или
   слайдер-пазл без сторонних сервисов, а также reCAPTCHA и Turnstile.
-- **[Honeypot](../docs/ru/3.x/honeypot.md)**: скрытые в JavaScript
+- **[Honeypot](https://terrylinooo.github.io/shieldon/ru/3.x/honeypot.html)**: скрытые в JavaScript
   URL-ловушки автоматически блокируют сканеры, которые к ним обращаются.
-- **[Запросы сканеров](../docs/ru/3.x/scanner-probes.md)**: попытки доступа
+- **[Запросы сканеров](https://terrylinooo.github.io/shieldon/ru/3.x/scanner-probes.html)**: попытки доступа
   к `/.env`, `/wp-login.php` и другим типичным путям сканеров отклоняются,
   а настойчивые сканеры блокируются.
-- **[Компоненты правил](../docs/ru/3.x/rule-components.md)**: изменение порядка,
+- **[Компоненты правил](https://terrylinooo.github.io/shieldon/ru/3.x/rule-components.html)**: изменение порядка,
   включение и отключение этапов, а также создание собственных правил прямо в
   панели.
-- **[Периферийные файрволы](../docs/ru/3.x/edge-firewalls.md)**: отправка
+- **[Периферийные файрволы](https://terrylinooo.github.io/shieldon/ru/3.x/edge-firewalls.html)**: отправка
   постоянных блокировок в Cloudflare, AWS WAF, Google Cloud Armor или Azure WAF.
-- **[Уведомления](../docs/ru/3.x/alerts.md)**: электронная почта, Slack,
+- **[Уведомления](https://terrylinooo.github.io/shieldon/ru/3.x/alerts.html)**: электронная почта, Slack,
   Discord и Telegram с защитой от флуда.
-- **[Панель администратора](../docs/ru/3.x/admin-panel.md)**: панель управления,
+- **[Панель администратора](https://terrylinooo.github.io/shieldon/ru/3.x/admin-panel.html)**: панель управления,
   правила, журналы, настройки, журнал аудита и проверка состояния системы, а
-  также [учётные записи, роли и двухфакторная аутентификация](../docs/ru/3.x/panel-accounts.md).
-- **[REST API](../docs/ru/3.x/api.md)** и **[MCP-сервер](../docs/ru/3.x/mcp.md)**:
+  также [учётные записи, роли и двухфакторная аутентификация](https://terrylinooo.github.io/shieldon/ru/3.x/panel-accounts.html).
+- **[REST API](https://terrylinooo.github.io/shieldon/ru/3.x/api.html)** и **[MCP-сервер](https://terrylinooo.github.io/shieldon/ru/3.x/mcp.html)**:
   интеграция скриптов и ИИ-агентов по API-ключам с поддержкой подтверждений и
   жёстких ограничений для агентов.
-- **[Несколько серверов](../docs/ru/3.x/several-servers.md)**: общие хранилища,
+- **[Несколько серверов](https://terrylinooo.github.io/shieldon/ru/3.x/several-servers.html)**: общие хранилища,
   единая синхронизация по расписанию, без привязки состояния к отдельному серверу.
-- **[Без Laravel](../docs/ru/3.x/without-laravel.md)**: тот же файрвол для
+- **[Без Laravel](https://terrylinooo.github.io/shieldon/ru/3.x/without-laravel.html)**: тот же файрвол для
   чистого PHP или WordPress.
 
 ## Требования
@@ -104,7 +104,7 @@ Artisan-команды, события, уведомления, логирова
   сервере).
 - Расширение GD для стандартной графической CAPTCHA.
 
-Подробности приведены в разделе [Установка](../docs/ru/3.x/installation.md).
+Подробности приведены в разделе [Установка](https://terrylinooo.github.io/shieldon/ru/3.x/installation.html).
 
 ## Быстрый старт
 
@@ -133,7 +133,7 @@ use Shieldon\Laravel\Http\Middleware\FirewallMiddleware;
 об этом Shieldon (`SHIELDON_TRUSTED_PROXY_PRESET` для edge-сервисов вроде
 Cloudflare или `TrustProxies` в Laravel для балансировщика), иначе все
 посетители будут выглядеть как IP-адрес прокси и сам прокси будет заблокирован;
-см. [Установка](../docs/ru/3.x/installation.md).
+см. [Установка](https://terrylinooo.github.io/shieldon/ru/3.x/installation.html).
 
 Запустите обработчик очередей, так как заблокированные запросы записываются в
 журнал через фоновые задачи:
@@ -158,33 +158,33 @@ php artisan shieldon:admin create admin
 php artisan shieldon:doctor
 ```
 
-Каждый шаг подробно разобран в разделе [Установка](../docs/ru/3.x/installation.md).
+Каждый шаг подробно разобран в разделе [Установка](https://terrylinooo.github.io/shieldon/ru/3.x/installation.html).
 
 ## Документация
 
-В [содержании документации](../docs/ru/3.x/README.md) описан каждый раздел и
+В [содержании документации](https://terrylinooo.github.io/shieldon/ru/3.x/) описан каждый раздел и
 приведены проектные документы для контрибьюторов.
 
-- **Начало работы:** [Установка](../docs/ru/3.x/installation.md),
-  [Принцип работы](../docs/ru/3.x/how-it-works.md),
-  [Конфигурация](../docs/ru/3.x/configuration.md).
-- **Защита:** [Компоненты правил](../docs/ru/3.x/rule-components.md),
-  [Honeypot](../docs/ru/3.x/honeypot.md),
-  [Запросы сканеров](../docs/ru/3.x/scanner-probes.md),
-  [Блокировка запросов к чужим сайтам](../docs/ru/3.x/cross-site-bans.md),
-  [JavaScript-cookie](../docs/ru/3.x/javascript-cookie.md),
-  [Драйверы CAPTCHA](../docs/ru/3.x/captcha.md).
-- **Эксплуатация:** [Уведомления](../docs/ru/3.x/alerts.md),
-  [Периферийные файрволы](../docs/ru/3.x/edge-firewalls.md),
-  [Блокировка на сервере через fail2ban](../docs/ru/3.x/fail2ban.md),
-  [Работа на нескольких серверах](../docs/ru/3.x/several-servers.md),
-  [Известные ограничения](../docs/ru/3.x/known-limitations.md).
-- **Панель администратора и автоматизация:** [Панель администратора](../docs/ru/3.x/admin-panel.md),
-  [Учётные записи панели](../docs/ru/3.x/panel-accounts.md),
-  [REST API](../docs/ru/3.x/api.md), [ИИ-агенты и MCP](../docs/ru/3.x/mcp.md),
-  [Команды Artisan и фасад](../docs/ru/3.x/artisan.md).
-- **Вне Laravel:** [Расширение](../docs/ru/3.x/extending.md),
-  [Без Laravel](../docs/ru/3.x/without-laravel.md).
+- **Начало работы:** [Установка](https://terrylinooo.github.io/shieldon/ru/3.x/installation.html),
+  [Принцип работы](https://terrylinooo.github.io/shieldon/ru/3.x/how-it-works.html),
+  [Конфигурация](https://terrylinooo.github.io/shieldon/ru/3.x/configuration.html).
+- **Защита:** [Компоненты правил](https://terrylinooo.github.io/shieldon/ru/3.x/rule-components.html),
+  [Honeypot](https://terrylinooo.github.io/shieldon/ru/3.x/honeypot.html),
+  [Запросы сканеров](https://terrylinooo.github.io/shieldon/ru/3.x/scanner-probes.html),
+  [Блокировка запросов к чужим сайтам](https://terrylinooo.github.io/shieldon/ru/3.x/cross-site-bans.html),
+  [JavaScript-cookie](https://terrylinooo.github.io/shieldon/ru/3.x/javascript-cookie.html),
+  [Драйверы CAPTCHA](https://terrylinooo.github.io/shieldon/ru/3.x/captcha.html).
+- **Эксплуатация:** [Уведомления](https://terrylinooo.github.io/shieldon/ru/3.x/alerts.html),
+  [Периферийные файрволы](https://terrylinooo.github.io/shieldon/ru/3.x/edge-firewalls.html),
+  [Блокировка на сервере через fail2ban](https://terrylinooo.github.io/shieldon/ru/3.x/fail2ban.html),
+  [Работа на нескольких серверах](https://terrylinooo.github.io/shieldon/ru/3.x/several-servers.html),
+  [Известные ограничения](https://terrylinooo.github.io/shieldon/ru/3.x/known-limitations.html).
+- **Панель администратора и автоматизация:** [Панель администратора](https://terrylinooo.github.io/shieldon/ru/3.x/admin-panel.html),
+  [Учётные записи панели](https://terrylinooo.github.io/shieldon/ru/3.x/panel-accounts.html),
+  [REST API](https://terrylinooo.github.io/shieldon/ru/3.x/api.html), [ИИ-агенты и MCP](https://terrylinooo.github.io/shieldon/ru/3.x/mcp.html),
+  [Команды Artisan и фасад](https://terrylinooo.github.io/shieldon/ru/3.x/artisan.html).
+- **Вне Laravel:** [Расширение](https://terrylinooo.github.io/shieldon/ru/3.x/extending.html),
+  [Без Laravel](https://terrylinooo.github.io/shieldon/ru/3.x/without-laravel.html).
 
 ## Обновление с версии 2.x
 

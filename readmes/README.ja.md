@@ -40,23 +40,23 @@ Shieldon はアプリケーションに到達する前のすべてのリクエ�
 
 ![Shieldon の防御レイヤー：リクエストはまずエッジブロックリスト（Cloudflare、AWS WAF、Google Cloud Armor、Azure WAF）を通過して BAN 済みクライアントを遮断し、次に任意のサーバー層で fail2ban が動作します。その後、PHP アプリのファイアウォールミドルウェアと検査パイプラインが許可、403 拒否、CAPTCHA チャレンジ、または 503 キュー待機を返します。期限付き BAN はアプリ内に留まり、永久 BAN（エスカレーションによるものはデフォルトで無効）および手動 BAN はエッジへプッシュされ、fail2ban 用のログに記録されます。](../docs/images/layers.svg)
 
-すべてのリクエストはアプリケーション内のパイプラインの各ステージを通過します。ルールはリクエストの見た目（属性）から判定し、フィルターはクライアントの振る舞いから判定します。不審なクライアントには CAPTCHA と一時的な BAN が課され、アクセスを続けるクライアントは永久 BAN となり、その永久 BAN はエッジファイアウォールへプッシュされてサーバーに到達する前に遮断されます。エッジを前段に置かない単一サーバー構成では、代わりに [fail2ban](../docs/ja/3.x/fail2ban.md) を使ってサーバー自身のファイアウォールで遮断できます。詳しくは[動作の仕組み](../docs/ja/3.x/how-it-works.md)をご覧ください。
+すべてのリクエストはアプリケーション内のパイプラインの各ステージを通過します。ルールはリクエストの見た目（属性）から判定し、フィルターはクライアントの振る舞いから判定します。不審なクライアントには CAPTCHA と一時的な BAN が課され、アクセスを続けるクライアントは永久 BAN となり、その永久 BAN はエッジファイアウォールへプッシュされてサーバーに到達する前に遮断されます。エッジを前段に置かない単一サーバー構成では、代わりに [fail2ban](https://terrylinooo.github.io/shieldon/ja/3.x/fail2ban.html) を使ってサーバー自身のファイアウォールで遮断できます。詳しくは[動作の仕組み](https://terrylinooo.github.io/shieldon/ja/3.x/how-it-works.html)をご覧ください。
 
 ## 主な機能
 
-- **[ルール](../docs/ja/3.x/how-it-works.md)**：IP 許可/拒否リスト、保存された BAN、User-Agent、ヘッダー、逆引き DNS。
-- **[信頼されたクローラー](../docs/ja/3.x/how-it-works.md)**：Google や Bing などを DNS で検証し、なりすましを拒否。
-- **[振る舞いフィルター](../docs/ja/3.x/how-it-works.md)**：リクエスト頻度、JavaScript Cookie、リファラー、クライアントごとのセッション数、オンライン訪問者数。
-- **[CAPTCHA](../docs/ja/3.x/captcha.md)**：サードパーティ不要の画像認証、Proof of Work、スライダーパズル、または reCAPTCHA や Turnstile。
-- **[ハニーポット](../docs/ja/3.x/honeypot.md)**：JavaScript 内に隠されたおとり URL へアクセスしたスキャナーを BAN。
-- **[スキャナープローブ](../docs/ja/3.x/scanner-probes.md)**：`/.env` や `/wp-login.php` などスキャナーが試行するパスへのアクセスを拒否し、試行を続けるスキャナーを BAN。
-- **[ルールコンポーネント](../docs/ja/3.x/rule-components.md)**：パネル上でステージの並び替えや切り替え、独自ルールの構築が可能。
-- **[エッジファイアウォール](../docs/ja/3.x/edge-firewalls.md)**：永久 BAN を Cloudflare、AWS WAF、Google Cloud Armor、Azure WAF へプッシュ。
-- **[アラート](../docs/ja/3.x/alerts.md)**：メール、Slack、Discord、Telegram による通知（フラッド保護付き）。
-- **[管理パネル](../docs/ja/3.x/admin-panel.md)**：ダッシュボード、ルール、ログ、設定、監査ログ、ヘルスチェックに加え、[アカウント・ロール・二要素認証](../docs/ja/3.x/panel-accounts.md)を搭載。
-- **[REST API](../docs/ja/3.x/api.md) と [MCP サーバー](../docs/ja/3.x/mcp.md)**：スクリプトや AI エージェントが API キーを用いて連携可能（エージェント向けの承認フローと厳格な制限制御付き）。
-- **[複数サーバーでの運用](../docs/ja/3.x/several-servers.md)**：共有ストア、単一のスケジュール同期、サーバー固有の状態を持たない設計。
-- **[Laravel なしでの利用](../docs/ja/3.x/without-laravel.md)**：素の PHP や WordPress でも同じファイアウォールを利用可能。
+- **[ルール](https://terrylinooo.github.io/shieldon/ja/3.x/how-it-works.html)**：IP 許可/拒否リスト、保存された BAN、User-Agent、ヘッダー、逆引き DNS。
+- **[信頼されたクローラー](https://terrylinooo.github.io/shieldon/ja/3.x/how-it-works.html)**：Google や Bing などを DNS で検証し、なりすましを拒否。
+- **[振る舞いフィルター](https://terrylinooo.github.io/shieldon/ja/3.x/how-it-works.html)**：リクエスト頻度、JavaScript Cookie、リファラー、クライアントごとのセッション数、オンライン訪問者数。
+- **[CAPTCHA](https://terrylinooo.github.io/shieldon/ja/3.x/captcha.html)**：サードパーティ不要の画像認証、Proof of Work、スライダーパズル、または reCAPTCHA や Turnstile。
+- **[ハニーポット](https://terrylinooo.github.io/shieldon/ja/3.x/honeypot.html)**：JavaScript 内に隠されたおとり URL へアクセスしたスキャナーを BAN。
+- **[スキャナープローブ](https://terrylinooo.github.io/shieldon/ja/3.x/scanner-probes.html)**：`/.env` や `/wp-login.php` などスキャナーが試行するパスへのアクセスを拒否し、試行を続けるスキャナーを BAN。
+- **[ルールコンポーネント](https://terrylinooo.github.io/shieldon/ja/3.x/rule-components.html)**：パネル上でステージの並び替えや切り替え、独自ルールの構築が可能。
+- **[エッジファイアウォール](https://terrylinooo.github.io/shieldon/ja/3.x/edge-firewalls.html)**：永久 BAN を Cloudflare、AWS WAF、Google Cloud Armor、Azure WAF へプッシュ。
+- **[アラート](https://terrylinooo.github.io/shieldon/ja/3.x/alerts.html)**：メール、Slack、Discord、Telegram による通知（フラッド保護付き）。
+- **[管理パネル](https://terrylinooo.github.io/shieldon/ja/3.x/admin-panel.html)**：ダッシュボード、ルール、ログ、設定、監査ログ、ヘルスチェックに加え、[アカウント・ロール・二要素認証](https://terrylinooo.github.io/shieldon/ja/3.x/panel-accounts.html)を搭載。
+- **[REST API](https://terrylinooo.github.io/shieldon/ja/3.x/api.html) と [MCP サーバー](https://terrylinooo.github.io/shieldon/ja/3.x/mcp.html)**：スクリプトや AI エージェントが API キーを用いて連携可能（エージェント向けの承認フローと厳格な制限制御付き）。
+- **[複数サーバーでの運用](https://terrylinooo.github.io/shieldon/ja/3.x/several-servers.html)**：共有ストア、単一のスケジュール同期、サーバー固有の状態を持たない設計。
+- **[Laravel なしでの利用](https://terrylinooo.github.io/shieldon/ja/3.x/without-laravel.html)**：素の PHP や WordPress でも同じファイアウォールを利用可能。
 
 ## 動作要件
 
@@ -65,7 +65,7 @@ Shieldon はアプリケーションに到達する前のすべてのリクエ�
 - データベース（MySQL、MariaDB、PostgreSQL、または SQLite）およびカウンター用にすべてのワーカー間で共有されるキャッシュストア（Redis、Memcached、データベース、または単一サーバーの場合はファイルストア）。
 - デフォルトの画像 CAPTCHA を使用するための GD 拡張機能。
 
-詳細は[インストール](../docs/ja/3.x/installation.md)を参照してください。
+詳細は[インストール](https://terrylinooo.github.io/shieldon/ja/3.x/installation.html)を参照してください。
 
 ## クイックスタート
 
@@ -87,7 +87,7 @@ use Shieldon\Laravel\Http\Middleware\FirewallMiddleware;
 })
 ```
 
-CDN やロードバランサーの背後で運用する場合は、事前に Shieldon へ設定を伝えてください（Cloudflare などのエッジには `SHIELDON_TRUSTED_PROXY_PRESET`、ロードバランサーには Laravel の `TrustProxies` を使用します）。設定しない場合、すべての訪問者がプロキシのアドレスとして認識され、プロキシ自体が BAN されてしまいます。詳細は[インストール](../docs/ja/3.x/installation.md)を参照してください。
+CDN やロードバランサーの背後で運用する場合は、事前に Shieldon へ設定を伝えてください（Cloudflare などのエッジには `SHIELDON_TRUSTED_PROXY_PRESET`、ロードバランサーには Laravel の `TrustProxies` を使用します）。設定しない場合、すべての訪問者がプロキシのアドレスとして認識され、プロキシ自体が BAN されてしまいます。詳細は[インストール](https://terrylinooo.github.io/shieldon/ja/3.x/installation.html)を参照してください。
 
 ブロックされたリクエストの記録はキュー済みジョブで行われるため、キューワーカーを起動します：
 
@@ -110,17 +110,17 @@ php artisan shieldon:admin create admin
 php artisan shieldon:doctor
 ```
 
-各手順の詳細は[インストール](../docs/ja/3.x/installation.md)で解説しています。
+各手順の詳細は[インストール](https://terrylinooo.github.io/shieldon/ja/3.x/installation.html)で解説しています。
 
 ## ドキュメント
 
-[ドキュメント一覧](../docs/ja/3.x/README.md)では各ドキュメントの概要とコントリビューター向けの設計ドキュメントをまとめています。
+[ドキュメント一覧](https://terrylinooo.github.io/shieldon/ja/3.x/)では各ドキュメントの概要とコントリビューター向けの設計ドキュメントをまとめています。
 
-- **はじめに：** [インストール](../docs/ja/3.x/installation.md)、[動作の仕組み](../docs/ja/3.x/how-it-works.md)、[設定](../docs/ja/3.x/configuration.md)
-- **保護機能：** [ルールコンポーネント](../docs/ja/3.x/rule-components.md)、[ハニーポット](../docs/ja/3.x/honeypot.md)、[スキャナープローブ](../docs/ja/3.x/scanner-probes.md)、[他サイト宛てのリクエストを BAN](../docs/ja/3.x/cross-site-bans.md)、[JavaScript Cookie](../docs/ja/3.x/javascript-cookie.md)、[CAPTCHA ドライバー](../docs/ja/3.x/captcha.md)
-- **運用：** [アラート](../docs/ja/3.x/alerts.md)、[エッジファイアウォール](../docs/ja/3.x/edge-firewalls.md)、[fail2ban によるサーバー側ブロック](../docs/ja/3.x/fail2ban.md)、[複数サーバーでの運用](../docs/ja/3.x/several-servers.md)、[既知の制限事項](../docs/ja/3.x/known-limitations.md)
-- **管理パネルと自動化：** [管理パネル](../docs/ja/3.x/admin-panel.md)、[パネルアカウント](../docs/ja/3.x/panel-accounts.md)、[REST API](../docs/ja/3.x/api.md)、[AI エージェントと MCP](../docs/ja/3.x/mcp.md)、[Artisan コマンドとファサード](../docs/ja/3.x/artisan.md)
-- **Laravel 以外の環境：** [拡張](../docs/ja/3.x/extending.md)、[Laravel なしでの利用](../docs/ja/3.x/without-laravel.md)
+- **はじめに：** [インストール](https://terrylinooo.github.io/shieldon/ja/3.x/installation.html)、[動作の仕組み](https://terrylinooo.github.io/shieldon/ja/3.x/how-it-works.html)、[設定](https://terrylinooo.github.io/shieldon/ja/3.x/configuration.html)
+- **保護機能：** [ルールコンポーネント](https://terrylinooo.github.io/shieldon/ja/3.x/rule-components.html)、[ハニーポット](https://terrylinooo.github.io/shieldon/ja/3.x/honeypot.html)、[スキャナープローブ](https://terrylinooo.github.io/shieldon/ja/3.x/scanner-probes.html)、[他サイト宛てのリクエストを BAN](https://terrylinooo.github.io/shieldon/ja/3.x/cross-site-bans.html)、[JavaScript Cookie](https://terrylinooo.github.io/shieldon/ja/3.x/javascript-cookie.html)、[CAPTCHA ドライバー](https://terrylinooo.github.io/shieldon/ja/3.x/captcha.html)
+- **運用：** [アラート](https://terrylinooo.github.io/shieldon/ja/3.x/alerts.html)、[エッジファイアウォール](https://terrylinooo.github.io/shieldon/ja/3.x/edge-firewalls.html)、[fail2ban によるサーバー側ブロック](https://terrylinooo.github.io/shieldon/ja/3.x/fail2ban.html)、[複数サーバーでの運用](https://terrylinooo.github.io/shieldon/ja/3.x/several-servers.html)、[既知の制限事項](https://terrylinooo.github.io/shieldon/ja/3.x/known-limitations.html)
+- **管理パネルと自動化：** [管理パネル](https://terrylinooo.github.io/shieldon/ja/3.x/admin-panel.html)、[パネルアカウント](https://terrylinooo.github.io/shieldon/ja/3.x/panel-accounts.html)、[REST API](https://terrylinooo.github.io/shieldon/ja/3.x/api.html)、[AI エージェントと MCP](https://terrylinooo.github.io/shieldon/ja/3.x/mcp.html)、[Artisan コマンドとファサード](https://terrylinooo.github.io/shieldon/ja/3.x/artisan.html)
+- **Laravel 以外の環境：** [拡張](https://terrylinooo.github.io/shieldon/ja/3.x/extending.html)、[Laravel なしでの利用](https://terrylinooo.github.io/shieldon/ja/3.x/without-laravel.html)
 
 ## 2.x からのアップグレード
 

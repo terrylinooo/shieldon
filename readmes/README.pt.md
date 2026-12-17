@@ -57,41 +57,41 @@ comportamento do cliente. Um cliente suspeito recebe um CAPTCHA e um banimento
 temporário; quem insiste é banido permanentemente, e os banimentos permanentes
 são enviados para o seu firewall de borda para que o cliente seja descartado
 antes mesmo de alcançar o servidor. Em um único servidor sem camada de borda à
-frente, o [fail2ban](../docs/pt/3.x/fail2ban.md) pode bloqueá-los diretamente no
+frente, o [fail2ban](https://terrylinooo.github.io/shieldon/pt/3.x/fail2ban.html) pode bloqueá-los diretamente no
 firewall do próprio servidor. Consulte
-[Como funciona](../docs/pt/3.x/how-it-works.md).
+[Como funciona](https://terrylinooo.github.io/shieldon/pt/3.x/how-it-works.html).
 
 ## Recursos
 
-- **[Regras](../docs/pt/3.x/how-it-works.md)**: listas de permissão e bloqueio
+- **[Regras](https://terrylinooo.github.io/shieldon/pt/3.x/how-it-works.html)**: listas de permissão e bloqueio
   de IPs, banimentos armazenados, user agents, cabeçalhos e DNS reverso.
-- **[Crawlers confiáveis](../docs/pt/3.x/how-it-works.md)**: Google, Bing e
+- **[Crawlers confiáveis](https://terrylinooo.github.io/shieldon/pt/3.x/how-it-works.html)**: Google, Bing e
   outros verificados por DNS; impostores são negados.
-- **[Filtros de comportamento](../docs/pt/3.x/how-it-works.md)**: taxas de
+- **[Filtros de comportamento](https://terrylinooo.github.io/shieldon/pt/3.x/how-it-works.html)**: taxas de
   requisição, cookie JavaScript, referer, sessões por cliente e visitantes
   online.
-- **[CAPTCHA](../docs/pt/3.x/captcha.md)**: imagem, prova de trabalho ou
+- **[CAPTCHA](https://terrylinooo.github.io/shieldon/pt/3.x/captcha.html)**: imagem, prova de trabalho ou
   quebra-cabeça deslizante sem serviços de terceiros, ou reCAPTCHA e Turnstile.
-- **[Honeypot](../docs/pt/3.x/honeypot.md)**: URLs chamariz ocultas no seu
+- **[Honeypot](https://terrylinooo.github.io/shieldon/pt/3.x/honeypot.html)**: URLs chamariz ocultas no seu
   JavaScript banem os scanners que as requisitarem.
-- **[Sondas de scanners](../docs/pt/3.x/scanner-probes.md)**: `/.env`,
+- **[Sondas de scanners](https://terrylinooo.github.io/shieldon/pt/3.x/scanner-probes.html)**: `/.env`,
   `/wp-login.php` e outros caminhos tentados por scanners são negados, e um
   scanner que continua tentando é banido.
-- **[Componentes de regras](../docs/pt/3.x/rule-components.md)**: reordene e
+- **[Componentes de regras](https://terrylinooo.github.io/shieldon/pt/3.x/rule-components.html)**: reordene e
   alterne os estágios e crie suas próprias regras diretamente no painel.
-- **[Firewalls de borda](../docs/pt/3.x/edge-firewalls.md)**: banimentos
+- **[Firewalls de borda](https://terrylinooo.github.io/shieldon/pt/3.x/edge-firewalls.html)**: banimentos
   permanentes enviados para Cloudflare, AWS WAF, Google Cloud Armor ou Azure WAF.
-- **[Alertas](../docs/pt/3.x/alerts.md)**: e-mail, Slack, Discord e Telegram,
+- **[Alertas](https://terrylinooo.github.io/shieldon/pt/3.x/alerts.html)**: e-mail, Slack, Discord e Telegram,
   com proteção contra inundação de mensagens.
-- **[Painel administrativo](../docs/pt/3.x/admin-panel.md)**: dashboard,
+- **[Painel administrativo](https://terrylinooo.github.io/shieldon/pt/3.x/admin-panel.html)**: dashboard,
   regras, logs, configurações, log de auditoria e verificação de saúde, com
-  [contas, papéis e autenticação em dois fatores](../docs/pt/3.x/panel-accounts.md).
-- **[API REST](../docs/pt/3.x/api.md)** e
-  **[servidor MCP](../docs/pt/3.x/mcp.md)**: scripts e agentes de IA operam
+  [contas, papéis e autenticação em dois fatores](https://terrylinooo.github.io/shieldon/pt/3.x/panel-accounts.html).
+- **[API REST](https://terrylinooo.github.io/shieldon/pt/3.x/api.html)** e
+  **[servidor MCP](https://terrylinooo.github.io/shieldon/pt/3.x/mcp.html)**: scripts e agentes de IA operam
   com chaves de API, com aprovações e limites rígidos para agentes.
-- **[Vários servidores](../docs/pt/3.x/several-servers.md)**: armazenamentos
+- **[Vários servidores](https://terrylinooo.github.io/shieldon/pt/3.x/several-servers.html)**: armazenamentos
   compartilhados, uma sincronização agendada e nenhum estado local por servidor.
-- **[Sem Laravel](../docs/pt/3.x/without-laravel.md)**: o mesmo firewall em
+- **[Sem Laravel](https://terrylinooo.github.io/shieldon/pt/3.x/without-laravel.html)**: o mesmo firewall em
   PHP puro ou WordPress.
 
 ## Requisitos
@@ -103,7 +103,7 @@ firewall do próprio servidor. Consulte
   banco de dados; armazenamento em arquivo em um único servidor).
 - A extensão GD para o CAPTCHA de imagem padrão.
 
-Consulte [Instalação](../docs/pt/3.x/installation.md) para ver os detalhes.
+Consulte [Instalação](https://terrylinooo.github.io/shieldon/pt/3.x/installation.html) para ver os detalhes.
 
 ## Início rápido
 
@@ -132,7 +132,7 @@ Atrás de uma CDN ou load balancer, informe o Shieldon primeiro
 (`SHIELDON_TRUSTED_PROXY_PRESET` para uma borda como a Cloudflare, ou o
 `TrustProxies` do Laravel para um load balancer), caso contrário todos os
 visitantes parecerão ter o endereço do proxy e o próprio proxy será banido;
-consulte [Instalação](../docs/pt/3.x/installation.md).
+consulte [Instalação](https://terrylinooo.github.io/shieldon/pt/3.x/installation.html).
 
 Execute um queue worker, pois as requisições bloqueadas são registradas por
 jobs em fila:
@@ -157,36 +157,36 @@ php artisan shieldon:admin create admin
 php artisan shieldon:doctor
 ```
 
-O guia de [Instalação](../docs/pt/3.x/installation.md) cobre cada etapa em
+O guia de [Instalação](https://terrylinooo.github.io/shieldon/pt/3.x/installation.html) cobre cada etapa em
 detalhes.
 
 ## Documentação
 
-O [índice da documentação](../docs/pt/3.x/README.md) descreve cada documento e
+O [índice da documentação](https://terrylinooo.github.io/shieldon/pt/3.x/) descreve cada documento e
 lista os documentos de arquitetura destinados a colaboradores.
 
-- **Primeiros passos:** [Instalação](../docs/pt/3.x/installation.md),
-  [Como funciona](../docs/pt/3.x/how-it-works.md),
-  [Configuração](../docs/pt/3.x/configuration.md).
-- **Proteção:** [Componentes de regras](../docs/pt/3.x/rule-components.md),
-  [Honeypot](../docs/pt/3.x/honeypot.md),
-  [Sondas de scanners](../docs/pt/3.x/scanner-probes.md),
-  [Banir requisições destinadas a outros sites](../docs/pt/3.x/cross-site-bans.md),
-  [O cookie JavaScript](../docs/pt/3.x/javascript-cookie.md),
-  [Drivers de CAPTCHA](../docs/pt/3.x/captcha.md).
-- **Operações:** [Alertas](../docs/pt/3.x/alerts.md),
-  [Firewalls de borda](../docs/pt/3.x/edge-firewalls.md),
-  [Bloqueio no servidor com fail2ban](../docs/pt/3.x/fail2ban.md),
-  [Execução em vários servidores](../docs/pt/3.x/several-servers.md),
-  [Limitações conhecidas](../docs/pt/3.x/known-limitations.md).
+- **Primeiros passos:** [Instalação](https://terrylinooo.github.io/shieldon/pt/3.x/installation.html),
+  [Como funciona](https://terrylinooo.github.io/shieldon/pt/3.x/how-it-works.html),
+  [Configuração](https://terrylinooo.github.io/shieldon/pt/3.x/configuration.html).
+- **Proteção:** [Componentes de regras](https://terrylinooo.github.io/shieldon/pt/3.x/rule-components.html),
+  [Honeypot](https://terrylinooo.github.io/shieldon/pt/3.x/honeypot.html),
+  [Sondas de scanners](https://terrylinooo.github.io/shieldon/pt/3.x/scanner-probes.html),
+  [Banir requisições destinadas a outros sites](https://terrylinooo.github.io/shieldon/pt/3.x/cross-site-bans.html),
+  [O cookie JavaScript](https://terrylinooo.github.io/shieldon/pt/3.x/javascript-cookie.html),
+  [Drivers de CAPTCHA](https://terrylinooo.github.io/shieldon/pt/3.x/captcha.html).
+- **Operações:** [Alertas](https://terrylinooo.github.io/shieldon/pt/3.x/alerts.html),
+  [Firewalls de borda](https://terrylinooo.github.io/shieldon/pt/3.x/edge-firewalls.html),
+  [Bloqueio no servidor com fail2ban](https://terrylinooo.github.io/shieldon/pt/3.x/fail2ban.html),
+  [Execução em vários servidores](https://terrylinooo.github.io/shieldon/pt/3.x/several-servers.html),
+  [Limitações conhecidas](https://terrylinooo.github.io/shieldon/pt/3.x/known-limitations.html).
 - **Painel administrativo e automação:**
-  [Painel administrativo](../docs/pt/3.x/admin-panel.md),
-  [Contas do painel](../docs/pt/3.x/panel-accounts.md),
-  [API REST](../docs/pt/3.x/api.md),
-  [Agentes de IA e MCP](../docs/pt/3.x/mcp.md),
-  [Comandos Artisan e facade](../docs/pt/3.x/artisan.md).
-- **Além do Laravel:** [Extensão](../docs/pt/3.x/extending.md),
-  [Sem Laravel](../docs/pt/3.x/without-laravel.md).
+  [Painel administrativo](https://terrylinooo.github.io/shieldon/pt/3.x/admin-panel.html),
+  [Contas do painel](https://terrylinooo.github.io/shieldon/pt/3.x/panel-accounts.html),
+  [API REST](https://terrylinooo.github.io/shieldon/pt/3.x/api.html),
+  [Agentes de IA e MCP](https://terrylinooo.github.io/shieldon/pt/3.x/mcp.html),
+  [Comandos Artisan e facade](https://terrylinooo.github.io/shieldon/pt/3.x/artisan.html).
+- **Além do Laravel:** [Extensão](https://terrylinooo.github.io/shieldon/pt/3.x/extending.html),
+  [Sem Laravel](https://terrylinooo.github.io/shieldon/pt/3.x/without-laravel.html).
 
 ## Atualizando a partir da versão 2.x
 
