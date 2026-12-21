@@ -1,4 +1,64 @@
+import { readdirSync } from 'node:fs';
+import { dirname, join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitepress';
+
+const SITE_URL = 'https://terrylinooo.github.io/shieldon/';
+
+// Locale path prefix -> hreflang value (the same "lang" each locale sets below).
+const HREFLANG: Record<string, string> = {
+  '': 'en',
+  'zh-tw': 'zh-TW',
+  'zh-cn': 'zh-CN',
+  ja: 'ja',
+  ko: 'ko',
+  fr: 'fr',
+  de: 'de',
+  es: 'es',
+  pt: 'pt-BR',
+  it: 'it',
+  ru: 'ru',
+  tr: 'tr',
+  vi: 'vi',
+  id: 'id',
+  ar: 'ar',
+};
+
+// Every page the site builds, as VitePress names it after the README -> index rewrite.
+const docsRoot = dirname(dirname(fileURLToPath(import.meta.url)));
+const builtPages = new Set<string>();
+(function collect(dir: string): void {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (entry.name.startsWith('.') || entry.name === 'node_modules' || entry.name === 'public') continue;
+    const path = join(dir, entry.name);
+    const rel = relative(docsRoot, path).split('\\').join('/');
+    if (entry.isDirectory()) {
+      if (!rel.endsWith('3.x/design')) collect(path);
+    } else if (entry.name.endsWith('.md')) {
+      builtPages.add(rel.replace(/(^|\/)README\.md$/, '$1index.md'));
+    }
+  }
+})(docsRoot);
+
+const pageUrl = (relativePath: string): string =>
+  SITE_URL + relativePath.replace(/(^|\/)index\.md$/, '$1').replace(/\.md$/, '.html');
+
+// The same page in every locale that has it: hreflang alternates plus x-default (English).
+function alternates(relativePath: string): [string, Record<string, string>][] {
+  const prefix = Object.keys(HREFLANG).find((code) => code !== '' && relativePath.startsWith(`${code}/`));
+  const key = prefix ? relativePath.slice(prefix.length + 1) : relativePath;
+  const links: [string, Record<string, string>][] = [];
+  for (const [code, hreflang] of Object.entries(HREFLANG)) {
+    const page = code === '' ? key : `${code}/${key}`;
+    if (builtPages.has(page)) {
+      links.push(['link', { rel: 'alternate', hreflang, href: pageUrl(page) }]);
+    }
+  }
+  if (links.length > 1 && builtPages.has(key)) {
+    links.push(['link', { rel: 'alternate', hreflang: 'x-default', href: pageUrl(key) }]);
+  }
+  return links.length > 1 ? links : [];
+}
 
 export default defineConfig({
   base: process.env.VITEPRESS_BASE ?? '/shieldon/',
@@ -74,12 +134,10 @@ export default defineConfig({
     ['meta', { name: 'twitter:image', content: 'https://terrylinooo.github.io/shieldon/og-card.png' }],
   ],
   transformHead({ pageData, title, description }) {
-    const rel = pageData.relativePath
-      .replace(/(^|\/)index\.md$/, '$1')
-      .replace(/\.md$/, '.html');
-    const url = `https://terrylinooo.github.io/shieldon/${rel}`;
+    const url = pageUrl(pageData.relativePath);
     return [
       ['link', { rel: 'canonical', href: url }],
+      ...alternates(pageData.relativePath),
       ['meta', { property: 'og:url', content: url }],
       ['meta', { property: 'og:title', content: title }],
       ['meta', { property: 'og:description', content: description }],
