@@ -396,7 +396,8 @@ export type AccessResource =
   | 'users'
   | 'api_keys'
   | 'approvals'
-  | 'audit';
+  | 'audit'
+  | 'system';
 
 export type AccessAction = 'view' | 'create' | 'update' | 'delete' | 'export' | 'sync' | 'test';
 

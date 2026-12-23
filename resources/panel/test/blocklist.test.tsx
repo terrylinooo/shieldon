@@ -263,7 +263,7 @@ describe('EdgeBlocklistPage', () => {
     expect(within(ask).getByRole('radio', { name: /Lift the ban/ })).toBeChecked();
     await user.click(within(ask).getByRole('button', { name: 'Confirm' }));
 
-    expect(await screen.findByRole('status')).toHaveTextContent('1 bans lifted. 1 had no ban any more. A sync is queued');
+    expect(await screen.findByRole('status')).toHaveTextContent('1 ban lifted. 1 had no ban any more. A sync is queued');
     expect(calls.find((call) => call.method === 'POST')?.body).toEqual({ addresses: ['198.51.100.7', '198.51.100.6'], keep_ban: false });
     expect(screen.queryByRole('group', { name: 'Remove' })).not.toBeInTheDocument();
   });
@@ -287,7 +287,7 @@ describe('EdgeBlocklistPage', () => {
     await user.click(screen.getByRole('radio', { name: /Keep the ban/ }));
     await user.click(screen.getByRole('button', { name: 'Confirm' }));
 
-    expect(await screen.findByRole('status')).toHaveTextContent('1 addresses added to never_block; their bans stay. Automatic syncs are off');
+    expect(await screen.findByRole('status')).toHaveTextContent('1 address added to never_block; its ban stays. Automatic syncs are off');
     expect(calls.find((call) => call.method === 'POST')?.body).toEqual({ addresses: ['198.51.100.7'], keep_ban: true });
   });
 
@@ -312,7 +312,7 @@ describe('EdgeBlocklistPage', () => {
 
     await user.click(screen.getByRole('button', { name: 'Remove 198.51.100.7' }));
     await user.click(screen.getByRole('button', { name: 'Confirm' }));
-    expect(await screen.findByRole('status')).toHaveTextContent(/^1 bans lifted\. A sync is queued/);
+    expect(await screen.findByRole('status')).toHaveTextContent(/^1 ban lifted\. A sync is queued/);
   });
 
   it('shows a search the server refused, and an error it can retry', async () => {
