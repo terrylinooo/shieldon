@@ -9,6 +9,7 @@ use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Events\RouteMatched;
 use Illuminate\Routing\Middleware\SubstituteBindings;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Route;
@@ -74,10 +75,17 @@ function probesSignIn(object $test, ?Permissions $permissions = null): void
 }
 
 beforeEach(function () {
+    // Frozen, so a ban's Retry-After is its whole length however long
+    // the requests before it took.
+    Carbon::setTestNow(Carbon::createFromTimestamp(1_700_000_000));
     config()->set('shieldon.pages.show_reason', true);
     config()->set('cache.default', 'array');
     config()->set('hashing.bcrypt.rounds', 4);
     Route::middleware('shieldon')->get('/page', fn () => 'page');
+});
+
+afterEach(function () {
+    Carbon::setTestNow();
 });
 
 describe('a probe no route serves', function () {
@@ -102,7 +110,7 @@ describe('a probe no route serves', function () {
         $rule = app(RuleRepository::class)->find(PROBE_CLIENT);
 
         expect($rule?->reason)->toBe(Reason::ScanProbe)
-            ->and($rule?->secondsLeft(new DateTimeImmutable))->toBeGreaterThan(86390);
+            ->and($rule?->secondsLeft(Carbon::now()->toDateTimeImmutable()))->toBe(86400);
 
         Event::assertDispatched(IpBanned::class, static fn (IpBanned $event): bool => ! $event->manual && $event->rule->reason === Reason::ScanProbe);
 
