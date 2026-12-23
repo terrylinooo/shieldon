@@ -1,0 +1,88 @@
+{
+    "operationId": "createRule",
+    "variant": "temporary-ipv6",
+    "description": "A ban of an IPv6 address for an hour, the address written in full.",
+    "actor": {
+        "user": "otto",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "createRule",
+            "request": {
+                "method": "POST",
+                "path": "/api/rules",
+                "body": {
+                    "ip": "2001:0db8:0000:0000:0000:0000:0000:0044",
+                    "type": "deny",
+                    "seconds": 3600
+                }
+            },
+            "expected": {
+                "status": 201,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "data": {
+                        "ip": "2001:db8::44",
+                        "type": "deny",
+                        "reason": "manual_ban",
+                        "created_at": "2026-12-01T12:00:00+00:00",
+                        "expires_at": "2026-12-01T13:00:00+00:00",
+                        "seconds_left": 3600,
+                        "attempts": 0,
+                        "last_attempt_at": null
+                    }
+                }
+            }
+        },
+        {
+            "operationId": "listRules",
+            "request": {
+                "method": "GET",
+                "path": "/api/rules",
+                "query": {
+                    "ip": "2001:db8::44"
+                }
+            },
+            "expected": {
+                "status": 200,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "data": [
+                        {
+                            "ip": "2001:db8::44",
+                            "type": "deny",
+                            "reason": "manual_ban",
+                            "created_at": "2026-12-01T12:00:00+00:00",
+                            "expires_at": "2026-12-01T13:00:00+00:00",
+                            "seconds_left": 3600,
+                            "attempts": 0,
+                            "last_attempt_at": null,
+                            "edge": {
+                                "state": "excluded",
+                                "reason": "reserved",
+                                "providers": {
+                                    "cloudflare": "excluded"
+                                }
+                            }
+                        }
+                    ],
+                    "meta": {
+                        "total": 1,
+                        "page": 1,
+                        "per_page": 25,
+                        "last_page": 1
+                    }
+                }
+            }
+        }
+    ]
+}

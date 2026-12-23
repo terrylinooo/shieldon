@@ -1,0 +1,38 @@
+{
+    "operationId": "getSystem",
+    "variant": "default",
+    "description": "The System page: its rows, storage and health checks are the runtime's; whether the network checks ran is not.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "getSystem",
+            "request": {
+                "method": "GET",
+                "path": "/api/system"
+            },
+            "expected": {
+                "status": 200,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "install": "<ecosystem>",
+                    "features": "<ecosystem>",
+                    "variables": "<ecosystem>",
+                    "storage": "<ecosystem>",
+                    "health": {
+                        "network": false,
+                        "counts": "<ecosystem>",
+                        "checks": "<ecosystem>"
+                    },
+                    "config_file": "<ecosystem>"
+                }
+            }
+        }
+    ]
+}

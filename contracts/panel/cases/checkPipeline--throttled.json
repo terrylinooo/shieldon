@@ -1,0 +1,110 @@
+{
+    "operationId": "checkPipeline",
+    "variant": "throttled",
+    "description": "120 checks a minute, then 429.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "checkPipeline",
+            "request": {
+                "method": "POST",
+                "path": "/api/components/pipeline/check",
+                "body": {
+                    "order": [
+                        "component:1",
+                        "ip",
+                        "rule_list",
+                        "trusted_bots",
+                        "honeypot",
+                        "probes",
+                        "user_agent",
+                        "header",
+                        "rdns",
+                        "component:2",
+                        "frequency",
+                        "cookie",
+                        "referer",
+                        "multi_session",
+                        "session_limit"
+                    ],
+                    "disabled": []
+                }
+            },
+            "repeat": 120,
+            "expected": {
+                "status": 200,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "findings": [
+                        {
+                            "problem": "allow_list_shadowed",
+                            "severity": "error",
+                            "stage": "ip",
+                            "other": "component:1"
+                        },
+                        {
+                            "problem": "manual_rules_shadowed",
+                            "severity": "error",
+                            "stage": "rule_list",
+                            "other": "component:1"
+                        },
+                        {
+                            "problem": "crawlers_blocked",
+                            "severity": "warning",
+                            "stage": "component:1",
+                            "other": "trusted_bots"
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "operationId": "checkPipeline",
+            "request": {
+                "method": "POST",
+                "path": "/api/components/pipeline/check",
+                "body": {
+                    "order": [
+                        "component:1",
+                        "ip",
+                        "rule_list",
+                        "trusted_bots",
+                        "honeypot",
+                        "probes",
+                        "user_agent",
+                        "header",
+                        "rdns",
+                        "component:2",
+                        "frequency",
+                        "cookie",
+                        "referer",
+                        "multi_session",
+                        "session_limit"
+                    ],
+                    "disabled": []
+                }
+            },
+            "expected": {
+                "status": 429,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'",
+                    "retry-after": "60",
+                    "x-ratelimit-limit": "120",
+                    "x-ratelimit-remaining": "0"
+                },
+                "body": {
+                    "message": "<any:string>"
+                }
+            }
+        }
+    ]
+}

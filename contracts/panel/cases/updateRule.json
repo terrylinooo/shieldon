@@ -1,0 +1,68 @@
+{
+    "operationId": "updateRule",
+    "variant": "default",
+    "description": "A temporary ban turned into an allow; the rule reads so afterwards.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "updateRule",
+            "request": {
+                "method": "PUT",
+                "path": "/api/rules/203.0.113.12",
+                "body": {
+                    "type": "allow"
+                }
+            },
+            "expected": {
+                "status": 200,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "data": {
+                        "ip": "203.0.113.12",
+                        "type": "allow",
+                        "reason": "ip_allowed",
+                        "created_at": "2026-12-01T12:00:00+00:00",
+                        "expires_at": null,
+                        "seconds_left": null,
+                        "attempts": 0,
+                        "last_attempt_at": null
+                    }
+                }
+            }
+        },
+        {
+            "operationId": "getRule",
+            "request": {
+                "method": "GET",
+                "path": "/api/rules/203.0.113.12"
+            },
+            "expected": {
+                "status": 200,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "data": {
+                        "ip": "203.0.113.12",
+                        "type": "allow",
+                        "reason": "ip_allowed",
+                        "created_at": "2026-12-01T12:00:00+00:00",
+                        "expires_at": null,
+                        "seconds_left": null,
+                        "attempts": 0,
+                        "last_attempt_at": null
+                    }
+                }
+            }
+        }
+    ]
+}

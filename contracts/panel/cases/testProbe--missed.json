@@ -1,0 +1,39 @@
+{
+    "operationId": "testProbe",
+    "variant": "missed",
+    "description": "A path they let through.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "testProbe",
+            "request": {
+                "method": "POST",
+                "path": "/api/components/probes/test",
+                "body": {
+                    "path": "/products/42",
+                    "method": "GET"
+                }
+            },
+            "expected": {
+                "status": 200,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "path": "/products/42",
+                    "match": null,
+                    "exception": null,
+                    "route": "<ecosystem>",
+                    "lookup": false,
+                    "probe": false,
+                    "enabled": true
+                }
+            }
+        }
+    ]
+}

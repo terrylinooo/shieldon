@@ -1,0 +1,36 @@
+{
+    "operationId": "updateUser",
+    "variant": "last-owner",
+    "description": "The last Owner cannot be given another role.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "updateUser",
+            "request": {
+                "method": "PUT",
+                "path": "/api/users/1",
+                "body": {
+                    "name": "Ada Admin",
+                    "role": "admin"
+                }
+            },
+            "expected": {
+                "status": 422,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>",
+                    "errors": {
+                        "role": "<any:array>"
+                    }
+                }
+            }
+        }
+    ]
+}

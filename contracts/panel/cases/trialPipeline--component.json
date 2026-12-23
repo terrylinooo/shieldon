@@ -1,0 +1,152 @@
+{
+    "operationId": "trialPipeline",
+    "variant": "component",
+    "description": "A request a component denies.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "trialPipeline",
+            "request": {
+                "method": "POST",
+                "path": "/api/components/trial",
+                "body": {
+                    "ip": "203.0.113.77",
+                    "method": "GET",
+                    "path": "/old-admin/index.php",
+                    "user_agent": "Mozilla/5.0",
+                    "headers": {
+                        "accept-language": "en"
+                    }
+                }
+            },
+            "expected": {
+                "status": 200,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "verdict": {
+                        "action": "deny",
+                        "reason": "custom_rule",
+                        "detail": "Old admin paths",
+                        "ban": null
+                    },
+                    "stage": "component:1",
+                    "skipped": [],
+                    "steps": [
+                        {
+                            "stage": "component:1",
+                            "outcome": "decided",
+                            "action": "deny",
+                            "reason": "custom_rule",
+                            "detail": "Old admin paths"
+                        },
+                        {
+                            "stage": "ip",
+                            "outcome": "not_reached",
+                            "action": null,
+                            "reason": null,
+                            "detail": null
+                        },
+                        {
+                            "stage": "rule_list",
+                            "outcome": "not_reached",
+                            "action": null,
+                            "reason": null,
+                            "detail": null
+                        },
+                        {
+                            "stage": "trusted_bots",
+                            "outcome": "not_reached",
+                            "action": null,
+                            "reason": null,
+                            "detail": null
+                        },
+                        {
+                            "stage": "honeypot",
+                            "outcome": "not_reached",
+                            "action": null,
+                            "reason": null,
+                            "detail": null
+                        },
+                        {
+                            "stage": "probes",
+                            "outcome": "not_reached",
+                            "action": null,
+                            "reason": null,
+                            "detail": null
+                        },
+                        {
+                            "stage": "user_agent",
+                            "outcome": "not_reached",
+                            "action": null,
+                            "reason": null,
+                            "detail": null
+                        },
+                        {
+                            "stage": "header",
+                            "outcome": "not_reached",
+                            "action": null,
+                            "reason": null,
+                            "detail": null
+                        },
+                        {
+                            "stage": "rdns",
+                            "outcome": "off",
+                            "action": null,
+                            "reason": null,
+                            "detail": null
+                        },
+                        {
+                            "stage": "component:2",
+                            "outcome": "not_reached",
+                            "action": null,
+                            "reason": null,
+                            "detail": null
+                        },
+                        {
+                            "stage": "frequency",
+                            "outcome": "off",
+                            "action": null,
+                            "reason": null,
+                            "detail": null
+                        },
+                        {
+                            "stage": "cookie",
+                            "outcome": "not_reached",
+                            "action": null,
+                            "reason": null,
+                            "detail": null
+                        },
+                        {
+                            "stage": "referer",
+                            "outcome": "off",
+                            "action": null,
+                            "reason": null,
+                            "detail": null
+                        },
+                        {
+                            "stage": "multi_session",
+                            "outcome": "off",
+                            "action": null,
+                            "reason": null,
+                            "detail": null
+                        },
+                        {
+                            "stage": "session_limit",
+                            "outcome": "off",
+                            "action": null,
+                            "reason": null,
+                            "detail": null
+                        }
+                    ]
+                }
+            }
+        }
+    ]
+}

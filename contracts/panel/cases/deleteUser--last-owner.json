@@ -1,0 +1,32 @@
+{
+    "operationId": "deleteUser",
+    "variant": "last-owner",
+    "description": "The last Owner cannot be deleted.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "deleteUser",
+            "request": {
+                "method": "DELETE",
+                "path": "/api/users/1"
+            },
+            "expected": {
+                "status": 422,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>",
+                    "errors": {
+                        "account": "<any:array>"
+                    }
+                }
+            }
+        }
+    ]
+}

@@ -1,0 +1,69 @@
+{
+    "operationId": "addToEdgeBlocklist",
+    "variant": "default",
+    "description": "An address banned, for the edge; it is a rule afterwards.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "addToEdgeBlocklist",
+            "request": {
+                "method": "POST",
+                "path": "/api/edge/blocklist",
+                "body": {
+                    "ip": "1.0.0.80"
+                }
+            },
+            "expected": {
+                "status": 201,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "data": {
+                        "ip": "1.0.0.80",
+                        "type": "deny",
+                        "reason": "manual_ban",
+                        "created_at": "2026-12-01T12:00:00+00:00",
+                        "expires_at": null,
+                        "seconds_left": null,
+                        "attempts": 0,
+                        "last_attempt_at": null
+                    },
+                    "sync_on_change": true
+                }
+            }
+        },
+        {
+            "operationId": "getRule",
+            "request": {
+                "method": "GET",
+                "path": "/api/rules/1.0.0.80"
+            },
+            "expected": {
+                "status": 200,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "data": {
+                        "ip": "1.0.0.80",
+                        "type": "deny",
+                        "reason": "manual_ban",
+                        "created_at": "2026-12-01T12:00:00+00:00",
+                        "expires_at": null,
+                        "seconds_left": null,
+                        "attempts": 0,
+                        "last_attempt_at": null
+                    }
+                }
+            }
+        }
+    ]
+}

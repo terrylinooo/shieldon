@@ -1,0 +1,67 @@
+{
+    "operationId": "createApiKey",
+    "variant": "throttled",
+    "description": "Ten tries a minute, then 429.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "createApiKey",
+            "request": {
+                "method": "POST",
+                "path": "/api/api-keys",
+                "body": {
+                    "name": "",
+                    "scopes": []
+                }
+            },
+            "repeat": 10,
+            "expected": {
+                "status": 422,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>",
+                    "errors": {
+                        "name": "<any:array>",
+                        "scopes": "<any:array>"
+                    }
+                }
+            }
+        },
+        {
+            "operationId": "createApiKey",
+            "request": {
+                "method": "POST",
+                "path": "/api/api-keys",
+                "body": {
+                    "name": "nightly report",
+                    "scopes": [
+                        "dashboard:view",
+                        "logs:view"
+                    ],
+                    "expires_in_days": 30
+                }
+            },
+            "expected": {
+                "status": 429,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'",
+                    "retry-after": "60",
+                    "x-ratelimit-limit": "10",
+                    "x-ratelimit-remaining": "0"
+                },
+                "body": {
+                    "message": "<any:string>"
+                }
+            }
+        }
+    ]
+}

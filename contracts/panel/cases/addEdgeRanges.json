@@ -1,0 +1,71 @@
+{
+    "operationId": "addEdgeRanges",
+    "variant": "default",
+    "description": "A range added by hand; the list says so.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "addEdgeRanges",
+            "request": {
+                "method": "POST",
+                "path": "/api/edge/ranges/cloudflare",
+                "body": {
+                    "ranges": [
+                        "1.0.0.0/24"
+                    ]
+                }
+            },
+            "expected": {
+                "status": 200,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "added": 1,
+                    "edge": {
+                        "edge": "cloudflare",
+                        "label": "Cloudflare",
+                        "active": false,
+                        "refreshed": true,
+                        "edited": "2026-12-01",
+                        "updated": "2026-12-11",
+                        "source": "https://api.cloudflare.com/client/v4/ips",
+                        "problem": null,
+                        "ipv4": 16,
+                        "ipv6": 7,
+                        "refreshable": true,
+                        "published": "https://api.cloudflare.com/client/v4/ips"
+                    }
+                }
+            }
+        },
+        {
+            "operationId": "checkEdgeRange",
+            "request": {
+                "method": "GET",
+                "path": "/api/edge/ranges/cloudflare/check",
+                "query": {
+                    "ip": "1.0.0.1"
+                }
+            },
+            "expected": {
+                "status": 200,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "ip": "1.0.0.1",
+                    "inside": true,
+                    "range": "1.0.0.0/24"
+                }
+            }
+        }
+    ]
+}

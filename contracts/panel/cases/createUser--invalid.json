@@ -1,0 +1,92 @@
+{
+    "operationId": "createUser",
+    "variant": "invalid",
+    "description": "A username taken, a password too short, a permission not known.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "createUser",
+            "request": {
+                "method": "POST",
+                "path": "/api/users",
+                "body": {
+                    "username": "vera",
+                    "password": "vera sample passphrase 2",
+                    "role": "viewer"
+                }
+            },
+            "expected": {
+                "status": 422,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>",
+                    "errors": {
+                        "username": "<any:array>"
+                    }
+                }
+            }
+        },
+        {
+            "operationId": "createUser",
+            "request": {
+                "method": "POST",
+                "path": "/api/users",
+                "body": {
+                    "username": "erin",
+                    "password": "short",
+                    "role": "viewer"
+                }
+            },
+            "expected": {
+                "status": 422,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>",
+                    "errors": {
+                        "password": "<any:array>"
+                    }
+                }
+            }
+        },
+        {
+            "operationId": "createUser",
+            "request": {
+                "method": "POST",
+                "path": "/api/users",
+                "body": {
+                    "username": "erin",
+                    "password": "erin sample passphrase",
+                    "role": "viewer",
+                    "permissions": [
+                        "nope:view"
+                    ]
+                }
+            },
+            "expected": {
+                "status": 422,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>",
+                    "errors": {
+                        "permissions": "<any:array>"
+                    }
+                }
+            }
+        }
+    ]
+}

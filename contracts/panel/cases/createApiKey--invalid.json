@@ -1,0 +1,66 @@
+{
+    "operationId": "createApiKey",
+    "variant": "invalid",
+    "description": "A scope the API does not serve, and a key that never expires made by an Operator.",
+    "actor": {
+        "user": "otto",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "createApiKey",
+            "request": {
+                "method": "POST",
+                "path": "/api/api-keys",
+                "body": {
+                    "name": "too much",
+                    "scopes": [
+                        "users:view"
+                    ]
+                }
+            },
+            "expected": {
+                "status": 422,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>",
+                    "errors": {
+                        "scopes": "<any:array>"
+                    }
+                }
+            }
+        },
+        {
+            "operationId": "createApiKey",
+            "request": {
+                "method": "POST",
+                "path": "/api/api-keys",
+                "body": {
+                    "name": "forever",
+                    "scopes": [
+                        "rules:view"
+                    ],
+                    "never_expires": true
+                }
+            },
+            "expected": {
+                "status": 422,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>",
+                    "errors": {
+                        "expires_in_days": "<any:array>"
+                    }
+                }
+            }
+        }
+    ]
+}

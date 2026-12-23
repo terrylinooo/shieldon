@@ -1,0 +1,282 @@
+{
+    "operationId": "getProbes",
+    "variant": "default",
+    "description": "The scanner probes' groups and what they catch.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "getProbes",
+            "request": {
+                "method": "GET",
+                "path": "/api/components/probes"
+            },
+            "expected": {
+                "status": 200,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "enabled": true,
+                    "groups": [
+                        {
+                            "name": "dotfiles",
+                            "patterns": [
+                                "**/.env",
+                                "**/.env.*",
+                                "**/.git/",
+                                "**/.gitconfig",
+                                "**/.git-credentials",
+                                "**/.svn/",
+                                "**/.hg/",
+                                "**/.bzr/",
+                                "**/.ds_store",
+                                "**/.aws/",
+                                "**/.ssh/",
+                                "**/.htpasswd",
+                                "**/.htaccess",
+                                "**/.npmrc",
+                                "**/.docker/",
+                                "**/.dockercfg",
+                                "**/.kube/",
+                                "**/.netrc",
+                                "**/.pgpass",
+                                "**/.my.cnf",
+                                "**/.bash_history",
+                                "**/.idea/",
+                                "**/.vscode/",
+                                "**/.travis.yml",
+                                "**/.gitlab-ci.yml",
+                                "**/.circleci/"
+                            ],
+                            "enabled": true
+                        },
+                        {
+                            "name": "wordpress",
+                            "patterns": [
+                                "**/wp-login.php",
+                                "**/xmlrpc.php",
+                                "**/wp-config*",
+                                "**/wp-admin/",
+                                "**/wp-includes/",
+                                "**/wp-content/plugins/",
+                                "**/wp-content/themes/",
+                                "**/wp-content/debug.log",
+                                "**/wp-json/",
+                                "**/wp-cron.php",
+                                "**/wp-signup.php",
+                                "**/wp-trackback.php",
+                                "**/wp-links-opml.php",
+                                "**/wp-load.php",
+                                "**/wp-settings.php",
+                                "**/wp-blog-header.php",
+                                "**/wp-mail.php",
+                                "**/wp-activate.php"
+                            ],
+                            "enabled": true
+                        },
+                        {
+                            "name": "db_admin",
+                            "patterns": [
+                                "**/phpmyadmin*/",
+                                "/pma/",
+                                "/myadmin/",
+                                "**/mysqladmin/",
+                                "**/phppgadmin/",
+                                "**/adminer*.php",
+                                "/adminer/",
+                                "/dbadmin/",
+                                "**/phpminiadmin.php",
+                                "**/sqlitemanager/"
+                            ],
+                            "enabled": true
+                        },
+                        {
+                            "name": "server_info",
+                            "patterns": [
+                                "**/phpinfo.php",
+                                "**/info.php",
+                                "**/php_info.php",
+                                "**/php-info.php",
+                                "**/phpversion.php",
+                                "**/test.php",
+                                "/server-status",
+                                "/server-info",
+                                "/nginx_status"
+                            ],
+                            "enabled": true
+                        },
+                        {
+                            "name": "cms",
+                            "patterns": [
+                                "/core/install.php",
+                                "/core/changelog.txt",
+                                "**/sites/default/settings.php",
+                                "/administrator/manifests/",
+                                "/administrator/index.php",
+                                "**/configuration.php*",
+                                "/app/etc/local.xml",
+                                "/app/etc/env.php",
+                                "/downloader/",
+                                "/magento_version",
+                                "/typo3/",
+                                "/typo3conf/",
+                                "/umbraco/",
+                                "/bitrix/",
+                                "/vtigercrm/"
+                            ],
+                            "enabled": true
+                        },
+                        {
+                            "name": "frameworks",
+                            "patterns": [
+                                "/_ignition/",
+                                "/telescope/",
+                                "/horizon/",
+                                "/_debugbar/",
+                                "**/vendor/phpunit/",
+                                "**/eval-stdin.php",
+                                "/actuator/",
+                                "/_profiler/",
+                                "/_wdt/",
+                                "/app_dev.php",
+                                "/rails/info/",
+                                "/debug/default/view",
+                                "/debug/pprof/",
+                                "/__debug__/",
+                                "**/elmah.axd",
+                                "**/trace.axd"
+                            ],
+                            "enabled": true
+                        },
+                        {
+                            "name": "config_files",
+                            "patterns": [
+                                "/config.json",
+                                "/config.php.bak",
+                                "/config.php~",
+                                "/config.yml",
+                                "/config.yaml",
+                                "**/web.config",
+                                "**/appsettings.json",
+                                "/docker-compose.yml",
+                                "/docker-compose.yaml",
+                                "/dockerfile",
+                                "/.dockerenv",
+                                "/sftp-config.json",
+                                "/secrets.json",
+                                "/database.yml",
+                                "**/config/database.yml",
+                                "/phpunit.xml",
+                                "/composer.json",
+                                "/composer.lock",
+                                "/settings.py"
+                            ],
+                            "enabled": true
+                        },
+                        {
+                            "name": "backups",
+                            "patterns": [
+                                "**/*.sql",
+                                "**/*.sql.gz",
+                                "**/*.sql.zip",
+                                "**/*.sql.bz2",
+                                "**/*.sql.tar.gz",
+                                "/*.zip",
+                                "/*.tar",
+                                "/*.tar.gz",
+                                "/*.tgz",
+                                "/*.rar",
+                                "/*.7z",
+                                "/*.bak",
+                                "/backup/",
+                                "/backups/",
+                                "**/*.php.bak",
+                                "**/*.php.old",
+                                "**/*.php.save",
+                                "**/*.php.swp",
+                                "**/*.php~",
+                                "**/*.php.orig"
+                            ],
+                            "enabled": true
+                        },
+                        {
+                            "name": "webshells",
+                            "patterns": [
+                                "**/shell*.php",
+                                "**/cmd.php",
+                                "**/c99.php",
+                                "**/c100.php",
+                                "**/r57.php",
+                                "**/wso*.php",
+                                "**/alfa*.php",
+                                "**/b374k*.php",
+                                "**/webshell*.php",
+                                "**/indoxploit*.php",
+                                "**/xleet*.php",
+                                "**/marijuana.php",
+                                "**/bypass.php",
+                                "**/tinyfilemanager.php",
+                                "**/filemanager.php",
+                                "**/fm.php"
+                            ],
+                            "enabled": true
+                        },
+                        {
+                            "name": "devices",
+                            "patterns": [
+                                "/boaform/",
+                                "/hnap1/",
+                                "/gponform/",
+                                "/goform/",
+                                "**/cgi-bin/",
+                                "/setup.cgi",
+                                "/tmunblock.cgi",
+                                "/+cscoe+/",
+                                "/remote/fgt_lang",
+                                "/remote/logincheck",
+                                "/dana-na/",
+                                "/global-protect/",
+                                "/mgmt/tm/",
+                                "/tmui/",
+                                "/owa/",
+                                "/ecp/",
+                                "/manager/html",
+                                "/jmx-console/",
+                                "/web-console/",
+                                "/invoker/",
+                                "/wls-wsat/",
+                                "/_async/",
+                                "/solr/admin/",
+                                "/stalker_portal/"
+                            ],
+                            "enabled": true
+                        },
+                        {
+                            "name": "php_files",
+                            "patterns": [
+                                "**/*.php",
+                                "**/*.php3",
+                                "**/*.php5",
+                                "**/*.php7",
+                                "**/*.phtml",
+                                "**/*.asp",
+                                "**/*.aspx",
+                                "**/*.jsp",
+                                "**/*.cgi",
+                                "**/*.pl"
+                            ],
+                            "enabled": false
+                        }
+                    ],
+                    "custom": [],
+                    "exceptions": []
+                }
+            }
+        }
+    ]
+}

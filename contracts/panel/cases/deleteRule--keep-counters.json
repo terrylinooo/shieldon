@@ -1,0 +1,29 @@
+{
+    "operationId": "deleteRule",
+    "variant": "keep-counters",
+    "description": "A ban lifted without resetting the address's counters.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "deleteRule",
+            "request": {
+                "method": "DELETE",
+                "path": "/api/rules/203.0.113.11",
+                "query": {
+                    "reset_counters": "0"
+                }
+            },
+            "expected": {
+                "status": 204,
+                "headers": {
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "empty": true
+            }
+        }
+    ]
+}

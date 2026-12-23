@@ -1,0 +1,29 @@
+{
+    "operationId": "deleteUser",
+    "variant": "guest",
+    "description": "A guest gets 401, reason \"unauthenticated\".",
+    "actor": {
+        "user": null
+    },
+    "steps": [
+        {
+            "operationId": "deleteUser",
+            "request": {
+                "method": "DELETE",
+                "path": "/api/users/5"
+            },
+            "expected": {
+                "status": 401,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>",
+                    "reason": "unauthenticated"
+                }
+            }
+        }
+    ]
+}

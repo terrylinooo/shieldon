@@ -1,0 +1,32 @@
+{
+    "operationId": "refreshEdgeRanges",
+    "variant": "unpublished",
+    "description": "Google publishes no list: 422.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "refreshEdgeRanges",
+            "request": {
+                "method": "POST",
+                "path": "/api/edge/ranges/google/refresh"
+            },
+            "expected": {
+                "status": 422,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>",
+                    "errors": {
+                        "ranges": "<any:array>"
+                    }
+                }
+            }
+        }
+    ]
+}

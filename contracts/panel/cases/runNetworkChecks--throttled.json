@@ -1,0 +1,60 @@
+{
+    "operationId": "runNetworkChecks",
+    "variant": "throttled",
+    "description": "Three runs a minute, then 429.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "runNetworkChecks",
+            "request": {
+                "method": "POST",
+                "path": "/api/system/network-checks"
+            },
+            "repeat": 3,
+            "expected": {
+                "status": 200,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "install": "<ecosystem>",
+                    "features": "<ecosystem>",
+                    "variables": "<ecosystem>",
+                    "storage": "<ecosystem>",
+                    "health": {
+                        "network": true,
+                        "counts": "<ecosystem>",
+                        "checks": "<ecosystem>"
+                    },
+                    "config_file": "<ecosystem>"
+                }
+            }
+        },
+        {
+            "operationId": "runNetworkChecks",
+            "request": {
+                "method": "POST",
+                "path": "/api/system/network-checks"
+            },
+            "expected": {
+                "status": 429,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'",
+                    "retry-after": "60",
+                    "x-ratelimit-limit": "3",
+                    "x-ratelimit-remaining": "0"
+                },
+                "body": {
+                    "message": "<any:string>"
+                }
+            }
+        }
+    ]
+}

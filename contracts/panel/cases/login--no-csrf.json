@@ -1,0 +1,33 @@
+{
+    "operationId": "login",
+    "variant": "no-csrf",
+    "description": "Without the session's CSRF token the request is refused with 419.",
+    "actor": {
+        "user": null
+    },
+    "steps": [
+        {
+            "operationId": "login",
+            "request": {
+                "method": "POST",
+                "path": "/api/auth/login",
+                "body": {
+                    "username": "vera",
+                    "password": "vera sample passphrase (fake)"
+                },
+                "csrf": false
+            },
+            "expected": {
+                "status": 419,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>"
+                }
+            }
+        }
+    ]
+}

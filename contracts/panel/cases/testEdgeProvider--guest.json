@@ -1,0 +1,29 @@
+{
+    "operationId": "testEdgeProvider",
+    "variant": "guest",
+    "description": "A guest gets 401, reason \"unauthenticated\".",
+    "actor": {
+        "user": null
+    },
+    "steps": [
+        {
+            "operationId": "testEdgeProvider",
+            "request": {
+                "method": "POST",
+                "path": "/api/edge/test/cloudflare"
+            },
+            "expected": {
+                "status": 401,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>",
+                    "reason": "unauthenticated"
+                }
+            }
+        }
+    ]
+}

@@ -1,0 +1,32 @@
+{
+    "operationId": "verifyTwoFactor",
+    "variant": "no-csrf",
+    "description": "Without the session's CSRF token the request is refused with 419.",
+    "actor": {
+        "user": null
+    },
+    "steps": [
+        {
+            "operationId": "verifyTwoFactor",
+            "request": {
+                "method": "POST",
+                "path": "/api/auth/two-factor",
+                "body": {
+                    "code": "000000"
+                },
+                "csrf": false
+            },
+            "expected": {
+                "status": 419,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>"
+                }
+            }
+        }
+    ]
+}

@@ -1,0 +1,37 @@
+{
+    "operationId": "removeEdgeRanges",
+    "variant": "invalid",
+    "description": "A range that is not one.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "removeEdgeRanges",
+            "request": {
+                "method": "DELETE",
+                "path": "/api/edge/ranges/cloudflare",
+                "body": {
+                    "ranges": [
+                        "nope"
+                    ]
+                }
+            },
+            "expected": {
+                "status": 422,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>",
+                    "errors": {
+                        "ranges": "<any:array>"
+                    }
+                }
+            }
+        }
+    ]
+}

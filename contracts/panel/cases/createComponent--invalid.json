@@ -1,0 +1,72 @@
+{
+    "operationId": "createComponent",
+    "variant": "invalid",
+    "description": "A condition that does not fit, named by its index.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "createComponent",
+            "request": {
+                "method": "POST",
+                "path": "/api/components",
+                "body": {
+                    "name": "Broken",
+                    "match": "all",
+                    "action": "deny",
+                    "conditions": [
+                        {
+                            "field": "path",
+                            "operator": "prefix",
+                            "value": "no-slash"
+                        }
+                    ]
+                }
+            },
+            "expected": {
+                "status": 422,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>",
+                    "errors": {
+                        "conditions.0.value": "<any:array>"
+                    }
+                }
+            }
+        },
+        {
+            "operationId": "createComponent",
+            "request": {
+                "method": "POST",
+                "path": "/api/components",
+                "body": {
+                    "name": "",
+                    "match": "some",
+                    "action": "deny",
+                    "conditions": []
+                }
+            },
+            "expected": {
+                "status": 422,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>",
+                    "errors": {
+                        "name": "<any:array>",
+                        "conditions": "<any:array>"
+                    }
+                }
+            }
+        }
+    ]
+}

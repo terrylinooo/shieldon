@@ -1,0 +1,440 @@
+{
+    "operationId": "deleteComponent",
+    "variant": "default",
+    "description": "A component deleted; the pipeline lists it no more.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "deleteComponent",
+            "request": {
+                "method": "DELETE",
+                "path": "/api/components/2"
+            },
+            "expected": {
+                "status": 204,
+                "headers": {
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "empty": true
+            }
+        },
+        {
+            "operationId": "getPipeline",
+            "request": {
+                "method": "GET",
+                "path": "/api/components"
+            },
+            "expected": {
+                "status": 200,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "stages": [
+                        {
+                            "id": "component:1",
+                            "name": "Old admin paths",
+                            "description": "The admin area of the old site moved; nobody should ask for it.",
+                            "kind": "custom",
+                            "source": "panel",
+                            "class": "<ecosystem>",
+                            "component": 1,
+                            "enabled": true,
+                            "described": true,
+                            "verdicts": [
+                                "deny"
+                            ],
+                            "cost": "memory",
+                            "settings": [],
+                            "translations": {}
+                        },
+                        {
+                            "id": "ip",
+                            "name": "IP addresses",
+                            "description": "Allows the addresses and ranges on its allow list, which then skip every later stage, and denies those on its deny list, or every address not allowed when that is on. Checked in memory.",
+                            "kind": "rule",
+                            "source": "builtin",
+                            "class": "<ecosystem>",
+                            "component": null,
+                            "enabled": true,
+                            "described": true,
+                            "verdicts": [
+                                "allow",
+                                "deny"
+                            ],
+                            "cost": "memory",
+                            "settings": [
+                                "rules.ip.allow",
+                                "rules.ip.deny",
+                                "rules.ip.deny_all"
+                            ],
+                            "translations": {}
+                        },
+                        {
+                            "id": "rule_list",
+                            "name": "Stored rules",
+                            "description": "Applies the allows and bans stored in the database: those made on the Rules page, with the API or shieldon:ban, and the temporary bans of challenged visitors. An allowed address skips every later stage, a banned one is denied, and a temporarily banned one is challenged until the ban ends or it passes the CAPTCHA. One database lookup per request.",
+                            "kind": "rule",
+                            "source": "builtin",
+                            "class": "<ecosystem>",
+                            "component": null,
+                            "enabled": true,
+                            "described": true,
+                            "verdicts": [
+                                "allow",
+                                "deny",
+                                "challenge"
+                            ],
+                            "cost": "database",
+                            "settings": [
+                                "bans.escalation.attempts",
+                                "bans.escalation.enabled",
+                                "bans.escalation.reset_after",
+                                "bans.escalation.within",
+                                "bans.temporary_seconds"
+                            ],
+                            "translations": {}
+                        },
+                        {
+                            "id": "trusted_bots",
+                            "name": "Trusted crawlers",
+                            "description": "Lets search engine and social network crawlers through once reverse and forward DNS confirm them, and they skip every later stage; a client that only borrows a crawler's user agent is denied. Only clients claiming to be a crawler cost a DNS lookup, rationed per client and in all, and each outcome is remembered in the counter store.",
+                            "kind": "rule",
+                            "source": "builtin",
+                            "class": "<ecosystem>",
+                            "component": null,
+                            "enabled": true,
+                            "described": true,
+                            "verdicts": [
+                                "allow",
+                                "deny"
+                            ],
+                            "cost": "dns",
+                            "settings": [
+                                "rules.trusted_bots.deny_impostors"
+                            ],
+                            "translations": {}
+                        },
+                        {
+                            "id": "honeypot",
+                            "name": "Honeypot",
+                            "description": "Bans a client that requests one of the decoy URLs your front-end build hides in its scripts (made by shieldon:honeypot generate), whatever the method: no person follows them, so only scanners and bots that pull URLs out of scripts ask for them. The request is denied and the address banned for a day by default; a browser's request made for another site, such as an image on someone else's page, is denied but not banned unless you switch that on. Keep it below the allow list, the stored rules and the trusted crawlers, which let their visitors skip it; a client claiming to be a crawler it could not verify is banned for 10 minutes at most. Does nothing until the trap file exists. Checked in memory.",
+                            "kind": "rule",
+                            "source": "builtin",
+                            "class": "<ecosystem>",
+                            "component": null,
+                            "enabled": true,
+                            "described": true,
+                            "verdicts": [
+                                "deny"
+                            ],
+                            "cost": "memory",
+                            "settings": [
+                                "honeypot.ban_cross_site",
+                                "honeypot.ban_seconds"
+                            ],
+                            "translations": {}
+                        },
+                        {
+                            "id": "probes",
+                            "name": "Scanner probes",
+                            "description": "Denies a request for a path vulnerability scanners try (.env and other dotfiles, WordPress, phpMyAdmin, backups, web shells and more, in groups you switch on), whatever the method, when no route of your app answers it: your own routes always win. After 3 such requests within 10 minutes (by default) the address is banned for a day. A browser's request made for another site, such as an image on someone else's page, is denied but not banned unless you switch that on. Keep it below the IP allow list, the stored rules and the trusted crawlers, which let their visitors skip it. Checked in memory.",
+                            "kind": "rule",
+                            "source": "builtin",
+                            "class": "<ecosystem>",
+                            "component": null,
+                            "enabled": true,
+                            "described": true,
+                            "verdicts": [
+                                "deny"
+                            ],
+                            "cost": "memory",
+                            "settings": [
+                                "probes.ban_after",
+                                "probes.ban_cross_site",
+                                "probes.ban_seconds",
+                                "probes.ban_window",
+                                "probes.disabled_groups",
+                                "probes.enabled_groups",
+                                "probes.exceptions",
+                                "probes.patterns"
+                            ],
+                            "translations": {}
+                        },
+                        {
+                            "id": "user_agent",
+                            "name": "User agents",
+                            "description": "Denies requests whose User-Agent contains a listed fragment (case-insensitive), and an empty one when that is on. Checked in memory.",
+                            "kind": "rule",
+                            "source": "builtin",
+                            "class": "<ecosystem>",
+                            "component": null,
+                            "enabled": true,
+                            "described": true,
+                            "verdicts": [
+                                "deny"
+                            ],
+                            "cost": "memory",
+                            "settings": [
+                                "rules.user_agent.deny",
+                                "rules.user_agent.deny_empty"
+                            ],
+                            "translations": {}
+                        },
+                        {
+                            "id": "header",
+                            "name": "Headers",
+                            "description": "Denies a request when a header on the deny list contains one of its strings, or a required header is missing or blank. Header names and strings are compared without regard to letter case, and a string matches anywhere in the value, as plain text. Both lists are empty by default. Checked in memory.",
+                            "kind": "rule",
+                            "source": "builtin",
+                            "class": "<ecosystem>",
+                            "component": null,
+                            "enabled": true,
+                            "described": true,
+                            "verdicts": [
+                                "deny"
+                            ],
+                            "cost": "memory",
+                            "settings": [
+                                "rules.header.require"
+                            ],
+                            "translations": {}
+                        },
+                        {
+                            "id": "rdns",
+                            "name": "Reverse DNS",
+                            "description": "Denies visitors by the reverse DNS hostname of their address: a listed domain or one under it (without regard to letter case), and, when those options are on, no hostname or one that does not resolve back. A DNS lookup for each new address (then cached) with no budget, so a client rotating IPv6 addresses can hold workers in slow lookups: turn it on only behind a CDN or a proxy rate limit.",
+                            "kind": "rule",
+                            "source": "builtin",
+                            "class": "<ecosystem>",
+                            "component": null,
+                            "enabled": false,
+                            "described": true,
+                            "verdicts": [
+                                "deny"
+                            ],
+                            "cost": "dns",
+                            "settings": [
+                                "rules.rdns.deny",
+                                "rules.rdns.require_forward_match",
+                                "rules.rdns.require_hostname"
+                            ],
+                            "translations": {}
+                        },
+                        {
+                            "id": "frequency",
+                            "name": "Request frequency",
+                            "description": "Challenges a client (an IPv4 address or an IPv6 network) that sends more requests a second, a minute, an hour or a day than allowed. One counter write per limit on every request.",
+                            "kind": "filter",
+                            "source": "builtin",
+                            "class": "<ecosystem>",
+                            "component": null,
+                            "enabled": false,
+                            "described": true,
+                            "verdicts": [
+                                "challenge"
+                            ],
+                            "cost": "counters",
+                            "settings": [
+                                "filters.frequency.per_day",
+                                "filters.frequency.per_hour",
+                                "filters.frequency.per_minute",
+                                "filters.frequency.per_second"
+                            ],
+                            "translations": {}
+                        },
+                        {
+                            "id": "cookie",
+                            "name": "JavaScript cookie",
+                            "description": "Challenges clients that keep requesting pages without the cookie a script sets in the browser: clients that run no JavaScript. Needs <x-shieldon::cookie-script /> in your layout, or every visitor is challenged after a few requests; keep routes for scripts and apps out of the middleware. One counter write per request without the cookie.",
+                            "kind": "filter",
+                            "source": "builtin",
+                            "class": "<ecosystem>",
+                            "component": null,
+                            "enabled": true,
+                            "described": true,
+                            "verdicts": [
+                                "challenge"
+                            ],
+                            "cost": "counters",
+                            "settings": [
+                                "filters.cookie.limit",
+                                "filters.cookie.window"
+                            ],
+                            "translations": {}
+                        },
+                        {
+                            "id": "referer",
+                            "name": "Referer",
+                            "description": "Challenges clients that keep requesting pages without a Referer header, as scrapers fetching URLs directly do. One counter write per request without one.",
+                            "kind": "filter",
+                            "source": "builtin",
+                            "class": "<ecosystem>",
+                            "component": null,
+                            "enabled": false,
+                            "described": true,
+                            "verdicts": [
+                                "challenge"
+                            ],
+                            "cost": "counters",
+                            "settings": [
+                                "filters.referer.limit",
+                                "filters.referer.window"
+                            ],
+                            "translations": {}
+                        },
+                        {
+                            "id": "multi_session",
+                            "name": "Sessions per client",
+                            "description": "Challenges a client that opens more sessions than allowed, as bots dropping their cookies do. Needs the session middleware to run before Shieldon's; people behind one shared address share the limit. One counter write per request with a session.",
+                            "kind": "filter",
+                            "source": "builtin",
+                            "class": "<ecosystem>",
+                            "component": null,
+                            "enabled": false,
+                            "described": true,
+                            "verdicts": [
+                                "challenge"
+                            ],
+                            "cost": "counters",
+                            "settings": [
+                                "filters.multi_session.limit",
+                                "filters.multi_session.window"
+                            ],
+                            "translations": {}
+                        },
+                        {
+                            "id": "session_limit",
+                            "name": "Online visitors",
+                            "description": "Lets a set number of visitors be online at once; the others wait in a queue and move up as visitors leave. Keep the frequency filter in front: a bot that drops its cookie takes a seat per request. One counter write per request.",
+                            "kind": "filter",
+                            "source": "builtin",
+                            "class": "<ecosystem>",
+                            "component": null,
+                            "enabled": false,
+                            "described": true,
+                            "verdicts": [
+                                "queue"
+                            ],
+                            "cost": "counters",
+                            "settings": [
+                                "filters.session_limit.limit",
+                                "filters.session_limit.period"
+                            ],
+                            "translations": {}
+                        }
+                    ],
+                    "components": [
+                        {
+                            "id": 1,
+                            "stage": "component:1",
+                            "name": "Old admin paths",
+                            "description": "The admin area of the old site moved; nobody should ask for it.",
+                            "match": "any",
+                            "action": "deny",
+                            "conditions": [
+                                {
+                                    "field": "path",
+                                    "operator": "prefix",
+                                    "value": "/old-admin",
+                                    "header": null,
+                                    "negate": false
+                                },
+                                {
+                                    "field": "path",
+                                    "operator": "glob",
+                                    "value": "/backup-*.zip",
+                                    "header": null,
+                                    "negate": false
+                                }
+                            ],
+                            "enabled": true
+                        }
+                    ],
+                    "findings": [
+                        {
+                            "problem": "allow_list_shadowed",
+                            "severity": "error",
+                            "stage": "ip",
+                            "other": "component:1"
+                        },
+                        {
+                            "problem": "manual_rules_shadowed",
+                            "severity": "error",
+                            "stage": "rule_list",
+                            "other": "component:1"
+                        },
+                        {
+                            "problem": "crawlers_blocked",
+                            "severity": "warning",
+                            "stage": "component:1",
+                            "other": "trusted_bots"
+                        }
+                    ],
+                    "stored": true,
+                    "differs": true,
+                    "moved": true,
+                    "overrides": {
+                        "enabled": [
+                            "component:1",
+                            "cookie"
+                        ],
+                        "disabled": [
+                            "frequency"
+                        ]
+                    },
+                    "unknown": [],
+                    "broken": [],
+                    "conditions": {
+                        "fields": {
+                            "path": [
+                                "prefix",
+                                "equals",
+                                "glob"
+                            ],
+                            "method": [
+                                "equals"
+                            ],
+                            "header": [
+                                "present",
+                                "equals",
+                                "contains"
+                            ],
+                            "user_agent": [
+                                "contains",
+                                "equals"
+                            ],
+                            "ip": [
+                                "in_range"
+                            ]
+                        },
+                        "methods": [
+                            "GET",
+                            "HEAD",
+                            "POST",
+                            "PUT",
+                            "PATCH",
+                            "DELETE",
+                            "OPTIONS"
+                        ],
+                        "limits": {
+                            "name": 100,
+                            "description": 500,
+                            "conditions": 20,
+                            "value": 512,
+                            "stars": 8,
+                            "components": 100
+                        }
+                    },
+                    "version": "<any:string>"
+                }
+            }
+        }
+    ]
+}

@@ -1,0 +1,63 @@
+{
+    "operationId": "verifyTwoFactor",
+    "variant": "wrong-code",
+    "description": "A wrong code is refused under \"code\".",
+    "actor": {
+        "user": null
+    },
+    "steps": [
+        {
+            "operationId": "login",
+            "request": {
+                "method": "POST",
+                "path": "/api/auth/login",
+                "body": {
+                    "username": "ada",
+                    "password": "ada sample passphrase (fake)"
+                }
+            },
+            "expected": {
+                "status": 200,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "mode": "shieldon",
+                    "state": "two_factor",
+                    "user": null,
+                    "app_user": null,
+                    "permissions": [],
+                    "setup_required": false,
+                    "session_minutes": 30,
+                    "csrf_token": "<any:string>"
+                }
+            }
+        },
+        {
+            "operationId": "verifyTwoFactor",
+            "request": {
+                "method": "POST",
+                "path": "/api/auth/two-factor",
+                "body": {
+                    "code": "000000"
+                }
+            },
+            "expected": {
+                "status": 422,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>",
+                    "errors": {
+                        "code": "<any:array>"
+                    }
+                }
+            }
+        }
+    ]
+}

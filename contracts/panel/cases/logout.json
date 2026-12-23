@@ -1,0 +1,55 @@
+{
+    "operationId": "logout",
+    "variant": "default",
+    "description": "Signing out ends the session and gives a new CSRF token.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "logout",
+            "request": {
+                "method": "POST",
+                "path": "/api/auth/logout"
+            },
+            "expected": {
+                "status": 200,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "mode": "shieldon",
+                    "state": "guest",
+                    "user": null,
+                    "app_user": null,
+                    "permissions": [],
+                    "setup_required": false,
+                    "session_minutes": 30,
+                    "csrf_token": "<any:string>"
+                }
+            }
+        },
+        {
+            "operationId": "getDashboard",
+            "request": {
+                "method": "GET",
+                "path": "/api/dashboard"
+            },
+            "expected": {
+                "status": 401,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>",
+                    "reason": "unauthenticated"
+                }
+            }
+        }
+    ]
+}

@@ -1,0 +1,45 @@
+{
+    "operationId": "createComponent",
+    "variant": "no-csrf",
+    "description": "Without the session's CSRF token the request is refused with 419.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "createComponent",
+            "request": {
+                "method": "POST",
+                "path": "/api/components",
+                "body": {
+                    "name": "Block xmlrpc",
+                    "description": "",
+                    "match": "all",
+                    "action": "deny",
+                    "conditions": [
+                        {
+                            "field": "path",
+                            "operator": "equals",
+                            "value": "/xmlrpc.php",
+                            "header": null,
+                            "negate": false
+                        }
+                    ]
+                },
+                "csrf": false
+            },
+            "expected": {
+                "status": 419,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>"
+                }
+            }
+        }
+    ]
+}

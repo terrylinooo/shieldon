@@ -1,0 +1,38 @@
+{
+    "operationId": "getRule",
+    "variant": "temporary",
+    "description": "A temporary ban, with the seconds left.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "getRule",
+            "request": {
+                "method": "GET",
+                "path": "/api/rules/203.0.113.11"
+            },
+            "expected": {
+                "status": 200,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "data": {
+                        "ip": "203.0.113.11",
+                        "type": "temporary_deny",
+                        "reason": "minutely_limit",
+                        "created_at": "2026-12-01T11:40:00+00:00",
+                        "expires_at": "2026-12-01T12:40:00+00:00",
+                        "seconds_left": 2400,
+                        "attempts": 2,
+                        "last_attempt_at": "2026-12-01T11:40:00+00:00"
+                    }
+                }
+            }
+        }
+    ]
+}

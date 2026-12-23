@@ -1,0 +1,190 @@
+{
+    "operationId": "trialPipeline",
+    "variant": "throttled",
+    "description": "60 trials a minute, then 429.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "trialPipeline",
+            "request": {
+                "method": "POST",
+                "path": "/api/components/trial",
+                "body": {
+                    "ip": "203.0.113.77",
+                    "method": "GET",
+                    "path": "/.env",
+                    "user_agent": "curl/8.5.0",
+                    "headers": {
+                        "accept": "*/*"
+                    }
+                }
+            },
+            "repeat": 60,
+            "expected": {
+                "status": 200,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "verdict": {
+                        "action": "deny",
+                        "reason": "scan_probe",
+                        "detail": "/.env (dotfiles: **/.env)",
+                        "ban": {
+                            "seconds": 86400,
+                            "after": 2,
+                            "within": 600
+                        }
+                    },
+                    "stage": "probes",
+                    "skipped": [
+                        "rule_list",
+                        "trusted_bots"
+                    ],
+                    "steps": [
+                        {
+                            "stage": "component:1",
+                            "outcome": "passed",
+                            "action": null,
+                            "reason": null,
+                            "detail": null
+                        },
+                        {
+                            "stage": "ip",
+                            "outcome": "passed",
+                            "action": null,
+                            "reason": null,
+                            "detail": null
+                        },
+                        {
+                            "stage": "rule_list",
+                            "outcome": "skipped",
+                            "action": null,
+                            "reason": null,
+                            "detail": null
+                        },
+                        {
+                            "stage": "trusted_bots",
+                            "outcome": "skipped",
+                            "action": null,
+                            "reason": null,
+                            "detail": null
+                        },
+                        {
+                            "stage": "honeypot",
+                            "outcome": "passed",
+                            "action": null,
+                            "reason": null,
+                            "detail": null
+                        },
+                        {
+                            "stage": "probes",
+                            "outcome": "decided",
+                            "action": "deny",
+                            "reason": "scan_probe",
+                            "detail": "/.env (dotfiles: **/.env)"
+                        },
+                        {
+                            "stage": "user_agent",
+                            "outcome": "not_reached",
+                            "action": null,
+                            "reason": null,
+                            "detail": null
+                        },
+                        {
+                            "stage": "header",
+                            "outcome": "not_reached",
+                            "action": null,
+                            "reason": null,
+                            "detail": null
+                        },
+                        {
+                            "stage": "rdns",
+                            "outcome": "off",
+                            "action": null,
+                            "reason": null,
+                            "detail": null
+                        },
+                        {
+                            "stage": "component:2",
+                            "outcome": "not_reached",
+                            "action": null,
+                            "reason": null,
+                            "detail": null
+                        },
+                        {
+                            "stage": "frequency",
+                            "outcome": "off",
+                            "action": null,
+                            "reason": null,
+                            "detail": null
+                        },
+                        {
+                            "stage": "cookie",
+                            "outcome": "not_reached",
+                            "action": null,
+                            "reason": null,
+                            "detail": null
+                        },
+                        {
+                            "stage": "referer",
+                            "outcome": "off",
+                            "action": null,
+                            "reason": null,
+                            "detail": null
+                        },
+                        {
+                            "stage": "multi_session",
+                            "outcome": "off",
+                            "action": null,
+                            "reason": null,
+                            "detail": null
+                        },
+                        {
+                            "stage": "session_limit",
+                            "outcome": "off",
+                            "action": null,
+                            "reason": null,
+                            "detail": null
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "operationId": "trialPipeline",
+            "request": {
+                "method": "POST",
+                "path": "/api/components/trial",
+                "body": {
+                    "ip": "203.0.113.77",
+                    "method": "GET",
+                    "path": "/.env",
+                    "user_agent": "curl/8.5.0",
+                    "headers": {
+                        "accept": "*/*"
+                    }
+                }
+            },
+            "expected": {
+                "status": 429,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'",
+                    "retry-after": "60",
+                    "x-ratelimit-limit": "60",
+                    "x-ratelimit-remaining": "0"
+                },
+                "body": {
+                    "message": "<any:string>"
+                }
+            }
+        }
+    ]
+}

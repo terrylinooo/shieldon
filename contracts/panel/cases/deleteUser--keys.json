@@ -1,0 +1,238 @@
+{
+    "operationId": "deleteUser",
+    "variant": "keys",
+    "description": "An account deleted with its API keys.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "deleteUser",
+            "request": {
+                "method": "DELETE",
+                "path": "/api/users/3"
+            },
+            "expected": {
+                "status": 204,
+                "headers": {
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "empty": true
+            }
+        },
+        {
+            "operationId": "listApiKeys",
+            "request": {
+                "method": "GET",
+                "path": "/api/api-keys"
+            },
+            "expected": {
+                "status": 200,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "data": [
+                        {
+                            "id": 2,
+                            "prefix": "shd_ex4mple0000000a1",
+                            "name": "deploy-bot",
+                            "account": {
+                                "id": 1,
+                                "username": "ada",
+                                "name": "Ada Admin"
+                            },
+                            "scopes": [
+                                "rules:view",
+                                "rules:create",
+                                "logs:view"
+                            ],
+                            "permissions": [
+                                "rules:view",
+                                "rules:create",
+                                "logs:view"
+                            ],
+                            "allowed_ips": [],
+                            "rate_limit": null,
+                            "requires_approval": false,
+                            "bans_per_hour": null,
+                            "expires_at": "2027-01-26T12:00:00+00:00",
+                            "expired": false,
+                            "last_used_at": "2026-12-01T08:00:00+00:00",
+                            "last_used_ip": "198.51.100.23",
+                            "created_at": "2026-11-27T12:00:00+00:00"
+                        },
+                        {
+                            "id": 3,
+                            "prefix": "shd_ex4mple0000000c3",
+                            "name": "old reporting",
+                            "account": {
+                                "id": 1,
+                                "username": "ada",
+                                "name": "Ada Admin"
+                            },
+                            "scopes": [
+                                "dashboard:view",
+                                "logs:view"
+                            ],
+                            "permissions": [],
+                            "allowed_ips": [
+                                "198.51.100.0/24"
+                            ],
+                            "rate_limit": 10,
+                            "requires_approval": false,
+                            "bans_per_hour": null,
+                            "expires_at": "2026-11-30T12:00:00+00:00",
+                            "expired": true,
+                            "last_used_at": "2026-11-29T12:00:00+00:00",
+                            "last_used_ip": "198.51.100.140",
+                            "created_at": "2026-11-03T12:00:00+00:00"
+                        }
+                    ],
+                    "matrix": [
+                        {
+                            "resource": "dashboard",
+                            "actions": [
+                                "view"
+                            ],
+                            "owner_only": false
+                        },
+                        {
+                            "resource": "rules",
+                            "actions": [
+                                "view",
+                                "create",
+                                "update",
+                                "delete"
+                            ],
+                            "owner_only": false
+                        },
+                        {
+                            "resource": "logs",
+                            "actions": [
+                                "view"
+                            ],
+                            "owner_only": false
+                        },
+                        {
+                            "resource": "edge",
+                            "actions": [
+                                "view",
+                                "create",
+                                "delete",
+                                "sync",
+                                "test"
+                            ],
+                            "owner_only": false
+                        },
+                        {
+                            "resource": "settings",
+                            "actions": [
+                                "view"
+                            ],
+                            "owner_only": false
+                        },
+                        {
+                            "resource": "audit",
+                            "actions": [
+                                "view"
+                            ],
+                            "owner_only": false
+                        },
+                        {
+                            "resource": "system",
+                            "actions": [
+                                "view"
+                            ],
+                            "owner_only": false
+                        }
+                    ],
+                    "limits": {
+                        "default_days": 90,
+                        "max_days": 365,
+                        "never": true,
+                        "default_rate_limit": 60,
+                        "max_rate_limit": 1000,
+                        "max_allowed_ips": 50,
+                        "default_bans_per_hour": 20,
+                        "max_bans_per_hour": 1000
+                    },
+                    "mcp": {
+                        "status": "<ecosystem>",
+                        "url": "http://localhost/shieldon/mcp",
+                        "tools": [
+                            {
+                                "name": "get_dashboard",
+                                "scopes": [
+                                    "dashboard:view"
+                                ],
+                                "writes": false
+                            },
+                            {
+                                "name": "search_logs",
+                                "scopes": [
+                                    "logs:view"
+                                ],
+                                "writes": false
+                            },
+                            {
+                                "name": "list_rules",
+                                "scopes": [
+                                    "rules:view"
+                                ],
+                                "writes": false
+                            },
+                            {
+                                "name": "check_ip",
+                                "scopes": [
+                                    "rules:view"
+                                ],
+                                "writes": false
+                            },
+                            {
+                                "name": "explain_ip",
+                                "scopes": [
+                                    "rules:view",
+                                    "logs:view"
+                                ],
+                                "writes": false
+                            },
+                            {
+                                "name": "get_edge_status",
+                                "scopes": [
+                                    "edge:view"
+                                ],
+                                "writes": false
+                            },
+                            {
+                                "name": "ban_ip",
+                                "scopes": [
+                                    "rules:create"
+                                ],
+                                "writes": true
+                            },
+                            {
+                                "name": "unban_ip",
+                                "scopes": [
+                                    "rules:delete"
+                                ],
+                                "writes": true
+                            },
+                            {
+                                "name": "sync_edge",
+                                "scopes": [
+                                    "edge:sync"
+                                ],
+                                "writes": true
+                            }
+                        ]
+                    }
+                }
+            }
+        }
+    ]
+}

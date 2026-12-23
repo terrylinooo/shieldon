@@ -1,0 +1,42 @@
+{
+    "operationId": "updateRule",
+    "variant": "new",
+    "description": "An address without a rule gets one.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "updateRule",
+            "request": {
+                "method": "PUT",
+                "path": "/api/rules/192.0.2.88",
+                "body": {
+                    "type": "deny",
+                    "seconds": 600
+                }
+            },
+            "expected": {
+                "status": 200,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "data": {
+                        "ip": "192.0.2.88",
+                        "type": "deny",
+                        "reason": "manual_ban",
+                        "created_at": "2026-12-01T12:00:00+00:00",
+                        "expires_at": "2026-12-01T12:10:00+00:00",
+                        "seconds_left": 600,
+                        "attempts": 0,
+                        "last_attempt_at": null
+                    }
+                }
+            }
+        }
+    ]
+}

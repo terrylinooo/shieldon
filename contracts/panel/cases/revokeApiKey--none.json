@@ -1,0 +1,29 @@
+{
+    "operationId": "revokeApiKey",
+    "variant": "none",
+    "description": "A key that does not exist: 404.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "revokeApiKey",
+            "request": {
+                "method": "DELETE",
+                "path": "/api/api-keys/999"
+            },
+            "expected": {
+                "status": 404,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>"
+                }
+            }
+        }
+    ]
+}

@@ -1,0 +1,64 @@
+{
+    "operationId": "login",
+    "variant": "two-factor",
+    "description": "With two-factor authentication on, the password leads to state \"two_factor\".",
+    "actor": {
+        "user": null
+    },
+    "steps": [
+        {
+            "operationId": "login",
+            "request": {
+                "method": "POST",
+                "path": "/api/auth/login",
+                "body": {
+                    "username": "ada",
+                    "password": "ada sample passphrase (fake)"
+                }
+            },
+            "expected": {
+                "status": 200,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "mode": "shieldon",
+                    "state": "two_factor",
+                    "user": null,
+                    "app_user": null,
+                    "permissions": [],
+                    "setup_required": false,
+                    "session_minutes": 30,
+                    "csrf_token": "<any:string>"
+                }
+            }
+        },
+        {
+            "operationId": "getSession",
+            "request": {
+                "method": "GET",
+                "path": "/api/auth/session"
+            },
+            "expected": {
+                "status": 200,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "mode": "shieldon",
+                    "state": "two_factor",
+                    "user": null,
+                    "app_user": null,
+                    "permissions": [],
+                    "setup_required": false,
+                    "session_minutes": 30,
+                    "csrf_token": "<any:string>"
+                }
+            }
+        }
+    ]
+}

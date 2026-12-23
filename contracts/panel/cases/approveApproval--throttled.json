@@ -1,0 +1,72 @@
+{
+    "operationId": "approveApproval",
+    "variant": "throttled",
+    "description": "Approving and rejecting share 60 a minute: after 60, both are refused with 429.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "rejectApproval",
+            "request": {
+                "method": "POST",
+                "path": "/api/approvals/999/reject"
+            },
+            "repeat": 60,
+            "expected": {
+                "status": 404,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>"
+                }
+            }
+        },
+        {
+            "operationId": "approveApproval",
+            "request": {
+                "method": "POST",
+                "path": "/api/approvals/3/approve"
+            },
+            "expected": {
+                "status": 429,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'",
+                    "retry-after": "60",
+                    "x-ratelimit-limit": "60",
+                    "x-ratelimit-remaining": "0"
+                },
+                "body": {
+                    "message": "<any:string>"
+                }
+            }
+        },
+        {
+            "operationId": "rejectApproval",
+            "request": {
+                "method": "POST",
+                "path": "/api/approvals/4/reject"
+            },
+            "expected": {
+                "status": 429,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'",
+                    "retry-after": "60",
+                    "x-ratelimit-limit": "60",
+                    "x-ratelimit-remaining": "0"
+                },
+                "body": {
+                    "message": "<any:string>"
+                }
+            }
+        }
+    ]
+}

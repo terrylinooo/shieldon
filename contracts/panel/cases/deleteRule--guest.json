@@ -1,0 +1,29 @@
+{
+    "operationId": "deleteRule",
+    "variant": "guest",
+    "description": "A guest gets 401, reason \"unauthenticated\".",
+    "actor": {
+        "user": null
+    },
+    "steps": [
+        {
+            "operationId": "deleteRule",
+            "request": {
+                "method": "DELETE",
+                "path": "/api/rules/203.0.113.9"
+            },
+            "expected": {
+                "status": 401,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>",
+                    "reason": "unauthenticated"
+                }
+            }
+        }
+    ]
+}

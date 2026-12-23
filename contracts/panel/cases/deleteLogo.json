@@ -1,0 +1,72 @@
+{
+    "operationId": "deleteLogo",
+    "variant": "default",
+    "description": "The logo taken away: Shieldon's own again.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "uploadLogo",
+            "request": {
+                "method": "POST",
+                "path": "/api/logo",
+                "multipart": {
+                    "logo": {
+                        "filename": "logo.png",
+                        "base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABAQMAAADO7O3JAAAAA1BMVEUKfW/tccN+AAAACklEQVQI12NgAAAAAgAB4iG8MwAAAABJRU5ErkJggg=="
+                    }
+                }
+            },
+            "expected": {
+                "status": 200,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "url": "/shieldon/logo?v=ca57ee2691d72b33",
+                    "custom": true,
+                    "max_bytes": 262144
+                }
+            }
+        },
+        {
+            "operationId": "deleteLogo",
+            "request": {
+                "method": "DELETE",
+                "path": "/api/logo"
+            },
+            "expected": {
+                "status": 200,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "url": null,
+                    "custom": false,
+                    "max_bytes": 262144
+                }
+            }
+        },
+        {
+            "operationId": "getLogo",
+            "request": {
+                "method": "GET",
+                "path": "/logo"
+            },
+            "expected": {
+                "status": 404,
+                "headers": {
+                    "content-type": "text/html",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                }
+            }
+        }
+    ]
+}

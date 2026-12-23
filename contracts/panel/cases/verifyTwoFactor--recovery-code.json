@@ -1,0 +1,690 @@
+{
+    "operationId": "verifyTwoFactor",
+    "variant": "recovery-code",
+    "description": "A recovery code signs in too, and is used up: nine are left.",
+    "actor": {
+        "user": null
+    },
+    "steps": [
+        {
+            "operationId": "login",
+            "request": {
+                "method": "POST",
+                "path": "/api/auth/login",
+                "body": {
+                    "username": "ada",
+                    "password": "ada sample passphrase (fake)"
+                }
+            },
+            "expected": {
+                "status": 200,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "mode": "shieldon",
+                    "state": "two_factor",
+                    "user": null,
+                    "app_user": null,
+                    "permissions": [],
+                    "setup_required": false,
+                    "session_minutes": 30,
+                    "csrf_token": "<any:string>"
+                }
+            }
+        },
+        {
+            "operationId": "verifyTwoFactor",
+            "request": {
+                "method": "POST",
+                "path": "/api/auth/two-factor",
+                "body": {
+                    "code": "aaaaa-bbbb2"
+                }
+            },
+            "expected": {
+                "status": 200,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "mode": "shieldon",
+                    "state": "signed_in",
+                    "user": {
+                        "id": 1,
+                        "username": "ada",
+                        "name": "Ada Admin",
+                        "role": "owner",
+                        "permissions": [
+                            "dashboard:view",
+                            "rules:view",
+                            "rules:create",
+                            "rules:update",
+                            "rules:delete",
+                            "logs:view",
+                            "logs:export",
+                            "edge:view",
+                            "edge:create",
+                            "edge:update",
+                            "edge:delete",
+                            "edge:sync",
+                            "edge:test",
+                            "edge_credentials:view",
+                            "edge_credentials:update",
+                            "settings:view",
+                            "settings:update",
+                            "components:view",
+                            "components:create",
+                            "components:update",
+                            "components:delete",
+                            "users:view",
+                            "users:create",
+                            "users:update",
+                            "users:delete",
+                            "api_keys:view",
+                            "api_keys:create",
+                            "api_keys:update",
+                            "api_keys:delete",
+                            "audit:view",
+                            "approvals:view",
+                            "approvals:update",
+                            "system:view"
+                        ],
+                        "custom": false,
+                        "two_factor": true,
+                        "last_login_at": "2026-12-01T12:00:00+00:00",
+                        "last_login_ip": "127.0.0.1",
+                        "created_at": "2026-11-02T09:15:00+00:00"
+                    },
+                    "app_user": null,
+                    "permissions": [
+                        "dashboard:view",
+                        "rules:view",
+                        "rules:create",
+                        "rules:update",
+                        "rules:delete",
+                        "logs:view",
+                        "logs:export",
+                        "edge:view",
+                        "edge:create",
+                        "edge:update",
+                        "edge:delete",
+                        "edge:sync",
+                        "edge:test",
+                        "edge_credentials:view",
+                        "edge_credentials:update",
+                        "settings:view",
+                        "settings:update",
+                        "components:view",
+                        "components:create",
+                        "components:update",
+                        "components:delete",
+                        "users:view",
+                        "users:create",
+                        "users:update",
+                        "users:delete",
+                        "api_keys:view",
+                        "api_keys:create",
+                        "api_keys:update",
+                        "api_keys:delete",
+                        "audit:view",
+                        "approvals:view",
+                        "approvals:update",
+                        "system:view"
+                    ],
+                    "setup_required": false,
+                    "session_minutes": 30,
+                    "csrf_token": "<any:string>"
+                }
+            }
+        },
+        {
+            "operationId": "listAudit",
+            "request": {
+                "method": "GET",
+                "path": "/api/audit"
+            },
+            "expected": {
+                "status": 200,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "data": [
+                        {
+                            "id": 28,
+                            "actor": {
+                                "type": "account",
+                                "id": "1",
+                                "name": "ada"
+                            },
+                            "event": "session.login",
+                            "resource": "session",
+                            "target": "ada",
+                            "before": null,
+                            "after": {
+                                "two_factor": true,
+                                "with": "recovery_code",
+                                "codes_left": 9
+                            },
+                            "ip": "127.0.0.1",
+                            "user_agent": "ShieldonContract/1.0",
+                            "created_at": "2026-12-01T12:00:00+00:00"
+                        },
+                        {
+                            "id": 27,
+                            "actor": {
+                                "type": "api_key",
+                                "id": "shd_ex4mple0000000b2",
+                                "name": "careful agent"
+                            },
+                            "event": "approvals.request",
+                            "resource": "approvals",
+                            "target": "#4",
+                            "before": null,
+                            "after": {
+                                "tool": "ban_ip",
+                                "arguments": {
+                                    "ip": "1.0.0.71",
+                                    "seconds": 3600
+                                }
+                            },
+                            "ip": "203.0.113.70",
+                            "user_agent": "example-agent/0.1",
+                            "created_at": "2026-12-01T11:50:00+00:00"
+                        },
+                        {
+                            "id": 26,
+                            "actor": {
+                                "type": "api_key",
+                                "id": "shd_ex4mple0000000b2",
+                                "name": "careful agent"
+                            },
+                            "event": "approvals.request",
+                            "resource": "approvals",
+                            "target": "#3",
+                            "before": null,
+                            "after": {
+                                "tool": "ban_ip",
+                                "arguments": {
+                                    "ip": "1.0.0.70",
+                                    "seconds": null
+                                }
+                            },
+                            "ip": "203.0.113.70",
+                            "user_agent": "example-agent/0.1",
+                            "created_at": "2026-12-01T11:20:00+00:00"
+                        },
+                        {
+                            "id": 25,
+                            "actor": {
+                                "type": "account",
+                                "id": "3",
+                                "name": "otto"
+                            },
+                            "event": "rules.create",
+                            "resource": "rules",
+                            "target": "192.0.2.77",
+                            "before": null,
+                            "after": {
+                                "type": "allow",
+                                "reason": "ip_allowed",
+                                "expires_at": "2026-12-02T11:00:00+00:00"
+                            },
+                            "ip": "203.0.113.70",
+                            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+                            "created_at": "2026-12-01T11:00:00+00:00"
+                        },
+                        {
+                            "id": 24,
+                            "actor": {
+                                "type": "console",
+                                "id": null,
+                                "name": "console"
+                            },
+                            "event": "edge.sync",
+                            "resource": "edge",
+                            "target": null,
+                            "before": null,
+                            "after": {
+                                "queued": true,
+                                "dry_run": false
+                            },
+                            "ip": null,
+                            "user_agent": null,
+                            "created_at": "2026-12-01T10:30:00+00:00"
+                        },
+                        {
+                            "id": 23,
+                            "actor": {
+                                "type": "account",
+                                "id": "3",
+                                "name": "otto"
+                            },
+                            "event": "rules.create",
+                            "resource": "rules",
+                            "target": "192.0.2.45",
+                            "before": null,
+                            "after": {
+                                "type": "deny",
+                                "reason": "manual_ban",
+                                "expires_at": "2026-12-02T09:00:00+00:00"
+                            },
+                            "ip": "203.0.113.70",
+                            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+                            "created_at": "2026-12-01T09:00:00+00:00"
+                        },
+                        {
+                            "id": 22,
+                            "actor": {
+                                "type": "account",
+                                "id": "3",
+                                "name": "otto"
+                            },
+                            "event": "session.login",
+                            "resource": "session",
+                            "target": "otto",
+                            "before": null,
+                            "after": {
+                                "two_factor": false
+                            },
+                            "ip": "203.0.113.70",
+                            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+                            "created_at": "2026-12-01T07:00:00+00:00"
+                        },
+                        {
+                            "id": 21,
+                            "actor": {
+                                "type": "account",
+                                "id": "1",
+                                "name": "ada"
+                            },
+                            "event": "session.login",
+                            "resource": "session",
+                            "target": "ada",
+                            "before": null,
+                            "after": {
+                                "two_factor": true,
+                                "with": "totp"
+                            },
+                            "ip": "198.51.100.7",
+                            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+                            "created_at": "2026-11-30T10:00:00+00:00"
+                        },
+                        {
+                            "id": 20,
+                            "actor": {
+                                "type": "account",
+                                "id": "1",
+                                "name": "ada"
+                            },
+                            "event": "approvals.reject",
+                            "resource": "approvals",
+                            "target": "#2",
+                            "before": null,
+                            "after": {
+                                "tool": "unban_ip",
+                                "arguments": {
+                                    "ip": "203.0.113.9",
+                                    "reset_counters": true
+                                },
+                                "key": "shd_ex4mple0000000b2"
+                            },
+                            "ip": "198.51.100.7",
+                            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+                            "created_at": "2026-11-30T06:00:00+00:00"
+                        },
+                        {
+                            "id": 19,
+                            "actor": {
+                                "type": "api_key",
+                                "id": "shd_ex4mple0000000b2",
+                                "name": "careful agent"
+                            },
+                            "event": "approvals.request",
+                            "resource": "approvals",
+                            "target": "#2",
+                            "before": null,
+                            "after": {
+                                "tool": "unban_ip",
+                                "arguments": {
+                                    "ip": "203.0.113.9",
+                                    "reset_counters": true
+                                }
+                            },
+                            "ip": "203.0.113.70",
+                            "user_agent": "example-agent/0.1",
+                            "created_at": "2026-11-30T04:00:00+00:00"
+                        },
+                        {
+                            "id": 18,
+                            "actor": {
+                                "type": "account",
+                                "id": "1",
+                                "name": "ada"
+                            },
+                            "event": "approvals.approve",
+                            "resource": "approvals",
+                            "target": "#1",
+                            "before": null,
+                            "after": {
+                                "tool": "ban_ip",
+                                "arguments": {
+                                    "ip": "1.0.0.52",
+                                    "seconds": 86400
+                                },
+                                "key": "shd_ex4mple0000000b2"
+                            },
+                            "ip": "198.51.100.7",
+                            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+                            "created_at": "2026-11-29T12:00:00+00:00"
+                        },
+                        {
+                            "id": 17,
+                            "actor": {
+                                "type": "api_key",
+                                "id": "shd_ex4mple0000000b2",
+                                "name": "careful agent"
+                            },
+                            "event": "approvals.request",
+                            "resource": "approvals",
+                            "target": "#1",
+                            "before": null,
+                            "after": {
+                                "tool": "ban_ip",
+                                "arguments": {
+                                    "ip": "1.0.0.52",
+                                    "seconds": 86400
+                                }
+                            },
+                            "ip": "203.0.113.70",
+                            "user_agent": "example-agent/0.1",
+                            "created_at": "2026-11-29T11:00:00+00:00"
+                        },
+                        {
+                            "id": 16,
+                            "actor": {
+                                "type": "account",
+                                "id": "1",
+                                "name": "ada"
+                            },
+                            "event": "users.create",
+                            "resource": "users",
+                            "target": "nora",
+                            "before": null,
+                            "after": {
+                                "role": "viewer",
+                                "name": "Nora No-Access",
+                                "permissions": []
+                            },
+                            "ip": "198.51.100.7",
+                            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+                            "created_at": "2026-11-28T12:00:00+00:00"
+                        },
+                        {
+                            "id": 15,
+                            "actor": {
+                                "type": "account",
+                                "id": "1",
+                                "name": "ada"
+                            },
+                            "event": "api_keys.create",
+                            "resource": "api_keys",
+                            "target": "shd_ex4mple0000000a1",
+                            "before": null,
+                            "after": {
+                                "name": "deploy-bot",
+                                "scopes": [
+                                    "rules:view",
+                                    "rules:create",
+                                    "logs:view"
+                                ]
+                            },
+                            "ip": "198.51.100.7",
+                            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+                            "created_at": "2026-11-27T12:00:00+00:00"
+                        },
+                        {
+                            "id": 14,
+                            "actor": {
+                                "type": "account",
+                                "id": "3",
+                                "name": "otto"
+                            },
+                            "event": "api_keys.create",
+                            "resource": "api_keys",
+                            "target": "shd_ex4mple0000000b2",
+                            "before": null,
+                            "after": {
+                                "name": "careful agent",
+                                "scopes": [
+                                    "rules:view",
+                                    "rules:create",
+                                    "rules:delete"
+                                ],
+                                "requires_approval": true
+                            },
+                            "ip": "203.0.113.70",
+                            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+                            "created_at": "2026-11-26T12:00:00+00:00"
+                        },
+                        {
+                            "id": 13,
+                            "actor": {
+                                "type": "account",
+                                "id": "1",
+                                "name": "ada"
+                            },
+                            "event": "components.arrange",
+                            "resource": "components",
+                            "target": null,
+                            "before": {
+                                "order": null,
+                                "enabled": [],
+                                "disabled": []
+                            },
+                            "after": {
+                                "order": [
+                                    "component:1",
+                                    "ip",
+                                    "rule_list"
+                                ],
+                                "enabled": [
+                                    "cookie"
+                                ],
+                                "disabled": [
+                                    "frequency"
+                                ]
+                            },
+                            "ip": "198.51.100.7",
+                            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+                            "created_at": "2026-11-25T12:00:00+00:00"
+                        },
+                        {
+                            "id": 12,
+                            "actor": {
+                                "type": "guest",
+                                "id": null,
+                                "name": "alan"
+                            },
+                            "event": "session.login_failed",
+                            "resource": "session",
+                            "target": "alan",
+                            "before": null,
+                            "after": null,
+                            "ip": "203.0.113.58",
+                            "user_agent": "curl/8.5.0",
+                            "created_at": "2026-11-25T09:00:00+00:00"
+                        },
+                        {
+                            "id": 11,
+                            "actor": {
+                                "type": "account",
+                                "id": "1",
+                                "name": "ada"
+                            },
+                            "event": "components.create",
+                            "resource": "components",
+                            "target": "component:2",
+                            "before": null,
+                            "after": {
+                                "name": "Challenge scripted logins",
+                                "action": "challenge"
+                            },
+                            "ip": "198.51.100.7",
+                            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+                            "created_at": "2026-11-24T14:00:00+00:00"
+                        },
+                        {
+                            "id": 10,
+                            "actor": {
+                                "type": "account",
+                                "id": "1",
+                                "name": "ada"
+                            },
+                            "event": "components.create",
+                            "resource": "components",
+                            "target": "component:1",
+                            "before": null,
+                            "after": {
+                                "name": "Old admin paths",
+                                "action": "deny"
+                            },
+                            "ip": "198.51.100.7",
+                            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+                            "created_at": "2026-11-24T12:00:00+00:00"
+                        },
+                        {
+                            "id": 9,
+                            "actor": {
+                                "type": "account",
+                                "id": "1",
+                                "name": "ada"
+                            },
+                            "event": "rules.create",
+                            "resource": "rules",
+                            "target": "2001:db8::bad",
+                            "before": null,
+                            "after": {
+                                "type": "deny",
+                                "reason": "manual_ban",
+                                "expires_at": null
+                            },
+                            "ip": "198.51.100.7",
+                            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+                            "created_at": "2026-11-23T12:00:00+00:00"
+                        },
+                        {
+                            "id": 8,
+                            "actor": {
+                                "type": "account",
+                                "id": "1",
+                                "name": "ada"
+                            },
+                            "event": "edge_credentials.update",
+                            "resource": "edge_credentials",
+                            "target": null,
+                            "before": null,
+                            "after": {
+                                "edge.providers.cloudflare.api_token": "(changed)"
+                            },
+                            "ip": "198.51.100.7",
+                            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+                            "created_at": "2026-11-22T13:00:00+00:00"
+                        },
+                        {
+                            "id": 7,
+                            "actor": {
+                                "type": "account",
+                                "id": "1",
+                                "name": "ada"
+                            },
+                            "event": "settings.update",
+                            "resource": "settings",
+                            "target": null,
+                            "before": {
+                                "captcha.driver": "image"
+                            },
+                            "after": {
+                                "captcha.driver": "pow"
+                            },
+                            "ip": "198.51.100.7",
+                            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+                            "created_at": "2026-11-22T12:00:00+00:00"
+                        },
+                        {
+                            "id": 6,
+                            "actor": {
+                                "type": "account",
+                                "id": "1",
+                                "name": "ada"
+                            },
+                            "event": "users.create",
+                            "resource": "users",
+                            "target": "vera",
+                            "before": null,
+                            "after": {
+                                "role": "viewer",
+                                "name": "Vera Viewer"
+                            },
+                            "ip": "198.51.100.7",
+                            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+                            "created_at": "2026-11-21T12:00:00+00:00"
+                        },
+                        {
+                            "id": 5,
+                            "actor": {
+                                "type": "account",
+                                "id": "1",
+                                "name": "ada"
+                            },
+                            "event": "rules.create",
+                            "resource": "rules",
+                            "target": "203.0.113.9",
+                            "before": null,
+                            "after": {
+                                "type": "deny",
+                                "reason": "manual_ban",
+                                "expires_at": null
+                            },
+                            "ip": "198.51.100.7",
+                            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+                            "created_at": "2026-11-19T12:00:00+00:00"
+                        },
+                        {
+                            "id": 4,
+                            "actor": {
+                                "type": "account",
+                                "id": "1",
+                                "name": "ada"
+                            },
+                            "event": "users.create",
+                            "resource": "users",
+                            "target": "otto",
+                            "before": null,
+                            "after": {
+                                "role": "operator",
+                                "name": "Otto Operator"
+                            },
+                            "ip": "198.51.100.7",
+                            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+                            "created_at": "2026-11-13T12:00:00+00:00"
+                        }
+                    ],
+                    "meta": {
+                        "total": 28,
+                        "page": 1,
+                        "per_page": 25,
+                        "last_page": 2
+                    }
+                }
+            }
+        }
+    ]
+}

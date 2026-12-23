@@ -1,0 +1,49 @@
+{
+    "operationId": "updateUser",
+    "variant": "custom",
+    "description": "A Viewer given permissions of its own.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "updateUser",
+            "request": {
+                "method": "PUT",
+                "path": "/api/users/5",
+                "body": {
+                    "name": "Nora Logs",
+                    "role": "viewer",
+                    "permissions": [
+                        "logs:view"
+                    ]
+                }
+            },
+            "expected": {
+                "status": 200,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "data": {
+                        "id": 5,
+                        "username": "nora",
+                        "name": "Nora Logs",
+                        "role": "viewer",
+                        "permissions": [
+                            "logs:view"
+                        ],
+                        "custom": true,
+                        "two_factor": false,
+                        "last_login_at": null,
+                        "last_login_ip": null,
+                        "created_at": "2026-11-28T12:00:00+00:00"
+                    }
+                }
+            }
+        }
+    ]
+}

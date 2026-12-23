@@ -1,0 +1,90 @@
+{
+    "operationId": "approveApproval",
+    "variant": "default",
+    "description": "A ban approved: done at once, as the key asked.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "approveApproval",
+            "request": {
+                "method": "POST",
+                "path": "/api/approvals/3/approve"
+            },
+            "expected": {
+                "status": 200,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "data": {
+                        "id": 3,
+                        "tool": "ban_ip",
+                        "permission": "rules:create",
+                        "arguments": {
+                            "ip": "1.0.0.70",
+                            "seconds": null
+                        },
+                        "note": "Probing /.env and /.git.",
+                        "status": "approved",
+                        "result": {
+                            "rule": {
+                                "ip": "1.0.0.70",
+                                "type": "deny",
+                                "reason": "manual_ban",
+                                "created_at": "2026-12-01T12:00:00+00:00",
+                                "expires_at": null,
+                                "seconds_left": null,
+                                "attempts": 0,
+                                "last_attempt_at": null
+                            }
+                        },
+                        "key": {
+                            "prefix": "shd_ex4mple0000000b2",
+                            "name": "careful agent",
+                            "account_id": 3
+                        },
+                        "ip": "203.0.113.70",
+                        "user_agent": "example-agent/0.1",
+                        "decided_by": "ada",
+                        "decided_at": "2026-12-01T12:00:00+00:00",
+                        "expires_at": "2026-12-02T11:20:00+00:00",
+                        "created_at": "2026-12-01T11:20:00+00:00",
+                        "can_approve": false
+                    }
+                }
+            }
+        },
+        {
+            "operationId": "getRule",
+            "request": {
+                "method": "GET",
+                "path": "/api/rules/1.0.0.70"
+            },
+            "expected": {
+                "status": 200,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "data": {
+                        "ip": "1.0.0.70",
+                        "type": "deny",
+                        "reason": "manual_ban",
+                        "created_at": "2026-12-01T12:00:00+00:00",
+                        "expires_at": null,
+                        "seconds_left": null,
+                        "attempts": 0,
+                        "last_attempt_at": null
+                    }
+                }
+            }
+        }
+    ]
+}

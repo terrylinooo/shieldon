@@ -1,0 +1,36 @@
+{
+    "operationId": "removeFromEdgeBlocklist",
+    "variant": "no-csrf",
+    "description": "Without the session's CSRF token the request is refused with 419.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "removeFromEdgeBlocklist",
+            "request": {
+                "method": "POST",
+                "path": "/api/edge/blocklist/remove",
+                "body": {
+                    "addresses": [
+                        "1.0.0.50"
+                    ],
+                    "keep_ban": false
+                },
+                "csrf": false
+            },
+            "expected": {
+                "status": 419,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>"
+                }
+            }
+        }
+    ]
+}

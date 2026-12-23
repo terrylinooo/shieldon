@@ -1,0 +1,31 @@
+{
+    "operationId": "testEdgeProvider",
+    "variant": "default",
+    "description": "The fake Cloudflare answers: the list holds three entries.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "testEdgeProvider",
+            "request": {
+                "method": "POST",
+                "path": "/api/edge/test/cloudflare"
+            },
+            "expected": {
+                "status": 200,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "ok": true,
+                    "provider": "Cloudflare",
+                    "held": 3
+                }
+            }
+        }
+    ]
+}

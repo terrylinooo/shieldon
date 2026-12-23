@@ -1,0 +1,85 @@
+{
+    "operationId": "listLogs",
+    "variant": "filtered",
+    "description": "Denials for scanner probes from one address.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "listLogs",
+            "request": {
+                "method": "GET",
+                "path": "/api/logs",
+                "query": {
+                    "ip": "1.0.0.50",
+                    "action": "deny",
+                    "reason": "scan_probe"
+                }
+            },
+            "expected": {
+                "status": 200,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "data": [
+                        {
+                            "id": 311,
+                            "ip": "1.0.0.50",
+                            "action": "deny",
+                            "reason": "scan_probe",
+                            "detail": null,
+                            "method": "GET",
+                            "path": "/vendor/phpunit/phpunit/src/Util/PHP/eval-stdin.php",
+                            "user_agent": "curl/8.5.0",
+                            "occurred_at": "2026-11-30T15:28:31+00:00"
+                        },
+                        {
+                            "id": 300,
+                            "ip": "1.0.0.50",
+                            "action": "deny",
+                            "reason": "scan_probe",
+                            "detail": "admin_tools",
+                            "method": "GET",
+                            "path": "/phpmyadmin/",
+                            "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_6) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15",
+                            "occurred_at": "2026-11-30T11:13:51+00:00"
+                        },
+                        {
+                            "id": 214,
+                            "ip": "1.0.0.50",
+                            "action": "deny",
+                            "reason": "scan_probe",
+                            "detail": "vcs",
+                            "method": "GET",
+                            "path": "/.git/config",
+                            "user_agent": "Go-http-client/1.1",
+                            "occurred_at": "2026-11-28T18:41:35+00:00"
+                        },
+                        {
+                            "id": 158,
+                            "ip": "1.0.0.50",
+                            "action": "deny",
+                            "reason": "scan_probe",
+                            "detail": null,
+                            "method": "GET",
+                            "path": "/vendor/phpunit/phpunit/src/Util/PHP/eval-stdin.php",
+                            "user_agent": "Wget/1.21.4",
+                            "occurred_at": "2026-11-27T17:24:43+00:00"
+                        }
+                    ],
+                    "meta": {
+                        "total": 4,
+                        "page": 1,
+                        "per_page": 25,
+                        "last_page": 1
+                    }
+                }
+            }
+        }
+    ]
+}

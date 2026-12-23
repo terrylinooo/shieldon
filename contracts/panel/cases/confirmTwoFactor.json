@@ -1,0 +1,99 @@
+{
+    "operationId": "confirmTwoFactor",
+    "variant": "default",
+    "description": "The pending secret's current code confirms it.",
+    "actor": {
+        "user": "otto",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "confirmTwoFactor",
+            "request": {
+                "method": "POST",
+                "path": "/api/account/two-factor/confirm",
+                "body": {
+                    "code": "186687"
+                }
+            },
+            "expected": {
+                "status": 200,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "recovery_codes": [
+                        "<any:string>",
+                        "<any:string>",
+                        "<any:string>",
+                        "<any:string>",
+                        "<any:string>",
+                        "<any:string>",
+                        "<any:string>",
+                        "<any:string>",
+                        "<any:string>",
+                        "<any:string>"
+                    ]
+                }
+            }
+        },
+        {
+            "operationId": "getAccount",
+            "request": {
+                "method": "GET",
+                "path": "/api/account"
+            },
+            "expected": {
+                "status": 200,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "data": {
+                        "id": 3,
+                        "username": "otto",
+                        "name": "Otto Operator",
+                        "role": "operator",
+                        "permissions": [
+                            "dashboard:view",
+                            "rules:view",
+                            "rules:create",
+                            "rules:update",
+                            "rules:delete",
+                            "logs:view",
+                            "logs:export",
+                            "edge:view",
+                            "edge:create",
+                            "edge:update",
+                            "edge:delete",
+                            "edge:sync",
+                            "edge:test",
+                            "edge_credentials:view",
+                            "settings:view",
+                            "components:view",
+                            "api_keys:view",
+                            "api_keys:create",
+                            "api_keys:delete",
+                            "approvals:view",
+                            "approvals:update"
+                        ],
+                        "custom": false,
+                        "two_factor": true,
+                        "last_login_at": "2026-12-01T12:00:00+00:00",
+                        "last_login_ip": "127.0.0.1",
+                        "created_at": "2026-11-13T12:00:00+00:00"
+                    },
+                    "two_factor": {
+                        "enabled": true,
+                        "required": false,
+                        "recovery_left": 10
+                    }
+                }
+            }
+        }
+    ]
+}

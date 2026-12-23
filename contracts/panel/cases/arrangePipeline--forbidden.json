@@ -1,0 +1,53 @@
+{
+    "operationId": "arrangePipeline",
+    "variant": "forbidden",
+    "description": "An account without the permission gets 403, reason \"forbidden\", naming the permission missing.",
+    "actor": {
+        "user": "nora",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "arrangePipeline",
+            "request": {
+                "method": "PUT",
+                "path": "/api/components/pipeline",
+                "body": {
+                    "order": [
+                        "component:1",
+                        "ip",
+                        "rule_list",
+                        "trusted_bots",
+                        "honeypot",
+                        "probes",
+                        "user_agent",
+                        "header",
+                        "rdns",
+                        "component:2",
+                        "frequency",
+                        "cookie",
+                        "referer",
+                        "multi_session",
+                        "session_limit"
+                    ],
+                    "disabled": [
+                        "frequency"
+                    ]
+                }
+            },
+            "expected": {
+                "status": 403,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>",
+                    "reason": "forbidden",
+                    "permission": "components:update"
+                }
+            }
+        }
+    ]
+}

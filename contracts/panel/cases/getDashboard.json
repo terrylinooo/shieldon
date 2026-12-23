@@ -1,0 +1,87 @@
+{
+    "operationId": "getDashboard",
+    "variant": "default",
+    "description": "The week's figures and the setup.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "getDashboard",
+            "request": {
+                "method": "GET",
+                "path": "/api/dashboard"
+            },
+            "expected": {
+                "status": 200,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "stats": {
+                        "generated_at": "2026-12-01T12:00:00+00:00",
+                        "days": 7,
+                        "rules": {
+                            "allow": 4,
+                            "deny": 8,
+                            "temporary_deny": 3
+                        },
+                        "last_day": {
+                            "allow": 8,
+                            "deny": 29,
+                            "challenge": 20,
+                            "queue": 2
+                        },
+                        "period": {
+                            "allow": 51,
+                            "deny": 175,
+                            "challenge": 124,
+                            "queue": 10
+                        },
+                        "daily": [
+                            {
+                                "since": "2026-11-24T12:00:01+00:00",
+                                "count": 38
+                            },
+                            {
+                                "since": "2026-11-25T12:00:01+00:00",
+                                "count": 53
+                            },
+                            {
+                                "since": "2026-11-26T12:00:01+00:00",
+                                "count": 52
+                            },
+                            {
+                                "since": "2026-11-27T12:00:01+00:00",
+                                "count": 58
+                            },
+                            {
+                                "since": "2026-11-28T12:00:01+00:00",
+                                "count": 53
+                            },
+                            {
+                                "since": "2026-11-29T12:00:01+00:00",
+                                "count": 47
+                            },
+                            {
+                                "since": "2026-11-30T12:00:01+00:00",
+                                "count": 59
+                            }
+                        ]
+                    },
+                    "status": {
+                        "enabled": true,
+                        "stages": "<ecosystem>",
+                        "captcha_driver": "pow",
+                        "temporary_ban_seconds": 7200,
+                        "escalation": true,
+                        "logs": true
+                    }
+                }
+            }
+        }
+    ]
+}

@@ -1,0 +1,1016 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "The sample data of the Shieldon Panel API's cases",
+    "description": "contracts/panel/seed.json: domain records at a frozen instant, which a port loads into its own stores before each case. README.md, \"The seed\", says how each section is loaded. Every secret in it is a made-up sample.",
+    "$ref": "#/$defs/Seed",
+    "$defs": {
+        "Seed": {
+            "type": "object",
+            "properties": {
+                "version": {
+                    "type": "integer",
+                    "enum": [
+                        1
+                    ],
+                    "description": "The seed's format."
+                },
+                "now": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "The frozen instant every case runs at."
+                },
+                "client": {
+                    "type": "object",
+                    "properties": {
+                        "ip": {
+                            "type": "string",
+                            "description": "The address every request of a case comes from."
+                        },
+                        "user_agent": {
+                            "type": "string",
+                            "description": "The User-Agent every request of a case sends."
+                        }
+                    },
+                    "required": [
+                        "ip",
+                        "user_agent"
+                    ],
+                    "additionalProperties": false
+                },
+                "users": {
+                    "type": "array",
+                    "description": "Panel accounts, by id from 1.",
+                    "minItems": 1,
+                    "items": {
+                        "$ref": "#/$defs/User"
+                    }
+                },
+                "two_factor_policy": {
+                    "type": "array",
+                    "description": "The roles that must use two-factor authentication.",
+                    "items": {
+                        "$ref": "#/$defs/Role"
+                    }
+                },
+                "rules": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/Rule"
+                    }
+                },
+                "logs": {
+                    "type": "array",
+                    "description": "Oldest first, by id from 1.",
+                    "items": {
+                        "$ref": "#/$defs/LogEntry"
+                    }
+                },
+                "audit": {
+                    "type": "array",
+                    "description": "By id from 1.",
+                    "items": {
+                        "$ref": "#/$defs/AuditEntry"
+                    }
+                },
+                "api_keys": {
+                    "type": "array",
+                    "description": "By id from 1.",
+                    "items": {
+                        "$ref": "#/$defs/ApiKey"
+                    }
+                },
+                "approvals": {
+                    "type": "array",
+                    "description": "By id from 1.",
+                    "items": {
+                        "$ref": "#/$defs/Approval"
+                    }
+                },
+                "components": {
+                    "type": "array",
+                    "description": "By id from 1.",
+                    "items": {
+                        "$ref": "#/$defs/Component"
+                    }
+                },
+                "pipeline": {
+                    "type": "object",
+                    "description": "The pipeline.order, pipeline.disabled and pipeline.enabled settings.",
+                    "properties": {
+                        "order": {
+                            "type": "array",
+                            "description": "Stage ids, in order.",
+                            "items": {
+                                "type": "string"
+                            }
+                        },
+                        "disabled": {
+                            "type": "array",
+                            "description": "Stages switched off.",
+                            "items": {
+                                "type": "string"
+                            }
+                        },
+                        "enabled": {
+                            "type": "array",
+                            "description": "Stages switched on that are off by default.",
+                            "items": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "required": [
+                        "order",
+                        "disabled",
+                        "enabled"
+                    ],
+                    "additionalProperties": false
+                },
+                "settings": {
+                    "type": "object",
+                    "description": "Stored settings by key, as PUT /api/settings takes their values.",
+                    "additionalProperties": true
+                },
+                "edge": {
+                    "type": "object",
+                    "properties": {
+                        "syncs": {
+                            "type": "array",
+                            "description": "The last sync of each provider.",
+                            "items": {
+                                "$ref": "#/$defs/EdgeSync"
+                            }
+                        },
+                        "cloudflare": {
+                            "type": "object",
+                            "properties": {
+                                "items": {
+                                    "type": "array",
+                                    "description": "What the fake Cloudflare list holds when a case starts.",
+                                    "items": {
+                                        "type": "string"
+                                    }
+                                }
+                            },
+                            "required": [
+                                "items"
+                            ],
+                            "additionalProperties": false
+                        },
+                        "published_ranges": {
+                            "type": "object",
+                            "properties": {
+                                "cloudflare": {
+                                    "anyOf": [
+                                        {
+                                            "$ref": "#/$defs/PublishedRanges"
+                                        },
+                                        {
+                                            "type": "null"
+                                        }
+                                    ]
+                                },
+                                "aws": {
+                                    "type": [
+                                        "object",
+                                        "null"
+                                    ],
+                                    "description": "null: the published list answers 503.",
+                                    "additionalProperties": true
+                                }
+                            },
+                            "required": [
+                                "cloudflare",
+                                "aws"
+                            ],
+                            "additionalProperties": false
+                        }
+                    },
+                    "required": [
+                        "syncs",
+                        "cloudflare",
+                        "published_ranges"
+                    ],
+                    "additionalProperties": false
+                },
+                "logo": {
+                    "type": "null",
+                    "description": "No logo uploaded."
+                }
+            },
+            "required": [
+                "version",
+                "now",
+                "client",
+                "users",
+                "two_factor_policy",
+                "rules",
+                "logs",
+                "audit",
+                "api_keys",
+                "approvals",
+                "components",
+                "pipeline",
+                "settings",
+                "edge",
+                "logo"
+            ],
+            "additionalProperties": false
+        },
+        "Role": {
+            "type": "string",
+            "enum": [
+                "owner",
+                "admin",
+                "operator",
+                "viewer"
+            ]
+        },
+        "Permission": {
+            "type": "string",
+            "enum": [
+                "dashboard:view",
+                "rules:view",
+                "rules:create",
+                "rules:update",
+                "rules:delete",
+                "logs:view",
+                "logs:export",
+                "edge:view",
+                "edge:create",
+                "edge:update",
+                "edge:delete",
+                "edge:sync",
+                "edge:test",
+                "edge_credentials:view",
+                "edge_credentials:update",
+                "settings:view",
+                "settings:update",
+                "components:view",
+                "components:create",
+                "components:update",
+                "components:delete",
+                "users:view",
+                "users:create",
+                "users:update",
+                "users:delete",
+                "api_keys:view",
+                "api_keys:create",
+                "api_keys:update",
+                "api_keys:delete",
+                "audit:view",
+                "approvals:view",
+                "approvals:update",
+                "system:view"
+            ]
+        },
+        "RuleType": {
+            "type": "string",
+            "enum": [
+                "allow",
+                "deny",
+                "temporary_deny"
+            ]
+        },
+        "Reason": {
+            "type": "string",
+            "enum": [
+                "ip_allowed",
+                "trusted_bot",
+                "ip_denied",
+                "user_agent_denied",
+                "header_denied",
+                "rdns_denied",
+                "fake_trusted_bot",
+                "manual_ban",
+                "honeypot",
+                "scan_probe",
+                "secondly_limit",
+                "minutely_limit",
+                "hourly_limit",
+                "daily_limit",
+                "missing_js_cookie",
+                "missing_referer",
+                "too_many_sessions",
+                "online_limit_reached",
+                "custom_rule"
+            ]
+        },
+        "LogAction": {
+            "type": "string",
+            "enum": [
+                "allow",
+                "deny",
+                "challenge",
+                "queue"
+            ]
+        },
+        "User": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer",
+                    "minimum": 1
+                },
+                "username": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9._-]+$"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "role": {
+                    "$ref": "#/$defs/Role"
+                },
+                "permissions": {
+                    "type": [
+                        "array",
+                        "null"
+                    ],
+                    "description": "null: the role's preset.",
+                    "items": {
+                        "$ref": "#/$defs/Permission"
+                    }
+                },
+                "password": {
+                    "type": "string",
+                    "description": "Plaintext sample password: hash it on load."
+                },
+                "two_factor": {
+                    "anyOf": [
+                        {
+                            "$ref": "#/$defs/TwoFactor"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "last_login_at": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "format": "date-time"
+                },
+                "last_login_ip": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "created_at": {
+                    "type": "string",
+                    "format": "date-time"
+                },
+                "updated_at": {
+                    "type": "string",
+                    "format": "date-time"
+                }
+            },
+            "required": [
+                "id",
+                "username",
+                "name",
+                "role",
+                "permissions",
+                "password",
+                "two_factor",
+                "last_login_at",
+                "last_login_ip",
+                "created_at",
+                "updated_at"
+            ],
+            "additionalProperties": false
+        },
+        "TwoFactor": {
+            "type": "object",
+            "properties": {
+                "secret": {
+                    "type": "string",
+                    "pattern": "^[A-Z2-7]+$",
+                    "description": "The base32 TOTP secret: seal it on load."
+                },
+                "confirmed_at": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "format": "date-time",
+                    "description": "null: a setup begun and not confirmed."
+                },
+                "recovery_codes": {
+                    "type": "array",
+                    "description": "Plaintext: hash them on load.",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            },
+            "required": [
+                "secret",
+                "confirmed_at",
+                "recovery_codes"
+            ],
+            "additionalProperties": false
+        },
+        "Rule": {
+            "type": "object",
+            "properties": {
+                "ip": {
+                    "type": "string"
+                },
+                "type": {
+                    "$ref": "#/$defs/RuleType"
+                },
+                "reason": {
+                    "$ref": "#/$defs/Reason"
+                },
+                "created_at": {
+                    "type": "string",
+                    "format": "date-time"
+                },
+                "expires_at": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "format": "date-time",
+                    "description": "null: for good."
+                },
+                "attempts": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "last_attempt_at": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "format": "date-time"
+                }
+            },
+            "required": [
+                "ip",
+                "type",
+                "reason",
+                "created_at",
+                "expires_at",
+                "attempts",
+                "last_attempt_at"
+            ],
+            "additionalProperties": false
+        },
+        "LogEntry": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer",
+                    "minimum": 1
+                },
+                "ip": {
+                    "type": "string"
+                },
+                "action": {
+                    "$ref": "#/$defs/LogAction"
+                },
+                "reason": {
+                    "anyOf": [
+                        {
+                            "$ref": "#/$defs/Reason"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "detail": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "method": {
+                    "type": "string"
+                },
+                "path": {
+                    "type": "string"
+                },
+                "user_agent": {
+                    "type": "string"
+                },
+                "occurred_at": {
+                    "type": "string",
+                    "format": "date-time"
+                }
+            },
+            "required": [
+                "id",
+                "ip",
+                "action",
+                "reason",
+                "detail",
+                "method",
+                "path",
+                "user_agent",
+                "occurred_at"
+            ],
+            "additionalProperties": false
+        },
+        "AuditEntry": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer",
+                    "minimum": 1
+                },
+                "actor": {
+                    "type": "object",
+                    "properties": {
+                        "type": {
+                            "type": "string",
+                            "enum": [
+                                "account",
+                                "app_user",
+                                "api_key",
+                                "console",
+                                "guest"
+                            ]
+                        },
+                        "id": {
+                            "type": [
+                                "string",
+                                "null"
+                            ]
+                        },
+                        "name": {
+                            "type": "string"
+                        }
+                    },
+                    "required": [
+                        "type",
+                        "id",
+                        "name"
+                    ],
+                    "additionalProperties": false
+                },
+                "event": {
+                    "type": "string"
+                },
+                "resource": {
+                    "type": "string"
+                },
+                "target": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "before": {
+                    "type": [
+                        "object",
+                        "null"
+                    ],
+                    "additionalProperties": true
+                },
+                "after": {
+                    "type": [
+                        "object",
+                        "null"
+                    ],
+                    "additionalProperties": true
+                },
+                "ip": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "user_agent": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "created_at": {
+                    "type": "string",
+                    "format": "date-time"
+                }
+            },
+            "required": [
+                "id",
+                "actor",
+                "event",
+                "resource",
+                "target",
+                "before",
+                "after",
+                "ip",
+                "user_agent",
+                "created_at"
+            ],
+            "additionalProperties": false
+        },
+        "ApiKey": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer",
+                    "minimum": 1
+                },
+                "key_id": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9]{16}$",
+                    "description": "The public part: the prefix is shd_{key_id}."
+                },
+                "secret": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9]{40}$",
+                    "description": "The plaintext secret: the token is shd_{key_id}_{secret}. Hash it on load."
+                },
+                "name": {
+                    "type": "string"
+                },
+                "user_id": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "The account that made it."
+                },
+                "scopes": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/Permission"
+                    }
+                },
+                "allowed_ips": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "rate_limit": {
+                    "type": [
+                        "integer",
+                        "null"
+                    ],
+                    "minimum": 1
+                },
+                "expires_at": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "format": "date-time"
+                },
+                "last_used_at": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "format": "date-time"
+                },
+                "last_used_ip": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "created_at": {
+                    "type": "string",
+                    "format": "date-time"
+                },
+                "requires_approval": {
+                    "type": "boolean"
+                },
+                "bans_per_hour": {
+                    "type": [
+                        "integer",
+                        "null"
+                    ],
+                    "minimum": 1
+                }
+            },
+            "required": [
+                "id",
+                "key_id",
+                "secret",
+                "name",
+                "user_id",
+                "scopes",
+                "allowed_ips",
+                "rate_limit",
+                "expires_at",
+                "last_used_at",
+                "last_used_ip",
+                "created_at",
+                "requires_approval",
+                "bans_per_hour"
+            ],
+            "additionalProperties": false
+        },
+        "Approval": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer",
+                    "minimum": 1
+                },
+                "api_key_id": {
+                    "type": "integer",
+                    "minimum": 1
+                },
+                "tool": {
+                    "type": "string",
+                    "enum": [
+                        "ban_ip",
+                        "unban_ip",
+                        "sync_edge"
+                    ]
+                },
+                "arguments": {
+                    "type": "object",
+                    "additionalProperties": true
+                },
+                "note": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "status": {
+                    "type": "string",
+                    "enum": [
+                        "pending",
+                        "approved",
+                        "rejected",
+                        "failed",
+                        "expired"
+                    ]
+                },
+                "result": {
+                    "type": [
+                        "object",
+                        "null"
+                    ],
+                    "additionalProperties": true
+                },
+                "ip": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "user_agent": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "decided_by": {
+                    "type": [
+                        "object",
+                        "null"
+                    ],
+                    "description": "The account that decided.",
+                    "properties": {
+                        "id": {
+                            "type": "string"
+                        },
+                        "name": {
+                            "type": "string"
+                        }
+                    },
+                    "required": [
+                        "id",
+                        "name"
+                    ],
+                    "additionalProperties": false
+                },
+                "decided_at": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "format": "date-time"
+                },
+                "expires_at": {
+                    "type": "string",
+                    "format": "date-time"
+                },
+                "created_at": {
+                    "type": "string",
+                    "format": "date-time"
+                }
+            },
+            "required": [
+                "id",
+                "api_key_id",
+                "tool",
+                "arguments",
+                "note",
+                "status",
+                "result",
+                "ip",
+                "user_agent",
+                "decided_by",
+                "decided_at",
+                "expires_at",
+                "created_at"
+            ],
+            "additionalProperties": false
+        },
+        "Component": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer",
+                    "minimum": 1
+                },
+                "name": {
+                    "type": "string"
+                },
+                "description": {
+                    "type": "string"
+                },
+                "match": {
+                    "type": "string",
+                    "enum": [
+                        "all",
+                        "any"
+                    ]
+                },
+                "action": {
+                    "type": "string",
+                    "enum": [
+                        "allow",
+                        "deny",
+                        "challenge"
+                    ]
+                },
+                "conditions": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/Condition"
+                    }
+                },
+                "created_at": {
+                    "type": "string",
+                    "format": "date-time"
+                },
+                "updated_at": {
+                    "type": "string",
+                    "format": "date-time"
+                }
+            },
+            "required": [
+                "id",
+                "name",
+                "description",
+                "match",
+                "action",
+                "conditions",
+                "created_at",
+                "updated_at"
+            ],
+            "additionalProperties": false
+        },
+        "Condition": {
+            "type": "object",
+            "properties": {
+                "field": {
+                    "type": "string",
+                    "enum": [
+                        "path",
+                        "method",
+                        "header",
+                        "user_agent",
+                        "ip"
+                    ]
+                },
+                "operator": {
+                    "type": "string",
+                    "enum": [
+                        "equals",
+                        "prefix",
+                        "glob",
+                        "contains",
+                        "present",
+                        "in_range"
+                    ]
+                },
+                "value": {
+                    "type": "string",
+                    "maxLength": 512
+                },
+                "header": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "negate": {
+                    "type": "boolean"
+                }
+            },
+            "required": [
+                "field",
+                "operator",
+                "value",
+                "header",
+                "negate"
+            ],
+            "additionalProperties": false
+        },
+        "EdgeSync": {
+            "type": "object",
+            "properties": {
+                "name": {
+                    "type": "string"
+                },
+                "provider": {
+                    "type": "string"
+                },
+                "synced_at": {
+                    "type": "string",
+                    "format": "date-time"
+                },
+                "added": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "removed": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "unchanged": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "duplicates": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "over_cap": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "excluded": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "integer",
+                        "minimum": 0
+                    }
+                },
+                "error": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+                "held": {
+                    "type": "array",
+                    "description": "What the provider held after it.",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            },
+            "required": [
+                "name",
+                "provider",
+                "synced_at",
+                "added",
+                "removed",
+                "unchanged",
+                "duplicates",
+                "over_cap",
+                "excluded",
+                "error",
+                "held"
+            ],
+            "additionalProperties": false
+        },
+        "PublishedRanges": {
+            "type": "object",
+            "properties": {
+                "ipv4_cidrs": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "ipv6_cidrs": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            },
+            "required": [
+                "ipv4_cidrs",
+                "ipv6_cidrs"
+            ],
+            "additionalProperties": false
+        }
+    }
+}

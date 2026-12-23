@@ -1,0 +1,35 @@
+{
+    "operationId": "getEdgeRanges",
+    "variant": "invalid",
+    "description": "A page size out of range.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "getEdgeRanges",
+            "request": {
+                "method": "GET",
+                "path": "/api/edge/ranges/cloudflare",
+                "query": {
+                    "per_page": "0"
+                }
+            },
+            "expected": {
+                "status": 422,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>",
+                    "errors": {
+                        "per_page": "<any:array>"
+                    }
+                }
+            }
+        }
+    ]
+}

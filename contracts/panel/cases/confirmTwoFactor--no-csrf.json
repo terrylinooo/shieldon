@@ -1,0 +1,33 @@
+{
+    "operationId": "confirmTwoFactor",
+    "variant": "no-csrf",
+    "description": "Without the session's CSRF token the request is refused with 419.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "confirmTwoFactor",
+            "request": {
+                "method": "POST",
+                "path": "/api/account/two-factor/confirm",
+                "body": {
+                    "code": "000000"
+                },
+                "csrf": false
+            },
+            "expected": {
+                "status": 419,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>"
+                }
+            }
+        }
+    ]
+}

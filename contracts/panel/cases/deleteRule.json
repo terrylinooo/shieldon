@@ -1,0 +1,95 @@
+{
+    "operationId": "deleteRule",
+    "variant": "default",
+    "description": "A ban lifted; the address has no rule afterwards.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "deleteRule",
+            "request": {
+                "method": "DELETE",
+                "path": "/api/rules/203.0.113.9"
+            },
+            "expected": {
+                "status": 204,
+                "headers": {
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "empty": true
+            }
+        },
+        {
+            "operationId": "getRule",
+            "request": {
+                "method": "GET",
+                "path": "/api/rules/203.0.113.9"
+            },
+            "expected": {
+                "status": 404,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>"
+                }
+            }
+        },
+        {
+            "operationId": "listAudit",
+            "request": {
+                "method": "GET",
+                "path": "/api/audit",
+                "query": {
+                    "resource": "rules",
+                    "per_page": "1"
+                }
+            },
+            "expected": {
+                "status": 200,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "data": [
+                        {
+                            "id": 29,
+                            "actor": {
+                                "type": "account",
+                                "id": "1",
+                                "name": "ada"
+                            },
+                            "event": "rules.delete",
+                            "resource": "rules",
+                            "target": "203.0.113.9",
+                            "before": {
+                                "type": "deny",
+                                "reason": "manual_ban",
+                                "expires_at": null
+                            },
+                            "after": {
+                                "reset_counters": true
+                            },
+                            "ip": "127.0.0.1",
+                            "user_agent": "ShieldonContract/1.0",
+                            "created_at": "2026-12-01T12:00:00+00:00"
+                        }
+                    ],
+                    "meta": {
+                        "total": 5,
+                        "page": 1,
+                        "per_page": 1,
+                        "last_page": 5
+                    }
+                }
+            }
+        }
+    ]
+}

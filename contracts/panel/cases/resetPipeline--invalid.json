@@ -1,0 +1,35 @@
+{
+    "operationId": "resetPipeline",
+    "variant": "invalid",
+    "description": "A version that is not a string.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "resetPipeline",
+            "request": {
+                "method": "DELETE",
+                "path": "/api/components/pipeline",
+                "body": {
+                    "version": 42
+                }
+            },
+            "expected": {
+                "status": 422,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>",
+                    "errors": {
+                        "version": "<any:array>"
+                    }
+                }
+            }
+        }
+    ]
+}

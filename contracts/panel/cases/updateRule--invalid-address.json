@@ -1,0 +1,32 @@
+{
+    "operationId": "updateRule",
+    "variant": "invalid-address",
+    "description": "An address that is not one: 404.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "updateRule",
+            "request": {
+                "method": "PUT",
+                "path": "/api/rules/999.0.0.1",
+                "body": {
+                    "type": "deny"
+                }
+            },
+            "expected": {
+                "status": 404,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>"
+                }
+            }
+        }
+    ]
+}

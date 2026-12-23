@@ -1,0 +1,38 @@
+{
+    "operationId": "getRule",
+    "variant": "default",
+    "description": "One rule.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "getRule",
+            "request": {
+                "method": "GET",
+                "path": "/api/rules/203.0.113.9"
+            },
+            "expected": {
+                "status": 200,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "data": {
+                        "ip": "203.0.113.9",
+                        "type": "deny",
+                        "reason": "manual_ban",
+                        "created_at": "2026-11-19T12:00:00+00:00",
+                        "expires_at": null,
+                        "seconds_left": null,
+                        "attempts": 0,
+                        "last_attempt_at": null
+                    }
+                }
+            }
+        }
+    ]
+}

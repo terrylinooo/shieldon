@@ -1,0 +1,59 @@
+{
+    "operationId": "addToEdgeBlocklist",
+    "variant": "invalid",
+    "description": "A range, and an address that is not one.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "addToEdgeBlocklist",
+            "request": {
+                "method": "POST",
+                "path": "/api/edge/blocklist",
+                "body": {
+                    "ip": "1.0.0.0/24"
+                }
+            },
+            "expected": {
+                "status": 422,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>",
+                    "errors": {
+                        "ip": "<any:array>"
+                    }
+                }
+            }
+        },
+        {
+            "operationId": "addToEdgeBlocklist",
+            "request": {
+                "method": "POST",
+                "path": "/api/edge/blocklist",
+                "body": {
+                    "ip": "nope"
+                }
+            },
+            "expected": {
+                "status": 422,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>",
+                    "errors": {
+                        "ip": "<any:array>"
+                    }
+                }
+            }
+        }
+    ]
+}

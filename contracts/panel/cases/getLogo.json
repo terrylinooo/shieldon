@@ -1,0 +1,26 @@
+{
+    "operationId": "getLogo",
+    "variant": "default",
+    "description": "No logo uploaded: 404.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "getLogo",
+            "request": {
+                "method": "GET",
+                "path": "/logo"
+            },
+            "expected": {
+                "status": 404,
+                "headers": {
+                    "content-type": "text/html",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                }
+            }
+        }
+    ]
+}

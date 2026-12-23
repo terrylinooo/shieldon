@@ -1,0 +1,33 @@
+{
+    "operationId": "deleteComponent",
+    "variant": "stale",
+    "description": "Against a version that is not the pipeline's any more: 409, stale.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "deleteComponent",
+            "request": {
+                "method": "DELETE",
+                "path": "/api/components/2",
+                "body": {
+                    "version": "stale"
+                }
+            },
+            "expected": {
+                "status": 409,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>",
+                    "stale": true
+                }
+            }
+        }
+    ]
+}

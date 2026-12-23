@@ -1,0 +1,55 @@
+{
+    "operationId": "getEdgeRanges",
+    "variant": "default",
+    "description": "One edge network's ranges, two to a page.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "getEdgeRanges",
+            "request": {
+                "method": "GET",
+                "path": "/api/edge/ranges/aws",
+                "query": {
+                    "per_page": "2"
+                }
+            },
+            "expected": {
+                "status": 200,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "data": [
+                        "3.29.57.0/26",
+                        "3.172.0.0/18"
+                    ],
+                    "meta": {
+                        "total": 89,
+                        "page": 1,
+                        "per_page": 2,
+                        "last_page": 45,
+                        "edge": {
+                            "edge": "aws",
+                            "label": "Amazon CloudFront",
+                            "active": false,
+                            "refreshed": false,
+                            "edited": null,
+                            "updated": "2026-12-11",
+                            "source": "https://ip-ranges.amazonaws.com/ip-ranges.json",
+                            "problem": null,
+                            "ipv4": 52,
+                            "ipv6": 37,
+                            "refreshable": true,
+                            "published": "https://ip-ranges.amazonaws.com/ip-ranges.json"
+                        }
+                    }
+                }
+            }
+        }
+    ]
+}

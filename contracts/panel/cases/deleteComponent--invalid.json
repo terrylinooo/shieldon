@@ -1,0 +1,35 @@
+{
+    "operationId": "deleteComponent",
+    "variant": "invalid",
+    "description": "A version too long.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "deleteComponent",
+            "request": {
+                "method": "DELETE",
+                "path": "/api/components/2",
+                "body": {
+                    "version": "00000000000000000000000000000000000000000000000000000000000000000"
+                }
+            },
+            "expected": {
+                "status": 422,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>",
+                    "errors": {
+                        "version": "<any:array>"
+                    }
+                }
+            }
+        }
+    ]
+}

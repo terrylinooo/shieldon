@@ -1,0 +1,61 @@
+{
+    "operationId": "login",
+    "variant": "throttled",
+    "description": "Five wrong passwords for one username from one address in a minute, and the sixth try is refused with 429.",
+    "actor": {
+        "user": null
+    },
+    "steps": [
+        {
+            "operationId": "login",
+            "request": {
+                "method": "POST",
+                "path": "/api/auth/login",
+                "body": {
+                    "username": "vera",
+                    "password": "not the password at all"
+                }
+            },
+            "repeat": 5,
+            "expected": {
+                "status": 422,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>",
+                    "errors": {
+                        "username": "<any:array>"
+                    }
+                }
+            }
+        },
+        {
+            "operationId": "login",
+            "request": {
+                "method": "POST",
+                "path": "/api/auth/login",
+                "body": {
+                    "username": "vera",
+                    "password": "vera sample passphrase (fake)"
+                }
+            },
+            "expected": {
+                "status": 429,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'",
+                    "retry-after": "60"
+                },
+                "body": {
+                    "message": "<any:string>",
+                    "reason": "throttled",
+                    "retry_after": 60
+                }
+            }
+        }
+    ]
+}

@@ -1,0 +1,54 @@
+{
+    "operationId": "getEdge",
+    "variant": "default",
+    "description": "The edge firewall: Cloudflare on, its last sync.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "getEdge",
+            "request": {
+                "method": "GET",
+                "path": "/api/edge"
+            },
+            "expected": {
+                "status": 200,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "drivers": [
+                        "cloudflare"
+                    ],
+                    "dry_run": false,
+                    "max_entries": 1000,
+                    "problems": {},
+                    "syncs": [
+                        {
+                            "name": "cloudflare",
+                            "provider": "Cloudflare",
+                            "synced_at": "2026-12-01T10:30:00+00:00",
+                            "succeeded": true,
+                            "added": 2,
+                            "removed": 1,
+                            "unchanged": 3,
+                            "duplicates": 0,
+                            "excluded": {
+                                "allowed": 1,
+                                "reserved": 8
+                            },
+                            "over_cap": 0,
+                            "held": 3,
+                            "error": null
+                        }
+                    ],
+                    "trusted_proxy": null
+                }
+            }
+        }
+    ]
+}

@@ -1,0 +1,45 @@
+{
+    "operationId": "updateComponent",
+    "variant": "loosens",
+    "description": "The first stage, switched on, made to allow: it skips the bans, 423 out of sudo mode.",
+    "actor": {
+        "user": "ada",
+        "sudo": false
+    },
+    "steps": [
+        {
+            "operationId": "updateComponent",
+            "request": {
+                "method": "PUT",
+                "path": "/api/components/1",
+                "body": {
+                    "name": "Old admin paths",
+                    "description": "",
+                    "match": "any",
+                    "action": "allow",
+                    "conditions": [
+                        {
+                            "field": "path",
+                            "operator": "prefix",
+                            "value": "/old-admin",
+                            "header": null,
+                            "negate": false
+                        }
+                    ]
+                }
+            },
+            "expected": {
+                "status": 423,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>",
+                    "reason": "confirm"
+                }
+            }
+        }
+    ]
+}

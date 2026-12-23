@@ -1,0 +1,118 @@
+{
+    "operationId": "createRule",
+    "variant": "allow",
+    "description": "An address let through.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "createRule",
+            "request": {
+                "method": "POST",
+                "path": "/api/rules",
+                "body": {
+                    "ip": "198.51.100.99",
+                    "type": "allow"
+                }
+            },
+            "expected": {
+                "status": 201,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "data": {
+                        "ip": "198.51.100.99",
+                        "type": "allow",
+                        "reason": "ip_allowed",
+                        "created_at": "2026-12-01T12:00:00+00:00",
+                        "expires_at": null,
+                        "seconds_left": null,
+                        "attempts": 0,
+                        "last_attempt_at": null
+                    }
+                }
+            }
+        },
+        {
+            "operationId": "getDashboard",
+            "request": {
+                "method": "GET",
+                "path": "/api/dashboard"
+            },
+            "expected": {
+                "status": 200,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "stats": {
+                        "generated_at": "2026-12-01T12:00:00+00:00",
+                        "days": 7,
+                        "rules": {
+                            "allow": 5,
+                            "deny": 8,
+                            "temporary_deny": 3
+                        },
+                        "last_day": {
+                            "allow": 8,
+                            "deny": 29,
+                            "challenge": 20,
+                            "queue": 2
+                        },
+                        "period": {
+                            "allow": 51,
+                            "deny": 175,
+                            "challenge": 124,
+                            "queue": 10
+                        },
+                        "daily": [
+                            {
+                                "since": "2026-11-24T12:00:01+00:00",
+                                "count": 38
+                            },
+                            {
+                                "since": "2026-11-25T12:00:01+00:00",
+                                "count": 53
+                            },
+                            {
+                                "since": "2026-11-26T12:00:01+00:00",
+                                "count": 52
+                            },
+                            {
+                                "since": "2026-11-27T12:00:01+00:00",
+                                "count": 58
+                            },
+                            {
+                                "since": "2026-11-28T12:00:01+00:00",
+                                "count": 53
+                            },
+                            {
+                                "since": "2026-11-29T12:00:01+00:00",
+                                "count": 47
+                            },
+                            {
+                                "since": "2026-11-30T12:00:01+00:00",
+                                "count": 59
+                            }
+                        ]
+                    },
+                    "status": {
+                        "enabled": true,
+                        "stages": "<ecosystem>",
+                        "captcha_driver": "pow",
+                        "temporary_ban_seconds": 7200,
+                        "escalation": true,
+                        "logs": true
+                    }
+                }
+            }
+        }
+    ]
+}

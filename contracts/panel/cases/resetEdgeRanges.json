@@ -1,0 +1,79 @@
+{
+    "operationId": "resetEdgeRanges",
+    "variant": "default",
+    "description": "A range added, then back to the ranges Shieldon ships.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "addEdgeRanges",
+            "request": {
+                "method": "POST",
+                "path": "/api/edge/ranges/cloudflare",
+                "body": {
+                    "ranges": [
+                        "1.0.0.0/24"
+                    ]
+                }
+            },
+            "expected": {
+                "status": 200,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "added": 1,
+                    "edge": {
+                        "edge": "cloudflare",
+                        "label": "Cloudflare",
+                        "active": false,
+                        "refreshed": true,
+                        "edited": "2026-12-01",
+                        "updated": "2026-12-11",
+                        "source": "https://api.cloudflare.com/client/v4/ips",
+                        "problem": null,
+                        "ipv4": 16,
+                        "ipv6": 7,
+                        "refreshable": true,
+                        "published": "https://api.cloudflare.com/client/v4/ips"
+                    }
+                }
+            }
+        },
+        {
+            "operationId": "resetEdgeRanges",
+            "request": {
+                "method": "POST",
+                "path": "/api/edge/ranges/cloudflare/reset"
+            },
+            "expected": {
+                "status": 200,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "edge": {
+                        "edge": "cloudflare",
+                        "label": "Cloudflare",
+                        "active": false,
+                        "refreshed": false,
+                        "edited": null,
+                        "updated": "2026-12-11",
+                        "source": "https://api.cloudflare.com/client/v4/ips",
+                        "problem": null,
+                        "ipv4": 15,
+                        "ipv6": 7,
+                        "refreshable": true,
+                        "published": "https://api.cloudflare.com/client/v4/ips"
+                    }
+                }
+            }
+        }
+    ]
+}

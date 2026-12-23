@@ -1,0 +1,35 @@
+{
+    "operationId": "login",
+    "variant": "unknown-user",
+    "description": "A username that does not exist is refused the same way.",
+    "actor": {
+        "user": null
+    },
+    "steps": [
+        {
+            "operationId": "login",
+            "request": {
+                "method": "POST",
+                "path": "/api/auth/login",
+                "body": {
+                    "username": "mallory",
+                    "password": "not the password at all"
+                }
+            },
+            "expected": {
+                "status": 422,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>",
+                    "errors": {
+                        "username": "<any:array>"
+                    }
+                }
+            }
+        }
+    ]
+}

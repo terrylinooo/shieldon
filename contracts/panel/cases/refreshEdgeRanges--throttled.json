@@ -1,0 +1,54 @@
+{
+    "operationId": "refreshEdgeRanges",
+    "variant": "throttled",
+    "description": "Six refreshes a minute, then 429.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "refreshEdgeRanges",
+            "request": {
+                "method": "POST",
+                "path": "/api/edge/ranges/google/refresh"
+            },
+            "repeat": 6,
+            "expected": {
+                "status": 422,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>",
+                    "errors": {
+                        "ranges": "<any:array>"
+                    }
+                }
+            }
+        },
+        {
+            "operationId": "refreshEdgeRanges",
+            "request": {
+                "method": "POST",
+                "path": "/api/edge/ranges/google/refresh"
+            },
+            "expected": {
+                "status": 429,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'",
+                    "retry-after": "60",
+                    "x-ratelimit-limit": "6",
+                    "x-ratelimit-remaining": "0"
+                },
+                "body": {
+                    "message": "<any:string>"
+                }
+            }
+        }
+    ]
+}

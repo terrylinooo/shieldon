@@ -1,0 +1,36 @@
+{
+    "operationId": "createUser",
+    "variant": "guest",
+    "description": "A guest gets 401, reason \"unauthenticated\".",
+    "actor": {
+        "user": null
+    },
+    "steps": [
+        {
+            "operationId": "createUser",
+            "request": {
+                "method": "POST",
+                "path": "/api/users",
+                "body": {
+                    "username": "carol",
+                    "name": "Carol Operator",
+                    "password": "carol sample passphrase",
+                    "role": "operator",
+                    "permissions": null
+                }
+            },
+            "expected": {
+                "status": 401,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>",
+                    "reason": "unauthenticated"
+                }
+            }
+        }
+    ]
+}

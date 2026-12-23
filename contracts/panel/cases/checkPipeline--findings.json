@@ -1,0 +1,70 @@
+{
+    "operationId": "checkPipeline",
+    "variant": "findings",
+    "description": "An allow component before the bans, and the stored rules off.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "checkPipeline",
+            "request": {
+                "method": "POST",
+                "path": "/api/components/pipeline/check",
+                "body": {
+                    "order": [
+                        "component:1",
+                        "ip",
+                        "rule_list",
+                        "trusted_bots",
+                        "honeypot",
+                        "probes",
+                        "user_agent",
+                        "header",
+                        "rdns",
+                        "component:2",
+                        "frequency",
+                        "cookie",
+                        "referer",
+                        "multi_session",
+                        "session_limit"
+                    ],
+                    "disabled": [
+                        "rule_list"
+                    ]
+                }
+            },
+            "expected": {
+                "status": 200,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "findings": [
+                        {
+                            "problem": "allow_list_shadowed",
+                            "severity": "error",
+                            "stage": "ip",
+                            "other": "component:1"
+                        },
+                        {
+                            "problem": "crawlers_blocked",
+                            "severity": "warning",
+                            "stage": "component:1",
+                            "other": "trusted_bots"
+                        },
+                        {
+                            "problem": "stored_rules_off",
+                            "severity": "warning",
+                            "stage": "rule_list",
+                            "other": null
+                        }
+                    ]
+                }
+            }
+        }
+    ]
+}

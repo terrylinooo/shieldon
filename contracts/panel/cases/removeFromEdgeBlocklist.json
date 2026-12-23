@@ -1,0 +1,57 @@
+{
+    "operationId": "removeFromEdgeBlocklist",
+    "variant": "default",
+    "description": "A ban lifted and taken off the edge.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "removeFromEdgeBlocklist",
+            "request": {
+                "method": "POST",
+                "path": "/api/edge/blocklist/remove",
+                "body": {
+                    "addresses": [
+                        "1.0.0.50"
+                    ],
+                    "keep_ban": false
+                }
+            },
+            "expected": {
+                "status": 200,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "lifted": [
+                        "1.0.0.50"
+                    ],
+                    "missing": [],
+                    "sync_on_change": true
+                }
+            }
+        },
+        {
+            "operationId": "getRule",
+            "request": {
+                "method": "GET",
+                "path": "/api/rules/1.0.0.50"
+            },
+            "expected": {
+                "status": 404,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>"
+                }
+            }
+        }
+    ]
+}

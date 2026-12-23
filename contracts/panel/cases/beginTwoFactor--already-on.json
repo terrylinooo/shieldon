@@ -1,0 +1,32 @@
+{
+    "operationId": "beginTwoFactor",
+    "variant": "already-on",
+    "description": "Two-factor authentication is on already: turn it off first.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "beginTwoFactor",
+            "request": {
+                "method": "POST",
+                "path": "/api/account/two-factor"
+            },
+            "expected": {
+                "status": 422,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>",
+                    "errors": {
+                        "two_factor": "<any:array>"
+                    }
+                }
+            }
+        }
+    ]
+}

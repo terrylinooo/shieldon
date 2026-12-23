@@ -1,0 +1,38 @@
+{
+    "operationId": "trialPipeline",
+    "variant": "guest",
+    "description": "A guest gets 401, reason \"unauthenticated\".",
+    "actor": {
+        "user": null
+    },
+    "steps": [
+        {
+            "operationId": "trialPipeline",
+            "request": {
+                "method": "POST",
+                "path": "/api/components/trial",
+                "body": {
+                    "ip": "203.0.113.77",
+                    "method": "GET",
+                    "path": "/.env",
+                    "user_agent": "curl/8.5.0",
+                    "headers": {
+                        "accept": "*/*"
+                    }
+                }
+            },
+            "expected": {
+                "status": 401,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>",
+                    "reason": "unauthenticated"
+                }
+            }
+        }
+    ]
+}

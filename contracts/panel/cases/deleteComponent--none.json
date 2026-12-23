@@ -1,0 +1,29 @@
+{
+    "operationId": "deleteComponent",
+    "variant": "none",
+    "description": "A component that does not exist: 404.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "deleteComponent",
+            "request": {
+                "method": "DELETE",
+                "path": "/api/components/999"
+            },
+            "expected": {
+                "status": 404,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>"
+                }
+            }
+        }
+    ]
+}

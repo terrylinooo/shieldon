@@ -1,0 +1,37 @@
+{
+    "operationId": "createUser",
+    "variant": "no-csrf",
+    "description": "Without the session's CSRF token the request is refused with 419.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "createUser",
+            "request": {
+                "method": "POST",
+                "path": "/api/users",
+                "body": {
+                    "username": "carol",
+                    "name": "Carol Operator",
+                    "password": "carol sample passphrase",
+                    "role": "operator",
+                    "permissions": null
+                },
+                "csrf": false
+            },
+            "expected": {
+                "status": 419,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>"
+                }
+            }
+        }
+    ]
+}

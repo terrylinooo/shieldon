@@ -1,0 +1,150 @@
+{
+    "operationId": "getEdgeBlocklist",
+    "variant": "excluded",
+    "description": "The bans kept off the edge, and why.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "getEdgeBlocklist",
+            "request": {
+                "method": "GET",
+                "path": "/api/edge/blocklist/cloudflare",
+                "query": {
+                    "view": "excluded"
+                }
+            },
+            "expected": {
+                "status": 200,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "data": [
+                        {
+                            "cidr": "192.0.2.45/32",
+                            "address": "192.0.2.45",
+                            "status": "excluded",
+                            "reason": "reserved",
+                            "rule": {
+                                "ip": "192.0.2.45",
+                                "type": "deny",
+                                "reason": "manual_ban",
+                                "created_at": "2026-12-01T09:00:00+00:00",
+                                "expires_at": "2026-12-02T09:00:00+00:00",
+                                "seconds_left": 75600,
+                                "attempts": 0,
+                                "last_attempt_at": null
+                            }
+                        },
+                        {
+                            "cidr": "2001:db8::bad/128",
+                            "address": "2001:db8::bad",
+                            "status": "excluded",
+                            "reason": "reserved",
+                            "rule": {
+                                "ip": "2001:db8::bad",
+                                "type": "deny",
+                                "reason": "manual_ban",
+                                "created_at": "2026-11-23T12:00:00+00:00",
+                                "expires_at": null,
+                                "seconds_left": null,
+                                "attempts": 0,
+                                "last_attempt_at": null
+                            }
+                        },
+                        {
+                            "cidr": "203.0.113.9/32",
+                            "address": "203.0.113.9",
+                            "status": "excluded",
+                            "reason": "reserved",
+                            "rule": {
+                                "ip": "203.0.113.9",
+                                "type": "deny",
+                                "reason": "manual_ban",
+                                "created_at": "2026-11-19T12:00:00+00:00",
+                                "expires_at": null,
+                                "seconds_left": null,
+                                "attempts": 0,
+                                "last_attempt_at": null
+                            }
+                        },
+                        {
+                            "cidr": "2001:db8:ff::7/128",
+                            "address": "2001:db8:ff::7",
+                            "status": "excluded",
+                            "reason": "reserved",
+                            "rule": {
+                                "ip": "2001:db8:ff::7",
+                                "type": "deny",
+                                "reason": "honeypot",
+                                "created_at": "2026-11-29T12:00:00+00:00",
+                                "expires_at": null,
+                                "seconds_left": null,
+                                "attempts": 0,
+                                "last_attempt_at": null
+                            }
+                        },
+                        {
+                            "cidr": "203.0.113.21/32",
+                            "address": "203.0.113.21",
+                            "status": "excluded",
+                            "reason": "reserved",
+                            "rule": {
+                                "ip": "203.0.113.21",
+                                "type": "deny",
+                                "reason": "scan_probe",
+                                "created_at": "2026-11-27T06:00:00+00:00",
+                                "expires_at": null,
+                                "seconds_left": null,
+                                "attempts": 3,
+                                "last_attempt_at": "2026-11-27T06:00:00+00:00"
+                            }
+                        }
+                    ],
+                    "meta": {
+                        "total": 5,
+                        "page": 1,
+                        "per_page": 50,
+                        "last_page": 1,
+                        "name": "cloudflare",
+                        "provider": "Cloudflare",
+                        "view": "excluded",
+                        "counts": {
+                            "held": 3,
+                            "pending": 0,
+                            "excluded": 5,
+                            "removing": 1
+                        },
+                        "over_cap": 0,
+                        "max_entries": 1000,
+                        "dry_run": false,
+                        "sync_on_change": true,
+                        "sync_queued": false,
+                        "sync": {
+                            "name": "cloudflare",
+                            "provider": "Cloudflare",
+                            "synced_at": "2026-12-01T10:30:00+00:00",
+                            "succeeded": true,
+                            "added": 2,
+                            "removed": 1,
+                            "unchanged": 3,
+                            "duplicates": 0,
+                            "excluded": {
+                                "allowed": 1,
+                                "reserved": 8
+                            },
+                            "over_cap": 0,
+                            "held": 3,
+                            "error": null
+                        }
+                    }
+                }
+            }
+        }
+    ]
+}

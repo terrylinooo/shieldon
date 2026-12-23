@@ -1,0 +1,87 @@
+{
+    "operationId": "refreshEdgeRanges",
+    "variant": "default",
+    "description": "Cloudflare's published list (the fake one) in place of the copy.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "refreshEdgeRanges",
+            "request": {
+                "method": "POST",
+                "path": "/api/edge/ranges/cloudflare/refresh"
+            },
+            "expected": {
+                "status": 200,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "edge": {
+                        "edge": "cloudflare",
+                        "label": "Cloudflare",
+                        "active": false,
+                        "refreshed": true,
+                        "edited": null,
+                        "updated": "2026-12-01",
+                        "source": "https://api.cloudflare.com/client/v4/ips",
+                        "problem": null,
+                        "ipv4": 4,
+                        "ipv6": 2,
+                        "refreshable": true,
+                        "published": "https://api.cloudflare.com/client/v4/ips"
+                    }
+                }
+            }
+        },
+        {
+            "operationId": "getEdgeRanges",
+            "request": {
+                "method": "GET",
+                "path": "/api/edge/ranges/cloudflare"
+            },
+            "expected": {
+                "status": 200,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "data": [
+                        "103.21.244.0/22",
+                        "103.22.200.0/22",
+                        "104.16.0.0/13",
+                        "173.245.48.0/20",
+                        "2400:cb00::/32",
+                        "2606:4700::/32"
+                    ],
+                    "meta": {
+                        "total": 6,
+                        "page": 1,
+                        "per_page": 100,
+                        "last_page": 1,
+                        "edge": {
+                            "edge": "cloudflare",
+                            "label": "Cloudflare",
+                            "active": false,
+                            "refreshed": true,
+                            "edited": null,
+                            "updated": "2026-12-01",
+                            "source": "https://api.cloudflare.com/client/v4/ips",
+                            "problem": null,
+                            "ipv4": 4,
+                            "ipv6": 2,
+                            "refreshable": true,
+                            "published": "https://api.cloudflare.com/client/v4/ips"
+                        }
+                    }
+                }
+            }
+        }
+    ]
+}

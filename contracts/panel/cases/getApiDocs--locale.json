@@ -1,0 +1,46 @@
+{
+    "operationId": "getApiDocs",
+    "variant": "locale",
+    "description": "The same, in Traditional Chinese.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "getApiDocs",
+            "request": {
+                "method": "GET",
+                "path": "/api/docs",
+                "query": {
+                    "locale": "zh_TW"
+                }
+            },
+            "expected": {
+                "status": 200,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "api": {
+                        "status": "<ecosystem>",
+                        "url": "http://localhost/shieldon/api/v1",
+                        "version": "<any:string>"
+                    },
+                    "mcp": {
+                        "status": "<ecosystem>",
+                        "url": "http://localhost/shieldon/mcp",
+                        "installed": "<ecosystem>",
+                        "transport": "streamable-http",
+                        "instructions": "<any:string>",
+                        "schemas": "<any:boolean>",
+                        "tools": "<any:array>",
+                        "hard_limits": "<any:array>"
+                    }
+                }
+            }
+        }
+    ]
+}

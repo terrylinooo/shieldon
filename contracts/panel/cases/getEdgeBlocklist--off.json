@@ -1,0 +1,29 @@
+{
+    "operationId": "getEdgeBlocklist",
+    "variant": "off",
+    "description": "A provider that is not switched on: 404.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "getEdgeBlocklist",
+            "request": {
+                "method": "GET",
+                "path": "/api/edge/blocklist/aws"
+            },
+            "expected": {
+                "status": 404,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>"
+                }
+            }
+        }
+    ]
+}

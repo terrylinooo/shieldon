@@ -1,0 +1,159 @@
+{
+    "operationId": "syncEdge",
+    "variant": "default",
+    "description": "A sync: the stray entry, which no ban asks for, is taken off; the bans there already stay.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "syncEdge",
+            "request": {
+                "method": "POST",
+                "path": "/api/edge/sync"
+            },
+            "expected": {
+                "status": 200,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "queued": true,
+                    "dry_run": false
+                }
+            }
+        },
+        {
+            "operationId": "getEdge",
+            "request": {
+                "method": "GET",
+                "path": "/api/edge"
+            },
+            "expected": {
+                "status": 200,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "drivers": [
+                        "cloudflare"
+                    ],
+                    "dry_run": false,
+                    "max_entries": 1000,
+                    "problems": {},
+                    "syncs": [
+                        {
+                            "name": "cloudflare",
+                            "provider": "Cloudflare",
+                            "synced_at": "2026-12-01T12:00:00+00:00",
+                            "succeeded": true,
+                            "added": 0,
+                            "removed": 1,
+                            "unchanged": 2,
+                            "duplicates": 0,
+                            "excluded": {
+                                "reserved": 5
+                            },
+                            "over_cap": 0,
+                            "held": 2,
+                            "error": null
+                        }
+                    ],
+                    "trusted_proxy": null
+                }
+            }
+        },
+        {
+            "operationId": "getEdgeBlocklist",
+            "request": {
+                "method": "GET",
+                "path": "/api/edge/blocklist/cloudflare"
+            },
+            "expected": {
+                "status": 200,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "data": [
+                        {
+                            "cidr": "1.0.0.50/32",
+                            "address": "1.0.0.50",
+                            "status": "kept",
+                            "reason": null,
+                            "rule": {
+                                "ip": "1.0.0.50",
+                                "type": "deny",
+                                "reason": "manual_ban",
+                                "created_at": "2026-11-26T10:00:00+00:00",
+                                "expires_at": null,
+                                "seconds_left": null,
+                                "attempts": 0,
+                                "last_attempt_at": null
+                            }
+                        },
+                        {
+                            "cidr": "1.0.0.51/32",
+                            "address": "1.0.0.51",
+                            "status": "kept",
+                            "reason": null,
+                            "rule": {
+                                "ip": "1.0.0.51",
+                                "type": "deny",
+                                "reason": "scan_probe",
+                                "created_at": "2026-11-28T11:00:00+00:00",
+                                "expires_at": null,
+                                "seconds_left": null,
+                                "attempts": 2,
+                                "last_attempt_at": "2026-11-28T11:00:00+00:00"
+                            }
+                        }
+                    ],
+                    "meta": {
+                        "total": 2,
+                        "page": 1,
+                        "per_page": 50,
+                        "last_page": 1,
+                        "name": "cloudflare",
+                        "provider": "Cloudflare",
+                        "view": "held",
+                        "counts": {
+                            "held": 2,
+                            "pending": 0,
+                            "excluded": 5,
+                            "removing": 0
+                        },
+                        "over_cap": 0,
+                        "max_entries": 1000,
+                        "dry_run": false,
+                        "sync_on_change": true,
+                        "sync_queued": false,
+                        "sync": {
+                            "name": "cloudflare",
+                            "provider": "Cloudflare",
+                            "synced_at": "2026-12-01T12:00:00+00:00",
+                            "succeeded": true,
+                            "added": 0,
+                            "removed": 1,
+                            "unchanged": 2,
+                            "duplicates": 0,
+                            "excluded": {
+                                "reserved": 5
+                            },
+                            "over_cap": 0,
+                            "held": 2,
+                            "error": null
+                        }
+                    }
+                }
+            }
+        }
+    ]
+}

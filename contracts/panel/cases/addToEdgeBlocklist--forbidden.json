@@ -1,0 +1,34 @@
+{
+    "operationId": "addToEdgeBlocklist",
+    "variant": "forbidden",
+    "description": "An account without the permission gets 403, reason \"forbidden\", naming the permission missing.",
+    "actor": {
+        "user": "nora",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "addToEdgeBlocklist",
+            "request": {
+                "method": "POST",
+                "path": "/api/edge/blocklist",
+                "body": {
+                    "ip": "1.0.0.80"
+                }
+            },
+            "expected": {
+                "status": 403,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>",
+                    "reason": "forbidden",
+                    "permission": "edge:create"
+                }
+            }
+        }
+    ]
+}

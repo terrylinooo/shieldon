@@ -1,0 +1,34 @@
+{
+    "operationId": "login",
+    "variant": "invalid",
+    "description": "A missing password is a validation error.",
+    "actor": {
+        "user": null
+    },
+    "steps": [
+        {
+            "operationId": "login",
+            "request": {
+                "method": "POST",
+                "path": "/api/auth/login",
+                "body": {
+                    "username": "vera"
+                }
+            },
+            "expected": {
+                "status": 422,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>",
+                    "errors": {
+                        "password": "<any:array>"
+                    }
+                }
+            }
+        }
+    ]
+}

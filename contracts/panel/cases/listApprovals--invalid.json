@@ -1,0 +1,35 @@
+{
+    "operationId": "listApprovals",
+    "variant": "invalid",
+    "description": "A status not offered.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "listApprovals",
+            "request": {
+                "method": "GET",
+                "path": "/api/approvals",
+                "query": {
+                    "status": "nope"
+                }
+            },
+            "expected": {
+                "status": 422,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>",
+                    "errors": {
+                        "status": "<any:array>"
+                    }
+                }
+            }
+        }
+    ]
+}

@@ -1,0 +1,31 @@
+{
+    "operationId": "testEdgeProvider",
+    "variant": "off",
+    "description": "A provider that is not switched on.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "testEdgeProvider",
+            "request": {
+                "method": "POST",
+                "path": "/api/edge/test/aws"
+            },
+            "expected": {
+                "status": 200,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "ok": false,
+                    "provider": "AWS WAF",
+                    "message": "<any:string>"
+                }
+            }
+        }
+    ]
+}

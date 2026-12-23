@@ -1,0 +1,35 @@
+{
+    "operationId": "checkEdgeRange",
+    "variant": "invalid",
+    "description": "An address that is not one.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "checkEdgeRange",
+            "request": {
+                "method": "GET",
+                "path": "/api/edge/ranges/cloudflare/check",
+                "query": {
+                    "ip": "nope"
+                }
+            },
+            "expected": {
+                "status": 422,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>",
+                    "errors": {
+                        "ip": "<any:array>"
+                    }
+                }
+            }
+        }
+    ]
+}

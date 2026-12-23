@@ -1,0 +1,35 @@
+{
+    "operationId": "updateRule",
+    "variant": "invalid",
+    "description": "A type not offered.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "updateRule",
+            "request": {
+                "method": "PUT",
+                "path": "/api/rules/203.0.113.12",
+                "body": {
+                    "type": "maybe"
+                }
+            },
+            "expected": {
+                "status": 422,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>",
+                    "errors": {
+                        "type": "<any:array>"
+                    }
+                }
+            }
+        }
+    ]
+}

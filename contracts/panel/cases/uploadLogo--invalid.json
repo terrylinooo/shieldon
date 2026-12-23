@@ -1,0 +1,38 @@
+{
+    "operationId": "uploadLogo",
+    "variant": "invalid",
+    "description": "A file that is not an image.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "uploadLogo",
+            "request": {
+                "method": "POST",
+                "path": "/api/logo",
+                "multipart": {
+                    "logo": {
+                        "filename": "logo.txt",
+                        "base64": "bm90IGFuIGltYWdl"
+                    }
+                }
+            },
+            "expected": {
+                "status": 422,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>",
+                    "errors": {
+                        "logo": "<any:array>"
+                    }
+                }
+            }
+        }
+    ]
+}

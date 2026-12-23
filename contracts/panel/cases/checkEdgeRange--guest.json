@@ -1,0 +1,32 @@
+{
+    "operationId": "checkEdgeRange",
+    "variant": "guest",
+    "description": "A guest gets 401, reason \"unauthenticated\".",
+    "actor": {
+        "user": null
+    },
+    "steps": [
+        {
+            "operationId": "checkEdgeRange",
+            "request": {
+                "method": "GET",
+                "path": "/api/edge/ranges/cloudflare/check",
+                "query": {
+                    "ip": "103.21.244.1"
+                }
+            },
+            "expected": {
+                "status": 401,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>",
+                    "reason": "unauthenticated"
+                }
+            }
+        }
+    ]
+}

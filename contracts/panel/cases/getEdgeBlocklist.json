@@ -1,0 +1,106 @@
+{
+    "operationId": "getEdgeBlocklist",
+    "variant": "default",
+    "description": "What Cloudflare should hold, and how it stands.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "getEdgeBlocklist",
+            "request": {
+                "method": "GET",
+                "path": "/api/edge/blocklist/cloudflare"
+            },
+            "expected": {
+                "status": 200,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "data": [
+                        {
+                            "cidr": "1.0.0.50/32",
+                            "address": "1.0.0.50",
+                            "status": "kept",
+                            "reason": null,
+                            "rule": {
+                                "ip": "1.0.0.50",
+                                "type": "deny",
+                                "reason": "manual_ban",
+                                "created_at": "2026-11-26T10:00:00+00:00",
+                                "expires_at": null,
+                                "seconds_left": null,
+                                "attempts": 0,
+                                "last_attempt_at": null
+                            }
+                        },
+                        {
+                            "cidr": "1.0.0.51/32",
+                            "address": "1.0.0.51",
+                            "status": "kept",
+                            "reason": null,
+                            "rule": {
+                                "ip": "1.0.0.51",
+                                "type": "deny",
+                                "reason": "scan_probe",
+                                "created_at": "2026-11-28T11:00:00+00:00",
+                                "expires_at": null,
+                                "seconds_left": null,
+                                "attempts": 2,
+                                "last_attempt_at": "2026-11-28T11:00:00+00:00"
+                            }
+                        },
+                        {
+                            "cidr": "1.0.0.99/32",
+                            "address": "1.0.0.99",
+                            "status": "removing",
+                            "reason": "no_ban",
+                            "rule": null
+                        }
+                    ],
+                    "meta": {
+                        "total": 3,
+                        "page": 1,
+                        "per_page": 50,
+                        "last_page": 1,
+                        "name": "cloudflare",
+                        "provider": "Cloudflare",
+                        "view": "held",
+                        "counts": {
+                            "held": 3,
+                            "pending": 0,
+                            "excluded": 5,
+                            "removing": 1
+                        },
+                        "over_cap": 0,
+                        "max_entries": 1000,
+                        "dry_run": false,
+                        "sync_on_change": true,
+                        "sync_queued": false,
+                        "sync": {
+                            "name": "cloudflare",
+                            "provider": "Cloudflare",
+                            "synced_at": "2026-12-01T10:30:00+00:00",
+                            "succeeded": true,
+                            "added": 2,
+                            "removed": 1,
+                            "unchanged": 3,
+                            "duplicates": 0,
+                            "excluded": {
+                                "allowed": 1,
+                                "reserved": 8
+                            },
+                            "over_cap": 0,
+                            "held": 3,
+                            "error": null
+                        }
+                    }
+                }
+            }
+        }
+    ]
+}

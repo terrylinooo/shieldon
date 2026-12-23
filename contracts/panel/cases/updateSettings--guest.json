@@ -1,0 +1,35 @@
+{
+    "operationId": "updateSettings",
+    "variant": "guest",
+    "description": "A guest gets 401, reason \"unauthenticated\".",
+    "actor": {
+        "user": null
+    },
+    "steps": [
+        {
+            "operationId": "updateSettings",
+            "request": {
+                "method": "PUT",
+                "path": "/api/settings",
+                "body": {
+                    "values": {
+                        "captcha.driver": "image"
+                    },
+                    "forget": []
+                }
+            },
+            "expected": {
+                "status": 401,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>",
+                    "reason": "unauthenticated"
+                }
+            }
+        }
+    ]
+}

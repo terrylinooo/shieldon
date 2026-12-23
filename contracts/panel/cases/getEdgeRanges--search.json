@@ -1,0 +1,54 @@
+{
+    "operationId": "getEdgeRanges",
+    "variant": "search",
+    "description": "A search among Cloudflare's ranges.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "getEdgeRanges",
+            "request": {
+                "method": "GET",
+                "path": "/api/edge/ranges/cloudflare",
+                "query": {
+                    "search": "2606"
+                }
+            },
+            "expected": {
+                "status": 200,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "data": [
+                        "2606:4700::/32"
+                    ],
+                    "meta": {
+                        "total": 1,
+                        "page": 1,
+                        "per_page": 100,
+                        "last_page": 1,
+                        "edge": {
+                            "edge": "cloudflare",
+                            "label": "Cloudflare",
+                            "active": false,
+                            "refreshed": false,
+                            "edited": null,
+                            "updated": "2026-12-11",
+                            "source": "https://api.cloudflare.com/client/v4/ips",
+                            "problem": null,
+                            "ipv4": 15,
+                            "ipv6": 7,
+                            "refreshable": true,
+                            "published": "https://api.cloudflare.com/client/v4/ips"
+                        }
+                    }
+                }
+            }
+        }
+    ]
+}

@@ -1,0 +1,50 @@
+{
+    "operationId": "checkPipeline",
+    "variant": "no-csrf",
+    "description": "Without the session's CSRF token the request is refused with 419.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "checkPipeline",
+            "request": {
+                "method": "POST",
+                "path": "/api/components/pipeline/check",
+                "body": {
+                    "order": [
+                        "component:1",
+                        "ip",
+                        "rule_list",
+                        "trusted_bots",
+                        "honeypot",
+                        "probes",
+                        "user_agent",
+                        "header",
+                        "rdns",
+                        "component:2",
+                        "frequency",
+                        "cookie",
+                        "referer",
+                        "multi_session",
+                        "session_limit"
+                    ],
+                    "disabled": []
+                },
+                "csrf": false
+            },
+            "expected": {
+                "status": 419,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>"
+                }
+            }
+        }
+    ]
+}

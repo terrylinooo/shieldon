@@ -1,0 +1,33 @@
+{
+    "operationId": "confirmTwoFactor",
+    "variant": "invalid",
+    "description": "A missing code is a validation error.",
+    "actor": {
+        "user": "otto",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "confirmTwoFactor",
+            "request": {
+                "method": "POST",
+                "path": "/api/account/two-factor/confirm",
+                "body": {}
+            },
+            "expected": {
+                "status": 422,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>",
+                    "errors": {
+                        "code": "<any:array>"
+                    }
+                }
+            }
+        }
+    ]
+}

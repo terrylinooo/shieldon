@@ -1,0 +1,29 @@
+{
+    "operationId": "deleteUser",
+    "variant": "none",
+    "description": "An account that does not exist: 404.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "deleteUser",
+            "request": {
+                "method": "DELETE",
+                "path": "/api/users/999"
+            },
+            "expected": {
+                "status": 404,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>"
+                }
+            }
+        }
+    ]
+}

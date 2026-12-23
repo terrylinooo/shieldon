@@ -1,0 +1,30 @@
+{
+    "operationId": "regenerateRecoveryCodes",
+    "variant": "sudo",
+    "description": "Out of sudo mode (signed in 20 minutes ago, not confirmed since) the change answers 423, reason \"confirm\".",
+    "actor": {
+        "user": "ada",
+        "sudo": false
+    },
+    "steps": [
+        {
+            "operationId": "regenerateRecoveryCodes",
+            "request": {
+                "method": "POST",
+                "path": "/api/account/two-factor/recovery-codes"
+            },
+            "expected": {
+                "status": 423,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>",
+                    "reason": "confirm"
+                }
+            }
+        }
+    ]
+}

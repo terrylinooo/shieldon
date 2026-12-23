@@ -1,0 +1,36 @@
+{
+    "operationId": "checkPipeline",
+    "variant": "invalid",
+    "description": "No order at all.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "checkPipeline",
+            "request": {
+                "method": "POST",
+                "path": "/api/components/pipeline/check",
+                "body": {
+                    "order": "ip"
+                }
+            },
+            "expected": {
+                "status": 422,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>",
+                    "errors": {
+                        "order": "<any:array>",
+                        "disabled": "<any:array>"
+                    }
+                }
+            }
+        }
+    ]
+}

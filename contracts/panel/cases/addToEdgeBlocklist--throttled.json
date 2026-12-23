@@ -1,0 +1,84 @@
+{
+    "operationId": "addToEdgeBlocklist",
+    "variant": "throttled",
+    "description": "Adding and removing share 30 a minute: after 30 adds, both are refused with 429.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "addToEdgeBlocklist",
+            "request": {
+                "method": "POST",
+                "path": "/api/edge/blocklist",
+                "body": {
+                    "ip": "1.0.0.50"
+                }
+            },
+            "repeat": 30,
+            "expected": {
+                "status": 409,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>"
+                }
+            }
+        },
+        {
+            "operationId": "addToEdgeBlocklist",
+            "request": {
+                "method": "POST",
+                "path": "/api/edge/blocklist",
+                "body": {
+                    "ip": "1.0.0.80"
+                }
+            },
+            "expected": {
+                "status": 429,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'",
+                    "retry-after": "60",
+                    "x-ratelimit-limit": "30",
+                    "x-ratelimit-remaining": "0"
+                },
+                "body": {
+                    "message": "<any:string>"
+                }
+            }
+        },
+        {
+            "operationId": "removeFromEdgeBlocklist",
+            "request": {
+                "method": "POST",
+                "path": "/api/edge/blocklist/remove",
+                "body": {
+                    "addresses": [
+                        "1.0.0.50"
+                    ],
+                    "keep_ban": false
+                }
+            },
+            "expected": {
+                "status": 429,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'",
+                    "retry-after": "60",
+                    "x-ratelimit-limit": "30",
+                    "x-ratelimit-remaining": "0"
+                },
+                "body": {
+                    "message": "<any:string>"
+                }
+            }
+        }
+    ]
+}

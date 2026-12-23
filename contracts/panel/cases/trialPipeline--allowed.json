@@ -1,0 +1,150 @@
+{
+    "operationId": "trialPipeline",
+    "variant": "allowed",
+    "description": "An address the rules let through.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "trialPipeline",
+            "request": {
+                "method": "POST",
+                "path": "/api/components/trial",
+                "body": {
+                    "ip": "198.51.100.7",
+                    "method": "GET",
+                    "path": "/",
+                    "user_agent": "Mozilla/5.0",
+                    "headers": {}
+                }
+            },
+            "expected": {
+                "status": 200,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "verdict": {
+                        "action": "allow",
+                        "reason": "ip_allowed",
+                        "detail": "198.51.100.0/24",
+                        "ban": null
+                    },
+                    "stage": "ip",
+                    "skipped": [],
+                    "steps": [
+                        {
+                            "stage": "component:1",
+                            "outcome": "passed",
+                            "action": null,
+                            "reason": null,
+                            "detail": null
+                        },
+                        {
+                            "stage": "ip",
+                            "outcome": "decided",
+                            "action": "allow",
+                            "reason": "ip_allowed",
+                            "detail": "198.51.100.0/24"
+                        },
+                        {
+                            "stage": "rule_list",
+                            "outcome": "not_reached",
+                            "action": null,
+                            "reason": null,
+                            "detail": null
+                        },
+                        {
+                            "stage": "trusted_bots",
+                            "outcome": "not_reached",
+                            "action": null,
+                            "reason": null,
+                            "detail": null
+                        },
+                        {
+                            "stage": "honeypot",
+                            "outcome": "not_reached",
+                            "action": null,
+                            "reason": null,
+                            "detail": null
+                        },
+                        {
+                            "stage": "probes",
+                            "outcome": "not_reached",
+                            "action": null,
+                            "reason": null,
+                            "detail": null
+                        },
+                        {
+                            "stage": "user_agent",
+                            "outcome": "not_reached",
+                            "action": null,
+                            "reason": null,
+                            "detail": null
+                        },
+                        {
+                            "stage": "header",
+                            "outcome": "not_reached",
+                            "action": null,
+                            "reason": null,
+                            "detail": null
+                        },
+                        {
+                            "stage": "rdns",
+                            "outcome": "off",
+                            "action": null,
+                            "reason": null,
+                            "detail": null
+                        },
+                        {
+                            "stage": "component:2",
+                            "outcome": "not_reached",
+                            "action": null,
+                            "reason": null,
+                            "detail": null
+                        },
+                        {
+                            "stage": "frequency",
+                            "outcome": "off",
+                            "action": null,
+                            "reason": null,
+                            "detail": null
+                        },
+                        {
+                            "stage": "cookie",
+                            "outcome": "not_reached",
+                            "action": null,
+                            "reason": null,
+                            "detail": null
+                        },
+                        {
+                            "stage": "referer",
+                            "outcome": "off",
+                            "action": null,
+                            "reason": null,
+                            "detail": null
+                        },
+                        {
+                            "stage": "multi_session",
+                            "outcome": "off",
+                            "action": null,
+                            "reason": null,
+                            "detail": null
+                        },
+                        {
+                            "stage": "session_limit",
+                            "outcome": "off",
+                            "action": null,
+                            "reason": null,
+                            "detail": null
+                        }
+                    ]
+                }
+            }
+        }
+    ]
+}

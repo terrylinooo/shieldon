@@ -1,0 +1,33 @@
+{
+    "operationId": "updateUser",
+    "variant": "none",
+    "description": "An account that does not exist: 404.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "updateUser",
+            "request": {
+                "method": "PUT",
+                "path": "/api/users/999",
+                "body": {
+                    "name": "Nobody",
+                    "role": "viewer"
+                }
+            },
+            "expected": {
+                "status": 404,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>"
+                }
+            }
+        }
+    ]
+}

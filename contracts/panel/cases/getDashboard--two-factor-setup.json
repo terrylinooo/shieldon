@@ -1,0 +1,30 @@
+{
+    "operationId": "getDashboard",
+    "variant": "two-factor-setup",
+    "description": "An account that must set up two-factor authentication first gets 403, reason \"two_factor_setup\".",
+    "actor": {
+        "user": "alan",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "getDashboard",
+            "request": {
+                "method": "GET",
+                "path": "/api/dashboard"
+            },
+            "expected": {
+                "status": 403,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>",
+                    "reason": "two_factor_setup"
+                }
+            }
+        }
+    ]
+}

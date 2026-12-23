@@ -1,0 +1,38 @@
+{
+    "operationId": "getRule",
+    "variant": "ipv6",
+    "description": "An IPv6 rule, the address written in full.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "getRule",
+            "request": {
+                "method": "GET",
+                "path": "/api/rules/2001:db8:0:0:0:0:0:bad"
+            },
+            "expected": {
+                "status": 200,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "data": {
+                        "ip": "2001:db8::bad",
+                        "type": "deny",
+                        "reason": "manual_ban",
+                        "created_at": "2026-11-23T12:00:00+00:00",
+                        "expires_at": null,
+                        "seconds_left": null,
+                        "attempts": 0,
+                        "last_attempt_at": null
+                    }
+                }
+            }
+        }
+    ]
+}

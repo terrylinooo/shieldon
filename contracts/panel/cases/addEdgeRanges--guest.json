@@ -1,0 +1,34 @@
+{
+    "operationId": "addEdgeRanges",
+    "variant": "guest",
+    "description": "A guest gets 401, reason \"unauthenticated\".",
+    "actor": {
+        "user": null
+    },
+    "steps": [
+        {
+            "operationId": "addEdgeRanges",
+            "request": {
+                "method": "POST",
+                "path": "/api/edge/ranges/cloudflare",
+                "body": {
+                    "ranges": [
+                        "1.0.0.0/24"
+                    ]
+                }
+            },
+            "expected": {
+                "status": 401,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>",
+                    "reason": "unauthenticated"
+                }
+            }
+        }
+    ]
+}

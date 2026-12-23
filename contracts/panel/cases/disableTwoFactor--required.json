@@ -1,0 +1,59 @@
+{
+    "operationId": "disableTwoFactor",
+    "variant": "required",
+    "description": "The role requires two-factor authentication: it stays on.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "updateTwoFactorPolicy",
+            "request": {
+                "method": "PUT",
+                "path": "/api/users/two-factor-policy",
+                "body": {
+                    "roles": [
+                        "owner"
+                    ]
+                }
+            },
+            "expected": {
+                "status": 200,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "policy": {
+                        "roles": [
+                            "owner"
+                        ]
+                    }
+                }
+            }
+        },
+        {
+            "operationId": "disableTwoFactor",
+            "request": {
+                "method": "DELETE",
+                "path": "/api/account/two-factor"
+            },
+            "expected": {
+                "status": 422,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>",
+                    "errors": {
+                        "two_factor": "<any:array>"
+                    }
+                }
+            }
+        }
+    ]
+}

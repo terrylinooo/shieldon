@@ -1,0 +1,52 @@
+{
+    "operationId": "syncEdge",
+    "variant": "throttled",
+    "description": "Six syncs a minute, then 429.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "syncEdge",
+            "request": {
+                "method": "POST",
+                "path": "/api/edge/sync"
+            },
+            "repeat": 6,
+            "expected": {
+                "status": 200,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "queued": true,
+                    "dry_run": false
+                }
+            }
+        },
+        {
+            "operationId": "syncEdge",
+            "request": {
+                "method": "POST",
+                "path": "/api/edge/sync"
+            },
+            "expected": {
+                "status": 429,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'",
+                    "retry-after": "60",
+                    "x-ratelimit-limit": "6",
+                    "x-ratelimit-remaining": "0"
+                },
+                "body": {
+                    "message": "<any:string>"
+                }
+            }
+        }
+    ]
+}

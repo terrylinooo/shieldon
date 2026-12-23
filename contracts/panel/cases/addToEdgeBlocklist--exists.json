@@ -1,0 +1,32 @@
+{
+    "operationId": "addToEdgeBlocklist",
+    "variant": "exists",
+    "description": "An address with a rule already: 409.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "addToEdgeBlocklist",
+            "request": {
+                "method": "POST",
+                "path": "/api/edge/blocklist",
+                "body": {
+                    "ip": "1.0.0.50"
+                }
+            },
+            "expected": {
+                "status": 409,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>"
+                }
+            }
+        }
+    ]
+}

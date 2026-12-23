@@ -1,0 +1,35 @@
+{
+    "operationId": "logout",
+    "variant": "guest",
+    "description": "A guest may sign out too: nothing to end.",
+    "actor": {
+        "user": null
+    },
+    "steps": [
+        {
+            "operationId": "logout",
+            "request": {
+                "method": "POST",
+                "path": "/api/auth/logout"
+            },
+            "expected": {
+                "status": 200,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "mode": "shieldon",
+                    "state": "guest",
+                    "user": null,
+                    "app_user": null,
+                    "permissions": [],
+                    "setup_required": false,
+                    "session_minutes": 30,
+                    "csrf_token": "<any:string>"
+                }
+            }
+        }
+    ]
+}

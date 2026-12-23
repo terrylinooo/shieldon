@@ -1,0 +1,59 @@
+{
+    "operationId": "listAudit",
+    "variant": "invalid",
+    "description": "A resource not known, and a date that is not one.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "listAudit",
+            "request": {
+                "method": "GET",
+                "path": "/api/audit",
+                "query": {
+                    "resource": "nope"
+                }
+            },
+            "expected": {
+                "status": 422,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>",
+                    "errors": {
+                        "resource": "<any:array>"
+                    }
+                }
+            }
+        },
+        {
+            "operationId": "listAudit",
+            "request": {
+                "method": "GET",
+                "path": "/api/audit",
+                "query": {
+                    "until": "yesterday"
+                }
+            },
+            "expected": {
+                "status": 422,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>",
+                    "errors": {
+                        "until": "<any:array>"
+                    }
+                }
+            }
+        }
+    ]
+}

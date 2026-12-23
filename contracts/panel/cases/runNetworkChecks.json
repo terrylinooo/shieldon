@@ -1,0 +1,38 @@
+{
+    "operationId": "runNetworkChecks",
+    "variant": "default",
+    "description": "The health checks with the network calls, the fake Cloudflare answering.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "runNetworkChecks",
+            "request": {
+                "method": "POST",
+                "path": "/api/system/network-checks"
+            },
+            "expected": {
+                "status": 200,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "install": "<ecosystem>",
+                    "features": "<ecosystem>",
+                    "variables": "<ecosystem>",
+                    "storage": "<ecosystem>",
+                    "health": {
+                        "network": true,
+                        "counts": "<ecosystem>",
+                        "checks": "<ecosystem>"
+                    },
+                    "config_file": "<ecosystem>"
+                }
+            }
+        }
+    ]
+}

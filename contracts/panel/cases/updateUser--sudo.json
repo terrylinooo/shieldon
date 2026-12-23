@@ -1,0 +1,35 @@
+{
+    "operationId": "updateUser",
+    "variant": "sudo",
+    "description": "Out of sudo mode (signed in 20 minutes ago, not confirmed since) the change answers 423, reason \"confirm\".",
+    "actor": {
+        "user": "ada",
+        "sudo": false
+    },
+    "steps": [
+        {
+            "operationId": "updateUser",
+            "request": {
+                "method": "PUT",
+                "path": "/api/users/4",
+                "body": {
+                    "name": "Vera Viewer",
+                    "role": "operator",
+                    "permissions": null
+                }
+            },
+            "expected": {
+                "status": 423,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>",
+                    "reason": "confirm"
+                }
+            }
+        }
+    ]
+}

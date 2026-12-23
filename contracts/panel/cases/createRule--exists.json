@@ -1,0 +1,33 @@
+{
+    "operationId": "createRule",
+    "variant": "exists",
+    "description": "An address that has a rule already: 409.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "createRule",
+            "request": {
+                "method": "POST",
+                "path": "/api/rules",
+                "body": {
+                    "ip": "203.0.113.9",
+                    "type": "deny"
+                }
+            },
+            "expected": {
+                "status": 409,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>"
+                }
+            }
+        }
+    ]
+}

@@ -1,0 +1,59 @@
+{
+    "operationId": "listRules",
+    "variant": "invalid",
+    "description": "An address that is not one, and a page too large.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "listRules",
+            "request": {
+                "method": "GET",
+                "path": "/api/rules",
+                "query": {
+                    "ip": "nope"
+                }
+            },
+            "expected": {
+                "status": 422,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>",
+                    "errors": {
+                        "ip": "<any:array>"
+                    }
+                }
+            }
+        },
+        {
+            "operationId": "listRules",
+            "request": {
+                "method": "GET",
+                "path": "/api/rules",
+                "query": {
+                    "per_page": "500"
+                }
+            },
+            "expected": {
+                "status": 422,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>",
+                    "errors": {
+                        "per_page": "<any:array>"
+                    }
+                }
+            }
+        }
+    ]
+}

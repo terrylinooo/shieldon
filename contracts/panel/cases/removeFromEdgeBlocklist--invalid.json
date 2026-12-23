@@ -1,0 +1,39 @@
+{
+    "operationId": "removeFromEdgeBlocklist",
+    "variant": "invalid",
+    "description": "An address that is not one, named by its index.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "removeFromEdgeBlocklist",
+            "request": {
+                "method": "POST",
+                "path": "/api/edge/blocklist/remove",
+                "body": {
+                    "addresses": [
+                        "1.0.0.50",
+                        "nope"
+                    ],
+                    "keep_ban": false
+                }
+            },
+            "expected": {
+                "status": 422,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>",
+                    "errors": {
+                        "addresses.1": "<any:array>"
+                    }
+                }
+            }
+        }
+    ]
+}

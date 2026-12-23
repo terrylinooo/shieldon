@@ -1,0 +1,87 @@
+{
+    "operationId": "createRule",
+    "variant": "invalid",
+    "description": "An address that is not one, a type not offered, seconds out of range.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "createRule",
+            "request": {
+                "method": "POST",
+                "path": "/api/rules",
+                "body": {
+                    "ip": "999.0.0.1",
+                    "type": "deny"
+                }
+            },
+            "expected": {
+                "status": 422,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>",
+                    "errors": {
+                        "ip": "<any:array>"
+                    }
+                }
+            }
+        },
+        {
+            "operationId": "createRule",
+            "request": {
+                "method": "POST",
+                "path": "/api/rules",
+                "body": {
+                    "ip": "192.0.2.44",
+                    "type": "temporary_deny"
+                }
+            },
+            "expected": {
+                "status": 422,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>",
+                    "errors": {
+                        "type": "<any:array>"
+                    }
+                }
+            }
+        },
+        {
+            "operationId": "createRule",
+            "request": {
+                "method": "POST",
+                "path": "/api/rules",
+                "body": {
+                    "ip": "192.0.2.44",
+                    "type": "deny",
+                    "seconds": 0
+                }
+            },
+            "expected": {
+                "status": 422,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>",
+                    "errors": {
+                        "seconds": "<any:array>"
+                    }
+                }
+            }
+        }
+    ]
+}

@@ -1,0 +1,27 @@
+{
+    "operationId": "getRestOpenApi",
+    "variant": "default",
+    "description": "The REST API's OpenAPI document (a later phase: any object).",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "getRestOpenApi",
+            "request": {
+                "method": "GET",
+                "path": "/api/docs/openapi.json"
+            },
+            "expected": {
+                "status": 200,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": "<any:object>"
+            }
+        }
+    ]
+}

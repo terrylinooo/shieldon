@@ -1,0 +1,39 @@
+{
+    "operationId": "arrangePipeline",
+    "variant": "invalid",
+    "description": "A stage that does not exist.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "arrangePipeline",
+            "request": {
+                "method": "PUT",
+                "path": "/api/components/pipeline",
+                "body": {
+                    "order": [
+                        "ip",
+                        "nope"
+                    ],
+                    "disabled": []
+                }
+            },
+            "expected": {
+                "status": 422,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>",
+                    "errors": {
+                        "order": "<any:array>"
+                    }
+                }
+            }
+        }
+    ]
+}

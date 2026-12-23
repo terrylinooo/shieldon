@@ -1,0 +1,31 @@
+{
+    "operationId": "deleteLogo",
+    "variant": "none",
+    "description": "No logo to take away: the same answer.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "deleteLogo",
+            "request": {
+                "method": "DELETE",
+                "path": "/api/logo"
+            },
+            "expected": {
+                "status": 200,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "url": null,
+                    "custom": false,
+                    "max_bytes": 262144
+                }
+            }
+        }
+    ]
+}

@@ -1,0 +1,34 @@
+{
+    "operationId": "checkEdgeRange",
+    "variant": "default",
+    "description": "An address inside Cloudflare's ranges.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "checkEdgeRange",
+            "request": {
+                "method": "GET",
+                "path": "/api/edge/ranges/cloudflare/check",
+                "query": {
+                    "ip": "103.21.244.1"
+                }
+            },
+            "expected": {
+                "status": 200,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "ip": "103.21.244.1",
+                    "inside": true,
+                    "range": "103.21.244.0/22"
+                }
+            }
+        }
+    ]
+}

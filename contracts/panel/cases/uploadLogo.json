@@ -1,0 +1,114 @@
+{
+    "operationId": "uploadLogo",
+    "variant": "default",
+    "description": "A PNG logo; the shell and the logo route serve it, cached for good at the URL that names its version.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "uploadLogo",
+            "request": {
+                "method": "POST",
+                "path": "/api/logo",
+                "multipart": {
+                    "logo": {
+                        "filename": "logo.png",
+                        "base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABAQMAAADO7O3JAAAAA1BMVEUKfW/tccN+AAAACklEQVQI12NgAAAAAgAB4iG8MwAAAABJRU5ErkJggg=="
+                    }
+                }
+            },
+            "expected": {
+                "status": 200,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "url": "/shieldon/logo?v=ca57ee2691d72b33",
+                    "custom": true,
+                    "max_bytes": 262144
+                }
+            }
+        },
+        {
+            "operationId": "getShellHome",
+            "request": {
+                "method": "GET",
+                "path": "/"
+            },
+            "expected": {
+                "status": 200,
+                "headers": {
+                    "content-type": "text/html",
+                    "cache-control": "no-store, private",
+                    "x-robots-tag": "noindex, nofollow",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "html": {
+                    "bootstrap": {
+                        "basePath": "/shieldon",
+                        "apiPath": "/shieldon/api",
+                        "csrfToken": "<any:string>",
+                        "locale": "en",
+                        "appName": "<ecosystem>",
+                        "logo": {
+                            "url": "/shieldon/logo?v=ca57ee2691d72b33",
+                            "custom": true,
+                            "max_bytes": 262144
+                        },
+                        "auth": "shieldon"
+                    }
+                }
+            }
+        },
+        {
+            "operationId": "getLogo",
+            "request": {
+                "method": "GET",
+                "path": "/logo"
+            },
+            "expected": {
+                "status": 200,
+                "headers": {
+                    "content-type": "image/png",
+                    "cache-control": "no-cache, private",
+                    "x-content-type-options": "nosniff",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox"
+                },
+                "bytes": {
+                    "sha256": "ca57ee2691d72b33efc49b9213ea559cfefcae2b17d4857aa8bfa47fd3916656",
+                    "length": 82
+                }
+            }
+        },
+        {
+            "operationId": "getLogo",
+            "request": {
+                "method": "GET",
+                "path": "/logo",
+                "query": {
+                    "v": "ca57ee2691d72b33"
+                }
+            },
+            "expected": {
+                "status": 200,
+                "headers": {
+                    "content-type": "image/png",
+                    "cache-control": "immutable, max-age=31536000, private",
+                    "x-content-type-options": "nosniff",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox"
+                },
+                "bytes": {
+                    "sha256": "ca57ee2691d72b33efc49b9213ea559cfefcae2b17d4857aa8bfa47fd3916656",
+                    "length": 82
+                }
+            }
+        }
+    ]
+}

@@ -1,0 +1,413 @@
+{
+    "operationId": "resetUserTwoFactor",
+    "variant": "default",
+    "description": "An account's two-factor setup cleared.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "resetUserTwoFactor",
+            "request": {
+                "method": "DELETE",
+                "path": "/api/users/3/two-factor"
+            },
+            "expected": {
+                "status": 204,
+                "headers": {
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "empty": true
+            }
+        },
+        {
+            "operationId": "listUsers",
+            "request": {
+                "method": "GET",
+                "path": "/api/users"
+            },
+            "expected": {
+                "status": 200,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "data": [
+                        {
+                            "id": 1,
+                            "username": "ada",
+                            "name": "Ada Admin",
+                            "role": "owner",
+                            "permissions": [
+                                "dashboard:view",
+                                "rules:view",
+                                "rules:create",
+                                "rules:update",
+                                "rules:delete",
+                                "logs:view",
+                                "logs:export",
+                                "edge:view",
+                                "edge:create",
+                                "edge:update",
+                                "edge:delete",
+                                "edge:sync",
+                                "edge:test",
+                                "edge_credentials:view",
+                                "edge_credentials:update",
+                                "settings:view",
+                                "settings:update",
+                                "components:view",
+                                "components:create",
+                                "components:update",
+                                "components:delete",
+                                "users:view",
+                                "users:create",
+                                "users:update",
+                                "users:delete",
+                                "api_keys:view",
+                                "api_keys:create",
+                                "api_keys:update",
+                                "api_keys:delete",
+                                "audit:view",
+                                "approvals:view",
+                                "approvals:update",
+                                "system:view"
+                            ],
+                            "custom": false,
+                            "two_factor": true,
+                            "last_login_at": "2026-12-01T12:00:00+00:00",
+                            "last_login_ip": "127.0.0.1",
+                            "created_at": "2026-11-02T09:15:00+00:00"
+                        },
+                        {
+                            "id": 2,
+                            "username": "alan",
+                            "name": "Alan Admin",
+                            "role": "admin",
+                            "permissions": [
+                                "dashboard:view",
+                                "rules:view",
+                                "rules:create",
+                                "rules:update",
+                                "rules:delete",
+                                "logs:view",
+                                "logs:export",
+                                "edge:view",
+                                "edge:create",
+                                "edge:update",
+                                "edge:delete",
+                                "edge:sync",
+                                "edge:test",
+                                "edge_credentials:view",
+                                "edge_credentials:update",
+                                "settings:view",
+                                "settings:update",
+                                "components:view",
+                                "components:create",
+                                "components:update",
+                                "components:delete",
+                                "api_keys:view",
+                                "api_keys:create",
+                                "api_keys:update",
+                                "api_keys:delete",
+                                "audit:view",
+                                "approvals:view",
+                                "approvals:update",
+                                "system:view"
+                            ],
+                            "custom": false,
+                            "two_factor": false,
+                            "last_login_at": "2026-11-25T09:00:00+00:00",
+                            "last_login_ip": "198.51.100.8",
+                            "created_at": "2026-11-06T12:00:00+00:00"
+                        },
+                        {
+                            "id": 5,
+                            "username": "nora",
+                            "name": "Nora No-Access",
+                            "role": "viewer",
+                            "permissions": [],
+                            "custom": true,
+                            "two_factor": false,
+                            "last_login_at": null,
+                            "last_login_ip": null,
+                            "created_at": "2026-11-28T12:00:00+00:00"
+                        },
+                        {
+                            "id": 3,
+                            "username": "otto",
+                            "name": "Otto Operator",
+                            "role": "operator",
+                            "permissions": [
+                                "dashboard:view",
+                                "rules:view",
+                                "rules:create",
+                                "rules:update",
+                                "rules:delete",
+                                "logs:view",
+                                "logs:export",
+                                "edge:view",
+                                "edge:create",
+                                "edge:update",
+                                "edge:delete",
+                                "edge:sync",
+                                "edge:test",
+                                "edge_credentials:view",
+                                "settings:view",
+                                "components:view",
+                                "api_keys:view",
+                                "api_keys:create",
+                                "api_keys:delete",
+                                "approvals:view",
+                                "approvals:update"
+                            ],
+                            "custom": false,
+                            "two_factor": false,
+                            "last_login_at": "2026-12-01T07:00:00+00:00",
+                            "last_login_ip": "203.0.113.70",
+                            "created_at": "2026-11-13T12:00:00+00:00"
+                        },
+                        {
+                            "id": 4,
+                            "username": "vera",
+                            "name": "Vera Viewer",
+                            "role": "viewer",
+                            "permissions": [
+                                "dashboard:view",
+                                "rules:view",
+                                "logs:view",
+                                "edge:view",
+                                "edge_credentials:view",
+                                "settings:view",
+                                "components:view",
+                                "approvals:view"
+                            ],
+                            "custom": false,
+                            "two_factor": false,
+                            "last_login_at": null,
+                            "last_login_ip": null,
+                            "created_at": "2026-11-21T12:00:00+00:00"
+                        }
+                    ],
+                    "matrix": [
+                        {
+                            "resource": "dashboard",
+                            "actions": [
+                                "view"
+                            ],
+                            "owner_only": false
+                        },
+                        {
+                            "resource": "rules",
+                            "actions": [
+                                "view",
+                                "create",
+                                "update",
+                                "delete"
+                            ],
+                            "owner_only": false
+                        },
+                        {
+                            "resource": "logs",
+                            "actions": [
+                                "view",
+                                "export"
+                            ],
+                            "owner_only": false
+                        },
+                        {
+                            "resource": "edge",
+                            "actions": [
+                                "view",
+                                "create",
+                                "update",
+                                "delete",
+                                "sync",
+                                "test"
+                            ],
+                            "owner_only": false
+                        },
+                        {
+                            "resource": "edge_credentials",
+                            "actions": [
+                                "view",
+                                "update"
+                            ],
+                            "owner_only": false
+                        },
+                        {
+                            "resource": "settings",
+                            "actions": [
+                                "view",
+                                "update"
+                            ],
+                            "owner_only": false
+                        },
+                        {
+                            "resource": "components",
+                            "actions": [
+                                "view",
+                                "create",
+                                "update",
+                                "delete"
+                            ],
+                            "owner_only": false
+                        },
+                        {
+                            "resource": "users",
+                            "actions": [
+                                "view",
+                                "create",
+                                "update",
+                                "delete"
+                            ],
+                            "owner_only": true
+                        },
+                        {
+                            "resource": "api_keys",
+                            "actions": [
+                                "view",
+                                "create",
+                                "update",
+                                "delete"
+                            ],
+                            "owner_only": false
+                        },
+                        {
+                            "resource": "audit",
+                            "actions": [
+                                "view"
+                            ],
+                            "owner_only": false
+                        },
+                        {
+                            "resource": "approvals",
+                            "actions": [
+                                "view",
+                                "update"
+                            ],
+                            "owner_only": false
+                        },
+                        {
+                            "resource": "system",
+                            "actions": [
+                                "view"
+                            ],
+                            "owner_only": false
+                        }
+                    ],
+                    "roles": {
+                        "owner": [
+                            "dashboard:view",
+                            "rules:view",
+                            "rules:create",
+                            "rules:update",
+                            "rules:delete",
+                            "logs:view",
+                            "logs:export",
+                            "edge:view",
+                            "edge:create",
+                            "edge:update",
+                            "edge:delete",
+                            "edge:sync",
+                            "edge:test",
+                            "edge_credentials:view",
+                            "edge_credentials:update",
+                            "settings:view",
+                            "settings:update",
+                            "components:view",
+                            "components:create",
+                            "components:update",
+                            "components:delete",
+                            "users:view",
+                            "users:create",
+                            "users:update",
+                            "users:delete",
+                            "api_keys:view",
+                            "api_keys:create",
+                            "api_keys:update",
+                            "api_keys:delete",
+                            "audit:view",
+                            "approvals:view",
+                            "approvals:update",
+                            "system:view"
+                        ],
+                        "admin": [
+                            "dashboard:view",
+                            "rules:view",
+                            "rules:create",
+                            "rules:update",
+                            "rules:delete",
+                            "logs:view",
+                            "logs:export",
+                            "edge:view",
+                            "edge:create",
+                            "edge:update",
+                            "edge:delete",
+                            "edge:sync",
+                            "edge:test",
+                            "edge_credentials:view",
+                            "edge_credentials:update",
+                            "settings:view",
+                            "settings:update",
+                            "components:view",
+                            "components:create",
+                            "components:update",
+                            "components:delete",
+                            "api_keys:view",
+                            "api_keys:create",
+                            "api_keys:update",
+                            "api_keys:delete",
+                            "audit:view",
+                            "approvals:view",
+                            "approvals:update",
+                            "system:view"
+                        ],
+                        "operator": [
+                            "dashboard:view",
+                            "rules:view",
+                            "rules:create",
+                            "rules:update",
+                            "rules:delete",
+                            "logs:view",
+                            "logs:export",
+                            "edge:view",
+                            "edge:create",
+                            "edge:update",
+                            "edge:delete",
+                            "edge:sync",
+                            "edge:test",
+                            "edge_credentials:view",
+                            "settings:view",
+                            "components:view",
+                            "api_keys:view",
+                            "api_keys:create",
+                            "api_keys:delete",
+                            "approvals:view",
+                            "approvals:update"
+                        ],
+                        "viewer": [
+                            "dashboard:view",
+                            "rules:view",
+                            "logs:view",
+                            "edge:view",
+                            "edge_credentials:view",
+                            "settings:view",
+                            "components:view",
+                            "approvals:view"
+                        ]
+                    },
+                    "policy": {
+                        "roles": [
+                            "admin"
+                        ]
+                    }
+                }
+            }
+        }
+    ]
+}

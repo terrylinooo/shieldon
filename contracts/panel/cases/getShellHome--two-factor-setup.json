@@ -1,0 +1,43 @@
+{
+    "operationId": "getShellHome",
+    "variant": "two-factor-setup",
+    "description": "An account that must set up two-factor authentication first gets the shell: the frontend shows the setup.",
+    "actor": {
+        "user": "alan",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "getShellHome",
+            "request": {
+                "method": "GET",
+                "path": "/"
+            },
+            "expected": {
+                "status": 200,
+                "headers": {
+                    "content-type": "text/html",
+                    "cache-control": "no-store, private",
+                    "x-robots-tag": "noindex, nofollow",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "html": {
+                    "bootstrap": {
+                        "basePath": "/shieldon",
+                        "apiPath": "/shieldon/api",
+                        "csrfToken": "<any:string>",
+                        "locale": "en",
+                        "appName": "<ecosystem>",
+                        "logo": {
+                            "url": null,
+                            "custom": false,
+                            "max_bytes": 262144
+                        },
+                        "auth": "shieldon"
+                    }
+                }
+            }
+        }
+    ]
+}

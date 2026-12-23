@@ -1,0 +1,35 @@
+{
+    "operationId": "testProbe",
+    "variant": "invalid",
+    "description": "A path without the leading slash.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "testProbe",
+            "request": {
+                "method": "POST",
+                "path": "/api/components/probes/test",
+                "body": {
+                    "path": "no-slash"
+                }
+            },
+            "expected": {
+                "status": 422,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>",
+                    "errors": {
+                        "path": "<any:array>"
+                    }
+                }
+            }
+        }
+    ]
+}

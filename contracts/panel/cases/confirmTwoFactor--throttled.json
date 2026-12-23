@@ -1,0 +1,60 @@
+{
+    "operationId": "confirmTwoFactor",
+    "variant": "throttled",
+    "description": "Five wrong codes in a minute, and the sixth try is refused with 429.",
+    "actor": {
+        "user": "otto",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "confirmTwoFactor",
+            "request": {
+                "method": "POST",
+                "path": "/api/account/two-factor/confirm",
+                "body": {
+                    "code": "000000"
+                }
+            },
+            "repeat": 5,
+            "expected": {
+                "status": 422,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>",
+                    "errors": {
+                        "code": "<any:array>"
+                    }
+                }
+            }
+        },
+        {
+            "operationId": "confirmTwoFactor",
+            "request": {
+                "method": "POST",
+                "path": "/api/account/two-factor/confirm",
+                "body": {
+                    "code": "186687"
+                }
+            },
+            "expected": {
+                "status": 429,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'",
+                    "retry-after": "60"
+                },
+                "body": {
+                    "message": "<any:string>",
+                    "reason": "throttled",
+                    "retry_after": 60
+                }
+            }
+        }
+    ]
+}

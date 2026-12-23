@@ -1,0 +1,25 @@
+{
+    "operationId": "getShellHome",
+    "variant": "guest",
+    "description": "A guest is sent to the login page.",
+    "actor": {
+        "user": null
+    },
+    "steps": [
+        {
+            "operationId": "getShellHome",
+            "request": {
+                "method": "GET",
+                "path": "/"
+            },
+            "expected": {
+                "status": 302,
+                "headers": {
+                    "location": "/shieldon/login",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                }
+            }
+        }
+    ]
+}

@@ -1,0 +1,59 @@
+{
+    "operationId": "updateComponent",
+    "variant": "no-csrf",
+    "description": "Without the session's CSRF token the request is refused with 419.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "updateComponent",
+            "request": {
+                "method": "PUT",
+                "path": "/api/components/2",
+                "body": {
+                    "name": "Challenge scripted logins",
+                    "description": "Sign-in posts without a language are scripts.",
+                    "match": "all",
+                    "action": "challenge",
+                    "conditions": [
+                        {
+                            "field": "path",
+                            "operator": "equals",
+                            "value": "/login",
+                            "header": null,
+                            "negate": false
+                        },
+                        {
+                            "field": "method",
+                            "operator": "equals",
+                            "value": "POST",
+                            "header": null,
+                            "negate": false
+                        },
+                        {
+                            "field": "header",
+                            "operator": "present",
+                            "value": "",
+                            "header": "Accept-Language",
+                            "negate": true
+                        }
+                    ]
+                },
+                "csrf": false
+            },
+            "expected": {
+                "status": 419,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>"
+                }
+            }
+        }
+    ]
+}

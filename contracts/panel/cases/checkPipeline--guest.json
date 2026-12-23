@@ -1,0 +1,49 @@
+{
+    "operationId": "checkPipeline",
+    "variant": "guest",
+    "description": "A guest gets 401, reason \"unauthenticated\".",
+    "actor": {
+        "user": null
+    },
+    "steps": [
+        {
+            "operationId": "checkPipeline",
+            "request": {
+                "method": "POST",
+                "path": "/api/components/pipeline/check",
+                "body": {
+                    "order": [
+                        "component:1",
+                        "ip",
+                        "rule_list",
+                        "trusted_bots",
+                        "honeypot",
+                        "probes",
+                        "user_agent",
+                        "header",
+                        "rdns",
+                        "component:2",
+                        "frequency",
+                        "cookie",
+                        "referer",
+                        "multi_session",
+                        "session_limit"
+                    ],
+                    "disabled": []
+                }
+            },
+            "expected": {
+                "status": 401,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>",
+                    "reason": "unauthenticated"
+                }
+            }
+        }
+    ]
+}

@@ -1,0 +1,43 @@
+{
+    "operationId": "getShellPage",
+    "variant": "nested",
+    "description": "A page whose path holds slashes.",
+    "actor": {
+        "user": "vera",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "getShellPage",
+            "request": {
+                "method": "GET",
+                "path": "/edge/blocklist/cloudflare"
+            },
+            "expected": {
+                "status": 200,
+                "headers": {
+                    "content-type": "text/html",
+                    "cache-control": "no-store, private",
+                    "x-robots-tag": "noindex, nofollow",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "html": {
+                    "bootstrap": {
+                        "basePath": "/shieldon",
+                        "apiPath": "/shieldon/api",
+                        "csrfToken": "<any:string>",
+                        "locale": "en",
+                        "appName": "<ecosystem>",
+                        "logo": {
+                            "url": null,
+                            "custom": false,
+                            "max_bytes": 262144
+                        },
+                        "auth": "shieldon"
+                    }
+                }
+            }
+        }
+    ]
+}

@@ -1,0 +1,32 @@
+{
+    "operationId": "regenerateRecoveryCodes",
+    "variant": "off",
+    "description": "Two-factor authentication is off: no codes to renew.",
+    "actor": {
+        "user": "vera",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "regenerateRecoveryCodes",
+            "request": {
+                "method": "POST",
+                "path": "/api/account/two-factor/recovery-codes"
+            },
+            "expected": {
+                "status": 422,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>",
+                    "errors": {
+                        "two_factor": "<any:array>"
+                    }
+                }
+            }
+        }
+    ]
+}

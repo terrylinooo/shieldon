@@ -1,0 +1,159 @@
+{
+    "operationId": "addEdgeRanges",
+    "variant": "throttled",
+    "description": "Adding, removing and resetting share 30 a minute: after 30 adds, all three are refused with 429.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "addEdgeRanges",
+            "request": {
+                "method": "POST",
+                "path": "/api/edge/ranges/cloudflare",
+                "body": {
+                    "ranges": [
+                        "1.0.0.0/24"
+                    ]
+                }
+            },
+            "expected": {
+                "status": 200,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "added": 1,
+                    "edge": {
+                        "edge": "cloudflare",
+                        "label": "Cloudflare",
+                        "active": false,
+                        "refreshed": true,
+                        "edited": "2026-12-01",
+                        "updated": "2026-12-11",
+                        "source": "https://api.cloudflare.com/client/v4/ips",
+                        "problem": null,
+                        "ipv4": 16,
+                        "ipv6": 7,
+                        "refreshable": true,
+                        "published": "https://api.cloudflare.com/client/v4/ips"
+                    }
+                }
+            }
+        },
+        {
+            "operationId": "addEdgeRanges",
+            "request": {
+                "method": "POST",
+                "path": "/api/edge/ranges/cloudflare",
+                "body": {
+                    "ranges": [
+                        "1.0.0.0/24"
+                    ]
+                }
+            },
+            "repeat": 29,
+            "expected": {
+                "status": 200,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "added": 0,
+                    "edge": {
+                        "edge": "cloudflare",
+                        "label": "Cloudflare",
+                        "active": false,
+                        "refreshed": true,
+                        "edited": "2026-12-01",
+                        "updated": "2026-12-11",
+                        "source": "https://api.cloudflare.com/client/v4/ips",
+                        "problem": null,
+                        "ipv4": 16,
+                        "ipv6": 7,
+                        "refreshable": true,
+                        "published": "https://api.cloudflare.com/client/v4/ips"
+                    }
+                }
+            }
+        },
+        {
+            "operationId": "addEdgeRanges",
+            "request": {
+                "method": "POST",
+                "path": "/api/edge/ranges/cloudflare",
+                "body": {
+                    "ranges": [
+                        "1.0.0.0/24"
+                    ]
+                }
+            },
+            "expected": {
+                "status": 429,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'",
+                    "retry-after": "60",
+                    "x-ratelimit-limit": "30",
+                    "x-ratelimit-remaining": "0"
+                },
+                "body": {
+                    "message": "<any:string>"
+                }
+            }
+        },
+        {
+            "operationId": "removeEdgeRanges",
+            "request": {
+                "method": "DELETE",
+                "path": "/api/edge/ranges/cloudflare",
+                "body": {
+                    "ranges": [
+                        "173.245.48.0/20"
+                    ]
+                }
+            },
+            "expected": {
+                "status": 429,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'",
+                    "retry-after": "60",
+                    "x-ratelimit-limit": "30",
+                    "x-ratelimit-remaining": "0"
+                },
+                "body": {
+                    "message": "<any:string>"
+                }
+            }
+        },
+        {
+            "operationId": "resetEdgeRanges",
+            "request": {
+                "method": "POST",
+                "path": "/api/edge/ranges/cloudflare/reset"
+            },
+            "expected": {
+                "status": 429,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'",
+                    "retry-after": "60",
+                    "x-ratelimit-limit": "30",
+                    "x-ratelimit-remaining": "0"
+                },
+                "body": {
+                    "message": "<any:string>"
+                }
+            }
+        }
+    ]
+}

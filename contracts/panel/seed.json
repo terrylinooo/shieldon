@@ -1,0 +1,5068 @@
+{
+    "version": 1,
+    "now": "2026-12-01T12:00:00+00:00",
+    "client": {
+        "ip": "127.0.0.1",
+        "user_agent": "ShieldonContract/1.0"
+    },
+    "users": [
+        {
+            "id": 1,
+            "username": "ada",
+            "name": "Ada Admin",
+            "role": "owner",
+            "permissions": null,
+            "password": "ada sample passphrase (fake)",
+            "two_factor": {
+                "secret": "KNUGSZLMMRXW4U3FMVSEMYLLMUYDAMBR",
+                "confirmed_at": "2026-11-11T12:00:00+00:00",
+                "recovery_codes": [
+                    "aaaaa-bbbb2",
+                    "ccccc-dddd3",
+                    "eeeee-ffff4",
+                    "ggggg-hhhh5",
+                    "jjjjj-kkkk6",
+                    "mmmmm-nnnn7",
+                    "ppppp-qqqq8",
+                    "rrrrr-ssss9",
+                    "ttttt-uuuu2",
+                    "vvvvv-wwww3"
+                ]
+            },
+            "last_login_at": "2026-11-30T10:00:00+00:00",
+            "last_login_ip": "198.51.100.7",
+            "created_at": "2026-11-02T09:15:00+00:00",
+            "updated_at": "2026-11-11T12:00:00+00:00"
+        },
+        {
+            "id": 2,
+            "username": "alan",
+            "name": "Alan Admin",
+            "role": "admin",
+            "permissions": null,
+            "password": "alan sample passphrase (fake)",
+            "two_factor": null,
+            "last_login_at": "2026-11-25T09:00:00+00:00",
+            "last_login_ip": "198.51.100.8",
+            "created_at": "2026-11-06T12:00:00+00:00",
+            "updated_at": "2026-11-06T12:00:00+00:00"
+        },
+        {
+            "id": 3,
+            "username": "otto",
+            "name": "Otto Operator",
+            "role": "operator",
+            "permissions": null,
+            "password": "otto sample passphrase (fake)",
+            "two_factor": {
+                "secret": "KNUGSZLMMRXW4U3FMVSEMYLLMUYDAMBT",
+                "confirmed_at": null,
+                "recovery_codes": []
+            },
+            "last_login_at": "2026-12-01T07:00:00+00:00",
+            "last_login_ip": "203.0.113.70",
+            "created_at": "2026-11-13T12:00:00+00:00",
+            "updated_at": "2026-12-01T07:00:00+00:00"
+        },
+        {
+            "id": 4,
+            "username": "vera",
+            "name": "Vera Viewer",
+            "role": "viewer",
+            "permissions": null,
+            "password": "vera sample passphrase (fake)",
+            "two_factor": null,
+            "last_login_at": null,
+            "last_login_ip": null,
+            "created_at": "2026-11-21T12:00:00+00:00",
+            "updated_at": "2026-11-21T12:00:00+00:00"
+        },
+        {
+            "id": 5,
+            "username": "nora",
+            "name": "Nora No-Access",
+            "role": "viewer",
+            "permissions": [],
+            "password": "nora sample passphrase (fake)",
+            "two_factor": null,
+            "last_login_at": null,
+            "last_login_ip": null,
+            "created_at": "2026-11-28T12:00:00+00:00",
+            "updated_at": "2026-11-28T12:00:00+00:00"
+        }
+    ],
+    "two_factor_policy": [
+        "admin"
+    ],
+    "rules": [
+        {
+            "ip": "203.0.113.9",
+            "type": "deny",
+            "reason": "manual_ban",
+            "created_at": "2026-11-19T12:00:00+00:00",
+            "expires_at": null,
+            "attempts": 0,
+            "last_attempt_at": null
+        },
+        {
+            "ip": "1.0.0.50",
+            "type": "deny",
+            "reason": "manual_ban",
+            "created_at": "2026-11-26T10:00:00+00:00",
+            "expires_at": null,
+            "attempts": 0,
+            "last_attempt_at": null
+        },
+        {
+            "ip": "1.0.0.51",
+            "type": "deny",
+            "reason": "scan_probe",
+            "created_at": "2026-11-28T11:00:00+00:00",
+            "expires_at": null,
+            "attempts": 2,
+            "last_attempt_at": "2026-11-28T11:00:00+00:00"
+        },
+        {
+            "ip": "1.0.0.66",
+            "type": "deny",
+            "reason": "honeypot",
+            "created_at": "2026-11-30T08:00:00+00:00",
+            "expires_at": "2026-12-04T08:00:00+00:00",
+            "attempts": 0,
+            "last_attempt_at": null
+        },
+        {
+            "ip": "203.0.113.21",
+            "type": "deny",
+            "reason": "scan_probe",
+            "created_at": "2026-11-27T06:00:00+00:00",
+            "expires_at": null,
+            "attempts": 3,
+            "last_attempt_at": "2026-11-27T06:00:00+00:00"
+        },
+        {
+            "ip": "2001:db8::bad",
+            "type": "deny",
+            "reason": "manual_ban",
+            "created_at": "2026-11-23T12:00:00+00:00",
+            "expires_at": null,
+            "attempts": 0,
+            "last_attempt_at": null
+        },
+        {
+            "ip": "2001:db8:ff::7",
+            "type": "deny",
+            "reason": "honeypot",
+            "created_at": "2026-11-29T12:00:00+00:00",
+            "expires_at": null,
+            "attempts": 0,
+            "last_attempt_at": null
+        },
+        {
+            "ip": "192.0.2.45",
+            "type": "deny",
+            "reason": "manual_ban",
+            "created_at": "2026-12-01T09:00:00+00:00",
+            "expires_at": "2026-12-02T09:00:00+00:00",
+            "attempts": 0,
+            "last_attempt_at": null
+        },
+        {
+            "ip": "203.0.113.11",
+            "type": "temporary_deny",
+            "reason": "minutely_limit",
+            "created_at": "2026-12-01T11:40:00+00:00",
+            "expires_at": "2026-12-01T12:40:00+00:00",
+            "attempts": 2,
+            "last_attempt_at": "2026-12-01T11:40:00+00:00"
+        },
+        {
+            "ip": "203.0.113.12",
+            "type": "temporary_deny",
+            "reason": "scan_probe",
+            "created_at": "2026-12-01T10:00:00+00:00",
+            "expires_at": "2026-12-02T10:00:00+00:00",
+            "attempts": 1,
+            "last_attempt_at": "2026-12-01T10:00:00+00:00"
+        },
+        {
+            "ip": "2001:db8:42::1",
+            "type": "temporary_deny",
+            "reason": "secondly_limit",
+            "created_at": "2026-12-01T11:55:00+00:00",
+            "expires_at": "2026-12-01T12:55:00+00:00",
+            "attempts": 1,
+            "last_attempt_at": "2026-12-01T11:55:00+00:00"
+        },
+        {
+            "ip": "198.51.100.7",
+            "type": "allow",
+            "reason": "ip_allowed",
+            "created_at": "2026-11-02T12:00:00+00:00",
+            "expires_at": null,
+            "attempts": 0,
+            "last_attempt_at": null
+        },
+        {
+            "ip": "198.51.100.8",
+            "type": "allow",
+            "reason": "ip_allowed",
+            "created_at": "2026-11-06T12:00:00+00:00",
+            "expires_at": null,
+            "attempts": 0,
+            "last_attempt_at": null
+        },
+        {
+            "ip": "2001:db8:1::10",
+            "type": "allow",
+            "reason": "ip_allowed",
+            "created_at": "2026-11-24T12:00:00+00:00",
+            "expires_at": null,
+            "attempts": 0,
+            "last_attempt_at": null
+        },
+        {
+            "ip": "192.0.2.77",
+            "type": "allow",
+            "reason": "ip_allowed",
+            "created_at": "2026-12-01T11:00:00+00:00",
+            "expires_at": "2026-12-02T11:00:00+00:00",
+            "attempts": 0,
+            "last_attempt_at": null
+        }
+    ],
+    "logs": [
+        {
+            "id": 1,
+            "ip": "198.51.100.23",
+            "action": "challenge",
+            "reason": "missing_js_cookie",
+            "detail": null,
+            "method": "GET",
+            "path": "/products",
+            "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_6) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15",
+            "occurred_at": "2026-11-24T12:32:20+00:00"
+        },
+        {
+            "id": 2,
+            "ip": "192.0.2.61",
+            "action": "challenge",
+            "reason": "minutely_limit",
+            "detail": null,
+            "method": "GET",
+            "path": "/products/42",
+            "user_agent": "",
+            "occurred_at": "2026-11-24T13:21:47+00:00"
+        },
+        {
+            "id": 3,
+            "ip": "1.0.0.66",
+            "action": "deny",
+            "reason": "scan_probe",
+            "detail": "secrets",
+            "method": "GET",
+            "path": "/.env",
+            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+            "occurred_at": "2026-11-24T13:42:53+00:00"
+        },
+        {
+            "id": 4,
+            "ip": "66.249.66.2",
+            "action": "allow",
+            "reason": "trusted_bot",
+            "detail": null,
+            "method": "GET",
+            "path": "/sitemap.xml",
+            "user_agent": "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+            "occurred_at": "2026-11-24T13:44:12+00:00"
+        },
+        {
+            "id": 5,
+            "ip": "2001:db8:42::1",
+            "action": "challenge",
+            "reason": "minutely_limit",
+            "detail": null,
+            "method": "GET",
+            "path": "/products/42",
+            "user_agent": "curl/8.5.0",
+            "occurred_at": "2026-11-24T14:36:41+00:00"
+        },
+        {
+            "id": 6,
+            "ip": "66.249.66.2",
+            "action": "allow",
+            "reason": "trusted_bot",
+            "detail": null,
+            "method": "GET",
+            "path": "/products/42",
+            "user_agent": "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+            "occurred_at": "2026-11-24T14:57:12+00:00"
+        },
+        {
+            "id": 7,
+            "ip": "1.0.0.51",
+            "action": "deny",
+            "reason": "honeypot",
+            "detail": null,
+            "method": "GET",
+            "path": "/trap/admin-backup.zip",
+            "user_agent": "Mozilla/5.0 (compatible; ExampleScanner/1.0)",
+            "occurred_at": "2026-11-24T15:03:21+00:00"
+        },
+        {
+            "id": 8,
+            "ip": "2001:db8:42::1",
+            "action": "challenge",
+            "reason": "missing_js_cookie",
+            "detail": null,
+            "method": "GET",
+            "path": "/products",
+            "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_6) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15",
+            "occurred_at": "2026-11-24T15:32:14+00:00"
+        },
+        {
+            "id": 9,
+            "ip": "1.0.0.66",
+            "action": "deny",
+            "reason": "honeypot",
+            "detail": null,
+            "method": "GET",
+            "path": "/trap/old-site/",
+            "user_agent": "Mozilla/5.0 (compatible; ExampleScanner/1.0)",
+            "occurred_at": "2026-11-24T15:54:13+00:00"
+        },
+        {
+            "id": 10,
+            "ip": "192.0.2.61",
+            "action": "challenge",
+            "reason": "custom_rule",
+            "detail": "component:2",
+            "method": "POST",
+            "path": "/login",
+            "user_agent": "curl/8.5.0",
+            "occurred_at": "2026-11-24T16:08:26+00:00"
+        },
+        {
+            "id": 11,
+            "ip": "203.0.113.11",
+            "action": "deny",
+            "reason": "scan_probe",
+            "detail": "secrets",
+            "method": "GET",
+            "path": "/.env",
+            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+            "occurred_at": "2026-11-24T16:49:33+00:00"
+        },
+        {
+            "id": 12,
+            "ip": "203.0.113.12",
+            "action": "challenge",
+            "reason": "minutely_limit",
+            "detail": null,
+            "method": "GET",
+            "path": "/search?q=boots",
+            "user_agent": "Mozilla/5.0 (compatible; ExampleScanner/1.0)",
+            "occurred_at": "2026-11-24T16:50:35+00:00"
+        },
+        {
+            "id": 13,
+            "ip": "2001:db8:42::1",
+            "action": "deny",
+            "reason": "honeypot",
+            "detail": null,
+            "method": "GET",
+            "path": "/trap/admin-backup.zip",
+            "user_agent": "Mozilla/5.0 (compatible; ExampleScanner/1.0)",
+            "occurred_at": "2026-11-24T18:18:23+00:00"
+        },
+        {
+            "id": 14,
+            "ip": "198.51.100.23",
+            "action": "challenge",
+            "reason": "minutely_limit",
+            "detail": null,
+            "method": "GET",
+            "path": "/search?q=boots",
+            "user_agent": "Wget/1.21.4",
+            "occurred_at": "2026-11-24T18:39:07+00:00"
+        },
+        {
+            "id": 15,
+            "ip": "203.0.113.12",
+            "action": "deny",
+            "reason": "honeypot",
+            "detail": null,
+            "method": "GET",
+            "path": "/trap/admin-backup.zip",
+            "user_agent": "",
+            "occurred_at": "2026-11-24T19:34:36+00:00"
+        },
+        {
+            "id": 16,
+            "ip": "192.0.2.99",
+            "action": "deny",
+            "reason": "scan_probe",
+            "detail": "admin_tools",
+            "method": "GET",
+            "path": "/phpmyadmin/",
+            "user_agent": "",
+            "occurred_at": "2026-11-24T19:38:43+00:00"
+        },
+        {
+            "id": 17,
+            "ip": "1.0.0.66",
+            "action": "deny",
+            "reason": "custom_rule",
+            "detail": "component:1",
+            "method": "GET",
+            "path": "/old-admin/",
+            "user_agent": "curl/8.5.0",
+            "occurred_at": "2026-11-24T20:13:40+00:00"
+        },
+        {
+            "id": 18,
+            "ip": "192.0.2.61",
+            "action": "deny",
+            "reason": "scan_probe",
+            "detail": "wordpress",
+            "method": "GET",
+            "path": "/wp-login.php",
+            "user_agent": "Go-http-client/1.1",
+            "occurred_at": "2026-11-24T20:21:01+00:00"
+        },
+        {
+            "id": 19,
+            "ip": "2001:db8::bad",
+            "action": "deny",
+            "reason": "ip_denied",
+            "detail": null,
+            "method": "GET",
+            "path": "/login",
+            "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_6) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15",
+            "occurred_at": "2026-11-24T22:51:05+00:00"
+        },
+        {
+            "id": 20,
+            "ip": "203.0.113.12",
+            "action": "challenge",
+            "reason": "secondly_limit",
+            "detail": null,
+            "method": "POST",
+            "path": "/api/cart",
+            "user_agent": "Go-http-client/1.1",
+            "occurred_at": "2026-11-24T22:57:37+00:00"
+        },
+        {
+            "id": 21,
+            "ip": "1.0.0.50",
+            "action": "deny",
+            "reason": "manual_ban",
+            "detail": null,
+            "method": "GET",
+            "path": "/",
+            "user_agent": "curl/8.5.0",
+            "occurred_at": "2026-11-24T22:59:10+00:00"
+        },
+        {
+            "id": 22,
+            "ip": "66.249.66.2",
+            "action": "allow",
+            "reason": "trusted_bot",
+            "detail": null,
+            "method": "GET",
+            "path": "/sitemap.xml",
+            "user_agent": "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+            "occurred_at": "2026-11-24T23:46:54+00:00"
+        },
+        {
+            "id": 23,
+            "ip": "203.0.113.21",
+            "action": "challenge",
+            "reason": "missing_js_cookie",
+            "detail": null,
+            "method": "GET",
+            "path": "/",
+            "user_agent": "",
+            "occurred_at": "2026-11-25T01:26:16+00:00"
+        },
+        {
+            "id": 24,
+            "ip": "203.0.113.9",
+            "action": "deny",
+            "reason": "scan_probe",
+            "detail": "admin_tools",
+            "method": "GET",
+            "path": "/phpmyadmin/",
+            "user_agent": "Wget/1.21.4",
+            "occurred_at": "2026-11-25T01:31:25+00:00"
+        },
+        {
+            "id": 25,
+            "ip": "203.0.113.33",
+            "action": "challenge",
+            "reason": "minutely_limit",
+            "detail": null,
+            "method": "GET",
+            "path": "/search?q=boots",
+            "user_agent": "Mozilla/5.0 (compatible; ExampleScanner/1.0)",
+            "occurred_at": "2026-11-25T02:10:45+00:00"
+        },
+        {
+            "id": 26,
+            "ip": "198.51.100.23",
+            "action": "deny",
+            "reason": "custom_rule",
+            "detail": "component:1",
+            "method": "GET",
+            "path": "/old-admin/login.php",
+            "user_agent": "Mozilla/5.0 (compatible; ExampleScanner/1.0)",
+            "occurred_at": "2026-11-25T02:21:51+00:00"
+        },
+        {
+            "id": 27,
+            "ip": "198.51.100.8",
+            "action": "allow",
+            "reason": "ip_allowed",
+            "detail": null,
+            "method": "GET",
+            "path": "/admin",
+            "user_agent": "Go-http-client/1.1",
+            "occurred_at": "2026-11-25T04:46:56+00:00"
+        },
+        {
+            "id": 28,
+            "ip": "203.0.113.12",
+            "action": "deny",
+            "reason": "scan_probe",
+            "detail": "secrets",
+            "method": "GET",
+            "path": "/.env",
+            "user_agent": "",
+            "occurred_at": "2026-11-25T05:49:18+00:00"
+        },
+        {
+            "id": 29,
+            "ip": "192.0.2.45",
+            "action": "deny",
+            "reason": "honeypot",
+            "detail": null,
+            "method": "GET",
+            "path": "/trap/old-site/",
+            "user_agent": "Wget/1.21.4",
+            "occurred_at": "2026-11-25T06:55:05+00:00"
+        },
+        {
+            "id": 30,
+            "ip": "203.0.113.21",
+            "action": "deny",
+            "reason": "user_agent_denied",
+            "detail": null,
+            "method": "GET",
+            "path": "/",
+            "user_agent": "Go-http-client/1.1",
+            "occurred_at": "2026-11-25T08:29:02+00:00"
+        },
+        {
+            "id": 31,
+            "ip": "2001:db8:42::1",
+            "action": "deny",
+            "reason": "scan_probe",
+            "detail": "wordpress",
+            "method": "GET",
+            "path": "/wp-login.php",
+            "user_agent": "Mozilla/5.0 (compatible; ExampleScanner/1.0)",
+            "occurred_at": "2026-11-25T08:34:10+00:00"
+        },
+        {
+            "id": 32,
+            "ip": "203.0.113.11",
+            "action": "challenge",
+            "reason": "custom_rule",
+            "detail": "component:2",
+            "method": "POST",
+            "path": "/login",
+            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+            "occurred_at": "2026-11-25T08:34:53+00:00"
+        },
+        {
+            "id": 33,
+            "ip": "2001:db8:42::1",
+            "action": "deny",
+            "reason": "scan_probe",
+            "detail": "wordpress",
+            "method": "GET",
+            "path": "/wp-login.php",
+            "user_agent": "Mozilla/5.0 (compatible; ExampleScanner/1.0)",
+            "occurred_at": "2026-11-25T09:15:52+00:00"
+        },
+        {
+            "id": 34,
+            "ip": "203.0.113.12",
+            "action": "challenge",
+            "reason": "minutely_limit",
+            "detail": null,
+            "method": "GET",
+            "path": "/products/42",
+            "user_agent": "python-requests/2.32.3",
+            "occurred_at": "2026-11-25T09:15:55+00:00"
+        },
+        {
+            "id": 35,
+            "ip": "1.0.0.51",
+            "action": "challenge",
+            "reason": "missing_js_cookie",
+            "detail": null,
+            "method": "GET",
+            "path": "/",
+            "user_agent": "Wget/1.21.4",
+            "occurred_at": "2026-11-25T10:23:29+00:00"
+        },
+        {
+            "id": 36,
+            "ip": "203.0.113.12",
+            "action": "deny",
+            "reason": "user_agent_denied",
+            "detail": null,
+            "method": "GET",
+            "path": "/",
+            "user_agent": "Mozilla/5.0 (compatible; ExampleScanner/1.0)",
+            "occurred_at": "2026-11-25T11:19:46+00:00"
+        },
+        {
+            "id": 37,
+            "ip": "2001:db8:42::1",
+            "action": "challenge",
+            "reason": "missing_js_cookie",
+            "detail": null,
+            "method": "GET",
+            "path": "/products",
+            "user_agent": "curl/8.5.0",
+            "occurred_at": "2026-11-25T11:48:28+00:00"
+        },
+        {
+            "id": 38,
+            "ip": "198.51.100.8",
+            "action": "allow",
+            "reason": "ip_allowed",
+            "detail": null,
+            "method": "GET",
+            "path": "/admin",
+            "user_agent": "python-requests/2.32.3",
+            "occurred_at": "2026-11-25T11:54:43+00:00"
+        },
+        {
+            "id": 39,
+            "ip": "203.0.113.33",
+            "action": "deny",
+            "reason": "scan_probe",
+            "detail": "vcs",
+            "method": "GET",
+            "path": "/.git/config",
+            "user_agent": "Wget/1.21.4",
+            "occurred_at": "2026-11-25T13:34:33+00:00"
+        },
+        {
+            "id": 40,
+            "ip": "192.0.2.45",
+            "action": "deny",
+            "reason": "custom_rule",
+            "detail": "component:1",
+            "method": "GET",
+            "path": "/old-admin/login.php",
+            "user_agent": "python-requests/2.32.3",
+            "occurred_at": "2026-11-25T13:37:00+00:00"
+        },
+        {
+            "id": 41,
+            "ip": "192.0.2.45",
+            "action": "deny",
+            "reason": "honeypot",
+            "detail": null,
+            "method": "GET",
+            "path": "/trap/old-site/",
+            "user_agent": "curl/8.5.0",
+            "occurred_at": "2026-11-25T13:42:20+00:00"
+        },
+        {
+            "id": 42,
+            "ip": "192.0.2.61",
+            "action": "deny",
+            "reason": "custom_rule",
+            "detail": "component:1",
+            "method": "GET",
+            "path": "/old-admin/login.php",
+            "user_agent": "Mozilla/5.0 (compatible; ExampleScanner/1.0)",
+            "occurred_at": "2026-11-25T13:44:51+00:00"
+        },
+        {
+            "id": 43,
+            "ip": "203.0.113.9",
+            "action": "challenge",
+            "reason": "secondly_limit",
+            "detail": null,
+            "method": "POST",
+            "path": "/api/cart/items",
+            "user_agent": "curl/8.5.0",
+            "occurred_at": "2026-11-25T15:45:47+00:00"
+        },
+        {
+            "id": 44,
+            "ip": "203.0.113.11",
+            "action": "deny",
+            "reason": "honeypot",
+            "detail": null,
+            "method": "GET",
+            "path": "/trap/admin-backup.zip",
+            "user_agent": "Go-http-client/1.1",
+            "occurred_at": "2026-11-25T16:05:20+00:00"
+        },
+        {
+            "id": 45,
+            "ip": "2001:db8:77::20",
+            "action": "queue",
+            "reason": "online_limit_reached",
+            "detail": null,
+            "method": "GET",
+            "path": "/sale/limited",
+            "user_agent": "Mozilla/5.0 (compatible; ExampleScanner/1.0)",
+            "occurred_at": "2026-11-25T16:22:54+00:00"
+        },
+        {
+            "id": 46,
+            "ip": "203.0.113.58",
+            "action": "deny",
+            "reason": "honeypot",
+            "detail": null,
+            "method": "GET",
+            "path": "/trap/admin-backup.zip",
+            "user_agent": "Wget/1.21.4",
+            "occurred_at": "2026-11-25T17:42:02+00:00"
+        },
+        {
+            "id": 47,
+            "ip": "1.0.0.50",
+            "action": "challenge",
+            "reason": "minutely_limit",
+            "detail": null,
+            "method": "GET",
+            "path": "/search?q=boots",
+            "user_agent": "Go-http-client/1.1",
+            "occurred_at": "2026-11-25T17:58:08+00:00"
+        },
+        {
+            "id": 48,
+            "ip": "203.0.113.11",
+            "action": "challenge",
+            "reason": "missing_js_cookie",
+            "detail": null,
+            "method": "GET",
+            "path": "/",
+            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+            "occurred_at": "2026-11-25T18:11:33+00:00"
+        },
+        {
+            "id": 49,
+            "ip": "1.0.0.66",
+            "action": "challenge",
+            "reason": "minutely_limit",
+            "detail": null,
+            "method": "GET",
+            "path": "/products/42",
+            "user_agent": "Wget/1.21.4",
+            "occurred_at": "2026-11-25T18:26:10+00:00"
+        },
+        {
+            "id": 50,
+            "ip": "192.0.2.45",
+            "action": "deny",
+            "reason": "honeypot",
+            "detail": null,
+            "method": "GET",
+            "path": "/trap/old-site/",
+            "user_agent": "",
+            "occurred_at": "2026-11-25T18:35:16+00:00"
+        },
+        {
+            "id": 51,
+            "ip": "203.0.113.11",
+            "action": "deny",
+            "reason": "custom_rule",
+            "detail": "component:1",
+            "method": "GET",
+            "path": "/old-admin/login.php",
+            "user_agent": "curl/8.5.0",
+            "occurred_at": "2026-11-25T19:27:26+00:00"
+        },
+        {
+            "id": 52,
+            "ip": "66.249.66.2",
+            "action": "allow",
+            "reason": "trusted_bot",
+            "detail": null,
+            "method": "GET",
+            "path": "/sitemap.xml",
+            "user_agent": "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+            "occurred_at": "2026-11-25T20:02:47+00:00"
+        },
+        {
+            "id": 53,
+            "ip": "198.51.100.23",
+            "action": "challenge",
+            "reason": "secondly_limit",
+            "detail": null,
+            "method": "POST",
+            "path": "/api/cart/items",
+            "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_6) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15",
+            "occurred_at": "2026-11-25T20:37:50+00:00"
+        },
+        {
+            "id": 54,
+            "ip": "2001:db8:1::10",
+            "action": "allow",
+            "reason": "ip_allowed",
+            "detail": null,
+            "method": "GET",
+            "path": "/admin",
+            "user_agent": "Go-http-client/1.1",
+            "occurred_at": "2026-11-25T21:44:32+00:00"
+        },
+        {
+            "id": 55,
+            "ip": "203.0.113.21",
+            "action": "deny",
+            "reason": "user_agent_denied",
+            "detail": null,
+            "method": "GET",
+            "path": "/sitemap.xml",
+            "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_6) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15",
+            "occurred_at": "2026-11-25T21:46:11+00:00"
+        },
+        {
+            "id": 56,
+            "ip": "192.0.2.61",
+            "action": "deny",
+            "reason": "scan_probe",
+            "detail": "secrets",
+            "method": "GET",
+            "path": "/.env",
+            "user_agent": "python-requests/2.32.3",
+            "occurred_at": "2026-11-25T21:55:18+00:00"
+        },
+        {
+            "id": 57,
+            "ip": "2001:db8:77::20",
+            "action": "challenge",
+            "reason": "custom_rule",
+            "detail": "component:2",
+            "method": "POST",
+            "path": "/login",
+            "user_agent": "",
+            "occurred_at": "2026-11-25T22:11:42+00:00"
+        },
+        {
+            "id": 58,
+            "ip": "203.0.113.33",
+            "action": "deny",
+            "reason": "scan_probe",
+            "detail": "vcs",
+            "method": "GET",
+            "path": "/.git/config",
+            "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_6) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15",
+            "occurred_at": "2026-11-25T22:42:08+00:00"
+        },
+        {
+            "id": 59,
+            "ip": "198.51.100.140",
+            "action": "queue",
+            "reason": "online_limit_reached",
+            "detail": null,
+            "method": "GET",
+            "path": "/sale",
+            "user_agent": "Wget/1.21.4",
+            "occurred_at": "2026-11-25T22:42:39+00:00"
+        },
+        {
+            "id": 60,
+            "ip": "1.0.0.66",
+            "action": "deny",
+            "reason": "ip_denied",
+            "detail": null,
+            "method": "GET",
+            "path": "/api/orders",
+            "user_agent": "Mozilla/5.0 (compatible; ExampleScanner/1.0)",
+            "occurred_at": "2026-11-25T22:43:48+00:00"
+        },
+        {
+            "id": 61,
+            "ip": "203.0.113.33",
+            "action": "deny",
+            "reason": "ip_denied",
+            "detail": null,
+            "method": "GET",
+            "path": "/api/orders",
+            "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_6) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15",
+            "occurred_at": "2026-11-25T22:47:36+00:00"
+        },
+        {
+            "id": 62,
+            "ip": "198.51.100.140",
+            "action": "deny",
+            "reason": "honeypot",
+            "detail": null,
+            "method": "GET",
+            "path": "/trap/old-site/",
+            "user_agent": "curl/8.5.0",
+            "occurred_at": "2026-11-26T00:12:51+00:00"
+        },
+        {
+            "id": 63,
+            "ip": "2001:db8:42::1",
+            "action": "deny",
+            "reason": "scan_probe",
+            "detail": "vcs",
+            "method": "GET",
+            "path": "/.git/config",
+            "user_agent": "Go-http-client/1.1",
+            "occurred_at": "2026-11-26T00:20:51+00:00"
+        },
+        {
+            "id": 64,
+            "ip": "203.0.113.33",
+            "action": "deny",
+            "reason": "scan_probe",
+            "detail": "vcs",
+            "method": "GET",
+            "path": "/.git/config",
+            "user_agent": "Wget/1.21.4",
+            "occurred_at": "2026-11-26T01:36:21+00:00"
+        },
+        {
+            "id": 65,
+            "ip": "203.0.113.58",
+            "action": "deny",
+            "reason": "scan_probe",
+            "detail": "wordpress",
+            "method": "GET",
+            "path": "/wp-login.php",
+            "user_agent": "",
+            "occurred_at": "2026-11-26T01:58:17+00:00"
+        },
+        {
+            "id": 66,
+            "ip": "203.0.113.11",
+            "action": "challenge",
+            "reason": "minutely_limit",
+            "detail": null,
+            "method": "GET",
+            "path": "/products/42",
+            "user_agent": "",
+            "occurred_at": "2026-11-26T02:19:05+00:00"
+        },
+        {
+            "id": 67,
+            "ip": "192.0.2.99",
+            "action": "challenge",
+            "reason": "missing_js_cookie",
+            "detail": null,
+            "method": "GET",
+            "path": "/products",
+            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+            "occurred_at": "2026-11-26T03:09:18+00:00"
+        },
+        {
+            "id": 68,
+            "ip": "2001:db8:ff::7",
+            "action": "deny",
+            "reason": "ip_denied",
+            "detail": null,
+            "method": "GET",
+            "path": "/login",
+            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+            "occurred_at": "2026-11-26T03:09:26+00:00"
+        },
+        {
+            "id": 69,
+            "ip": "198.51.100.23",
+            "action": "challenge",
+            "reason": "custom_rule",
+            "detail": "component:2",
+            "method": "POST",
+            "path": "/login",
+            "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_6) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15",
+            "occurred_at": "2026-11-26T03:14:28+00:00"
+        },
+        {
+            "id": 70,
+            "ip": "203.0.113.33",
+            "action": "deny",
+            "reason": "ip_denied",
+            "detail": null,
+            "method": "GET",
+            "path": "/api/orders",
+            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+            "occurred_at": "2026-11-26T03:23:12+00:00"
+        },
+        {
+            "id": 71,
+            "ip": "203.0.113.21",
+            "action": "deny",
+            "reason": "custom_rule",
+            "detail": "component:1",
+            "method": "GET",
+            "path": "/old-admin/",
+            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+            "occurred_at": "2026-11-26T04:27:00+00:00"
+        },
+        {
+            "id": 72,
+            "ip": "192.0.2.45",
+            "action": "deny",
+            "reason": "custom_rule",
+            "detail": "component:1",
+            "method": "GET",
+            "path": "/old-admin/login.php",
+            "user_agent": "",
+            "occurred_at": "2026-11-26T04:50:23+00:00"
+        },
+        {
+            "id": 73,
+            "ip": "66.249.66.2",
+            "action": "allow",
+            "reason": "trusted_bot",
+            "detail": null,
+            "method": "GET",
+            "path": "/robots.txt",
+            "user_agent": "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+            "occurred_at": "2026-11-26T04:59:22+00:00"
+        },
+        {
+            "id": 74,
+            "ip": "2001:db8:42::1",
+            "action": "challenge",
+            "reason": "secondly_limit",
+            "detail": null,
+            "method": "POST",
+            "path": "/api/cart/items",
+            "user_agent": "Wget/1.21.4",
+            "occurred_at": "2026-11-26T05:47:56+00:00"
+        },
+        {
+            "id": 75,
+            "ip": "198.51.100.7",
+            "action": "allow",
+            "reason": "ip_allowed",
+            "detail": null,
+            "method": "GET",
+            "path": "/admin",
+            "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_6) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15",
+            "occurred_at": "2026-11-26T05:51:16+00:00"
+        },
+        {
+            "id": 76,
+            "ip": "203.0.113.21",
+            "action": "deny",
+            "reason": "user_agent_denied",
+            "detail": null,
+            "method": "GET",
+            "path": "/sitemap.xml",
+            "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_6) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15",
+            "occurred_at": "2026-11-26T06:16:18+00:00"
+        },
+        {
+            "id": 77,
+            "ip": "198.51.100.140",
+            "action": "challenge",
+            "reason": "secondly_limit",
+            "detail": null,
+            "method": "POST",
+            "path": "/api/cart/items",
+            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+            "occurred_at": "2026-11-26T06:48:51+00:00"
+        },
+        {
+            "id": 78,
+            "ip": "198.51.100.23",
+            "action": "deny",
+            "reason": "ip_denied",
+            "detail": null,
+            "method": "GET",
+            "path": "/api/orders",
+            "user_agent": "curl/8.5.0",
+            "occurred_at": "2026-11-26T06:57:47+00:00"
+        },
+        {
+            "id": 79,
+            "ip": "1.0.0.50",
+            "action": "challenge",
+            "reason": "secondly_limit",
+            "detail": null,
+            "method": "POST",
+            "path": "/api/cart/items",
+            "user_agent": "curl/8.5.0",
+            "occurred_at": "2026-11-26T07:25:21+00:00"
+        },
+        {
+            "id": 80,
+            "ip": "2001:db8:42::1",
+            "action": "challenge",
+            "reason": "custom_rule",
+            "detail": "component:2",
+            "method": "POST",
+            "path": "/login",
+            "user_agent": "Wget/1.21.4",
+            "occurred_at": "2026-11-26T07:44:55+00:00"
+        },
+        {
+            "id": 81,
+            "ip": "198.51.100.8",
+            "action": "allow",
+            "reason": "ip_allowed",
+            "detail": null,
+            "method": "GET",
+            "path": "/admin/orders",
+            "user_agent": "Wget/1.21.4",
+            "occurred_at": "2026-11-26T08:31:22+00:00"
+        },
+        {
+            "id": 82,
+            "ip": "1.0.0.50",
+            "action": "challenge",
+            "reason": "secondly_limit",
+            "detail": null,
+            "method": "POST",
+            "path": "/api/cart/items",
+            "user_agent": "curl/8.5.0",
+            "occurred_at": "2026-11-26T08:34:02+00:00"
+        },
+        {
+            "id": 83,
+            "ip": "1.0.0.51",
+            "action": "deny",
+            "reason": "scan_probe",
+            "detail": "vcs",
+            "method": "GET",
+            "path": "/.git/config",
+            "user_agent": "",
+            "occurred_at": "2026-11-26T08:47:47+00:00"
+        },
+        {
+            "id": 84,
+            "ip": "203.0.113.12",
+            "action": "deny",
+            "reason": "scan_probe",
+            "detail": null,
+            "method": "GET",
+            "path": "/vendor/phpunit/phpunit/src/Util/PHP/eval-stdin.php",
+            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+            "occurred_at": "2026-11-26T09:18:19+00:00"
+        },
+        {
+            "id": 85,
+            "ip": "203.0.113.11",
+            "action": "deny",
+            "reason": "ip_denied",
+            "detail": null,
+            "method": "GET",
+            "path": "/login",
+            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+            "occurred_at": "2026-11-26T09:26:08+00:00"
+        },
+        {
+            "id": 86,
+            "ip": "203.0.113.21",
+            "action": "deny",
+            "reason": "ip_denied",
+            "detail": null,
+            "method": "GET",
+            "path": "/",
+            "user_agent": "Go-http-client/1.1",
+            "occurred_at": "2026-11-26T09:39:17+00:00"
+        },
+        {
+            "id": 87,
+            "ip": "2001:db8:ff::7",
+            "action": "deny",
+            "reason": "scan_probe",
+            "detail": "vcs",
+            "method": "GET",
+            "path": "/.git/config",
+            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+            "occurred_at": "2026-11-26T10:44:25+00:00"
+        },
+        {
+            "id": 88,
+            "ip": "1.0.0.51",
+            "action": "challenge",
+            "reason": "secondly_limit",
+            "detail": null,
+            "method": "POST",
+            "path": "/api/cart",
+            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+            "occurred_at": "2026-11-26T11:14:58+00:00"
+        },
+        {
+            "id": 89,
+            "ip": "192.0.2.99",
+            "action": "deny",
+            "reason": "honeypot",
+            "detail": null,
+            "method": "GET",
+            "path": "/trap/admin-backup.zip",
+            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+            "occurred_at": "2026-11-26T11:33:01+00:00"
+        },
+        {
+            "id": 90,
+            "ip": "192.0.2.61",
+            "action": "deny",
+            "reason": "user_agent_denied",
+            "detail": null,
+            "method": "GET",
+            "path": "/sitemap.xml",
+            "user_agent": "python-requests/2.32.3",
+            "occurred_at": "2026-11-26T11:38:45+00:00"
+        },
+        {
+            "id": 91,
+            "ip": "1.0.0.66",
+            "action": "challenge",
+            "reason": "secondly_limit",
+            "detail": null,
+            "method": "POST",
+            "path": "/api/cart",
+            "user_agent": "Mozilla/5.0 (compatible; ExampleScanner/1.0)",
+            "occurred_at": "2026-11-26T11:46:34+00:00"
+        },
+        {
+            "id": 92,
+            "ip": "203.0.113.21",
+            "action": "deny",
+            "reason": "scan_probe",
+            "detail": "secrets",
+            "method": "GET",
+            "path": "/.env",
+            "user_agent": "Go-http-client/1.1",
+            "occurred_at": "2026-11-26T12:27:32+00:00"
+        },
+        {
+            "id": 93,
+            "ip": "2001:db8:77::20",
+            "action": "deny",
+            "reason": "scan_probe",
+            "detail": null,
+            "method": "GET",
+            "path": "/vendor/phpunit/phpunit/src/Util/PHP/eval-stdin.php",
+            "user_agent": "python-requests/2.32.3",
+            "occurred_at": "2026-11-26T12:38:05+00:00"
+        },
+        {
+            "id": 94,
+            "ip": "2001:db8:1::10",
+            "action": "allow",
+            "reason": "ip_allowed",
+            "detail": null,
+            "method": "GET",
+            "path": "/admin",
+            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+            "occurred_at": "2026-11-26T12:39:35+00:00"
+        },
+        {
+            "id": 95,
+            "ip": "192.0.2.45",
+            "action": "queue",
+            "reason": "online_limit_reached",
+            "detail": null,
+            "method": "GET",
+            "path": "/sale",
+            "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_6) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15",
+            "occurred_at": "2026-11-26T12:49:14+00:00"
+        },
+        {
+            "id": 96,
+            "ip": "2001:db8:77::20",
+            "action": "challenge",
+            "reason": "custom_rule",
+            "detail": "component:2",
+            "method": "POST",
+            "path": "/login",
+            "user_agent": "curl/8.5.0",
+            "occurred_at": "2026-11-26T13:14:12+00:00"
+        },
+        {
+            "id": 97,
+            "ip": "198.51.100.23",
+            "action": "deny",
+            "reason": "scan_probe",
+            "detail": "admin_tools",
+            "method": "GET",
+            "path": "/phpmyadmin/",
+            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+            "occurred_at": "2026-11-26T13:39:56+00:00"
+        },
+        {
+            "id": 98,
+            "ip": "2001:db8:ff::7",
+            "action": "challenge",
+            "reason": "secondly_limit",
+            "detail": null,
+            "method": "POST",
+            "path": "/api/cart",
+            "user_agent": "Mozilla/5.0 (compatible; ExampleScanner/1.0)",
+            "occurred_at": "2026-11-26T14:13:40+00:00"
+        },
+        {
+            "id": 99,
+            "ip": "157.55.39.10",
+            "action": "allow",
+            "reason": "trusted_bot",
+            "detail": null,
+            "method": "GET",
+            "path": "/products/42",
+            "user_agent": "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+            "occurred_at": "2026-11-26T14:25:54+00:00"
+        },
+        {
+            "id": 100,
+            "ip": "1.0.0.51",
+            "action": "challenge",
+            "reason": "minutely_limit",
+            "detail": null,
+            "method": "GET",
+            "path": "/products/42",
+            "user_agent": "Wget/1.21.4",
+            "occurred_at": "2026-11-26T14:41:24+00:00"
+        },
+        {
+            "id": 101,
+            "ip": "2001:db8:ff::7",
+            "action": "challenge",
+            "reason": "minutely_limit",
+            "detail": null,
+            "method": "GET",
+            "path": "/products/42",
+            "user_agent": "Mozilla/5.0 (compatible; ExampleScanner/1.0)",
+            "occurred_at": "2026-11-26T15:20:15+00:00"
+        },
+        {
+            "id": 102,
+            "ip": "2001:db8:1::10",
+            "action": "allow",
+            "reason": "ip_allowed",
+            "detail": null,
+            "method": "GET",
+            "path": "/admin/orders",
+            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+            "occurred_at": "2026-11-26T15:54:14+00:00"
+        },
+        {
+            "id": 103,
+            "ip": "1.0.0.50",
+            "action": "deny",
+            "reason": "honeypot",
+            "detail": null,
+            "method": "GET",
+            "path": "/trap/admin-backup.zip",
+            "user_agent": "Mozilla/5.0 (compatible; ExampleScanner/1.0)",
+            "occurred_at": "2026-11-26T16:03:37+00:00"
+        },
+        {
+            "id": 104,
+            "ip": "198.51.100.7",
+            "action": "allow",
+            "reason": "ip_allowed",
+            "detail": null,
+            "method": "GET",
+            "path": "/admin/orders",
+            "user_agent": "Mozilla/5.0 (compatible; ExampleScanner/1.0)",
+            "occurred_at": "2026-11-26T16:56:17+00:00"
+        },
+        {
+            "id": 105,
+            "ip": "198.51.100.8",
+            "action": "allow",
+            "reason": "ip_allowed",
+            "detail": null,
+            "method": "GET",
+            "path": "/admin/orders",
+            "user_agent": "Go-http-client/1.1",
+            "occurred_at": "2026-11-26T18:38:55+00:00"
+        },
+        {
+            "id": 106,
+            "ip": "2001:db8::bad",
+            "action": "challenge",
+            "reason": "secondly_limit",
+            "detail": null,
+            "method": "POST",
+            "path": "/api/cart/items",
+            "user_agent": "python-requests/2.32.3",
+            "occurred_at": "2026-11-26T18:52:18+00:00"
+        },
+        {
+            "id": 107,
+            "ip": "203.0.113.11",
+            "action": "challenge",
+            "reason": "minutely_limit",
+            "detail": null,
+            "method": "GET",
+            "path": "/search?q=boots",
+            "user_agent": "Mozilla/5.0 (compatible; ExampleScanner/1.0)",
+            "occurred_at": "2026-11-26T19:33:00+00:00"
+        },
+        {
+            "id": 108,
+            "ip": "203.0.113.12",
+            "action": "challenge",
+            "reason": "minutely_limit",
+            "detail": null,
+            "method": "GET",
+            "path": "/search?q=boots",
+            "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_6) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15",
+            "occurred_at": "2026-11-26T20:39:24+00:00"
+        },
+        {
+            "id": 109,
+            "ip": "157.55.39.10",
+            "action": "allow",
+            "reason": "trusted_bot",
+            "detail": null,
+            "method": "GET",
+            "path": "/robots.txt",
+            "user_agent": "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+            "occurred_at": "2026-11-26T21:10:34+00:00"
+        },
+        {
+            "id": 110,
+            "ip": "2001:db8:42::1",
+            "action": "deny",
+            "reason": "manual_ban",
+            "detail": null,
+            "method": "GET",
+            "path": "/search?q=shoes",
+            "user_agent": "Wget/1.21.4",
+            "occurred_at": "2026-11-26T21:36:20+00:00"
+        },
+        {
+            "id": 111,
+            "ip": "203.0.113.9",
+            "action": "deny",
+            "reason": "scan_probe",
+            "detail": "secrets",
+            "method": "GET",
+            "path": "/.env",
+            "user_agent": "",
+            "occurred_at": "2026-11-26T21:54:07+00:00"
+        },
+        {
+            "id": 112,
+            "ip": "203.0.113.12",
+            "action": "challenge",
+            "reason": "custom_rule",
+            "detail": "component:2",
+            "method": "POST",
+            "path": "/login",
+            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+            "occurred_at": "2026-11-26T22:31:05+00:00"
+        },
+        {
+            "id": 113,
+            "ip": "1.0.0.51",
+            "action": "deny",
+            "reason": "custom_rule",
+            "detail": "component:1",
+            "method": "GET",
+            "path": "/old-admin/login.php",
+            "user_agent": "Wget/1.21.4",
+            "occurred_at": "2026-11-26T22:57:51+00:00"
+        },
+        {
+            "id": 114,
+            "ip": "203.0.113.9",
+            "action": "deny",
+            "reason": "user_agent_denied",
+            "detail": null,
+            "method": "GET",
+            "path": "/",
+            "user_agent": "curl/8.5.0",
+            "occurred_at": "2026-11-26T23:33:20+00:00"
+        },
+        {
+            "id": 115,
+            "ip": "192.0.2.99",
+            "action": "deny",
+            "reason": "ip_denied",
+            "detail": null,
+            "method": "GET",
+            "path": "/login",
+            "user_agent": "python-requests/2.32.3",
+            "occurred_at": "2026-11-27T00:10:10+00:00"
+        },
+        {
+            "id": 116,
+            "ip": "198.51.100.23",
+            "action": "challenge",
+            "reason": "missing_js_cookie",
+            "detail": null,
+            "method": "GET",
+            "path": "/",
+            "user_agent": "Go-http-client/1.1",
+            "occurred_at": "2026-11-27T00:21:37+00:00"
+        },
+        {
+            "id": 117,
+            "ip": "198.51.100.140",
+            "action": "challenge",
+            "reason": "secondly_limit",
+            "detail": null,
+            "method": "POST",
+            "path": "/api/cart/items",
+            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+            "occurred_at": "2026-11-27T01:26:42+00:00"
+        },
+        {
+            "id": 118,
+            "ip": "203.0.113.58",
+            "action": "deny",
+            "reason": "scan_probe",
+            "detail": "wordpress",
+            "method": "GET",
+            "path": "/wp-login.php",
+            "user_agent": "Go-http-client/1.1",
+            "occurred_at": "2026-11-27T01:30:41+00:00"
+        },
+        {
+            "id": 119,
+            "ip": "2001:db8:42::1",
+            "action": "deny",
+            "reason": "scan_probe",
+            "detail": null,
+            "method": "GET",
+            "path": "/vendor/phpunit/phpunit/src/Util/PHP/eval-stdin.php",
+            "user_agent": "Go-http-client/1.1",
+            "occurred_at": "2026-11-27T02:22:33+00:00"
+        },
+        {
+            "id": 120,
+            "ip": "203.0.113.9",
+            "action": "challenge",
+            "reason": "custom_rule",
+            "detail": "component:2",
+            "method": "POST",
+            "path": "/login",
+            "user_agent": "python-requests/2.32.3",
+            "occurred_at": "2026-11-27T02:28:32+00:00"
+        },
+        {
+            "id": 121,
+            "ip": "192.0.2.61",
+            "action": "deny",
+            "reason": "scan_probe",
+            "detail": "admin_tools",
+            "method": "GET",
+            "path": "/phpmyadmin/",
+            "user_agent": "Mozilla/5.0 (compatible; ExampleScanner/1.0)",
+            "occurred_at": "2026-11-27T03:27:30+00:00"
+        },
+        {
+            "id": 122,
+            "ip": "203.0.113.12",
+            "action": "deny",
+            "reason": "scan_probe",
+            "detail": "vcs",
+            "method": "GET",
+            "path": "/.git/config",
+            "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_6) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15",
+            "occurred_at": "2026-11-27T03:56:55+00:00"
+        },
+        {
+            "id": 123,
+            "ip": "2001:db8:42::1",
+            "action": "deny",
+            "reason": "manual_ban",
+            "detail": null,
+            "method": "GET",
+            "path": "/",
+            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+            "occurred_at": "2026-11-27T04:00:37+00:00"
+        },
+        {
+            "id": 124,
+            "ip": "192.0.2.61",
+            "action": "deny",
+            "reason": "user_agent_denied",
+            "detail": null,
+            "method": "GET",
+            "path": "/",
+            "user_agent": "Mozilla/5.0 (compatible; ExampleScanner/1.0)",
+            "occurred_at": "2026-11-27T04:53:04+00:00"
+        },
+        {
+            "id": 125,
+            "ip": "2001:db8:1::10",
+            "action": "allow",
+            "reason": "ip_allowed",
+            "detail": null,
+            "method": "GET",
+            "path": "/admin/orders",
+            "user_agent": "Mozilla/5.0 (compatible; ExampleScanner/1.0)",
+            "occurred_at": "2026-11-27T05:09:53+00:00"
+        },
+        {
+            "id": 126,
+            "ip": "198.51.100.140",
+            "action": "deny",
+            "reason": "user_agent_denied",
+            "detail": null,
+            "method": "GET",
+            "path": "/",
+            "user_agent": "Mozilla/5.0 (compatible; ExampleScanner/1.0)",
+            "occurred_at": "2026-11-27T05:34:50+00:00"
+        },
+        {
+            "id": 127,
+            "ip": "203.0.113.58",
+            "action": "challenge",
+            "reason": "minutely_limit",
+            "detail": null,
+            "method": "GET",
+            "path": "/products/42",
+            "user_agent": "",
+            "occurred_at": "2026-11-27T06:00:48+00:00"
+        },
+        {
+            "id": 128,
+            "ip": "203.0.113.11",
+            "action": "challenge",
+            "reason": "custom_rule",
+            "detail": "component:2",
+            "method": "POST",
+            "path": "/login",
+            "user_agent": "Wget/1.21.4",
+            "occurred_at": "2026-11-27T06:01:15+00:00"
+        },
+        {
+            "id": 129,
+            "ip": "1.0.0.51",
+            "action": "deny",
+            "reason": "scan_probe",
+            "detail": null,
+            "method": "GET",
+            "path": "/vendor/phpunit/phpunit/src/Util/PHP/eval-stdin.php",
+            "user_agent": "Go-http-client/1.1",
+            "occurred_at": "2026-11-27T06:05:18+00:00"
+        },
+        {
+            "id": 130,
+            "ip": "2001:db8::bad",
+            "action": "deny",
+            "reason": "scan_probe",
+            "detail": "secrets",
+            "method": "GET",
+            "path": "/.env",
+            "user_agent": "",
+            "occurred_at": "2026-11-27T06:19:04+00:00"
+        },
+        {
+            "id": 131,
+            "ip": "192.0.2.99",
+            "action": "deny",
+            "reason": "scan_probe",
+            "detail": "admin_tools",
+            "method": "GET",
+            "path": "/phpmyadmin/",
+            "user_agent": "python-requests/2.32.3",
+            "occurred_at": "2026-11-27T06:45:52+00:00"
+        },
+        {
+            "id": 132,
+            "ip": "2001:db8:77::20",
+            "action": "challenge",
+            "reason": "minutely_limit",
+            "detail": null,
+            "method": "GET",
+            "path": "/search?q=boots",
+            "user_agent": "Go-http-client/1.1",
+            "occurred_at": "2026-11-27T06:54:38+00:00"
+        },
+        {
+            "id": 133,
+            "ip": "203.0.113.58",
+            "action": "deny",
+            "reason": "manual_ban",
+            "detail": null,
+            "method": "GET",
+            "path": "/",
+            "user_agent": "Wget/1.21.4",
+            "occurred_at": "2026-11-27T07:31:50+00:00"
+        },
+        {
+            "id": 134,
+            "ip": "2001:db8::bad",
+            "action": "deny",
+            "reason": "scan_probe",
+            "detail": null,
+            "method": "GET",
+            "path": "/vendor/phpunit/phpunit/src/Util/PHP/eval-stdin.php",
+            "user_agent": "Go-http-client/1.1",
+            "occurred_at": "2026-11-27T07:38:45+00:00"
+        },
+        {
+            "id": 135,
+            "ip": "203.0.113.12",
+            "action": "deny",
+            "reason": "scan_probe",
+            "detail": "admin_tools",
+            "method": "GET",
+            "path": "/phpmyadmin/",
+            "user_agent": "python-requests/2.32.3",
+            "occurred_at": "2026-11-27T07:42:34+00:00"
+        },
+        {
+            "id": 136,
+            "ip": "198.51.100.140",
+            "action": "challenge",
+            "reason": "minutely_limit",
+            "detail": null,
+            "method": "GET",
+            "path": "/search?q=boots",
+            "user_agent": "Mozilla/5.0 (compatible; ExampleScanner/1.0)",
+            "occurred_at": "2026-11-27T08:07:44+00:00"
+        },
+        {
+            "id": 137,
+            "ip": "198.51.100.23",
+            "action": "challenge",
+            "reason": "minutely_limit",
+            "detail": null,
+            "method": "GET",
+            "path": "/products/42",
+            "user_agent": "python-requests/2.32.3",
+            "occurred_at": "2026-11-27T08:22:40+00:00"
+        },
+        {
+            "id": 138,
+            "ip": "2001:db8:42::1",
+            "action": "deny",
+            "reason": "scan_probe",
+            "detail": "vcs",
+            "method": "GET",
+            "path": "/.git/config",
+            "user_agent": "Go-http-client/1.1",
+            "occurred_at": "2026-11-27T08:28:13+00:00"
+        },
+        {
+            "id": 139,
+            "ip": "192.0.2.61",
+            "action": "deny",
+            "reason": "scan_probe",
+            "detail": null,
+            "method": "GET",
+            "path": "/vendor/phpunit/phpunit/src/Util/PHP/eval-stdin.php",
+            "user_agent": "Mozilla/5.0 (compatible; ExampleScanner/1.0)",
+            "occurred_at": "2026-11-27T08:37:12+00:00"
+        },
+        {
+            "id": 140,
+            "ip": "198.51.100.7",
+            "action": "allow",
+            "reason": "ip_allowed",
+            "detail": null,
+            "method": "GET",
+            "path": "/admin/orders",
+            "user_agent": "Wget/1.21.4",
+            "occurred_at": "2026-11-27T08:55:24+00:00"
+        },
+        {
+            "id": 141,
+            "ip": "192.0.2.99",
+            "action": "deny",
+            "reason": "ip_denied",
+            "detail": null,
+            "method": "GET",
+            "path": "/api/orders",
+            "user_agent": "python-requests/2.32.3",
+            "occurred_at": "2026-11-27T10:30:24+00:00"
+        },
+        {
+            "id": 142,
+            "ip": "203.0.113.33",
+            "action": "deny",
+            "reason": "scan_probe",
+            "detail": "wordpress",
+            "method": "GET",
+            "path": "/wp-login.php",
+            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+            "occurred_at": "2026-11-27T10:45:11+00:00"
+        },
+        {
+            "id": 143,
+            "ip": "203.0.113.11",
+            "action": "deny",
+            "reason": "scan_probe",
+            "detail": "wordpress",
+            "method": "GET",
+            "path": "/wp-login.php",
+            "user_agent": "Mozilla/5.0 (compatible; ExampleScanner/1.0)",
+            "occurred_at": "2026-11-27T11:11:18+00:00"
+        },
+        {
+            "id": 144,
+            "ip": "198.51.100.23",
+            "action": "challenge",
+            "reason": "secondly_limit",
+            "detail": null,
+            "method": "POST",
+            "path": "/api/cart/items",
+            "user_agent": "curl/8.5.0",
+            "occurred_at": "2026-11-27T12:05:13+00:00"
+        },
+        {
+            "id": 145,
+            "ip": "198.51.100.8",
+            "action": "allow",
+            "reason": "ip_allowed",
+            "detail": null,
+            "method": "GET",
+            "path": "/admin",
+            "user_agent": "curl/8.5.0",
+            "occurred_at": "2026-11-27T12:37:40+00:00"
+        },
+        {
+            "id": 146,
+            "ip": "1.0.0.66",
+            "action": "deny",
+            "reason": "custom_rule",
+            "detail": "component:1",
+            "method": "GET",
+            "path": "/old-admin/login.php",
+            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+            "occurred_at": "2026-11-27T12:42:58+00:00"
+        },
+        {
+            "id": 147,
+            "ip": "2001:db8:ff::7",
+            "action": "deny",
+            "reason": "scan_probe",
+            "detail": "secrets",
+            "method": "GET",
+            "path": "/.env",
+            "user_agent": "Wget/1.21.4",
+            "occurred_at": "2026-11-27T13:10:58+00:00"
+        },
+        {
+            "id": 148,
+            "ip": "66.249.66.1",
+            "action": "allow",
+            "reason": "trusted_bot",
+            "detail": null,
+            "method": "GET",
+            "path": "/sitemap.xml",
+            "user_agent": "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+            "occurred_at": "2026-11-27T13:20:30+00:00"
+        },
+        {
+            "id": 149,
+            "ip": "203.0.113.33",
+            "action": "challenge",
+            "reason": "secondly_limit",
+            "detail": null,
+            "method": "POST",
+            "path": "/api/cart/items",
+            "user_agent": "python-requests/2.32.3",
+            "occurred_at": "2026-11-27T13:44:49+00:00"
+        },
+        {
+            "id": 150,
+            "ip": "2001:db8:42::1",
+            "action": "deny",
+            "reason": "scan_probe",
+            "detail": "wordpress",
+            "method": "GET",
+            "path": "/wp-login.php",
+            "user_agent": "Go-http-client/1.1",
+            "occurred_at": "2026-11-27T14:23:28+00:00"
+        },
+        {
+            "id": 151,
+            "ip": "198.51.100.7",
+            "action": "allow",
+            "reason": "ip_allowed",
+            "detail": null,
+            "method": "GET",
+            "path": "/admin/orders",
+            "user_agent": "",
+            "occurred_at": "2026-11-27T14:50:32+00:00"
+        },
+        {
+            "id": 152,
+            "ip": "1.0.0.51",
+            "action": "challenge",
+            "reason": "minutely_limit",
+            "detail": null,
+            "method": "GET",
+            "path": "/products/43",
+            "user_agent": "curl/8.5.0",
+            "occurred_at": "2026-11-27T15:02:55+00:00"
+        },
+        {
+            "id": 153,
+            "ip": "192.0.2.45",
+            "action": "challenge",
+            "reason": "secondly_limit",
+            "detail": null,
+            "method": "POST",
+            "path": "/api/cart/items",
+            "user_agent": "Wget/1.21.4",
+            "occurred_at": "2026-11-27T15:36:40+00:00"
+        },
+        {
+            "id": 154,
+            "ip": "203.0.113.9",
+            "action": "challenge",
+            "reason": "minutely_limit",
+            "detail": null,
+            "method": "GET",
+            "path": "/search?q=boots",
+            "user_agent": "python-requests/2.32.3",
+            "occurred_at": "2026-11-27T16:09:33+00:00"
+        },
+        {
+            "id": 155,
+            "ip": "203.0.113.21",
+            "action": "challenge",
+            "reason": "minutely_limit",
+            "detail": null,
+            "method": "GET",
+            "path": "/products/43",
+            "user_agent": "curl/8.5.0",
+            "occurred_at": "2026-11-27T16:27:51+00:00"
+        },
+        {
+            "id": 156,
+            "ip": "192.0.2.99",
+            "action": "deny",
+            "reason": "scan_probe",
+            "detail": "vcs",
+            "method": "GET",
+            "path": "/.git/config",
+            "user_agent": "Go-http-client/1.1",
+            "occurred_at": "2026-11-27T16:45:52+00:00"
+        },
+        {
+            "id": 157,
+            "ip": "2001:db8:1::10",
+            "action": "allow",
+            "reason": "ip_allowed",
+            "detail": null,
+            "method": "GET",
+            "path": "/admin/orders",
+            "user_agent": "Go-http-client/1.1",
+            "occurred_at": "2026-11-27T17:07:11+00:00"
+        },
+        {
+            "id": 158,
+            "ip": "1.0.0.50",
+            "action": "deny",
+            "reason": "scan_probe",
+            "detail": null,
+            "method": "GET",
+            "path": "/vendor/phpunit/phpunit/src/Util/PHP/eval-stdin.php",
+            "user_agent": "Wget/1.21.4",
+            "occurred_at": "2026-11-27T17:24:43+00:00"
+        },
+        {
+            "id": 159,
+            "ip": "2001:db8:77::20",
+            "action": "deny",
+            "reason": "scan_probe",
+            "detail": null,
+            "method": "GET",
+            "path": "/vendor/phpunit/phpunit/src/Util/PHP/eval-stdin.php",
+            "user_agent": "python-requests/2.32.3",
+            "occurred_at": "2026-11-27T18:06:58+00:00"
+        },
+        {
+            "id": 160,
+            "ip": "203.0.113.33",
+            "action": "challenge",
+            "reason": "minutely_limit",
+            "detail": null,
+            "method": "GET",
+            "path": "/search?q=boots",
+            "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_6) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15",
+            "occurred_at": "2026-11-27T18:14:44+00:00"
+        },
+        {
+            "id": 161,
+            "ip": "1.0.0.66",
+            "action": "challenge",
+            "reason": "minutely_limit",
+            "detail": null,
+            "method": "GET",
+            "path": "/products/43",
+            "user_agent": "Go-http-client/1.1",
+            "occurred_at": "2026-11-27T18:37:02+00:00"
+        },
+        {
+            "id": 162,
+            "ip": "203.0.113.58",
+            "action": "deny",
+            "reason": "scan_probe",
+            "detail": "secrets",
+            "method": "GET",
+            "path": "/.env",
+            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+            "occurred_at": "2026-11-27T18:45:28+00:00"
+        },
+        {
+            "id": 163,
+            "ip": "192.0.2.45",
+            "action": "deny",
+            "reason": "scan_probe",
+            "detail": "secrets",
+            "method": "GET",
+            "path": "/.env",
+            "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_6) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15",
+            "occurred_at": "2026-11-27T19:07:24+00:00"
+        },
+        {
+            "id": 164,
+            "ip": "1.0.0.51",
+            "action": "challenge",
+            "reason": "minutely_limit",
+            "detail": null,
+            "method": "GET",
+            "path": "/products/43",
+            "user_agent": "python-requests/2.32.3",
+            "occurred_at": "2026-11-27T19:25:04+00:00"
+        },
+        {
+            "id": 165,
+            "ip": "2001:db8:77::20",
+            "action": "challenge",
+            "reason": "missing_js_cookie",
+            "detail": null,
+            "method": "GET",
+            "path": "/",
+            "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_6) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15",
+            "occurred_at": "2026-11-27T19:59:32+00:00"
+        },
+        {
+            "id": 166,
+            "ip": "203.0.113.33",
+            "action": "deny",
+            "reason": "manual_ban",
+            "detail": null,
+            "method": "GET",
+            "path": "/search?q=shoes",
+            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+            "occurred_at": "2026-11-27T20:41:49+00:00"
+        },
+        {
+            "id": 167,
+            "ip": "198.51.100.7",
+            "action": "allow",
+            "reason": "ip_allowed",
+            "detail": null,
+            "method": "GET",
+            "path": "/admin",
+            "user_agent": "python-requests/2.32.3",
+            "occurred_at": "2026-11-27T21:36:35+00:00"
+        },
+        {
+            "id": 168,
+            "ip": "198.51.100.23",
+            "action": "deny",
+            "reason": "custom_rule",
+            "detail": "component:1",
+            "method": "GET",
+            "path": "/old-admin/login.php",
+            "user_agent": "python-requests/2.32.3",
+            "occurred_at": "2026-11-27T21:38:59+00:00"
+        },
+        {
+            "id": 169,
+            "ip": "2001:db8:ff::7",
+            "action": "challenge",
+            "reason": "secondly_limit",
+            "detail": null,
+            "method": "POST",
+            "path": "/api/cart/items",
+            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+            "occurred_at": "2026-11-27T22:03:09+00:00"
+        },
+        {
+            "id": 170,
+            "ip": "66.249.66.2",
+            "action": "allow",
+            "reason": "trusted_bot",
+            "detail": null,
+            "method": "GET",
+            "path": "/sitemap.xml",
+            "user_agent": "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+            "occurred_at": "2026-11-27T22:46:22+00:00"
+        },
+        {
+            "id": 171,
+            "ip": "1.0.0.51",
+            "action": "challenge",
+            "reason": "missing_js_cookie",
+            "detail": null,
+            "method": "GET",
+            "path": "/products",
+            "user_agent": "Go-http-client/1.1",
+            "occurred_at": "2026-11-27T23:28:50+00:00"
+        },
+        {
+            "id": 172,
+            "ip": "198.51.100.23",
+            "action": "deny",
+            "reason": "scan_probe",
+            "detail": "vcs",
+            "method": "GET",
+            "path": "/.git/config",
+            "user_agent": "python-requests/2.32.3",
+            "occurred_at": "2026-11-27T23:52:41+00:00"
+        },
+        {
+            "id": 173,
+            "ip": "203.0.113.21",
+            "action": "deny",
+            "reason": "scan_probe",
+            "detail": "admin_tools",
+            "method": "GET",
+            "path": "/phpmyadmin/",
+            "user_agent": "",
+            "occurred_at": "2026-11-28T00:42:19+00:00"
+        },
+        {
+            "id": 174,
+            "ip": "203.0.113.12",
+            "action": "deny",
+            "reason": "honeypot",
+            "detail": null,
+            "method": "GET",
+            "path": "/trap/admin-backup.zip",
+            "user_agent": "Wget/1.21.4",
+            "occurred_at": "2026-11-28T01:16:24+00:00"
+        },
+        {
+            "id": 175,
+            "ip": "2001:db8:42::1",
+            "action": "queue",
+            "reason": "online_limit_reached",
+            "detail": null,
+            "method": "GET",
+            "path": "/sale",
+            "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_6) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15",
+            "occurred_at": "2026-11-28T01:45:03+00:00"
+        },
+        {
+            "id": 176,
+            "ip": "2001:db8::bad",
+            "action": "challenge",
+            "reason": "minutely_limit",
+            "detail": null,
+            "method": "GET",
+            "path": "/search?q=boots",
+            "user_agent": "",
+            "occurred_at": "2026-11-28T02:05:46+00:00"
+        },
+        {
+            "id": 177,
+            "ip": "192.0.2.99",
+            "action": "deny",
+            "reason": "scan_probe",
+            "detail": "wordpress",
+            "method": "GET",
+            "path": "/wp-login.php",
+            "user_agent": "curl/8.5.0",
+            "occurred_at": "2026-11-28T02:31:53+00:00"
+        },
+        {
+            "id": 178,
+            "ip": "203.0.113.9",
+            "action": "deny",
+            "reason": "scan_probe",
+            "detail": "secrets",
+            "method": "GET",
+            "path": "/.env",
+            "user_agent": "",
+            "occurred_at": "2026-11-28T02:46:02+00:00"
+        },
+        {
+            "id": 179,
+            "ip": "1.0.0.50",
+            "action": "challenge",
+            "reason": "secondly_limit",
+            "detail": null,
+            "method": "POST",
+            "path": "/api/cart",
+            "user_agent": "curl/8.5.0",
+            "occurred_at": "2026-11-28T02:46:13+00:00"
+        },
+        {
+            "id": 180,
+            "ip": "203.0.113.11",
+            "action": "challenge",
+            "reason": "minutely_limit",
+            "detail": null,
+            "method": "GET",
+            "path": "/products/42",
+            "user_agent": "",
+            "occurred_at": "2026-11-28T04:36:40+00:00"
+        },
+        {
+            "id": 181,
+            "ip": "1.0.0.66",
+            "action": "challenge",
+            "reason": "secondly_limit",
+            "detail": null,
+            "method": "POST",
+            "path": "/api/cart",
+            "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_6) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15",
+            "occurred_at": "2026-11-28T04:48:11+00:00"
+        },
+        {
+            "id": 182,
+            "ip": "2001:db8:77::20",
+            "action": "challenge",
+            "reason": "secondly_limit",
+            "detail": null,
+            "method": "POST",
+            "path": "/api/cart",
+            "user_agent": "Wget/1.21.4",
+            "occurred_at": "2026-11-28T04:49:06+00:00"
+        },
+        {
+            "id": 183,
+            "ip": "2001:db8:1::10",
+            "action": "allow",
+            "reason": "ip_allowed",
+            "detail": null,
+            "method": "GET",
+            "path": "/admin/orders",
+            "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_6) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15",
+            "occurred_at": "2026-11-28T06:16:15+00:00"
+        },
+        {
+            "id": 184,
+            "ip": "192.0.2.99",
+            "action": "deny",
+            "reason": "honeypot",
+            "detail": null,
+            "method": "GET",
+            "path": "/trap/admin-backup.zip",
+            "user_agent": "curl/8.5.0",
+            "occurred_at": "2026-11-28T07:18:19+00:00"
+        },
+        {
+            "id": 185,
+            "ip": "203.0.113.11",
+            "action": "deny",
+            "reason": "scan_probe",
+            "detail": null,
+            "method": "GET",
+            "path": "/vendor/phpunit/phpunit/src/Util/PHP/eval-stdin.php",
+            "user_agent": "Mozilla/5.0 (compatible; ExampleScanner/1.0)",
+            "occurred_at": "2026-11-28T07:28:02+00:00"
+        },
+        {
+            "id": 186,
+            "ip": "2001:db8:77::20",
+            "action": "deny",
+            "reason": "custom_rule",
+            "detail": "component:1",
+            "method": "GET",
+            "path": "/old-admin/login.php",
+            "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_6) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15",
+            "occurred_at": "2026-11-28T07:56:03+00:00"
+        },
+        {
+            "id": 187,
+            "ip": "198.51.100.23",
+            "action": "challenge",
+            "reason": "minutely_limit",
+            "detail": null,
+            "method": "GET",
+            "path": "/products/43",
+            "user_agent": "",
+            "occurred_at": "2026-11-28T07:57:36+00:00"
+        },
+        {
+            "id": 188,
+            "ip": "2001:db8::bad",
+            "action": "deny",
+            "reason": "ip_denied",
+            "detail": null,
+            "method": "GET",
+            "path": "/",
+            "user_agent": "python-requests/2.32.3",
+            "occurred_at": "2026-11-28T08:00:05+00:00"
+        },
+        {
+            "id": 189,
+            "ip": "203.0.113.33",
+            "action": "deny",
+            "reason": "scan_probe",
+            "detail": "admin_tools",
+            "method": "GET",
+            "path": "/phpmyadmin/",
+            "user_agent": "curl/8.5.0",
+            "occurred_at": "2026-11-28T08:13:15+00:00"
+        },
+        {
+            "id": 190,
+            "ip": "2001:db8:77::20",
+            "action": "challenge",
+            "reason": "secondly_limit",
+            "detail": null,
+            "method": "POST",
+            "path": "/api/cart/items",
+            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+            "occurred_at": "2026-11-28T08:24:25+00:00"
+        },
+        {
+            "id": 191,
+            "ip": "203.0.113.9",
+            "action": "challenge",
+            "reason": "minutely_limit",
+            "detail": null,
+            "method": "GET",
+            "path": "/products/42",
+            "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_6) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15",
+            "occurred_at": "2026-11-28T08:25:49+00:00"
+        },
+        {
+            "id": 192,
+            "ip": "1.0.0.50",
+            "action": "challenge",
+            "reason": "missing_js_cookie",
+            "detail": null,
+            "method": "GET",
+            "path": "/",
+            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+            "occurred_at": "2026-11-28T08:28:48+00:00"
+        },
+        {
+            "id": 193,
+            "ip": "192.0.2.61",
+            "action": "challenge",
+            "reason": "secondly_limit",
+            "detail": null,
+            "method": "POST",
+            "path": "/api/cart",
+            "user_agent": "python-requests/2.32.3",
+            "occurred_at": "2026-11-28T08:30:22+00:00"
+        },
+        {
+            "id": 194,
+            "ip": "1.0.0.51",
+            "action": "deny",
+            "reason": "honeypot",
+            "detail": null,
+            "method": "GET",
+            "path": "/trap/admin-backup.zip",
+            "user_agent": "python-requests/2.32.3",
+            "occurred_at": "2026-11-28T08:45:28+00:00"
+        },
+        {
+            "id": 195,
+            "ip": "2001:db8:ff::7",
+            "action": "queue",
+            "reason": "online_limit_reached",
+            "detail": null,
+            "method": "GET",
+            "path": "/sale/limited",
+            "user_agent": "",
+            "occurred_at": "2026-11-28T08:56:28+00:00"
+        },
+        {
+            "id": 196,
+            "ip": "203.0.113.58",
+            "action": "challenge",
+            "reason": "missing_js_cookie",
+            "detail": null,
+            "method": "GET",
+            "path": "/",
+            "user_agent": "curl/8.5.0",
+            "occurred_at": "2026-11-28T09:24:03+00:00"
+        },
+        {
+            "id": 197,
+            "ip": "2001:db8:77::20",
+            "action": "challenge",
+            "reason": "missing_js_cookie",
+            "detail": null,
+            "method": "GET",
+            "path": "/products",
+            "user_agent": "",
+            "occurred_at": "2026-11-28T10:29:54+00:00"
+        },
+        {
+            "id": 198,
+            "ip": "1.0.0.51",
+            "action": "challenge",
+            "reason": "minutely_limit",
+            "detail": null,
+            "method": "GET",
+            "path": "/search?q=boots",
+            "user_agent": "python-requests/2.32.3",
+            "occurred_at": "2026-11-28T10:34:42+00:00"
+        },
+        {
+            "id": 199,
+            "ip": "203.0.113.12",
+            "action": "deny",
+            "reason": "user_agent_denied",
+            "detail": null,
+            "method": "GET",
+            "path": "/sitemap.xml",
+            "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_6) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15",
+            "occurred_at": "2026-11-28T11:19:49+00:00"
+        },
+        {
+            "id": 200,
+            "ip": "66.249.66.1",
+            "action": "allow",
+            "reason": "trusted_bot",
+            "detail": null,
+            "method": "GET",
+            "path": "/robots.txt",
+            "user_agent": "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+            "occurred_at": "2026-11-28T11:25:59+00:00"
+        },
+        {
+            "id": 201,
+            "ip": "203.0.113.58",
+            "action": "challenge",
+            "reason": "minutely_limit",
+            "detail": null,
+            "method": "GET",
+            "path": "/products/43",
+            "user_agent": "",
+            "occurred_at": "2026-11-28T11:33:30+00:00"
+        },
+        {
+            "id": 202,
+            "ip": "198.51.100.8",
+            "action": "allow",
+            "reason": "ip_allowed",
+            "detail": null,
+            "method": "GET",
+            "path": "/admin",
+            "user_agent": "python-requests/2.32.3",
+            "occurred_at": "2026-11-28T12:08:10+00:00"
+        },
+        {
+            "id": 203,
+            "ip": "203.0.113.21",
+            "action": "challenge",
+            "reason": "minutely_limit",
+            "detail": null,
+            "method": "GET",
+            "path": "/products/42",
+            "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_6) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15",
+            "occurred_at": "2026-11-28T12:18:06+00:00"
+        },
+        {
+            "id": 204,
+            "ip": "198.51.100.8",
+            "action": "allow",
+            "reason": "ip_allowed",
+            "detail": null,
+            "method": "GET",
+            "path": "/admin/orders",
+            "user_agent": "Go-http-client/1.1",
+            "occurred_at": "2026-11-28T12:57:34+00:00"
+        },
+        {
+            "id": 205,
+            "ip": "203.0.113.9",
+            "action": "deny",
+            "reason": "custom_rule",
+            "detail": "component:1",
+            "method": "GET",
+            "path": "/old-admin/login.php",
+            "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_6) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15",
+            "occurred_at": "2026-11-28T14:18:35+00:00"
+        },
+        {
+            "id": 206,
+            "ip": "192.0.2.45",
+            "action": "challenge",
+            "reason": "custom_rule",
+            "detail": "component:2",
+            "method": "POST",
+            "path": "/login",
+            "user_agent": "python-requests/2.32.3",
+            "occurred_at": "2026-11-28T15:20:27+00:00"
+        },
+        {
+            "id": 207,
+            "ip": "203.0.113.21",
+            "action": "challenge",
+            "reason": "secondly_limit",
+            "detail": null,
+            "method": "POST",
+            "path": "/api/cart",
+            "user_agent": "Wget/1.21.4",
+            "occurred_at": "2026-11-28T15:26:44+00:00"
+        },
+        {
+            "id": 208,
+            "ip": "157.55.39.10",
+            "action": "allow",
+            "reason": "trusted_bot",
+            "detail": null,
+            "method": "GET",
+            "path": "/sitemap.xml",
+            "user_agent": "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+            "occurred_at": "2026-11-28T16:21:52+00:00"
+        },
+        {
+            "id": 209,
+            "ip": "203.0.113.58",
+            "action": "deny",
+            "reason": "ip_denied",
+            "detail": null,
+            "method": "GET",
+            "path": "/",
+            "user_agent": "Wget/1.21.4",
+            "occurred_at": "2026-11-28T16:51:56+00:00"
+        },
+        {
+            "id": 210,
+            "ip": "1.0.0.66",
+            "action": "deny",
+            "reason": "user_agent_denied",
+            "detail": null,
+            "method": "GET",
+            "path": "/sitemap.xml",
+            "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_6) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15",
+            "occurred_at": "2026-11-28T17:27:25+00:00"
+        },
+        {
+            "id": 211,
+            "ip": "1.0.0.66",
+            "action": "deny",
+            "reason": "user_agent_denied",
+            "detail": null,
+            "method": "GET",
+            "path": "/",
+            "user_agent": "",
+            "occurred_at": "2026-11-28T17:27:43+00:00"
+        },
+        {
+            "id": 212,
+            "ip": "1.0.0.66",
+            "action": "deny",
+            "reason": "honeypot",
+            "detail": null,
+            "method": "GET",
+            "path": "/trap/admin-backup.zip",
+            "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_6) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15",
+            "occurred_at": "2026-11-28T17:58:10+00:00"
+        },
+        {
+            "id": 213,
+            "ip": "2001:db8::bad",
+            "action": "challenge",
+            "reason": "missing_js_cookie",
+            "detail": null,
+            "method": "GET",
+            "path": "/",
+            "user_agent": "Go-http-client/1.1",
+            "occurred_at": "2026-11-28T18:39:55+00:00"
+        },
+        {
+            "id": 214,
+            "ip": "1.0.0.50",
+            "action": "deny",
+            "reason": "scan_probe",
+            "detail": "vcs",
+            "method": "GET",
+            "path": "/.git/config",
+            "user_agent": "Go-http-client/1.1",
+            "occurred_at": "2026-11-28T18:41:35+00:00"
+        },
+        {
+            "id": 215,
+            "ip": "203.0.113.12",
+            "action": "deny",
+            "reason": "custom_rule",
+            "detail": "component:1",
+            "method": "GET",
+            "path": "/old-admin/",
+            "user_agent": "Wget/1.21.4",
+            "occurred_at": "2026-11-28T19:50:40+00:00"
+        },
+        {
+            "id": 216,
+            "ip": "2001:db8:ff::7",
+            "action": "challenge",
+            "reason": "secondly_limit",
+            "detail": null,
+            "method": "POST",
+            "path": "/api/cart/items",
+            "user_agent": "curl/8.5.0",
+            "occurred_at": "2026-11-28T20:00:13+00:00"
+        },
+        {
+            "id": 217,
+            "ip": "203.0.113.11",
+            "action": "challenge",
+            "reason": "minutely_limit",
+            "detail": null,
+            "method": "GET",
+            "path": "/products/42",
+            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+            "occurred_at": "2026-11-28T20:00:19+00:00"
+        },
+        {
+            "id": 218,
+            "ip": "198.51.100.8",
+            "action": "allow",
+            "reason": "ip_allowed",
+            "detail": null,
+            "method": "GET",
+            "path": "/admin",
+            "user_agent": "",
+            "occurred_at": "2026-11-28T20:16:45+00:00"
+        },
+        {
+            "id": 219,
+            "ip": "203.0.113.11",
+            "action": "deny",
+            "reason": "ip_denied",
+            "detail": null,
+            "method": "GET",
+            "path": "/login",
+            "user_agent": "curl/8.5.0",
+            "occurred_at": "2026-11-28T21:07:21+00:00"
+        },
+        {
+            "id": 220,
+            "ip": "157.55.39.10",
+            "action": "allow",
+            "reason": "trusted_bot",
+            "detail": null,
+            "method": "GET",
+            "path": "/sitemap.xml",
+            "user_agent": "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+            "occurred_at": "2026-11-28T21:39:05+00:00"
+        },
+        {
+            "id": 221,
+            "ip": "1.0.0.50",
+            "action": "deny",
+            "reason": "custom_rule",
+            "detail": "component:1",
+            "method": "GET",
+            "path": "/old-admin/",
+            "user_agent": "Go-http-client/1.1",
+            "occurred_at": "2026-11-28T21:44:27+00:00"
+        },
+        {
+            "id": 222,
+            "ip": "1.0.0.50",
+            "action": "challenge",
+            "reason": "minutely_limit",
+            "detail": null,
+            "method": "GET",
+            "path": "/products/43",
+            "user_agent": "Go-http-client/1.1",
+            "occurred_at": "2026-11-28T21:46:53+00:00"
+        },
+        {
+            "id": 223,
+            "ip": "1.0.0.50",
+            "action": "challenge",
+            "reason": "secondly_limit",
+            "detail": null,
+            "method": "POST",
+            "path": "/api/cart",
+            "user_agent": "Mozilla/5.0 (compatible; ExampleScanner/1.0)",
+            "occurred_at": "2026-11-28T21:52:06+00:00"
+        },
+        {
+            "id": 224,
+            "ip": "2001:db8:1::10",
+            "action": "allow",
+            "reason": "ip_allowed",
+            "detail": null,
+            "method": "GET",
+            "path": "/admin/orders",
+            "user_agent": "Go-http-client/1.1",
+            "occurred_at": "2026-11-28T22:10:35+00:00"
+        },
+        {
+            "id": 225,
+            "ip": "203.0.113.58",
+            "action": "deny",
+            "reason": "ip_denied",
+            "detail": null,
+            "method": "GET",
+            "path": "/api/orders",
+            "user_agent": "Wget/1.21.4",
+            "occurred_at": "2026-11-28T22:19:29+00:00"
+        },
+        {
+            "id": 226,
+            "ip": "203.0.113.12",
+            "action": "deny",
+            "reason": "scan_probe",
+            "detail": "admin_tools",
+            "method": "GET",
+            "path": "/phpmyadmin/",
+            "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_6) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15",
+            "occurred_at": "2026-11-28T22:24:21+00:00"
+        },
+        {
+            "id": 227,
+            "ip": "1.0.0.66",
+            "action": "deny",
+            "reason": "scan_probe",
+            "detail": null,
+            "method": "GET",
+            "path": "/vendor/phpunit/phpunit/src/Util/PHP/eval-stdin.php",
+            "user_agent": "python-requests/2.32.3",
+            "occurred_at": "2026-11-28T22:39:34+00:00"
+        },
+        {
+            "id": 228,
+            "ip": "2001:db8:ff::7",
+            "action": "challenge",
+            "reason": "minutely_limit",
+            "detail": null,
+            "method": "GET",
+            "path": "/search?q=boots",
+            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+            "occurred_at": "2026-11-28T23:10:59+00:00"
+        },
+        {
+            "id": 229,
+            "ip": "2001:db8:ff::7",
+            "action": "deny",
+            "reason": "custom_rule",
+            "detail": "component:1",
+            "method": "GET",
+            "path": "/old-admin/login.php",
+            "user_agent": "Go-http-client/1.1",
+            "occurred_at": "2026-11-29T00:34:40+00:00"
+        },
+        {
+            "id": 230,
+            "ip": "192.0.2.61",
+            "action": "challenge",
+            "reason": "minutely_limit",
+            "detail": null,
+            "method": "GET",
+            "path": "/products/43",
+            "user_agent": "python-requests/2.32.3",
+            "occurred_at": "2026-11-29T00:43:34+00:00"
+        },
+        {
+            "id": 231,
+            "ip": "203.0.113.58",
+            "action": "deny",
+            "reason": "custom_rule",
+            "detail": "component:1",
+            "method": "GET",
+            "path": "/old-admin/login.php",
+            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+            "occurred_at": "2026-11-29T01:07:30+00:00"
+        },
+        {
+            "id": 232,
+            "ip": "157.55.39.10",
+            "action": "allow",
+            "reason": "trusted_bot",
+            "detail": null,
+            "method": "GET",
+            "path": "/robots.txt",
+            "user_agent": "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+            "occurred_at": "2026-11-29T02:51:26+00:00"
+        },
+        {
+            "id": 233,
+            "ip": "1.0.0.50",
+            "action": "challenge",
+            "reason": "missing_js_cookie",
+            "detail": null,
+            "method": "GET",
+            "path": "/",
+            "user_agent": "",
+            "occurred_at": "2026-11-29T03:10:59+00:00"
+        },
+        {
+            "id": 234,
+            "ip": "66.249.66.1",
+            "action": "allow",
+            "reason": "trusted_bot",
+            "detail": null,
+            "method": "GET",
+            "path": "/products/42",
+            "user_agent": "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+            "occurred_at": "2026-11-29T03:35:00+00:00"
+        },
+        {
+            "id": 235,
+            "ip": "2001:db8:ff::7",
+            "action": "deny",
+            "reason": "scan_probe",
+            "detail": null,
+            "method": "GET",
+            "path": "/vendor/phpunit/phpunit/src/Util/PHP/eval-stdin.php",
+            "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_6) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15",
+            "occurred_at": "2026-11-29T03:58:43+00:00"
+        },
+        {
+            "id": 236,
+            "ip": "1.0.0.50",
+            "action": "deny",
+            "reason": "ip_denied",
+            "detail": null,
+            "method": "GET",
+            "path": "/login",
+            "user_agent": "Wget/1.21.4",
+            "occurred_at": "2026-11-29T04:01:30+00:00"
+        },
+        {
+            "id": 237,
+            "ip": "66.249.66.2",
+            "action": "allow",
+            "reason": "trusted_bot",
+            "detail": null,
+            "method": "GET",
+            "path": "/products/42",
+            "user_agent": "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+            "occurred_at": "2026-11-29T05:05:47+00:00"
+        },
+        {
+            "id": 238,
+            "ip": "203.0.113.21",
+            "action": "deny",
+            "reason": "scan_probe",
+            "detail": "admin_tools",
+            "method": "GET",
+            "path": "/phpmyadmin/",
+            "user_agent": "python-requests/2.32.3",
+            "occurred_at": "2026-11-29T05:31:07+00:00"
+        },
+        {
+            "id": 239,
+            "ip": "203.0.113.11",
+            "action": "deny",
+            "reason": "custom_rule",
+            "detail": "component:1",
+            "method": "GET",
+            "path": "/old-admin/",
+            "user_agent": "",
+            "occurred_at": "2026-11-29T06:24:53+00:00"
+        },
+        {
+            "id": 240,
+            "ip": "198.51.100.140",
+            "action": "deny",
+            "reason": "ip_denied",
+            "detail": null,
+            "method": "GET",
+            "path": "/",
+            "user_agent": "Wget/1.21.4",
+            "occurred_at": "2026-11-29T06:29:03+00:00"
+        },
+        {
+            "id": 241,
+            "ip": "1.0.0.66",
+            "action": "deny",
+            "reason": "scan_probe",
+            "detail": "wordpress",
+            "method": "GET",
+            "path": "/wp-login.php",
+            "user_agent": "curl/8.5.0",
+            "occurred_at": "2026-11-29T06:31:05+00:00"
+        },
+        {
+            "id": 242,
+            "ip": "203.0.113.33",
+            "action": "challenge",
+            "reason": "missing_js_cookie",
+            "detail": null,
+            "method": "GET",
+            "path": "/products",
+            "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_6) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15",
+            "occurred_at": "2026-11-29T06:35:21+00:00"
+        },
+        {
+            "id": 243,
+            "ip": "203.0.113.58",
+            "action": "deny",
+            "reason": "manual_ban",
+            "detail": null,
+            "method": "GET",
+            "path": "/",
+            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+            "occurred_at": "2026-11-29T06:57:07+00:00"
+        },
+        {
+            "id": 244,
+            "ip": "1.0.0.66",
+            "action": "queue",
+            "reason": "online_limit_reached",
+            "detail": null,
+            "method": "GET",
+            "path": "/sale",
+            "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_6) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15",
+            "occurred_at": "2026-11-29T07:26:44+00:00"
+        },
+        {
+            "id": 245,
+            "ip": "192.0.2.61",
+            "action": "deny",
+            "reason": "custom_rule",
+            "detail": "component:1",
+            "method": "GET",
+            "path": "/old-admin/login.php",
+            "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_6) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15",
+            "occurred_at": "2026-11-29T08:07:27+00:00"
+        },
+        {
+            "id": 246,
+            "ip": "2001:db8:ff::7",
+            "action": "deny",
+            "reason": "scan_probe",
+            "detail": "vcs",
+            "method": "GET",
+            "path": "/.git/config",
+            "user_agent": "Go-http-client/1.1",
+            "occurred_at": "2026-11-29T08:13:07+00:00"
+        },
+        {
+            "id": 247,
+            "ip": "1.0.0.66",
+            "action": "deny",
+            "reason": "custom_rule",
+            "detail": "component:1",
+            "method": "GET",
+            "path": "/old-admin/login.php",
+            "user_agent": "Wget/1.21.4",
+            "occurred_at": "2026-11-29T08:51:05+00:00"
+        },
+        {
+            "id": 248,
+            "ip": "192.0.2.99",
+            "action": "queue",
+            "reason": "online_limit_reached",
+            "detail": null,
+            "method": "GET",
+            "path": "/sale",
+            "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_6) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15",
+            "occurred_at": "2026-11-29T09:02:56+00:00"
+        },
+        {
+            "id": 249,
+            "ip": "157.55.39.10",
+            "action": "allow",
+            "reason": "trusted_bot",
+            "detail": null,
+            "method": "GET",
+            "path": "/robots.txt",
+            "user_agent": "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+            "occurred_at": "2026-11-29T09:40:26+00:00"
+        },
+        {
+            "id": 250,
+            "ip": "198.51.100.140",
+            "action": "challenge",
+            "reason": "minutely_limit",
+            "detail": null,
+            "method": "GET",
+            "path": "/products/42",
+            "user_agent": "curl/8.5.0",
+            "occurred_at": "2026-11-29T09:47:12+00:00"
+        },
+        {
+            "id": 251,
+            "ip": "203.0.113.12",
+            "action": "deny",
+            "reason": "manual_ban",
+            "detail": null,
+            "method": "GET",
+            "path": "/checkout",
+            "user_agent": "Mozilla/5.0 (compatible; ExampleScanner/1.0)",
+            "occurred_at": "2026-11-29T10:00:39+00:00"
+        },
+        {
+            "id": 252,
+            "ip": "198.51.100.23",
+            "action": "deny",
+            "reason": "manual_ban",
+            "detail": null,
+            "method": "GET",
+            "path": "/",
+            "user_agent": "Wget/1.21.4",
+            "occurred_at": "2026-11-29T10:09:30+00:00"
+        },
+        {
+            "id": 253,
+            "ip": "66.249.66.2",
+            "action": "allow",
+            "reason": "trusted_bot",
+            "detail": null,
+            "method": "GET",
+            "path": "/sitemap.xml",
+            "user_agent": "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+            "occurred_at": "2026-11-29T10:11:15+00:00"
+        },
+        {
+            "id": 254,
+            "ip": "192.0.2.61",
+            "action": "deny",
+            "reason": "custom_rule",
+            "detail": "component:1",
+            "method": "GET",
+            "path": "/old-admin/login.php",
+            "user_agent": "Go-http-client/1.1",
+            "occurred_at": "2026-11-29T10:16:57+00:00"
+        },
+        {
+            "id": 255,
+            "ip": "203.0.113.12",
+            "action": "deny",
+            "reason": "custom_rule",
+            "detail": "component:1",
+            "method": "GET",
+            "path": "/old-admin/",
+            "user_agent": "python-requests/2.32.3",
+            "occurred_at": "2026-11-29T12:02:21+00:00"
+        },
+        {
+            "id": 256,
+            "ip": "66.249.66.1",
+            "action": "allow",
+            "reason": "trusted_bot",
+            "detail": null,
+            "method": "GET",
+            "path": "/robots.txt",
+            "user_agent": "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+            "occurred_at": "2026-11-29T12:03:12+00:00"
+        },
+        {
+            "id": 257,
+            "ip": "198.51.100.23",
+            "action": "deny",
+            "reason": "ip_denied",
+            "detail": null,
+            "method": "GET",
+            "path": "/",
+            "user_agent": "Mozilla/5.0 (compatible; ExampleScanner/1.0)",
+            "occurred_at": "2026-11-29T12:06:35+00:00"
+        },
+        {
+            "id": 258,
+            "ip": "198.51.100.8",
+            "action": "allow",
+            "reason": "ip_allowed",
+            "detail": null,
+            "method": "GET",
+            "path": "/admin/orders",
+            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+            "occurred_at": "2026-11-29T13:57:53+00:00"
+        },
+        {
+            "id": 259,
+            "ip": "157.55.39.10",
+            "action": "allow",
+            "reason": "trusted_bot",
+            "detail": null,
+            "method": "GET",
+            "path": "/products/42",
+            "user_agent": "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+            "occurred_at": "2026-11-29T14:11:57+00:00"
+        },
+        {
+            "id": 260,
+            "ip": "203.0.113.21",
+            "action": "deny",
+            "reason": "manual_ban",
+            "detail": null,
+            "method": "GET",
+            "path": "/",
+            "user_agent": "python-requests/2.32.3",
+            "occurred_at": "2026-11-29T14:28:36+00:00"
+        },
+        {
+            "id": 261,
+            "ip": "198.51.100.23",
+            "action": "deny",
+            "reason": "manual_ban",
+            "detail": null,
+            "method": "GET",
+            "path": "/search?q=shoes",
+            "user_agent": "",
+            "occurred_at": "2026-11-29T14:43:10+00:00"
+        },
+        {
+            "id": 262,
+            "ip": "1.0.0.66",
+            "action": "deny",
+            "reason": "custom_rule",
+            "detail": "component:1",
+            "method": "GET",
+            "path": "/old-admin/login.php",
+            "user_agent": "Mozilla/5.0 (compatible; ExampleScanner/1.0)",
+            "occurred_at": "2026-11-29T15:11:23+00:00"
+        },
+        {
+            "id": 263,
+            "ip": "203.0.113.58",
+            "action": "challenge",
+            "reason": "minutely_limit",
+            "detail": null,
+            "method": "GET",
+            "path": "/products/42",
+            "user_agent": "Wget/1.21.4",
+            "occurred_at": "2026-11-29T15:31:50+00:00"
+        },
+        {
+            "id": 264,
+            "ip": "198.51.100.23",
+            "action": "queue",
+            "reason": "online_limit_reached",
+            "detail": null,
+            "method": "GET",
+            "path": "/sale",
+            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+            "occurred_at": "2026-11-29T16:00:27+00:00"
+        },
+        {
+            "id": 265,
+            "ip": "192.0.2.45",
+            "action": "deny",
+            "reason": "scan_probe",
+            "detail": null,
+            "method": "GET",
+            "path": "/vendor/phpunit/phpunit/src/Util/PHP/eval-stdin.php",
+            "user_agent": "curl/8.5.0",
+            "occurred_at": "2026-11-29T16:24:45+00:00"
+        },
+        {
+            "id": 266,
+            "ip": "1.0.0.51",
+            "action": "challenge",
+            "reason": "secondly_limit",
+            "detail": null,
+            "method": "POST",
+            "path": "/api/cart/items",
+            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+            "occurred_at": "2026-11-29T17:56:19+00:00"
+        },
+        {
+            "id": 267,
+            "ip": "2001:db8:42::1",
+            "action": "deny",
+            "reason": "scan_probe",
+            "detail": "admin_tools",
+            "method": "GET",
+            "path": "/phpmyadmin/",
+            "user_agent": "Mozilla/5.0 (compatible; ExampleScanner/1.0)",
+            "occurred_at": "2026-11-29T18:15:52+00:00"
+        },
+        {
+            "id": 268,
+            "ip": "198.51.100.23",
+            "action": "challenge",
+            "reason": "minutely_limit",
+            "detail": null,
+            "method": "GET",
+            "path": "/products/42",
+            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+            "occurred_at": "2026-11-29T19:03:25+00:00"
+        },
+        {
+            "id": 269,
+            "ip": "203.0.113.11",
+            "action": "challenge",
+            "reason": "minutely_limit",
+            "detail": null,
+            "method": "GET",
+            "path": "/products/42",
+            "user_agent": "curl/8.5.0",
+            "occurred_at": "2026-11-29T19:05:54+00:00"
+        },
+        {
+            "id": 270,
+            "ip": "203.0.113.12",
+            "action": "deny",
+            "reason": "user_agent_denied",
+            "detail": null,
+            "method": "GET",
+            "path": "/",
+            "user_agent": "",
+            "occurred_at": "2026-11-29T19:23:35+00:00"
+        },
+        {
+            "id": 271,
+            "ip": "157.55.39.10",
+            "action": "allow",
+            "reason": "trusted_bot",
+            "detail": null,
+            "method": "GET",
+            "path": "/sitemap.xml",
+            "user_agent": "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+            "occurred_at": "2026-11-29T19:56:16+00:00"
+        },
+        {
+            "id": 272,
+            "ip": "203.0.113.11",
+            "action": "deny",
+            "reason": "user_agent_denied",
+            "detail": null,
+            "method": "GET",
+            "path": "/",
+            "user_agent": "Wget/1.21.4",
+            "occurred_at": "2026-11-29T20:42:06+00:00"
+        },
+        {
+            "id": 273,
+            "ip": "198.51.100.140",
+            "action": "challenge",
+            "reason": "custom_rule",
+            "detail": "component:2",
+            "method": "POST",
+            "path": "/login",
+            "user_agent": "Wget/1.21.4",
+            "occurred_at": "2026-11-29T20:42:10+00:00"
+        },
+        {
+            "id": 274,
+            "ip": "192.0.2.99",
+            "action": "deny",
+            "reason": "user_agent_denied",
+            "detail": null,
+            "method": "GET",
+            "path": "/",
+            "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_6) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15",
+            "occurred_at": "2026-11-29T21:07:17+00:00"
+        },
+        {
+            "id": 275,
+            "ip": "203.0.113.9",
+            "action": "deny",
+            "reason": "scan_probe",
+            "detail": "admin_tools",
+            "method": "GET",
+            "path": "/phpmyadmin/",
+            "user_agent": "Wget/1.21.4",
+            "occurred_at": "2026-11-29T21:09:48+00:00"
+        },
+        {
+            "id": 276,
+            "ip": "2001:db8::bad",
+            "action": "deny",
+            "reason": "scan_probe",
+            "detail": null,
+            "method": "GET",
+            "path": "/vendor/phpunit/phpunit/src/Util/PHP/eval-stdin.php",
+            "user_agent": "Wget/1.21.4",
+            "occurred_at": "2026-11-29T22:20:15+00:00"
+        },
+        {
+            "id": 277,
+            "ip": "192.0.2.61",
+            "action": "challenge",
+            "reason": "minutely_limit",
+            "detail": null,
+            "method": "GET",
+            "path": "/products/43",
+            "user_agent": "Wget/1.21.4",
+            "occurred_at": "2026-11-29T22:36:27+00:00"
+        },
+        {
+            "id": 278,
+            "ip": "203.0.113.12",
+            "action": "challenge",
+            "reason": "minutely_limit",
+            "detail": null,
+            "method": "GET",
+            "path": "/search?q=boots",
+            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+            "occurred_at": "2026-11-29T22:44:22+00:00"
+        },
+        {
+            "id": 279,
+            "ip": "203.0.113.9",
+            "action": "deny",
+            "reason": "user_agent_denied",
+            "detail": null,
+            "method": "GET",
+            "path": "/sitemap.xml",
+            "user_agent": "python-requests/2.32.3",
+            "occurred_at": "2026-11-29T23:02:34+00:00"
+        },
+        {
+            "id": 280,
+            "ip": "198.51.100.7",
+            "action": "allow",
+            "reason": "ip_allowed",
+            "detail": null,
+            "method": "GET",
+            "path": "/admin/orders",
+            "user_agent": "python-requests/2.32.3",
+            "occurred_at": "2026-11-29T23:50:28+00:00"
+        },
+        {
+            "id": 281,
+            "ip": "203.0.113.21",
+            "action": "challenge",
+            "reason": "custom_rule",
+            "detail": "component:2",
+            "method": "POST",
+            "path": "/login",
+            "user_agent": "Mozilla/5.0 (compatible; ExampleScanner/1.0)",
+            "occurred_at": "2026-11-30T01:00:32+00:00"
+        },
+        {
+            "id": 282,
+            "ip": "203.0.113.11",
+            "action": "deny",
+            "reason": "custom_rule",
+            "detail": "component:1",
+            "method": "GET",
+            "path": "/old-admin/login.php",
+            "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_6) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15",
+            "occurred_at": "2026-11-30T01:23:59+00:00"
+        },
+        {
+            "id": 283,
+            "ip": "1.0.0.66",
+            "action": "challenge",
+            "reason": "missing_js_cookie",
+            "detail": null,
+            "method": "GET",
+            "path": "/",
+            "user_agent": "curl/8.5.0",
+            "occurred_at": "2026-11-30T01:46:42+00:00"
+        },
+        {
+            "id": 284,
+            "ip": "198.51.100.23",
+            "action": "challenge",
+            "reason": "minutely_limit",
+            "detail": null,
+            "method": "GET",
+            "path": "/products/43",
+            "user_agent": "python-requests/2.32.3",
+            "occurred_at": "2026-11-30T01:47:05+00:00"
+        },
+        {
+            "id": 285,
+            "ip": "203.0.113.33",
+            "action": "challenge",
+            "reason": "custom_rule",
+            "detail": "component:2",
+            "method": "POST",
+            "path": "/login",
+            "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_6) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15",
+            "occurred_at": "2026-11-30T03:10:36+00:00"
+        },
+        {
+            "id": 286,
+            "ip": "203.0.113.9",
+            "action": "challenge",
+            "reason": "minutely_limit",
+            "detail": null,
+            "method": "GET",
+            "path": "/search?q=boots",
+            "user_agent": "",
+            "occurred_at": "2026-11-30T03:30:59+00:00"
+        },
+        {
+            "id": 287,
+            "ip": "203.0.113.58",
+            "action": "challenge",
+            "reason": "minutely_limit",
+            "detail": null,
+            "method": "GET",
+            "path": "/products/42",
+            "user_agent": "curl/8.5.0",
+            "occurred_at": "2026-11-30T03:56:31+00:00"
+        },
+        {
+            "id": 288,
+            "ip": "2001:db8::bad",
+            "action": "deny",
+            "reason": "honeypot",
+            "detail": null,
+            "method": "GET",
+            "path": "/trap/old-site/",
+            "user_agent": "Mozilla/5.0 (compatible; ExampleScanner/1.0)",
+            "occurred_at": "2026-11-30T05:00:13+00:00"
+        },
+        {
+            "id": 289,
+            "ip": "1.0.0.51",
+            "action": "deny",
+            "reason": "user_agent_denied",
+            "detail": null,
+            "method": "GET",
+            "path": "/",
+            "user_agent": "",
+            "occurred_at": "2026-11-30T05:24:15+00:00"
+        },
+        {
+            "id": 290,
+            "ip": "66.249.66.2",
+            "action": "allow",
+            "reason": "trusted_bot",
+            "detail": null,
+            "method": "GET",
+            "path": "/sitemap.xml",
+            "user_agent": "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+            "occurred_at": "2026-11-30T05:39:14+00:00"
+        },
+        {
+            "id": 291,
+            "ip": "192.0.2.45",
+            "action": "challenge",
+            "reason": "minutely_limit",
+            "detail": null,
+            "method": "GET",
+            "path": "/search?q=boots",
+            "user_agent": "",
+            "occurred_at": "2026-11-30T05:39:28+00:00"
+        },
+        {
+            "id": 292,
+            "ip": "2001:db8:42::1",
+            "action": "deny",
+            "reason": "custom_rule",
+            "detail": "component:1",
+            "method": "GET",
+            "path": "/old-admin/login.php",
+            "user_agent": "Mozilla/5.0 (compatible; ExampleScanner/1.0)",
+            "occurred_at": "2026-11-30T06:12:11+00:00"
+        },
+        {
+            "id": 293,
+            "ip": "192.0.2.61",
+            "action": "challenge",
+            "reason": "minutely_limit",
+            "detail": null,
+            "method": "GET",
+            "path": "/search?q=boots",
+            "user_agent": "curl/8.5.0",
+            "occurred_at": "2026-11-30T06:47:41+00:00"
+        },
+        {
+            "id": 294,
+            "ip": "1.0.0.51",
+            "action": "challenge",
+            "reason": "custom_rule",
+            "detail": "component:2",
+            "method": "POST",
+            "path": "/login",
+            "user_agent": "Mozilla/5.0 (compatible; ExampleScanner/1.0)",
+            "occurred_at": "2026-11-30T07:06:05+00:00"
+        },
+        {
+            "id": 295,
+            "ip": "192.0.2.61",
+            "action": "challenge",
+            "reason": "secondly_limit",
+            "detail": null,
+            "method": "POST",
+            "path": "/api/cart",
+            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+            "occurred_at": "2026-11-30T07:17:05+00:00"
+        },
+        {
+            "id": 296,
+            "ip": "1.0.0.51",
+            "action": "challenge",
+            "reason": "secondly_limit",
+            "detail": null,
+            "method": "POST",
+            "path": "/api/cart/items",
+            "user_agent": "curl/8.5.0",
+            "occurred_at": "2026-11-30T07:42:22+00:00"
+        },
+        {
+            "id": 297,
+            "ip": "203.0.113.21",
+            "action": "deny",
+            "reason": "scan_probe",
+            "detail": "admin_tools",
+            "method": "GET",
+            "path": "/phpmyadmin/",
+            "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_6) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15",
+            "occurred_at": "2026-11-30T08:20:34+00:00"
+        },
+        {
+            "id": 298,
+            "ip": "2001:db8:ff::7",
+            "action": "deny",
+            "reason": "manual_ban",
+            "detail": null,
+            "method": "GET",
+            "path": "/checkout",
+            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+            "occurred_at": "2026-11-30T09:35:11+00:00"
+        },
+        {
+            "id": 299,
+            "ip": "203.0.113.58",
+            "action": "deny",
+            "reason": "scan_probe",
+            "detail": "vcs",
+            "method": "GET",
+            "path": "/.git/config",
+            "user_agent": "Go-http-client/1.1",
+            "occurred_at": "2026-11-30T10:33:22+00:00"
+        },
+        {
+            "id": 300,
+            "ip": "1.0.0.50",
+            "action": "deny",
+            "reason": "scan_probe",
+            "detail": "admin_tools",
+            "method": "GET",
+            "path": "/phpmyadmin/",
+            "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_6) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15",
+            "occurred_at": "2026-11-30T11:13:51+00:00"
+        },
+        {
+            "id": 301,
+            "ip": "198.51.100.140",
+            "action": "challenge",
+            "reason": "secondly_limit",
+            "detail": null,
+            "method": "POST",
+            "path": "/api/cart/items",
+            "user_agent": "python-requests/2.32.3",
+            "occurred_at": "2026-11-30T11:49:06+00:00"
+        },
+        {
+            "id": 302,
+            "ip": "157.55.39.10",
+            "action": "allow",
+            "reason": "trusted_bot",
+            "detail": null,
+            "method": "GET",
+            "path": "/sitemap.xml",
+            "user_agent": "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+            "occurred_at": "2026-11-30T12:19:18+00:00"
+        },
+        {
+            "id": 303,
+            "ip": "203.0.113.33",
+            "action": "deny",
+            "reason": "ip_denied",
+            "detail": null,
+            "method": "GET",
+            "path": "/",
+            "user_agent": "Wget/1.21.4",
+            "occurred_at": "2026-11-30T12:33:51+00:00"
+        },
+        {
+            "id": 304,
+            "ip": "203.0.113.11",
+            "action": "challenge",
+            "reason": "minutely_limit",
+            "detail": null,
+            "method": "GET",
+            "path": "/search?q=boots",
+            "user_agent": "Wget/1.21.4",
+            "occurred_at": "2026-11-30T12:46:51+00:00"
+        },
+        {
+            "id": 305,
+            "ip": "203.0.113.33",
+            "action": "challenge",
+            "reason": "minutely_limit",
+            "detail": null,
+            "method": "GET",
+            "path": "/search?q=boots",
+            "user_agent": "curl/8.5.0",
+            "occurred_at": "2026-11-30T13:00:23+00:00"
+        },
+        {
+            "id": 306,
+            "ip": "2001:db8:42::1",
+            "action": "challenge",
+            "reason": "minutely_limit",
+            "detail": null,
+            "method": "GET",
+            "path": "/products/43",
+            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+            "occurred_at": "2026-11-30T13:06:54+00:00"
+        },
+        {
+            "id": 307,
+            "ip": "198.51.100.7",
+            "action": "allow",
+            "reason": "ip_allowed",
+            "detail": null,
+            "method": "GET",
+            "path": "/admin",
+            "user_agent": "",
+            "occurred_at": "2026-11-30T13:21:47+00:00"
+        },
+        {
+            "id": 308,
+            "ip": "203.0.113.12",
+            "action": "deny",
+            "reason": "ip_denied",
+            "detail": null,
+            "method": "GET",
+            "path": "/login",
+            "user_agent": "python-requests/2.32.3",
+            "occurred_at": "2026-11-30T13:47:17+00:00"
+        },
+        {
+            "id": 309,
+            "ip": "1.0.0.51",
+            "action": "deny",
+            "reason": "scan_probe",
+            "detail": "wordpress",
+            "method": "GET",
+            "path": "/wp-login.php",
+            "user_agent": "Wget/1.21.4",
+            "occurred_at": "2026-11-30T14:04:24+00:00"
+        },
+        {
+            "id": 310,
+            "ip": "2001:db8:77::20",
+            "action": "deny",
+            "reason": "custom_rule",
+            "detail": "component:1",
+            "method": "GET",
+            "path": "/old-admin/",
+            "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_6) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15",
+            "occurred_at": "2026-11-30T14:28:51+00:00"
+        },
+        {
+            "id": 311,
+            "ip": "1.0.0.50",
+            "action": "deny",
+            "reason": "scan_probe",
+            "detail": null,
+            "method": "GET",
+            "path": "/vendor/phpunit/phpunit/src/Util/PHP/eval-stdin.php",
+            "user_agent": "curl/8.5.0",
+            "occurred_at": "2026-11-30T15:28:31+00:00"
+        },
+        {
+            "id": 312,
+            "ip": "2001:db8:42::1",
+            "action": "deny",
+            "reason": "scan_probe",
+            "detail": "admin_tools",
+            "method": "GET",
+            "path": "/phpmyadmin/",
+            "user_agent": "Wget/1.21.4",
+            "occurred_at": "2026-11-30T15:35:36+00:00"
+        },
+        {
+            "id": 313,
+            "ip": "2001:db8:42::1",
+            "action": "deny",
+            "reason": "scan_probe",
+            "detail": null,
+            "method": "GET",
+            "path": "/vendor/phpunit/phpunit/src/Util/PHP/eval-stdin.php",
+            "user_agent": "Mozilla/5.0 (compatible; ExampleScanner/1.0)",
+            "occurred_at": "2026-11-30T16:40:46+00:00"
+        },
+        {
+            "id": 314,
+            "ip": "2001:db8:42::1",
+            "action": "deny",
+            "reason": "honeypot",
+            "detail": null,
+            "method": "GET",
+            "path": "/trap/old-site/",
+            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+            "occurred_at": "2026-11-30T16:41:09+00:00"
+        },
+        {
+            "id": 315,
+            "ip": "1.0.0.51",
+            "action": "challenge",
+            "reason": "minutely_limit",
+            "detail": null,
+            "method": "GET",
+            "path": "/search?q=boots",
+            "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_6) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15",
+            "occurred_at": "2026-11-30T16:46:30+00:00"
+        },
+        {
+            "id": 316,
+            "ip": "2001:db8::bad",
+            "action": "deny",
+            "reason": "scan_probe",
+            "detail": "vcs",
+            "method": "GET",
+            "path": "/.git/config",
+            "user_agent": "python-requests/2.32.3",
+            "occurred_at": "2026-11-30T17:08:05+00:00"
+        },
+        {
+            "id": 317,
+            "ip": "1.0.0.50",
+            "action": "deny",
+            "reason": "custom_rule",
+            "detail": "component:1",
+            "method": "GET",
+            "path": "/old-admin/login.php",
+            "user_agent": "python-requests/2.32.3",
+            "occurred_at": "2026-11-30T17:51:49+00:00"
+        },
+        {
+            "id": 318,
+            "ip": "192.0.2.45",
+            "action": "challenge",
+            "reason": "secondly_limit",
+            "detail": null,
+            "method": "POST",
+            "path": "/api/cart",
+            "user_agent": "Go-http-client/1.1",
+            "occurred_at": "2026-11-30T18:09:07+00:00"
+        },
+        {
+            "id": 319,
+            "ip": "157.55.39.10",
+            "action": "allow",
+            "reason": "trusted_bot",
+            "detail": null,
+            "method": "GET",
+            "path": "/robots.txt",
+            "user_agent": "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+            "occurred_at": "2026-11-30T18:10:45+00:00"
+        },
+        {
+            "id": 320,
+            "ip": "192.0.2.61",
+            "action": "challenge",
+            "reason": "secondly_limit",
+            "detail": null,
+            "method": "POST",
+            "path": "/api/cart/items",
+            "user_agent": "Wget/1.21.4",
+            "occurred_at": "2026-11-30T18:22:18+00:00"
+        },
+        {
+            "id": 321,
+            "ip": "1.0.0.51",
+            "action": "deny",
+            "reason": "scan_probe",
+            "detail": "secrets",
+            "method": "GET",
+            "path": "/.env",
+            "user_agent": "Go-http-client/1.1",
+            "occurred_at": "2026-11-30T18:37:23+00:00"
+        },
+        {
+            "id": 322,
+            "ip": "2001:db8:ff::7",
+            "action": "deny",
+            "reason": "honeypot",
+            "detail": null,
+            "method": "GET",
+            "path": "/trap/admin-backup.zip",
+            "user_agent": "Go-http-client/1.1",
+            "occurred_at": "2026-11-30T18:37:42+00:00"
+        },
+        {
+            "id": 323,
+            "ip": "203.0.113.9",
+            "action": "queue",
+            "reason": "online_limit_reached",
+            "detail": null,
+            "method": "GET",
+            "path": "/sale/limited",
+            "user_agent": "python-requests/2.32.3",
+            "occurred_at": "2026-11-30T18:40:53+00:00"
+        },
+        {
+            "id": 324,
+            "ip": "2001:db8::bad",
+            "action": "deny",
+            "reason": "scan_probe",
+            "detail": "wordpress",
+            "method": "GET",
+            "path": "/wp-login.php",
+            "user_agent": "python-requests/2.32.3",
+            "occurred_at": "2026-11-30T19:10:50+00:00"
+        },
+        {
+            "id": 325,
+            "ip": "2001:db8:77::20",
+            "action": "challenge",
+            "reason": "custom_rule",
+            "detail": "component:2",
+            "method": "POST",
+            "path": "/login",
+            "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_6) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15",
+            "occurred_at": "2026-11-30T20:00:33+00:00"
+        },
+        {
+            "id": 326,
+            "ip": "2001:db8:ff::7",
+            "action": "deny",
+            "reason": "scan_probe",
+            "detail": null,
+            "method": "GET",
+            "path": "/vendor/phpunit/phpunit/src/Util/PHP/eval-stdin.php",
+            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+            "occurred_at": "2026-11-30T20:11:33+00:00"
+        },
+        {
+            "id": 327,
+            "ip": "66.249.66.2",
+            "action": "allow",
+            "reason": "trusted_bot",
+            "detail": null,
+            "method": "GET",
+            "path": "/products/42",
+            "user_agent": "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+            "occurred_at": "2026-11-30T20:25:47+00:00"
+        },
+        {
+            "id": 328,
+            "ip": "192.0.2.45",
+            "action": "deny",
+            "reason": "scan_probe",
+            "detail": "secrets",
+            "method": "GET",
+            "path": "/.env",
+            "user_agent": "Wget/1.21.4",
+            "occurred_at": "2026-11-30T20:35:17+00:00"
+        },
+        {
+            "id": 329,
+            "ip": "203.0.113.21",
+            "action": "challenge",
+            "reason": "minutely_limit",
+            "detail": null,
+            "method": "GET",
+            "path": "/products/42",
+            "user_agent": "curl/8.5.0",
+            "occurred_at": "2026-11-30T20:53:14+00:00"
+        },
+        {
+            "id": 330,
+            "ip": "203.0.113.21",
+            "action": "challenge",
+            "reason": "missing_js_cookie",
+            "detail": null,
+            "method": "GET",
+            "path": "/products",
+            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+            "occurred_at": "2026-11-30T21:37:34+00:00"
+        },
+        {
+            "id": 331,
+            "ip": "203.0.113.11",
+            "action": "challenge",
+            "reason": "minutely_limit",
+            "detail": null,
+            "method": "GET",
+            "path": "/products/42",
+            "user_agent": "Wget/1.21.4",
+            "occurred_at": "2026-11-30T21:46:29+00:00"
+        },
+        {
+            "id": 332,
+            "ip": "198.51.100.140",
+            "action": "challenge",
+            "reason": "missing_js_cookie",
+            "detail": null,
+            "method": "GET",
+            "path": "/",
+            "user_agent": "python-requests/2.32.3",
+            "occurred_at": "2026-11-30T21:48:06+00:00"
+        },
+        {
+            "id": 333,
+            "ip": "192.0.2.99",
+            "action": "deny",
+            "reason": "scan_probe",
+            "detail": "vcs",
+            "method": "GET",
+            "path": "/.git/config",
+            "user_agent": "",
+            "occurred_at": "2026-11-30T22:08:53+00:00"
+        },
+        {
+            "id": 334,
+            "ip": "203.0.113.33",
+            "action": "deny",
+            "reason": "scan_probe",
+            "detail": "admin_tools",
+            "method": "GET",
+            "path": "/phpmyadmin/",
+            "user_agent": "Go-http-client/1.1",
+            "occurred_at": "2026-11-30T22:29:11+00:00"
+        },
+        {
+            "id": 335,
+            "ip": "2001:db8:42::1",
+            "action": "deny",
+            "reason": "custom_rule",
+            "detail": "component:1",
+            "method": "GET",
+            "path": "/old-admin/login.php",
+            "user_agent": "",
+            "occurred_at": "2026-11-30T22:36:15+00:00"
+        },
+        {
+            "id": 336,
+            "ip": "192.0.2.99",
+            "action": "deny",
+            "reason": "manual_ban",
+            "detail": null,
+            "method": "GET",
+            "path": "/",
+            "user_agent": "Wget/1.21.4",
+            "occurred_at": "2026-11-30T23:23:30+00:00"
+        },
+        {
+            "id": 337,
+            "ip": "198.51.100.140",
+            "action": "challenge",
+            "reason": "secondly_limit",
+            "detail": null,
+            "method": "POST",
+            "path": "/api/cart",
+            "user_agent": "",
+            "occurred_at": "2026-11-30T23:43:22+00:00"
+        },
+        {
+            "id": 338,
+            "ip": "1.0.0.51",
+            "action": "deny",
+            "reason": "user_agent_denied",
+            "detail": null,
+            "method": "GET",
+            "path": "/",
+            "user_agent": "Go-http-client/1.1",
+            "occurred_at": "2026-12-01T00:03:22+00:00"
+        },
+        {
+            "id": 339,
+            "ip": "66.249.66.1",
+            "action": "allow",
+            "reason": "trusted_bot",
+            "detail": null,
+            "method": "GET",
+            "path": "/products/42",
+            "user_agent": "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+            "occurred_at": "2026-12-01T00:03:52+00:00"
+        },
+        {
+            "id": 340,
+            "ip": "2001:db8::bad",
+            "action": "challenge",
+            "reason": "secondly_limit",
+            "detail": null,
+            "method": "POST",
+            "path": "/api/cart/items",
+            "user_agent": "python-requests/2.32.3",
+            "occurred_at": "2026-12-01T00:49:38+00:00"
+        },
+        {
+            "id": 341,
+            "ip": "203.0.113.11",
+            "action": "challenge",
+            "reason": "minutely_limit",
+            "detail": null,
+            "method": "GET",
+            "path": "/products/43",
+            "user_agent": "Go-http-client/1.1",
+            "occurred_at": "2026-12-01T01:11:33+00:00"
+        },
+        {
+            "id": 342,
+            "ip": "192.0.2.99",
+            "action": "challenge",
+            "reason": "minutely_limit",
+            "detail": null,
+            "method": "GET",
+            "path": "/products/42",
+            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+            "occurred_at": "2026-12-01T01:55:03+00:00"
+        },
+        {
+            "id": 343,
+            "ip": "1.0.0.50",
+            "action": "challenge",
+            "reason": "secondly_limit",
+            "detail": null,
+            "method": "POST",
+            "path": "/api/cart",
+            "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_6) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15",
+            "occurred_at": "2026-12-01T03:04:40+00:00"
+        },
+        {
+            "id": 344,
+            "ip": "203.0.113.58",
+            "action": "deny",
+            "reason": "scan_probe",
+            "detail": null,
+            "method": "GET",
+            "path": "/vendor/phpunit/phpunit/src/Util/PHP/eval-stdin.php",
+            "user_agent": "Go-http-client/1.1",
+            "occurred_at": "2026-12-01T03:23:03+00:00"
+        },
+        {
+            "id": 345,
+            "ip": "2001:db8:42::1",
+            "action": "queue",
+            "reason": "online_limit_reached",
+            "detail": null,
+            "method": "GET",
+            "path": "/sale",
+            "user_agent": "Wget/1.21.4",
+            "occurred_at": "2026-12-01T03:52:55+00:00"
+        },
+        {
+            "id": 346,
+            "ip": "2001:db8::bad",
+            "action": "deny",
+            "reason": "ip_denied",
+            "detail": null,
+            "method": "GET",
+            "path": "/api/orders",
+            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+            "occurred_at": "2026-12-01T05:05:46+00:00"
+        },
+        {
+            "id": 347,
+            "ip": "192.0.2.99",
+            "action": "deny",
+            "reason": "scan_probe",
+            "detail": null,
+            "method": "GET",
+            "path": "/vendor/phpunit/phpunit/src/Util/PHP/eval-stdin.php",
+            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+            "occurred_at": "2026-12-01T05:43:53+00:00"
+        },
+        {
+            "id": 348,
+            "ip": "198.51.100.8",
+            "action": "allow",
+            "reason": "ip_allowed",
+            "detail": null,
+            "method": "GET",
+            "path": "/admin",
+            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+            "occurred_at": "2026-12-01T06:09:54+00:00"
+        },
+        {
+            "id": 349,
+            "ip": "203.0.113.21",
+            "action": "challenge",
+            "reason": "minutely_limit",
+            "detail": null,
+            "method": "GET",
+            "path": "/search?q=boots",
+            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+            "occurred_at": "2026-12-01T06:19:07+00:00"
+        },
+        {
+            "id": 350,
+            "ip": "203.0.113.21",
+            "action": "deny",
+            "reason": "ip_denied",
+            "detail": null,
+            "method": "GET",
+            "path": "/login",
+            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+            "occurred_at": "2026-12-01T06:44:27+00:00"
+        },
+        {
+            "id": 351,
+            "ip": "203.0.113.12",
+            "action": "challenge",
+            "reason": "custom_rule",
+            "detail": "component:2",
+            "method": "POST",
+            "path": "/login",
+            "user_agent": "curl/8.5.0",
+            "occurred_at": "2026-12-01T06:59:13+00:00"
+        },
+        {
+            "id": 352,
+            "ip": "1.0.0.66",
+            "action": "deny",
+            "reason": "user_agent_denied",
+            "detail": null,
+            "method": "GET",
+            "path": "/",
+            "user_agent": "python-requests/2.32.3",
+            "occurred_at": "2026-12-01T07:12:22+00:00"
+        },
+        {
+            "id": 353,
+            "ip": "2001:db8:77::20",
+            "action": "deny",
+            "reason": "ip_denied",
+            "detail": null,
+            "method": "GET",
+            "path": "/login",
+            "user_agent": "",
+            "occurred_at": "2026-12-01T07:12:32+00:00"
+        },
+        {
+            "id": 354,
+            "ip": "203.0.113.11",
+            "action": "deny",
+            "reason": "scan_probe",
+            "detail": "admin_tools",
+            "method": "GET",
+            "path": "/phpmyadmin/",
+            "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_6) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15",
+            "occurred_at": "2026-12-01T10:19:59+00:00"
+        },
+        {
+            "id": 355,
+            "ip": "203.0.113.21",
+            "action": "deny",
+            "reason": "ip_denied",
+            "detail": null,
+            "method": "GET",
+            "path": "/api/orders",
+            "user_agent": "Mozilla/5.0 (compatible; ExampleScanner/1.0)",
+            "occurred_at": "2026-12-01T10:28:50+00:00"
+        },
+        {
+            "id": 356,
+            "ip": "1.0.0.66",
+            "action": "challenge",
+            "reason": "minutely_limit",
+            "detail": null,
+            "method": "GET",
+            "path": "/products/43",
+            "user_agent": "curl/8.5.0",
+            "occurred_at": "2026-12-01T10:50:16+00:00"
+        },
+        {
+            "id": 357,
+            "ip": "157.55.39.10",
+            "action": "allow",
+            "reason": "trusted_bot",
+            "detail": null,
+            "method": "GET",
+            "path": "/sitemap.xml",
+            "user_agent": "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+            "occurred_at": "2026-12-01T10:52:34+00:00"
+        },
+        {
+            "id": 358,
+            "ip": "192.0.2.61",
+            "action": "deny",
+            "reason": "user_agent_denied",
+            "detail": null,
+            "method": "GET",
+            "path": "/sitemap.xml",
+            "user_agent": "Mozilla/5.0 (compatible; ExampleScanner/1.0)",
+            "occurred_at": "2026-12-01T11:23:09+00:00"
+        },
+        {
+            "id": 359,
+            "ip": "198.51.100.8",
+            "action": "allow",
+            "reason": "ip_allowed",
+            "detail": null,
+            "method": "GET",
+            "path": "/admin/orders",
+            "user_agent": "curl/8.5.0",
+            "occurred_at": "2026-12-01T11:43:43+00:00"
+        },
+        {
+            "id": 360,
+            "ip": "2001:db8:77::20",
+            "action": "challenge",
+            "reason": "minutely_limit",
+            "detail": null,
+            "method": "GET",
+            "path": "/products/43",
+            "user_agent": "Wget/1.21.4",
+            "occurred_at": "2026-12-01T11:44:30+00:00"
+        }
+    ],
+    "audit": [
+        {
+            "id": 1,
+            "actor": {
+                "type": "console",
+                "id": null,
+                "name": "console"
+            },
+            "event": "users.create",
+            "resource": "users",
+            "target": "ada",
+            "before": null,
+            "after": {
+                "role": "owner",
+                "name": "Ada Admin"
+            },
+            "ip": null,
+            "user_agent": null,
+            "created_at": "2026-11-02T10:00:00+00:00"
+        },
+        {
+            "id": 2,
+            "actor": {
+                "type": "account",
+                "id": "1",
+                "name": "ada"
+            },
+            "event": "users.create",
+            "resource": "users",
+            "target": "alan",
+            "before": null,
+            "after": {
+                "role": "admin",
+                "name": "Alan Admin"
+            },
+            "ip": "198.51.100.7",
+            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+            "created_at": "2026-11-06T12:00:00+00:00"
+        },
+        {
+            "id": 3,
+            "actor": {
+                "type": "account",
+                "id": "1",
+                "name": "ada"
+            },
+            "event": "account.two_factor_enabled",
+            "resource": "account",
+            "target": "ada",
+            "before": null,
+            "after": null,
+            "ip": "198.51.100.7",
+            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+            "created_at": "2026-11-11T12:00:00+00:00"
+        },
+        {
+            "id": 4,
+            "actor": {
+                "type": "account",
+                "id": "1",
+                "name": "ada"
+            },
+            "event": "users.create",
+            "resource": "users",
+            "target": "otto",
+            "before": null,
+            "after": {
+                "role": "operator",
+                "name": "Otto Operator"
+            },
+            "ip": "198.51.100.7",
+            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+            "created_at": "2026-11-13T12:00:00+00:00"
+        },
+        {
+            "id": 5,
+            "actor": {
+                "type": "account",
+                "id": "1",
+                "name": "ada"
+            },
+            "event": "rules.create",
+            "resource": "rules",
+            "target": "203.0.113.9",
+            "before": null,
+            "after": {
+                "type": "deny",
+                "reason": "manual_ban",
+                "expires_at": null
+            },
+            "ip": "198.51.100.7",
+            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+            "created_at": "2026-11-19T12:00:00+00:00"
+        },
+        {
+            "id": 6,
+            "actor": {
+                "type": "account",
+                "id": "1",
+                "name": "ada"
+            },
+            "event": "users.create",
+            "resource": "users",
+            "target": "vera",
+            "before": null,
+            "after": {
+                "role": "viewer",
+                "name": "Vera Viewer"
+            },
+            "ip": "198.51.100.7",
+            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+            "created_at": "2026-11-21T12:00:00+00:00"
+        },
+        {
+            "id": 7,
+            "actor": {
+                "type": "account",
+                "id": "1",
+                "name": "ada"
+            },
+            "event": "settings.update",
+            "resource": "settings",
+            "target": null,
+            "before": {
+                "captcha.driver": "image"
+            },
+            "after": {
+                "captcha.driver": "pow"
+            },
+            "ip": "198.51.100.7",
+            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+            "created_at": "2026-11-22T12:00:00+00:00"
+        },
+        {
+            "id": 8,
+            "actor": {
+                "type": "account",
+                "id": "1",
+                "name": "ada"
+            },
+            "event": "edge_credentials.update",
+            "resource": "edge_credentials",
+            "target": null,
+            "before": null,
+            "after": {
+                "edge.providers.cloudflare.api_token": "(changed)"
+            },
+            "ip": "198.51.100.7",
+            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+            "created_at": "2026-11-22T13:00:00+00:00"
+        },
+        {
+            "id": 9,
+            "actor": {
+                "type": "account",
+                "id": "1",
+                "name": "ada"
+            },
+            "event": "rules.create",
+            "resource": "rules",
+            "target": "2001:db8::bad",
+            "before": null,
+            "after": {
+                "type": "deny",
+                "reason": "manual_ban",
+                "expires_at": null
+            },
+            "ip": "198.51.100.7",
+            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+            "created_at": "2026-11-23T12:00:00+00:00"
+        },
+        {
+            "id": 10,
+            "actor": {
+                "type": "account",
+                "id": "1",
+                "name": "ada"
+            },
+            "event": "components.create",
+            "resource": "components",
+            "target": "component:1",
+            "before": null,
+            "after": {
+                "name": "Old admin paths",
+                "action": "deny"
+            },
+            "ip": "198.51.100.7",
+            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+            "created_at": "2026-11-24T12:00:00+00:00"
+        },
+        {
+            "id": 11,
+            "actor": {
+                "type": "account",
+                "id": "1",
+                "name": "ada"
+            },
+            "event": "components.create",
+            "resource": "components",
+            "target": "component:2",
+            "before": null,
+            "after": {
+                "name": "Challenge scripted logins",
+                "action": "challenge"
+            },
+            "ip": "198.51.100.7",
+            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+            "created_at": "2026-11-24T14:00:00+00:00"
+        },
+        {
+            "id": 12,
+            "actor": {
+                "type": "guest",
+                "id": null,
+                "name": "alan"
+            },
+            "event": "session.login_failed",
+            "resource": "session",
+            "target": "alan",
+            "before": null,
+            "after": null,
+            "ip": "203.0.113.58",
+            "user_agent": "curl/8.5.0",
+            "created_at": "2026-11-25T09:00:00+00:00"
+        },
+        {
+            "id": 13,
+            "actor": {
+                "type": "account",
+                "id": "1",
+                "name": "ada"
+            },
+            "event": "components.arrange",
+            "resource": "components",
+            "target": null,
+            "before": {
+                "order": null,
+                "enabled": [],
+                "disabled": []
+            },
+            "after": {
+                "order": [
+                    "component:1",
+                    "ip",
+                    "rule_list"
+                ],
+                "enabled": [
+                    "cookie"
+                ],
+                "disabled": [
+                    "frequency"
+                ]
+            },
+            "ip": "198.51.100.7",
+            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+            "created_at": "2026-11-25T12:00:00+00:00"
+        },
+        {
+            "id": 14,
+            "actor": {
+                "type": "account",
+                "id": "3",
+                "name": "otto"
+            },
+            "event": "api_keys.create",
+            "resource": "api_keys",
+            "target": "shd_ex4mple0000000b2",
+            "before": null,
+            "after": {
+                "name": "careful agent",
+                "scopes": [
+                    "rules:view",
+                    "rules:create",
+                    "rules:delete"
+                ],
+                "requires_approval": true
+            },
+            "ip": "203.0.113.70",
+            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+            "created_at": "2026-11-26T12:00:00+00:00"
+        },
+        {
+            "id": 15,
+            "actor": {
+                "type": "account",
+                "id": "1",
+                "name": "ada"
+            },
+            "event": "api_keys.create",
+            "resource": "api_keys",
+            "target": "shd_ex4mple0000000a1",
+            "before": null,
+            "after": {
+                "name": "deploy-bot",
+                "scopes": [
+                    "rules:view",
+                    "rules:create",
+                    "logs:view"
+                ]
+            },
+            "ip": "198.51.100.7",
+            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+            "created_at": "2026-11-27T12:00:00+00:00"
+        },
+        {
+            "id": 16,
+            "actor": {
+                "type": "account",
+                "id": "1",
+                "name": "ada"
+            },
+            "event": "users.create",
+            "resource": "users",
+            "target": "nora",
+            "before": null,
+            "after": {
+                "role": "viewer",
+                "name": "Nora No-Access",
+                "permissions": []
+            },
+            "ip": "198.51.100.7",
+            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+            "created_at": "2026-11-28T12:00:00+00:00"
+        },
+        {
+            "id": 17,
+            "actor": {
+                "type": "api_key",
+                "id": "shd_ex4mple0000000b2",
+                "name": "careful agent"
+            },
+            "event": "approvals.request",
+            "resource": "approvals",
+            "target": "#1",
+            "before": null,
+            "after": {
+                "tool": "ban_ip",
+                "arguments": {
+                    "ip": "1.0.0.52",
+                    "seconds": 86400
+                }
+            },
+            "ip": "203.0.113.70",
+            "user_agent": "example-agent/0.1",
+            "created_at": "2026-11-29T11:00:00+00:00"
+        },
+        {
+            "id": 18,
+            "actor": {
+                "type": "account",
+                "id": "1",
+                "name": "ada"
+            },
+            "event": "approvals.approve",
+            "resource": "approvals",
+            "target": "#1",
+            "before": null,
+            "after": {
+                "tool": "ban_ip",
+                "arguments": {
+                    "ip": "1.0.0.52",
+                    "seconds": 86400
+                },
+                "key": "shd_ex4mple0000000b2"
+            },
+            "ip": "198.51.100.7",
+            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+            "created_at": "2026-11-29T12:00:00+00:00"
+        },
+        {
+            "id": 19,
+            "actor": {
+                "type": "api_key",
+                "id": "shd_ex4mple0000000b2",
+                "name": "careful agent"
+            },
+            "event": "approvals.request",
+            "resource": "approvals",
+            "target": "#2",
+            "before": null,
+            "after": {
+                "tool": "unban_ip",
+                "arguments": {
+                    "ip": "203.0.113.9",
+                    "reset_counters": true
+                }
+            },
+            "ip": "203.0.113.70",
+            "user_agent": "example-agent/0.1",
+            "created_at": "2026-11-30T04:00:00+00:00"
+        },
+        {
+            "id": 20,
+            "actor": {
+                "type": "account",
+                "id": "1",
+                "name": "ada"
+            },
+            "event": "approvals.reject",
+            "resource": "approvals",
+            "target": "#2",
+            "before": null,
+            "after": {
+                "tool": "unban_ip",
+                "arguments": {
+                    "ip": "203.0.113.9",
+                    "reset_counters": true
+                },
+                "key": "shd_ex4mple0000000b2"
+            },
+            "ip": "198.51.100.7",
+            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+            "created_at": "2026-11-30T06:00:00+00:00"
+        },
+        {
+            "id": 21,
+            "actor": {
+                "type": "account",
+                "id": "1",
+                "name": "ada"
+            },
+            "event": "session.login",
+            "resource": "session",
+            "target": "ada",
+            "before": null,
+            "after": {
+                "two_factor": true,
+                "with": "totp"
+            },
+            "ip": "198.51.100.7",
+            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+            "created_at": "2026-11-30T10:00:00+00:00"
+        },
+        {
+            "id": 22,
+            "actor": {
+                "type": "account",
+                "id": "3",
+                "name": "otto"
+            },
+            "event": "session.login",
+            "resource": "session",
+            "target": "otto",
+            "before": null,
+            "after": {
+                "two_factor": false
+            },
+            "ip": "203.0.113.70",
+            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+            "created_at": "2026-12-01T07:00:00+00:00"
+        },
+        {
+            "id": 23,
+            "actor": {
+                "type": "account",
+                "id": "3",
+                "name": "otto"
+            },
+            "event": "rules.create",
+            "resource": "rules",
+            "target": "192.0.2.45",
+            "before": null,
+            "after": {
+                "type": "deny",
+                "reason": "manual_ban",
+                "expires_at": "2026-12-02T09:00:00+00:00"
+            },
+            "ip": "203.0.113.70",
+            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+            "created_at": "2026-12-01T09:00:00+00:00"
+        },
+        {
+            "id": 24,
+            "actor": {
+                "type": "console",
+                "id": null,
+                "name": "console"
+            },
+            "event": "edge.sync",
+            "resource": "edge",
+            "target": null,
+            "before": null,
+            "after": {
+                "queued": true,
+                "dry_run": false
+            },
+            "ip": null,
+            "user_agent": null,
+            "created_at": "2026-12-01T10:30:00+00:00"
+        },
+        {
+            "id": 25,
+            "actor": {
+                "type": "account",
+                "id": "3",
+                "name": "otto"
+            },
+            "event": "rules.create",
+            "resource": "rules",
+            "target": "192.0.2.77",
+            "before": null,
+            "after": {
+                "type": "allow",
+                "reason": "ip_allowed",
+                "expires_at": "2026-12-02T11:00:00+00:00"
+            },
+            "ip": "203.0.113.70",
+            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+            "created_at": "2026-12-01T11:00:00+00:00"
+        },
+        {
+            "id": 26,
+            "actor": {
+                "type": "api_key",
+                "id": "shd_ex4mple0000000b2",
+                "name": "careful agent"
+            },
+            "event": "approvals.request",
+            "resource": "approvals",
+            "target": "#3",
+            "before": null,
+            "after": {
+                "tool": "ban_ip",
+                "arguments": {
+                    "ip": "1.0.0.70",
+                    "seconds": null
+                }
+            },
+            "ip": "203.0.113.70",
+            "user_agent": "example-agent/0.1",
+            "created_at": "2026-12-01T11:20:00+00:00"
+        },
+        {
+            "id": 27,
+            "actor": {
+                "type": "api_key",
+                "id": "shd_ex4mple0000000b2",
+                "name": "careful agent"
+            },
+            "event": "approvals.request",
+            "resource": "approvals",
+            "target": "#4",
+            "before": null,
+            "after": {
+                "tool": "ban_ip",
+                "arguments": {
+                    "ip": "1.0.0.71",
+                    "seconds": 3600
+                }
+            },
+            "ip": "203.0.113.70",
+            "user_agent": "example-agent/0.1",
+            "created_at": "2026-12-01T11:50:00+00:00"
+        }
+    ],
+    "api_keys": [
+        {
+            "id": 1,
+            "key_id": "ex4mple0000000b2",
+            "secret": "FakeSeedSecretOnlyForTests000000000000B2",
+            "name": "careful agent",
+            "user_id": 3,
+            "scopes": [
+                "rules:view",
+                "rules:create",
+                "rules:delete"
+            ],
+            "allowed_ips": [
+                "203.0.113.70"
+            ],
+            "rate_limit": 30,
+            "expires_at": "2027-02-24T12:00:00+00:00",
+            "last_used_at": "2026-12-01T11:50:00+00:00",
+            "last_used_ip": "203.0.113.70",
+            "created_at": "2026-11-26T12:00:00+00:00",
+            "requires_approval": true,
+            "bans_per_hour": 5
+        },
+        {
+            "id": 2,
+            "key_id": "ex4mple0000000a1",
+            "secret": "FakeSeedSecretOnlyForTests000000000000A1",
+            "name": "deploy-bot",
+            "user_id": 1,
+            "scopes": [
+                "rules:view",
+                "rules:create",
+                "logs:view"
+            ],
+            "allowed_ips": [],
+            "rate_limit": null,
+            "expires_at": "2027-01-26T12:00:00+00:00",
+            "last_used_at": "2026-12-01T08:00:00+00:00",
+            "last_used_ip": "198.51.100.23",
+            "created_at": "2026-11-27T12:00:00+00:00",
+            "requires_approval": false,
+            "bans_per_hour": null
+        },
+        {
+            "id": 3,
+            "key_id": "ex4mple0000000c3",
+            "secret": "FakeSeedSecretOnlyForTests000000000000C3",
+            "name": "old reporting",
+            "user_id": 1,
+            "scopes": [
+                "dashboard:view",
+                "logs:view"
+            ],
+            "allowed_ips": [
+                "198.51.100.0/24"
+            ],
+            "rate_limit": 10,
+            "expires_at": "2026-11-30T12:00:00+00:00",
+            "last_used_at": "2026-11-29T12:00:00+00:00",
+            "last_used_ip": "198.51.100.140",
+            "created_at": "2026-11-03T12:00:00+00:00",
+            "requires_approval": false,
+            "bans_per_hour": null
+        }
+    ],
+    "approvals": [
+        {
+            "id": 1,
+            "api_key_id": 1,
+            "tool": "ban_ip",
+            "arguments": {
+                "ip": "1.0.0.52",
+                "seconds": 86400
+            },
+            "note": "Hammering /login for an hour.",
+            "status": "approved",
+            "result": {
+                "rule": {
+                    "ip": "1.0.0.52",
+                    "type": "deny",
+                    "reason": "manual_ban",
+                    "created_at": "2026-11-29T12:00:00+00:00",
+                    "expires_at": "2026-11-30T12:00:00+00:00",
+                    "seconds_left": 0,
+                    "attempts": 0,
+                    "last_attempt_at": null
+                }
+            },
+            "ip": "203.0.113.70",
+            "user_agent": "example-agent/0.1",
+            "decided_by": {
+                "id": "1",
+                "name": "ada"
+            },
+            "decided_at": "2026-11-29T12:00:00+00:00",
+            "expires_at": "2026-11-30T11:00:00+00:00",
+            "created_at": "2026-11-29T11:00:00+00:00"
+        },
+        {
+            "id": 2,
+            "api_key_id": 1,
+            "tool": "unban_ip",
+            "arguments": {
+                "ip": "203.0.113.9",
+                "reset_counters": true
+            },
+            "note": null,
+            "status": "rejected",
+            "result": null,
+            "ip": "203.0.113.70",
+            "user_agent": "example-agent/0.1",
+            "decided_by": {
+                "id": "1",
+                "name": "ada"
+            },
+            "decided_at": "2026-11-30T06:00:00+00:00",
+            "expires_at": "2026-12-01T04:00:00+00:00",
+            "created_at": "2026-11-30T04:00:00+00:00"
+        },
+        {
+            "id": 3,
+            "api_key_id": 1,
+            "tool": "ban_ip",
+            "arguments": {
+                "ip": "1.0.0.70",
+                "seconds": null
+            },
+            "note": "Probing /.env and /.git.",
+            "status": "pending",
+            "result": null,
+            "ip": "203.0.113.70",
+            "user_agent": "example-agent/0.1",
+            "decided_by": null,
+            "decided_at": null,
+            "expires_at": "2026-12-02T11:20:00+00:00",
+            "created_at": "2026-12-01T11:20:00+00:00"
+        },
+        {
+            "id": 4,
+            "api_key_id": 1,
+            "tool": "ban_ip",
+            "arguments": {
+                "ip": "1.0.0.71",
+                "seconds": 3600
+            },
+            "note": null,
+            "status": "pending",
+            "result": null,
+            "ip": "203.0.113.70",
+            "user_agent": "example-agent/0.1",
+            "decided_by": null,
+            "decided_at": null,
+            "expires_at": "2026-12-02T11:50:00+00:00",
+            "created_at": "2026-12-01T11:50:00+00:00"
+        }
+    ],
+    "components": [
+        {
+            "id": 1,
+            "name": "Old admin paths",
+            "description": "The admin area of the old site moved; nobody should ask for it.",
+            "match": "any",
+            "action": "deny",
+            "conditions": [
+                {
+                    "field": "path",
+                    "operator": "prefix",
+                    "value": "/old-admin",
+                    "header": null,
+                    "negate": false
+                },
+                {
+                    "field": "path",
+                    "operator": "glob",
+                    "value": "/backup-*.zip",
+                    "header": null,
+                    "negate": false
+                }
+            ],
+            "created_at": "2026-11-24T12:00:00+00:00",
+            "updated_at": "2026-11-24T12:00:00+00:00"
+        },
+        {
+            "id": 2,
+            "name": "Challenge scripted logins",
+            "description": "",
+            "match": "all",
+            "action": "challenge",
+            "conditions": [
+                {
+                    "field": "path",
+                    "operator": "equals",
+                    "value": "/login",
+                    "header": null,
+                    "negate": false
+                },
+                {
+                    "field": "method",
+                    "operator": "equals",
+                    "value": "POST",
+                    "header": null,
+                    "negate": false
+                },
+                {
+                    "field": "header",
+                    "operator": "present",
+                    "value": "",
+                    "header": "Accept-Language",
+                    "negate": true
+                }
+            ],
+            "created_at": "2026-11-24T14:00:00+00:00",
+            "updated_at": "2026-11-24T14:00:00+00:00"
+        }
+    ],
+    "pipeline": {
+        "order": [
+            "component:1",
+            "ip",
+            "rule_list",
+            "trusted_bots",
+            "honeypot",
+            "probes",
+            "user_agent",
+            "header",
+            "rdns",
+            "component:2",
+            "frequency",
+            "cookie",
+            "referer",
+            "multi_session",
+            "session_limit"
+        ],
+        "disabled": [
+            "frequency"
+        ],
+        "enabled": [
+            "component:1",
+            "component:2",
+            "cookie"
+        ]
+    },
+    "settings": {
+        "bans.temporary_seconds": 7200,
+        "bans.escalation.enabled": true,
+        "captcha.driver": "pow",
+        "logs.retention_days": 14,
+        "pages.contact_url": "https://example.com/contact",
+        "pages.show_reason": true,
+        "rules.ip.allow": [
+            "198.51.100.0/24",
+            "2001:db8:1::/64"
+        ],
+        "rules.ip.deny": [
+            "192.0.2.128/25",
+            "2001:db8:dead::/48"
+        ],
+        "rules.user_agent.deny_empty": true,
+        "probes.ban_after": 2,
+        "filters.frequency.per_minute": 90,
+        "edge.drivers": [
+            "cloudflare"
+        ],
+        "edge.never_block": [
+            "198.51.100.0/24"
+        ],
+        "edge.providers.cloudflare.account_id": "0123456789abcdef0123456789abcdef",
+        "edge.providers.cloudflare.list_id": "fedcba9876543210fedcba9876543210",
+        "edge.providers.cloudflare.api_token": "cf-token-AbC123_secret-value-xyz0987654321"
+    },
+    "edge": {
+        "syncs": [
+            {
+                "name": "cloudflare",
+                "provider": "Cloudflare",
+                "synced_at": "2026-12-01T10:30:00+00:00",
+                "added": 2,
+                "removed": 1,
+                "unchanged": 3,
+                "duplicates": 0,
+                "over_cap": 0,
+                "excluded": {
+                    "reserved": 8,
+                    "allowed": 1
+                },
+                "error": null,
+                "held": [
+                    "1.0.0.50/32",
+                    "1.0.0.51/32",
+                    "1.0.0.99/32"
+                ]
+            }
+        ],
+        "cloudflare": {
+            "items": [
+                "1.0.0.50",
+                "1.0.0.51",
+                "1.0.0.99"
+            ]
+        },
+        "published_ranges": {
+            "cloudflare": {
+                "ipv4_cidrs": [
+                    "173.245.48.0/20",
+                    "103.21.244.0/22",
+                    "103.22.200.0/22",
+                    "104.16.0.0/13"
+                ],
+                "ipv6_cidrs": [
+                    "2400:cb00::/32",
+                    "2606:4700::/32"
+                ]
+            },
+            "aws": null
+        }
+    },
+    "logo": null
+}

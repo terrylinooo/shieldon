@@ -1,0 +1,87 @@
+{
+    "operationId": "listEdgeRanges",
+    "variant": "default",
+    "description": "The ranges each edge network connects from.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "listEdgeRanges",
+            "request": {
+                "method": "GET",
+                "path": "/api/edge/ranges"
+            },
+            "expected": {
+                "status": 200,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "preset": null,
+                    "edges": [
+                        {
+                            "edge": "cloudflare",
+                            "label": "Cloudflare",
+                            "active": false,
+                            "refreshed": false,
+                            "edited": null,
+                            "updated": "2026-12-11",
+                            "source": "https://api.cloudflare.com/client/v4/ips",
+                            "problem": null,
+                            "ipv4": 15,
+                            "ipv6": 7,
+                            "refreshable": true,
+                            "published": "https://api.cloudflare.com/client/v4/ips"
+                        },
+                        {
+                            "edge": "aws",
+                            "label": "Amazon CloudFront",
+                            "active": false,
+                            "refreshed": false,
+                            "edited": null,
+                            "updated": "2026-12-11",
+                            "source": "https://ip-ranges.amazonaws.com/ip-ranges.json",
+                            "problem": null,
+                            "ipv4": 52,
+                            "ipv6": 37,
+                            "refreshable": true,
+                            "published": "https://ip-ranges.amazonaws.com/ip-ranges.json"
+                        },
+                        {
+                            "edge": "google",
+                            "label": "Google Cloud Load Balancing",
+                            "active": false,
+                            "refreshed": false,
+                            "edited": null,
+                            "updated": "2026-12-11",
+                            "source": "https://docs.cloud.google.com/load-balancing/docs/https",
+                            "problem": null,
+                            "ipv4": 2,
+                            "ipv6": 1,
+                            "refreshable": false,
+                            "published": null
+                        },
+                        {
+                            "edge": "azure",
+                            "label": "Azure Front Door",
+                            "active": false,
+                            "refreshed": false,
+                            "edited": null,
+                            "updated": "2026-12-07",
+                            "source": "https://www.microsoft.com/download/details.aspx?id=56519",
+                            "problem": null,
+                            "ipv4": 157,
+                            "ipv6": 92,
+                            "refreshable": false,
+                            "published": "https://www.microsoft.com/download/details.aspx?id=56519"
+                        }
+                    ]
+                }
+            }
+        }
+    ]
+}

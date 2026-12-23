@@ -1,0 +1,94 @@
+{
+    "operationId": "updateSettings",
+    "variant": "invalid",
+    "description": "A value not offered, a key not known, a key the pipeline page changes.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "updateSettings",
+            "request": {
+                "method": "PUT",
+                "path": "/api/settings",
+                "body": {
+                    "values": {
+                        "captcha.driver": "nope"
+                    },
+                    "forget": []
+                }
+            },
+            "expected": {
+                "status": 422,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>",
+                    "errors": {
+                        "values": "<any:array>"
+                    }
+                }
+            }
+        },
+        {
+            "operationId": "updateSettings",
+            "request": {
+                "method": "PUT",
+                "path": "/api/settings",
+                "body": {
+                    "values": {
+                        "nope.nope": 1
+                    },
+                    "forget": []
+                }
+            },
+            "expected": {
+                "status": 422,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>",
+                    "errors": {
+                        "values": "<any:array>"
+                    }
+                }
+            }
+        },
+        {
+            "operationId": "updateSettings",
+            "request": {
+                "method": "PUT",
+                "path": "/api/settings",
+                "body": {
+                    "values": {
+                        "pipeline.order": [
+                            "ip"
+                        ]
+                    },
+                    "forget": []
+                }
+            },
+            "expected": {
+                "status": 422,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>",
+                    "errors": {
+                        "pipeline.order": "<any:array>"
+                    }
+                }
+            }
+        }
+    ]
+}

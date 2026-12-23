@@ -1,0 +1,269 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "A golden case of the Shieldon Panel API",
+    "description": "One file of contracts/panel/cases: who acts, the requests in order, and what each answers. README.md, \"The cases\", says what each field means; a port may check its inputs against this schema before it replays them.",
+    "$ref": "#/$defs/Case",
+    "$defs": {
+        "Case": {
+            "type": "object",
+            "properties": {
+                "operationId": {
+                    "type": "string",
+                    "pattern": "^[a-z][A-Za-z0-9]*$",
+                    "description": "The operation of openapi.json the case is about; the file is named after it."
+                },
+                "variant": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+                    "description": "\"default\" for {operationId}.json, otherwise the part after \"--\" in the file name."
+                },
+                "description": {
+                    "type": "string",
+                    "description": "What the case shows, a sentence."
+                },
+                "actor": {
+                    "$ref": "#/$defs/Actor"
+                },
+                "steps": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                        "$ref": "#/$defs/Step"
+                    }
+                }
+            },
+            "required": [
+                "operationId",
+                "variant",
+                "description",
+                "actor",
+                "steps"
+            ],
+            "additionalProperties": false
+        },
+        "Actor": {
+            "type": "object",
+            "description": "Who signs in before the first step (README, \"The actor\").",
+            "properties": {
+                "user": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "description": "A username of seed.json, or null for a guest."
+                },
+                "sudo": {
+                    "type": "boolean",
+                    "description": "true (the default): signed in at now, in sudo mode; false: signed in 20 minutes before, out of it. Absent for a guest."
+                }
+            },
+            "required": [
+                "user"
+            ],
+            "additionalProperties": false
+        },
+        "Step": {
+            "type": "object",
+            "properties": {
+                "operationId": {
+                    "type": "string",
+                    "pattern": "^[a-z][A-Za-z0-9]*$",
+                    "description": "The operation the request calls."
+                },
+                "advance": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "Seconds the clock moves forward before the step."
+                },
+                "request": {
+                    "$ref": "#/$defs/Request"
+                },
+                "repeat": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "How many times the request is sent; each answer is compared with expected."
+                },
+                "capture": {
+                    "type": "object",
+                    "description": "Values of the answer kept for later steps: name => dot path into the body.",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
+                "expected": {
+                    "$ref": "#/$defs/Expected"
+                }
+            },
+            "required": [
+                "operationId",
+                "request",
+                "expected"
+            ],
+            "additionalProperties": false
+        },
+        "Request": {
+            "type": "object",
+            "properties": {
+                "method": {
+                    "type": "string",
+                    "enum": [
+                        "GET",
+                        "POST",
+                        "PUT",
+                        "DELETE"
+                    ]
+                },
+                "path": {
+                    "type": "string",
+                    "pattern": "^/[^?#]*$",
+                    "description": "Under the panel's path (/shieldon), without the query."
+                },
+                "query": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
+                "headers": {
+                    "type": "object",
+                    "description": "Sent on top of the defaults, or in their place.",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
+                "body": {
+                    "description": "A JSON body, sent as application/json; a string \"<capture:name>\" or \"<totp:name>\" in it is filled in."
+                },
+                "multipart": {
+                    "type": "object",
+                    "description": "A multipart/form-data body instead, by field.",
+                    "additionalProperties": {
+                        "$ref": "#/$defs/File"
+                    }
+                },
+                "csrf": {
+                    "type": "boolean",
+                    "enum": [
+                        false
+                    ],
+                    "description": "false leaves the CSRF token out."
+                }
+            },
+            "required": [
+                "method",
+                "path"
+            ],
+            "additionalProperties": false
+        },
+        "File": {
+            "type": "object",
+            "properties": {
+                "filename": {
+                    "type": "string"
+                },
+                "base64": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9+/]*={0,2}$"
+                }
+            },
+            "required": [
+                "filename",
+                "base64"
+            ],
+            "additionalProperties": false
+        },
+        "Expected": {
+            "type": "object",
+            "description": "What the answer must be (README, \"What is compared\"): at most one of body, html, bytes and empty.",
+            "properties": {
+                "status": {
+                    "type": "integer",
+                    "minimum": 100,
+                    "maximum": 599
+                },
+                "headers": {
+                    "type": "object",
+                    "description": "Exactly the headers of this list the answer carries, by lower-case name.",
+                    "properties": {
+                        "content-type": {
+                            "type": "string"
+                        },
+                        "location": {
+                            "type": "string"
+                        },
+                        "cache-control": {
+                            "type": "string"
+                        },
+                        "x-robots-tag": {
+                            "type": "string"
+                        },
+                        "x-content-type-options": {
+                            "type": "string"
+                        },
+                        "x-frame-options": {
+                            "type": "string"
+                        },
+                        "content-security-policy": {
+                            "type": "string"
+                        },
+                        "retry-after": {
+                            "type": "string"
+                        },
+                        "x-ratelimit-limit": {
+                            "type": "string"
+                        },
+                        "x-ratelimit-remaining": {
+                            "type": "string"
+                        }
+                    },
+                    "additionalProperties": false
+                },
+                "body": {
+                    "description": "The JSON body; a string \"<any...>\" or \"<ecosystem>\" in it is a placeholder."
+                },
+                "html": {
+                    "type": "object",
+                    "properties": {
+                        "bootstrap": {
+                            "type": "object",
+                            "description": "The shell's ShellBootstrap."
+                        }
+                    },
+                    "required": [
+                        "bootstrap"
+                    ],
+                    "additionalProperties": false
+                },
+                "bytes": {
+                    "type": "object",
+                    "properties": {
+                        "sha256": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{64}$"
+                        },
+                        "length": {
+                            "type": "integer",
+                            "minimum": 1
+                        }
+                    },
+                    "required": [
+                        "sha256",
+                        "length"
+                    ],
+                    "additionalProperties": false
+                },
+                "empty": {
+                    "type": "boolean",
+                    "enum": [
+                        true
+                    ]
+                }
+            },
+            "required": [
+                "status",
+                "headers"
+            ],
+            "additionalProperties": false
+        }
+    }
+}

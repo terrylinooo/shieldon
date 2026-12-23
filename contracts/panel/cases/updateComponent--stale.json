@@ -1,0 +1,60 @@
+{
+    "operationId": "updateComponent",
+    "variant": "stale",
+    "description": "Against a version that is not the pipeline's any more: 409, stale.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "updateComponent",
+            "request": {
+                "method": "PUT",
+                "path": "/api/components/2",
+                "body": {
+                    "name": "Challenge scripted logins",
+                    "description": "Sign-in posts without a language are scripts.",
+                    "match": "all",
+                    "action": "challenge",
+                    "conditions": [
+                        {
+                            "field": "path",
+                            "operator": "equals",
+                            "value": "/login",
+                            "header": null,
+                            "negate": false
+                        },
+                        {
+                            "field": "method",
+                            "operator": "equals",
+                            "value": "POST",
+                            "header": null,
+                            "negate": false
+                        },
+                        {
+                            "field": "header",
+                            "operator": "present",
+                            "value": "",
+                            "header": "Accept-Language",
+                            "negate": true
+                        }
+                    ],
+                    "version": "stale"
+                }
+            },
+            "expected": {
+                "status": 409,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>",
+                    "stale": true
+                }
+            }
+        }
+    ]
+}

@@ -1,0 +1,90 @@
+{
+    "description": "The statuses openapi.json documents that no case in cases/ exercises, by operationId, each with the reason it cannot be reproduced against the seed. PanelCasesTest holds every other documented status to a case.",
+    "operations": {
+        "addEdgeRanges": {
+            "502": "The store or the cache that keeps the edge ranges failed while they changed: a fault of the server's own infrastructure, which a case cannot cause through the API."
+        },
+        "beginTwoFactor": {
+            "404": "Gate mode only (shieldon.panel.auth \"gate\", the host app's users): there are no panel accounts, so the route is not there. A port runs in \"shieldon\" mode, and the cases do too."
+        },
+        "changePassword": {
+            "404": "Gate mode only (shieldon.panel.auth \"gate\", the host app's users): there are no panel accounts, so the route is not there. A port runs in \"shieldon\" mode, and the cases do too."
+        },
+        "confirmPassword": {
+            "404": "Gate mode only (shieldon.panel.auth \"gate\", the host app's users): there are no panel accounts, so the route is not there. A port runs in \"shieldon\" mode, and the cases do too."
+        },
+        "confirmTwoFactor": {
+            "404": "Gate mode only (shieldon.panel.auth \"gate\", the host app's users): there are no panel accounts, so the route is not there. A port runs in \"shieldon\" mode, and the cases do too."
+        },
+        "createApiKey": {
+            "404": "Gate mode only (shieldon.panel.auth \"gate\", the host app's users): there are no panel accounts, so the route is not there. A port runs in \"shieldon\" mode, and the cases do too."
+        },
+        "createComponent": {
+            "409": "Another change holds the pipeline's lock: two requests at once, which a case (one request at a time) cannot make."
+        },
+        "createUser": {
+            "404": "Gate mode only (shieldon.panel.auth \"gate\", the host app's users): there are no panel accounts, so the route is not there. A port runs in \"shieldon\" mode, and the cases do too."
+        },
+        "disableTwoFactor": {
+            "404": "Gate mode only (shieldon.panel.auth \"gate\", the host app's users): there are no panel accounts, so the route is not there. A port runs in \"shieldon\" mode, and the cases do too."
+        },
+        "getAccount": {
+            "404": "Gate mode only (shieldon.panel.auth \"gate\", the host app's users): there are no panel accounts, so the route is not there. A port runs in \"shieldon\" mode, and the cases do too."
+        },
+        "getApiDocs": {
+            "404": "Gate mode only (shieldon.panel.auth \"gate\", the host app's users): there are no panel accounts, so the route is not there. A port runs in \"shieldon\" mode, and the cases do too."
+        },
+        "getLoginPage": {
+            "404": "Gate mode only (shieldon.panel.auth \"gate\", the host app's users): there are no panel accounts, so the route is not there. A port runs in \"shieldon\" mode, and the cases do too."
+        },
+        "getLogo": {
+            "403": "Gate mode only: the host app's gate refuses the user. A port has no host app's gate, and the cases run in \"shieldon\" mode."
+        },
+        "getRestOpenApi": {
+            "404": "Gate mode only (shieldon.panel.auth \"gate\", the host app's users): there are no panel accounts, so the route is not there. A port runs in \"shieldon\" mode, and the cases do too."
+        },
+        "getShellHome": {
+            "403": "Gate mode only: the host app's gate refuses the user. A port has no host app's gate, and the cases run in \"shieldon\" mode."
+        },
+        "getShellPage": {
+            "403": "Gate mode only: the host app's gate refuses the user. A port has no host app's gate, and the cases run in \"shieldon\" mode."
+        },
+        "listApiKeys": {
+            "404": "Gate mode only (shieldon.panel.auth \"gate\", the host app's users): there are no panel accounts, so the route is not there. A port runs in \"shieldon\" mode, and the cases do too."
+        },
+        "listApprovals": {
+            "404": "Gate mode only (shieldon.panel.auth \"gate\", the host app's users): there are no panel accounts, so the route is not there. A port runs in \"shieldon\" mode, and the cases do too."
+        },
+        "listUsers": {
+            "404": "Gate mode only (shieldon.panel.auth \"gate\", the host app's users): there are no panel accounts, so the route is not there. A port runs in \"shieldon\" mode, and the cases do too."
+        },
+        "login": {
+            "404": "Gate mode only (shieldon.panel.auth \"gate\", the host app's users): there are no panel accounts, so the route is not there. A port runs in \"shieldon\" mode, and the cases do too."
+        },
+        "logout": {
+            "404": "Gate mode only (shieldon.panel.auth \"gate\", the host app's users): there are no panel accounts, so the route is not there. A port runs in \"shieldon\" mode, and the cases do too."
+        },
+        "regenerateRecoveryCodes": {
+            "404": "Gate mode only (shieldon.panel.auth \"gate\", the host app's users): there are no panel accounts, so the route is not there. A port runs in \"shieldon\" mode, and the cases do too."
+        },
+        "removeEdgeRanges": {
+            "502": "The store or the cache that keeps the edge ranges failed while they changed: a fault of the server's own infrastructure, which a case cannot cause through the API."
+        },
+        "resetEdgeRanges": {
+            "422": "Documented for a refused change, but a reset takes no input and the PHP panel has no refusal for it: no request reaches it.",
+            "502": "The store or the cache that keeps the edge ranges failed while they changed: a fault of the server's own infrastructure, which a case cannot cause through the API."
+        },
+        "resetPipeline": {
+            "423": "Only when the configuration's own pipeline, set outside the API, loosens the firewall: the seed cannot hold that, and a reset to the seed's configuration loosens nothing (resetPipeline--tightens)."
+        },
+        "syncEdge": {
+            "500": "The sync could not be queued: the queue's store failed. A fault of the server's own infrastructure, which a case cannot cause through the API."
+        },
+        "updateTwoFactorPolicy": {
+            "404": "Gate mode only (shieldon.panel.auth \"gate\", the host app's users): there are no panel accounts, so the route is not there. A port runs in \"shieldon\" mode, and the cases do too."
+        },
+        "verifyTwoFactor": {
+            "404": "Gate mode only (shieldon.panel.auth \"gate\", the host app's users): there are no panel accounts, so the route is not there. A port runs in \"shieldon\" mode, and the cases do too."
+        }
+    }
+}

@@ -1,0 +1,53 @@
+{
+    "operationId": "arrangePipeline",
+    "variant": "loosens",
+    "description": "The stored rules switched off while bans are on loosens the firewall: 423 out of sudo mode.",
+    "actor": {
+        "user": "ada",
+        "sudo": false
+    },
+    "steps": [
+        {
+            "operationId": "arrangePipeline",
+            "request": {
+                "method": "PUT",
+                "path": "/api/components/pipeline",
+                "body": {
+                    "order": [
+                        "component:1",
+                        "ip",
+                        "rule_list",
+                        "trusted_bots",
+                        "honeypot",
+                        "probes",
+                        "user_agent",
+                        "header",
+                        "rdns",
+                        "component:2",
+                        "frequency",
+                        "cookie",
+                        "referer",
+                        "multi_session",
+                        "session_limit"
+                    ],
+                    "disabled": [
+                        "rule_list",
+                        "frequency"
+                    ]
+                }
+            },
+            "expected": {
+                "status": 423,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>",
+                    "reason": "confirm"
+                }
+            }
+        }
+    ]
+}

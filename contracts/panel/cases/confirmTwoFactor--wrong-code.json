@@ -1,0 +1,35 @@
+{
+    "operationId": "confirmTwoFactor",
+    "variant": "wrong-code",
+    "description": "A wrong code is refused under \"code\".",
+    "actor": {
+        "user": "otto",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "confirmTwoFactor",
+            "request": {
+                "method": "POST",
+                "path": "/api/account/two-factor/confirm",
+                "body": {
+                    "code": "000000"
+                }
+            },
+            "expected": {
+                "status": 422,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>",
+                    "errors": {
+                        "code": "<any:array>"
+                    }
+                }
+            }
+        }
+    ]
+}

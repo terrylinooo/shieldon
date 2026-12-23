@@ -1,0 +1,64 @@
+{
+    "operationId": "trialPipeline",
+    "variant": "invalid",
+    "description": "An address that is not one, and a header name that cannot be one.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "trialPipeline",
+            "request": {
+                "method": "POST",
+                "path": "/api/components/trial",
+                "body": {
+                    "ip": "nope",
+                    "path": "/"
+                }
+            },
+            "expected": {
+                "status": 422,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>",
+                    "errors": {
+                        "ip": "<any:array>"
+                    }
+                }
+            }
+        },
+        {
+            "operationId": "trialPipeline",
+            "request": {
+                "method": "POST",
+                "path": "/api/components/trial",
+                "body": {
+                    "ip": "203.0.113.77",
+                    "path": "/",
+                    "headers": {
+                        "bad header": "x"
+                    }
+                }
+            },
+            "expected": {
+                "status": 422,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>",
+                    "errors": {
+                        "headers": "<any:array>"
+                    }
+                }
+            }
+        }
+    ]
+}

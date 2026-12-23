@@ -1,0 +1,35 @@
+{
+    "operationId": "getEdgeBlocklist",
+    "variant": "invalid",
+    "description": "A view not offered.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "getEdgeBlocklist",
+            "request": {
+                "method": "GET",
+                "path": "/api/edge/blocklist/cloudflare",
+                "query": {
+                    "view": "nope"
+                }
+            },
+            "expected": {
+                "status": 422,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>",
+                    "errors": {
+                        "view": "<any:array>"
+                    }
+                }
+            }
+        }
+    ]
+}

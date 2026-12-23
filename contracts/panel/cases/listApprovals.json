@@ -1,0 +1,85 @@
+{
+    "operationId": "listApprovals",
+    "variant": "default",
+    "description": "The requests waiting for a person.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "listApprovals",
+            "request": {
+                "method": "GET",
+                "path": "/api/approvals"
+            },
+            "expected": {
+                "status": 200,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "data": [
+                        {
+                            "id": 4,
+                            "tool": "ban_ip",
+                            "permission": "rules:create",
+                            "arguments": {
+                                "ip": "1.0.0.71",
+                                "seconds": 3600
+                            },
+                            "note": null,
+                            "status": "pending",
+                            "result": null,
+                            "key": {
+                                "prefix": "shd_ex4mple0000000b2",
+                                "name": "careful agent",
+                                "account_id": 3
+                            },
+                            "ip": "203.0.113.70",
+                            "user_agent": "example-agent/0.1",
+                            "decided_by": null,
+                            "decided_at": null,
+                            "expires_at": "2026-12-02T11:50:00+00:00",
+                            "created_at": "2026-12-01T11:50:00+00:00",
+                            "can_approve": true
+                        },
+                        {
+                            "id": 3,
+                            "tool": "ban_ip",
+                            "permission": "rules:create",
+                            "arguments": {
+                                "ip": "1.0.0.70",
+                                "seconds": null
+                            },
+                            "note": "Probing /.env and /.git.",
+                            "status": "pending",
+                            "result": null,
+                            "key": {
+                                "prefix": "shd_ex4mple0000000b2",
+                                "name": "careful agent",
+                                "account_id": 3
+                            },
+                            "ip": "203.0.113.70",
+                            "user_agent": "example-agent/0.1",
+                            "decided_by": null,
+                            "decided_at": null,
+                            "expires_at": "2026-12-02T11:20:00+00:00",
+                            "created_at": "2026-12-01T11:20:00+00:00",
+                            "can_approve": true
+                        }
+                    ],
+                    "meta": {
+                        "total": 2,
+                        "page": 1,
+                        "per_page": 25,
+                        "last_page": 1,
+                        "waiting": 2
+                    }
+                }
+            }
+        }
+    ]
+}

@@ -1,0 +1,70 @@
+{
+    "operationId": "approveApproval",
+    "variant": "revoked",
+    "description": "The key that asked has been revoked since: 422, and the request failed.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "revokeApiKey",
+            "request": {
+                "method": "DELETE",
+                "path": "/api/api-keys/1"
+            },
+            "expected": {
+                "status": 204,
+                "headers": {
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "empty": true
+            }
+        },
+        {
+            "operationId": "approveApproval",
+            "request": {
+                "method": "POST",
+                "path": "/api/approvals/3/approve"
+            },
+            "expected": {
+                "status": 422,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>",
+                    "data": {
+                        "id": 3,
+                        "tool": "ban_ip",
+                        "permission": "rules:create",
+                        "arguments": {
+                            "ip": "1.0.0.70",
+                            "seconds": null
+                        },
+                        "note": "Probing /.env and /.git.",
+                        "status": "failed",
+                        "result": {
+                            "error": "<any:string>"
+                        },
+                        "key": {
+                            "prefix": "shd_ex4mple0000000b2",
+                            "name": "careful agent",
+                            "account_id": 3
+                        },
+                        "ip": "203.0.113.70",
+                        "user_agent": "example-agent/0.1",
+                        "decided_by": "ada",
+                        "decided_at": "2026-12-01T12:00:00+00:00",
+                        "expires_at": "2026-12-02T11:20:00+00:00",
+                        "created_at": "2026-12-01T11:20:00+00:00",
+                        "can_approve": false
+                    }
+                }
+            }
+        }
+    ]
+}

@@ -1,0 +1,45 @@
+{
+    "operationId": "updateComponent",
+    "variant": "invalid",
+    "description": "A condition that does not fit, named by its index.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "updateComponent",
+            "request": {
+                "method": "PUT",
+                "path": "/api/components/2",
+                "body": {
+                    "name": "Challenge scripted logins",
+                    "description": "Sign-in posts without a language are scripts.",
+                    "match": "all",
+                    "action": "challenge",
+                    "conditions": [
+                        {
+                            "field": "method",
+                            "operator": "equals",
+                            "value": "FETCH"
+                        }
+                    ]
+                }
+            },
+            "expected": {
+                "status": 422,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>",
+                    "errors": {
+                        "conditions.0.value": "<any:array>"
+                    }
+                }
+            }
+        }
+    ]
+}

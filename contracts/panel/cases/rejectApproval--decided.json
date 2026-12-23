@@ -1,0 +1,29 @@
+{
+    "operationId": "rejectApproval",
+    "variant": "decided",
+    "description": "A request decided already: 409.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "rejectApproval",
+            "request": {
+                "method": "POST",
+                "path": "/api/approvals/2/reject"
+            },
+            "expected": {
+                "status": 409,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "message": "<any:string>"
+                }
+            }
+        }
+    ]
+}
