@@ -90,8 +90,8 @@ final readonly class RuleController
     /**
      * The rules as JSON, each with where it stands at the edge firewalls
      * ("edge", EdgeStatus); null for a rule that is never pushed. A
-     * failure to read the edge state leaves "edge" out rather than the
-     * rules.
+     * failure to read the edge state gives every rule a null "edge"
+     * rather than failing the list.
      *
      * @param  list<Rule>  $rules
      * @return list<array<string, mixed>>
