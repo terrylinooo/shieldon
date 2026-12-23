@@ -2,9 +2,11 @@ ARG PHP_VERSION=8.4
 FROM php:${PHP_VERSION}-cli-alpine
 
 # pdo_sqlite is built in; pdo_mysql and pdo_pgsql run the storage contract
-# tests against the mysql and postgres services; gd draws the image CAPTCHA.
-RUN apk add --no-cache rsync git unzip libpq libpng \
-    && apk add --no-cache --virtual .build-deps $PHPIZE_DEPS linux-headers postgresql-dev libpng-dev zlib-dev \
+# tests against the mysql and postgres services; gd draws the image CAPTCHA
+# and, with JPEG as in CI, sends the slider CAPTCHA's photos as JPEG.
+RUN apk add --no-cache rsync git unzip libpq libpng libjpeg-turbo \
+    && apk add --no-cache --virtual .build-deps $PHPIZE_DEPS linux-headers postgresql-dev libpng-dev libjpeg-turbo-dev zlib-dev \
+    && docker-php-ext-configure gd --with-jpeg \
     && docker-php-ext-install pdo_mysql pdo_pgsql gd \
     && pecl install pcov \
     && docker-php-ext-enable pcov \

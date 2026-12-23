@@ -1,0 +1,451 @@
+{
+    "operationId": "getShellPage",
+    "variant": "screen-logs",
+    "description": "What the logs page asks for as it loads, as the frontend asks it: the screenshots' data.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "getShellPage",
+            "request": {
+                "method": "GET",
+                "path": "/logs"
+            },
+            "expected": {
+                "status": 200,
+                "headers": {
+                    "content-type": "text/html",
+                    "cache-control": "no-store, private",
+                    "x-robots-tag": "noindex, nofollow",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "html": {
+                    "bootstrap": {
+                        "basePath": "/shieldon",
+                        "apiPath": "/shieldon/api",
+                        "csrfToken": "<any:string>",
+                        "locale": "en",
+                        "appName": "<ecosystem>",
+                        "logo": {
+                            "url": null,
+                            "custom": false,
+                            "max_bytes": 262144
+                        },
+                        "auth": "shieldon"
+                    }
+                }
+            }
+        },
+        {
+            "operationId": "getSession",
+            "request": {
+                "method": "GET",
+                "path": "/api/auth/session"
+            },
+            "expected": {
+                "status": 200,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "mode": "shieldon",
+                    "state": "signed_in",
+                    "user": {
+                        "id": 1,
+                        "username": "ada",
+                        "name": "Ada Admin",
+                        "role": "owner",
+                        "permissions": [
+                            "dashboard:view",
+                            "rules:view",
+                            "rules:create",
+                            "rules:update",
+                            "rules:delete",
+                            "logs:view",
+                            "logs:export",
+                            "edge:view",
+                            "edge:create",
+                            "edge:update",
+                            "edge:delete",
+                            "edge:sync",
+                            "edge:test",
+                            "edge_credentials:view",
+                            "edge_credentials:update",
+                            "settings:view",
+                            "settings:update",
+                            "components:view",
+                            "components:create",
+                            "components:update",
+                            "components:delete",
+                            "users:view",
+                            "users:create",
+                            "users:update",
+                            "users:delete",
+                            "api_keys:view",
+                            "api_keys:create",
+                            "api_keys:update",
+                            "api_keys:delete",
+                            "audit:view",
+                            "approvals:view",
+                            "approvals:update",
+                            "system:view"
+                        ],
+                        "custom": false,
+                        "two_factor": true,
+                        "last_login_at": "2026-12-01T12:00:00+00:00",
+                        "last_login_ip": "127.0.0.1",
+                        "created_at": "2026-11-02T09:15:00+00:00"
+                    },
+                    "app_user": null,
+                    "permissions": [
+                        "dashboard:view",
+                        "rules:view",
+                        "rules:create",
+                        "rules:update",
+                        "rules:delete",
+                        "logs:view",
+                        "logs:export",
+                        "edge:view",
+                        "edge:create",
+                        "edge:update",
+                        "edge:delete",
+                        "edge:sync",
+                        "edge:test",
+                        "edge_credentials:view",
+                        "edge_credentials:update",
+                        "settings:view",
+                        "settings:update",
+                        "components:view",
+                        "components:create",
+                        "components:update",
+                        "components:delete",
+                        "users:view",
+                        "users:create",
+                        "users:update",
+                        "users:delete",
+                        "api_keys:view",
+                        "api_keys:create",
+                        "api_keys:update",
+                        "api_keys:delete",
+                        "audit:view",
+                        "approvals:view",
+                        "approvals:update",
+                        "system:view"
+                    ],
+                    "setup_required": false,
+                    "session_minutes": 30,
+                    "csrf_token": "<any:string>"
+                }
+            }
+        },
+        {
+            "operationId": "listLogs",
+            "request": {
+                "method": "GET",
+                "path": "/api/logs",
+                "query": {
+                    "page": "1",
+                    "per_page": "25"
+                }
+            },
+            "expected": {
+                "status": 200,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "data": [
+                        {
+                            "id": 360,
+                            "ip": "2001:db8:77::20",
+                            "action": "challenge",
+                            "reason": "minutely_limit",
+                            "detail": null,
+                            "method": "GET",
+                            "path": "/products/43",
+                            "user_agent": "Wget/1.21.4",
+                            "occurred_at": "2026-12-01T11:44:30+00:00"
+                        },
+                        {
+                            "id": 359,
+                            "ip": "198.51.100.8",
+                            "action": "allow",
+                            "reason": "ip_allowed",
+                            "detail": null,
+                            "method": "GET",
+                            "path": "/admin/orders",
+                            "user_agent": "curl/8.5.0",
+                            "occurred_at": "2026-12-01T11:43:43+00:00"
+                        },
+                        {
+                            "id": 358,
+                            "ip": "192.0.2.61",
+                            "action": "deny",
+                            "reason": "user_agent_denied",
+                            "detail": null,
+                            "method": "GET",
+                            "path": "/sitemap.xml",
+                            "user_agent": "Mozilla/5.0 (compatible; ExampleScanner/1.0)",
+                            "occurred_at": "2026-12-01T11:23:09+00:00"
+                        },
+                        {
+                            "id": 357,
+                            "ip": "157.55.39.10",
+                            "action": "allow",
+                            "reason": "trusted_bot",
+                            "detail": null,
+                            "method": "GET",
+                            "path": "/sitemap.xml",
+                            "user_agent": "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+                            "occurred_at": "2026-12-01T10:52:34+00:00"
+                        },
+                        {
+                            "id": 356,
+                            "ip": "1.0.0.66",
+                            "action": "challenge",
+                            "reason": "minutely_limit",
+                            "detail": null,
+                            "method": "GET",
+                            "path": "/products/43",
+                            "user_agent": "curl/8.5.0",
+                            "occurred_at": "2026-12-01T10:50:16+00:00"
+                        },
+                        {
+                            "id": 355,
+                            "ip": "203.0.113.21",
+                            "action": "deny",
+                            "reason": "ip_denied",
+                            "detail": null,
+                            "method": "GET",
+                            "path": "/api/orders",
+                            "user_agent": "Mozilla/5.0 (compatible; ExampleScanner/1.0)",
+                            "occurred_at": "2026-12-01T10:28:50+00:00"
+                        },
+                        {
+                            "id": 354,
+                            "ip": "203.0.113.11",
+                            "action": "deny",
+                            "reason": "scan_probe",
+                            "detail": "admin_tools",
+                            "method": "GET",
+                            "path": "/phpmyadmin/",
+                            "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_6) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15",
+                            "occurred_at": "2026-12-01T10:19:59+00:00"
+                        },
+                        {
+                            "id": 353,
+                            "ip": "2001:db8:77::20",
+                            "action": "deny",
+                            "reason": "ip_denied",
+                            "detail": null,
+                            "method": "GET",
+                            "path": "/login",
+                            "user_agent": "",
+                            "occurred_at": "2026-12-01T07:12:32+00:00"
+                        },
+                        {
+                            "id": 352,
+                            "ip": "1.0.0.66",
+                            "action": "deny",
+                            "reason": "user_agent_denied",
+                            "detail": null,
+                            "method": "GET",
+                            "path": "/",
+                            "user_agent": "python-requests/2.32.3",
+                            "occurred_at": "2026-12-01T07:12:22+00:00"
+                        },
+                        {
+                            "id": 351,
+                            "ip": "203.0.113.12",
+                            "action": "challenge",
+                            "reason": "custom_rule",
+                            "detail": "component:2",
+                            "method": "POST",
+                            "path": "/login",
+                            "user_agent": "curl/8.5.0",
+                            "occurred_at": "2026-12-01T06:59:13+00:00"
+                        },
+                        {
+                            "id": 350,
+                            "ip": "203.0.113.21",
+                            "action": "deny",
+                            "reason": "ip_denied",
+                            "detail": null,
+                            "method": "GET",
+                            "path": "/login",
+                            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+                            "occurred_at": "2026-12-01T06:44:27+00:00"
+                        },
+                        {
+                            "id": 349,
+                            "ip": "203.0.113.21",
+                            "action": "challenge",
+                            "reason": "minutely_limit",
+                            "detail": null,
+                            "method": "GET",
+                            "path": "/search?q=boots",
+                            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+                            "occurred_at": "2026-12-01T06:19:07+00:00"
+                        },
+                        {
+                            "id": 348,
+                            "ip": "198.51.100.8",
+                            "action": "allow",
+                            "reason": "ip_allowed",
+                            "detail": null,
+                            "method": "GET",
+                            "path": "/admin",
+                            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+                            "occurred_at": "2026-12-01T06:09:54+00:00"
+                        },
+                        {
+                            "id": 347,
+                            "ip": "192.0.2.99",
+                            "action": "deny",
+                            "reason": "scan_probe",
+                            "detail": null,
+                            "method": "GET",
+                            "path": "/vendor/phpunit/phpunit/src/Util/PHP/eval-stdin.php",
+                            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+                            "occurred_at": "2026-12-01T05:43:53+00:00"
+                        },
+                        {
+                            "id": 346,
+                            "ip": "2001:db8::bad",
+                            "action": "deny",
+                            "reason": "ip_denied",
+                            "detail": null,
+                            "method": "GET",
+                            "path": "/api/orders",
+                            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+                            "occurred_at": "2026-12-01T05:05:46+00:00"
+                        },
+                        {
+                            "id": 345,
+                            "ip": "2001:db8:42::1",
+                            "action": "queue",
+                            "reason": "online_limit_reached",
+                            "detail": null,
+                            "method": "GET",
+                            "path": "/sale",
+                            "user_agent": "Wget/1.21.4",
+                            "occurred_at": "2026-12-01T03:52:55+00:00"
+                        },
+                        {
+                            "id": 344,
+                            "ip": "203.0.113.58",
+                            "action": "deny",
+                            "reason": "scan_probe",
+                            "detail": null,
+                            "method": "GET",
+                            "path": "/vendor/phpunit/phpunit/src/Util/PHP/eval-stdin.php",
+                            "user_agent": "Go-http-client/1.1",
+                            "occurred_at": "2026-12-01T03:23:03+00:00"
+                        },
+                        {
+                            "id": 343,
+                            "ip": "1.0.0.50",
+                            "action": "challenge",
+                            "reason": "secondly_limit",
+                            "detail": null,
+                            "method": "POST",
+                            "path": "/api/cart",
+                            "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_6) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15",
+                            "occurred_at": "2026-12-01T03:04:40+00:00"
+                        },
+                        {
+                            "id": 342,
+                            "ip": "192.0.2.99",
+                            "action": "challenge",
+                            "reason": "minutely_limit",
+                            "detail": null,
+                            "method": "GET",
+                            "path": "/products/42",
+                            "user_agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+                            "occurred_at": "2026-12-01T01:55:03+00:00"
+                        },
+                        {
+                            "id": 341,
+                            "ip": "203.0.113.11",
+                            "action": "challenge",
+                            "reason": "minutely_limit",
+                            "detail": null,
+                            "method": "GET",
+                            "path": "/products/43",
+                            "user_agent": "Go-http-client/1.1",
+                            "occurred_at": "2026-12-01T01:11:33+00:00"
+                        },
+                        {
+                            "id": 340,
+                            "ip": "2001:db8::bad",
+                            "action": "challenge",
+                            "reason": "secondly_limit",
+                            "detail": null,
+                            "method": "POST",
+                            "path": "/api/cart/items",
+                            "user_agent": "python-requests/2.32.3",
+                            "occurred_at": "2026-12-01T00:49:38+00:00"
+                        },
+                        {
+                            "id": 339,
+                            "ip": "66.249.66.1",
+                            "action": "allow",
+                            "reason": "trusted_bot",
+                            "detail": null,
+                            "method": "GET",
+                            "path": "/products/42",
+                            "user_agent": "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+                            "occurred_at": "2026-12-01T00:03:52+00:00"
+                        },
+                        {
+                            "id": 338,
+                            "ip": "1.0.0.51",
+                            "action": "deny",
+                            "reason": "user_agent_denied",
+                            "detail": null,
+                            "method": "GET",
+                            "path": "/",
+                            "user_agent": "Go-http-client/1.1",
+                            "occurred_at": "2026-12-01T00:03:22+00:00"
+                        },
+                        {
+                            "id": 337,
+                            "ip": "198.51.100.140",
+                            "action": "challenge",
+                            "reason": "secondly_limit",
+                            "detail": null,
+                            "method": "POST",
+                            "path": "/api/cart",
+                            "user_agent": "",
+                            "occurred_at": "2026-11-30T23:43:22+00:00"
+                        },
+                        {
+                            "id": 336,
+                            "ip": "192.0.2.99",
+                            "action": "deny",
+                            "reason": "manual_ban",
+                            "detail": null,
+                            "method": "GET",
+                            "path": "/",
+                            "user_agent": "Wget/1.21.4",
+                            "occurred_at": "2026-11-30T23:23:30+00:00"
+                        }
+                    ],
+                    "meta": {
+                        "total": 360,
+                        "page": 1,
+                        "per_page": 25,
+                        "last_page": 15
+                    }
+                }
+            }
+        }
+    ]
+}

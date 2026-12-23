@@ -24,6 +24,7 @@ it: a port implements it in its own language and framework.
 | `cases/` | The golden cases: requests, in order, and what the panel answers (see "The cases"). |
 | `case.schema.json` | The JSON Schema every file of `cases/` fits. |
 | `case-exceptions.json` | The statuses `openapi.json` documents that no case can reproduce, each with the reason. |
+| `screenshots/` | The baselines of the panel's pages, `pages.json` (which pages, viewports and cases), `allowlist.json` (what a port may show differently) and `browser.json` (the Chromium that took them); see "Screenshots". |
 
 ## How a port uses it
 
@@ -34,12 +35,19 @@ it: a port implements it in its own language and framework.
    `contracts/panel/UPSTREAM` in the port (one line, the full commit
    hash). Updating the contract is copying the folder again from a newer
    commit and changing that line.
-3. Copy `resources/panel` with it, from the same commit.
+3. Copy `resources/panel` with it, from the same commit, and
+   `scripts/panel-screenshots.mjs` (the screenshot harness, one file).
+   The frontend is copied unchanged, and built as the port ships it; the
+   harness finds the contract at `../contracts/panel` from its own
+   folder, so keep the two side by side as here.
 4. Read `CHANGELOG.md` for what changed since the version the port
    had: it names the operations and schemas touched.
 5. Replay every case of `cases/` against the port, each on a freshly
    loaded `seed.json` (see "Replaying the cases"): the port serves the
    contract when each answers as its file records.
+6. Take the screenshots of the port's panel and compare them (see
+   "Screenshots"): the port looks like the PHP panel when they match,
+   outside the allow-list.
 
 ### Versions
 
@@ -446,6 +454,14 @@ anywhere: never reuse them as defaults.
 | `edge.published_ranges` | What the edge networks' published range lists answer: Cloudflare's list, and `aws` null for an address that answers 503. | The fake network's (see "Replaying the cases"). |
 | `logo` | null: no logo uploaded, Shieldon's own. | |
 
+The edge networks' own range lists are not in the seed: the PHP package
+ships a snapshot of each (`cloudflare`, `aws`, `google` and `azure`, in
+`src/Core/Http/EdgeRanges/*.php`, each with the date it was taken), and a port ships the same snapshot. The counts and
+the "Shipped with Shieldon" dates of `getEdgeRanges`, `listEdgeRanges`,
+`Edge.png` and `EdgeRanges.png` come from it, so the snapshot at
+`UPSTREAM` is part of the contract: copy its addresses and dates as they
+are (see "Updating from the PHP repository").
+
 The addresses are those set aside for documentation (RFC 5737, RFC
 3849), but the bans meant for the edge firewall. An edge provider is
 never sent a reserved address (documentation ranges included: they are
@@ -687,6 +703,260 @@ left over, each request as `PanelCases` sends it) and to the document
 (every operation and documented status covered, or in
 `case-exceptions.json`). A case changed is a change to the contract:
 it comes with a line in `CHANGELOG.md`.
+
+## Screenshots
+
+The cases say what the API answers; the screenshots say what the panel
+looks like with those answers. `screenshots/` holds a baseline of each
+page of the panel on the seed, taken in Chromium:
+
+| Page | Path | Phone too |
+| --- | --- | --- |
+| Login | `/login` (a guest) | yes |
+| Dashboard | `/` | yes |
+| Rules | `/rules` | yes |
+| Logs, Audit, Components, Settings, System | `/logs`, `/audit`, `/components`, `/settings`, `/system` | |
+| Edge, EdgeBlocklist, EdgeRanges | `/edge`, `/edge/blocklist/cloudflare`, `/edge/ranges/cloudflare` | |
+| Account, Users, ApiKeys, ApiDocs, Approvals | `/account`, `/users`, `/api-keys`, `/api-docs`, `/approvals` | |
+
+`Rules.png` is the desktop one (1440 by 900 CSS pixels),
+`Rules--mobile.png` the phone's (390 by 844, a touch screen); both are
+the whole page, as tall as it is, at one device pixel per CSS pixel.
+`pages.json` lists them, with the case each page takes its data from.
+
+### The page cases
+
+Each page has a case of its own, `getShellPage--screen-{page}` (the
+login page's is `getLoginPage--screen-login`, the dashboard's
+`getShellHome--screen-dashboard`): the page's shell, then exactly the
+requests the frontend sends as the page loads, as it sends them, with its
+queries (`GET /api/rules?page=1&per_page=25`, `GET
+/api/approvals?page=1&per_page=25&status=pending`, `GET
+/api/docs?locale=en`). They replay like every other case. A port that
+answers them as recorded answers the pages as the PHP panel does, so the
+screenshots match.
+
+When the frontend asks for something else on load (a new query, a new
+call), the screenshot harness's mock fails the page with "no case for
+...", and `PanelCases::screens()` gets the request (see "Writing the
+cases").
+
+### The harness
+
+`scripts/panel-screenshots.mjs`, in the PHP repository and copied into
+each port, takes and compares the screenshots. It needs Node 22 or later
+and a Chromium (`chromium`, `chromium-browser` or `google-chrome` on the
+PATH, `$CHROMIUM` or `--chromium <path>`; Playwright's
+`chrome-headless-shell` works too). It installs nothing: it drives
+Chromium through the DevTools protocol over Node's own WebSocket, and
+reads and writes PNG with `node:zlib`. That is why it is one file with no
+`package.json`: nothing of it reaches the Composer package (`scripts/` is
+export-ignored) or a port's runtime.
+
+```sh
+node scripts/panel-screenshots.mjs              # the mock, compared with the baselines
+node scripts/panel-screenshots.mjs --update     # new baselines (PHP repository only)
+node scripts/panel-screenshots.mjs --base-url http://127.0.0.1:8000 --out shots/port
+node scripts/panel-screenshots.mjs --compare shots/port
+node scripts/panel-screenshots.mjs --serve      # the mock alone, to click through
+```
+
+(`--help` lists the options: `--pages Login,Rules`, `--assets <dir>`,
+`--baseline <dir>`, `--threshold`, `--fuzzy`, `--no-compare`.)
+
+Without `--base-url` it serves the panel itself, from a mock server: the
+shell as `resources/views/panel.blade.php` writes it, the built frontend
+(`public/`, or `--assets <dir>` for a port's build, a folder with Vite's
+`manifest.json`) under `/vendor/shieldon/`, and the API from `cases/`:
+every successful `GET` a case sends on the fresh seed, as `ada` or as a
+guest, before the case changes anything, by method, path and query (the
+page cases first). Placeholders in those answers take the value
+`openapi.json`'s example gives at the same place (a list item with an
+`id`, the example's item of that id), or a plain value of their type.
+Signing in is `verifyTwoFactor.json`'s: ada's password, then the code of
+her TOTP secret at the seed's `now`. A request no case records is a miss:
+the page fails. So is a request that does not come with the seed's
+`client.user_agent` (below), and two cases answering one request
+differently fail the run, rather than the first answer winning.
+
+To make the screenshots the same from run to run and machine to machine,
+every page runs with:
+
+- the seed's client: every request, the page's own and the frontend's
+  calls, sends `User-Agent: ShieldonContract/1.0` (`client.user_agent`),
+  as the cases do, since the server records it at the sign-in;
+- the clock frozen at the seed's `now` (`Date` does not move), the time
+  zone UTC, the locale `en-US`, the panel in English;
+- the light colour scheme, reduced motion, and no animation, transition
+  or caret;
+- the fonts pinned: the panel's `Inter` is Liberation Sans and its
+  monospace (`SFMono-Regular`) Liberation Mono, DejaVu when they are
+  missing (`fonts-liberation` on Debian and Ubuntu), all local, nothing
+  downloaded; the run stops at once, naming the face, when Chromium has
+  none of a face's fonts, rather than drawing every page in another;
+- a fresh browser profile, no cache, hidden scrollbars, sRGB, no LCD
+  text.
+
+A page is taken once the network has been idle for half a second, no
+spinner is left (`.animate-spin`, `aria-busy`), the frontend has replaced
+the shell's "Loading" note and the fonts are loaded. A page fails when a
+request answers 400 or more, a script throws, an alert (`role="alert"`)
+shows, it ends on another path, or (the mock) a request has no case.
+
+`node --test scripts/` runs the harness's own tests (the PNG code, the
+comparison, the mock and the sign-in check), which need no Chromium.
+
+### A port's screenshots
+
+1. Start the port's panel as the cases run (see "Replaying the cases"):
+   `seed.json` freshly loaded, the clock frozen at `now`, CSRF checks
+   on, the fake edge provider, at `/shieldon`. The port must see the
+   browser as the seed's client, `127.0.0.1`: listen on the loopback
+   address and run the harness on the same machine (the same container,
+   or a published port the server sees as `127.0.0.1`), or, behind a
+   proxy or Docker's port mapping, make the port trust that proxy so it
+   takes the client address from it. Its sign-in shows on `Audit.png`
+   (the newest entry, address and `User-Agent`) and `Account.png` ("from
+   127.0.0.1").
+2. Take its screenshots:
+
+   ```sh
+   node scripts/panel-screenshots.mjs --base-url http://127.0.0.1:8000 --out shots/port --no-compare
+   ```
+
+   The browser asks for `http://localhost/shieldon/...` and Chromium
+   resolves `localhost` to the address and port of `--base-url`, so the
+   port sees `Host: localhost`, as in the cases, and its absolute URLs
+   (`http://localhost/shieldon/mcp`) are those of the baselines.
+
+   Signing in is a step of the harness, not of a case: it opens
+   `/shieldon/login` as a guest (the login page's screenshots), then,
+   from the page, `GET /api/auth/session` for the CSRF token, `POST
+   /api/auth/login` with ada's username and password from `seed.json`
+   and, as her answer is `two_factor`, `POST /api/auth/two-factor` with
+   the code of her secret at the seed's `now` (it computes it: 676219).
+   That is one sign-in for the whole run, as the cases' actor signs in:
+   the TOTP step is used up once. Each request sends the seed's
+   `User-Agent` (`ShieldonContract/1.0`), so when the port sees the
+   browser at `127.0.0.1` it records the sign-in as the cases do: audit
+   entry 28 (`session.login`, `127.0.0.1`, `ShieldonContract/1.0`) and
+   `last_login_at` and `last_login_ip` (`now`, `127.0.0.1`). The harness
+   checks that right after signing in, from the newest entry of `GET
+   /api/audit`, and fails the run ("the server recorded the sign-in
+   from ...") when the address or the `User-Agent` is another. The other
+   pages follow, signed in.
+3. Compare them with the mock's, taken in the same Chromium:
+
+   ```sh
+   node scripts/panel-screenshots.mjs --out shots/mock --no-compare
+   node scripts/panel-screenshots.mjs --compare shots/port --baseline shots/mock
+   ```
+
+   or with the committed baselines, `--compare shots/port`, in the
+   Chromium `browser.json` names. Another Chromium build anti-aliases
+   text a little differently: against the committed baselines from
+   another build, add `--fuzzy` (a pixel whose match is one pixel away is
+   forgiven; it can miss a one-letter change, so the mock in the same
+   Chromium is the better baseline).
+
+The comparison is pixel by pixel. A pixel differs when a channel differs
+by more than 16 of 255, or when it is in one image and not the other (a
+page taller than the baseline). A screenshot fails when the share of
+differing pixels outside the allow-list is above `--threshold`: 0 by
+default (the mock in one Chromium gives the same pixels every time),
+0.002 with `--fuzzy`. Each screenshot that differs has a diff image in
+`<dir>/diff/`: the baseline faded, the differing pixels red, the regions
+allowed blue.
+
+### What may differ
+
+`allowlist.json` lists what a port may show differently, each entry a
+screenshot, its regions (CSS pixels from the top left, `x`, `y`, `width`
+and, but for one that runs to the bottom, `height`) or `"all"`, and the
+reason:
+
+- `System.png`, all of it: the System page is the runtime's (its rows,
+  storage entries and health checks are `x-shieldon-ecosystem`), and the
+  mock fills it from `openapi.json`'s example.
+- `ApiDocs.png`, all of it: the REST API's document and the MCP
+  catalogue are a later phase ("Not settled here").
+- The inspection stages on the dashboard (`Dashboard.status.stages`,
+  the runtime's class names), and on the phone what follows them. On
+  the desktop the region is the Setup card's right column, with room for
+  five rows of stages (the seed shows two): a port whose stages take
+  more rows grows the card and moves what follows, and that needs the
+  region widened here.
+- Whether the MCP server is ready, on the API keys page
+  (`McpInfo.status`), and everything below it: the seed's `available`
+  is a one-line badge, but `disabled` (a port without an MCP server
+  yet) draws a taller notice that moves the rest of the page down, so
+  the region runs from that line to the bottom.
+
+Everything else is the contract's: the same data, the same frontend, the
+same pixels. The frontend's own words about the PHP package (see "The
+frontend's own words") are in the screenshots too, and the same in a
+port, which copies the frontend. A difference that is meant (a field
+marked `x-shieldon-ecosystem` that a page shows) is added to the
+allow-list here, in the PHP repository, with its reason; never in a
+port's copy.
+
+### Taking new baselines
+
+In the PHP repository, after a change to the frontend, the seed or a
+page case: rebuild the frontend (`npm run build` in `resources/panel`),
+write the cases again, then
+
+```sh
+node scripts/panel-screenshots.mjs --update
+```
+
+takes every screenshot and `browser.json` in a temporary folder and
+copies them over the baselines only when every page rendered cleanly
+(a failed run leaves the baselines as they were and says where its
+screenshots are). Look at each one (a page
+fully drawn, the seed's data, no spinner, no error), and note the change
+in `CHANGELOG.md`. `tests/Laravel/PanelScreenshotsTest.php` holds the
+folder together: a screenshot for each page and viewport of `pages.json`
+at its width and nothing else, each page's case there and asking for the
+page first, and every allow-list entry naming a screenshot, with regions
+inside it and a reason, and the sign-in the baselines show being the
+seed's client, as the harness presents it.
+
+## Updating from the PHP repository
+
+A port records the PHP commit it copied in `contracts/panel/UPSTREAM`.
+What changed since then, in the PHP repository:
+
+```sh
+UPSTREAM=$(cat ../shieldon.py/contracts/panel/UPSTREAM)   # the port's
+git log --oneline "$UPSTREAM"..HEAD -- contracts/panel resources/panel scripts/panel-screenshots.mjs src/Core/Http/EdgeRanges
+git diff --stat "$UPSTREAM" HEAD -- contracts/panel resources/panel scripts/panel-screenshots.mjs src/Core/Http/EdgeRanges
+git diff "$UPSTREAM" HEAD -- contracts/panel/openapi.json contracts/panel/CHANGELOG.md src/Core/Http/EdgeRanges
+```
+
+and whether the port's copy was edited since, which it must not be (run
+from the PHP repository; `PORT` is the port's checkout):
+
+```sh
+PORT=../shieldon.py
+for path in contracts/panel resources/panel scripts/panel-screenshots.mjs; do
+  git ls-tree -r --name-only "$UPSTREAM" -- "$path" | while read -r file; do
+    git show "$UPSTREAM:$file" | cmp -s - "$PORT/$file" || echo "differs: $file"
+  done
+done
+```
+
+That covers the whole of `resources/panel` as committed (`package.json`
+and its lock file, the Vite, TypeScript and ESLint configuration,
+`public/`, `src/` and `test/`), not `node_modules/` or a build, which
+git does not hold. (`git
+archive` would leave the folders out: `/contracts`, `/resources/panel`
+and `/scripts` are export-ignored for Composer.) To update: read
+`CHANGELOG.md` from the port's version up, copy the three again from
+`HEAD`, take over any change to `src/Core/Http/EdgeRanges` (the bundled
+range lists and their dates, see "The seed") into the port's own
+snapshot, write `HEAD`'s full hash to `UPSTREAM`, replay the cases and
+take the screenshots.
 
 ## Not settled here
 

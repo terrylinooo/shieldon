@@ -1,0 +1,266 @@
+{
+    "operationId": "getShellHome",
+    "variant": "screen-dashboard",
+    "description": "What the dashboard page asks for as it loads, as the frontend asks it: the screenshots' data.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "getShellHome",
+            "request": {
+                "method": "GET",
+                "path": "/"
+            },
+            "expected": {
+                "status": 200,
+                "headers": {
+                    "content-type": "text/html",
+                    "cache-control": "no-store, private",
+                    "x-robots-tag": "noindex, nofollow",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "html": {
+                    "bootstrap": {
+                        "basePath": "/shieldon",
+                        "apiPath": "/shieldon/api",
+                        "csrfToken": "<any:string>",
+                        "locale": "en",
+                        "appName": "<ecosystem>",
+                        "logo": {
+                            "url": null,
+                            "custom": false,
+                            "max_bytes": 262144
+                        },
+                        "auth": "shieldon"
+                    }
+                }
+            }
+        },
+        {
+            "operationId": "getSession",
+            "request": {
+                "method": "GET",
+                "path": "/api/auth/session"
+            },
+            "expected": {
+                "status": 200,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "mode": "shieldon",
+                    "state": "signed_in",
+                    "user": {
+                        "id": 1,
+                        "username": "ada",
+                        "name": "Ada Admin",
+                        "role": "owner",
+                        "permissions": [
+                            "dashboard:view",
+                            "rules:view",
+                            "rules:create",
+                            "rules:update",
+                            "rules:delete",
+                            "logs:view",
+                            "logs:export",
+                            "edge:view",
+                            "edge:create",
+                            "edge:update",
+                            "edge:delete",
+                            "edge:sync",
+                            "edge:test",
+                            "edge_credentials:view",
+                            "edge_credentials:update",
+                            "settings:view",
+                            "settings:update",
+                            "components:view",
+                            "components:create",
+                            "components:update",
+                            "components:delete",
+                            "users:view",
+                            "users:create",
+                            "users:update",
+                            "users:delete",
+                            "api_keys:view",
+                            "api_keys:create",
+                            "api_keys:update",
+                            "api_keys:delete",
+                            "audit:view",
+                            "approvals:view",
+                            "approvals:update",
+                            "system:view"
+                        ],
+                        "custom": false,
+                        "two_factor": true,
+                        "last_login_at": "2026-12-01T12:00:00+00:00",
+                        "last_login_ip": "127.0.0.1",
+                        "created_at": "2026-11-02T09:15:00+00:00"
+                    },
+                    "app_user": null,
+                    "permissions": [
+                        "dashboard:view",
+                        "rules:view",
+                        "rules:create",
+                        "rules:update",
+                        "rules:delete",
+                        "logs:view",
+                        "logs:export",
+                        "edge:view",
+                        "edge:create",
+                        "edge:update",
+                        "edge:delete",
+                        "edge:sync",
+                        "edge:test",
+                        "edge_credentials:view",
+                        "edge_credentials:update",
+                        "settings:view",
+                        "settings:update",
+                        "components:view",
+                        "components:create",
+                        "components:update",
+                        "components:delete",
+                        "users:view",
+                        "users:create",
+                        "users:update",
+                        "users:delete",
+                        "api_keys:view",
+                        "api_keys:create",
+                        "api_keys:update",
+                        "api_keys:delete",
+                        "audit:view",
+                        "approvals:view",
+                        "approvals:update",
+                        "system:view"
+                    ],
+                    "setup_required": false,
+                    "session_minutes": 30,
+                    "csrf_token": "<any:string>"
+                }
+            }
+        },
+        {
+            "operationId": "getDashboard",
+            "request": {
+                "method": "GET",
+                "path": "/api/dashboard"
+            },
+            "expected": {
+                "status": 200,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "stats": {
+                        "generated_at": "2026-12-01T12:00:00+00:00",
+                        "days": 7,
+                        "rules": {
+                            "allow": 4,
+                            "deny": 8,
+                            "temporary_deny": 3
+                        },
+                        "last_day": {
+                            "allow": 8,
+                            "deny": 29,
+                            "challenge": 20,
+                            "queue": 2
+                        },
+                        "period": {
+                            "allow": 51,
+                            "deny": 175,
+                            "challenge": 124,
+                            "queue": 10
+                        },
+                        "daily": [
+                            {
+                                "since": "2026-11-24T12:00:01+00:00",
+                                "count": 38
+                            },
+                            {
+                                "since": "2026-11-25T12:00:01+00:00",
+                                "count": 53
+                            },
+                            {
+                                "since": "2026-11-26T12:00:01+00:00",
+                                "count": 52
+                            },
+                            {
+                                "since": "2026-11-27T12:00:01+00:00",
+                                "count": 58
+                            },
+                            {
+                                "since": "2026-11-28T12:00:01+00:00",
+                                "count": 53
+                            },
+                            {
+                                "since": "2026-11-29T12:00:01+00:00",
+                                "count": 47
+                            },
+                            {
+                                "since": "2026-11-30T12:00:01+00:00",
+                                "count": 59
+                            }
+                        ]
+                    },
+                    "status": {
+                        "enabled": true,
+                        "stages": "<ecosystem>",
+                        "captcha_driver": "pow",
+                        "temporary_ban_seconds": 7200,
+                        "escalation": true,
+                        "logs": true
+                    }
+                }
+            }
+        },
+        {
+            "operationId": "getEdge",
+            "request": {
+                "method": "GET",
+                "path": "/api/edge"
+            },
+            "expected": {
+                "status": 200,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "drivers": [
+                        "cloudflare"
+                    ],
+                    "dry_run": false,
+                    "max_entries": 1000,
+                    "problems": {},
+                    "syncs": [
+                        {
+                            "name": "cloudflare",
+                            "provider": "Cloudflare",
+                            "synced_at": "2026-12-01T10:30:00+00:00",
+                            "succeeded": true,
+                            "added": 2,
+                            "removed": 1,
+                            "unchanged": 3,
+                            "duplicates": 0,
+                            "excluded": {
+                                "allowed": 1,
+                                "reserved": 8
+                            },
+                            "over_cap": 0,
+                            "held": 3,
+                            "error": null
+                        }
+                    ],
+                    "trusted_proxy": null
+                }
+            }
+        }
+    ]
+}

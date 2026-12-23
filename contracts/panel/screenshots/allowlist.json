@@ -1,0 +1,49 @@
+{
+    "description": "Regions of the baselines a port may show differently, each with the reason. A region is in CSS pixels of the screenshot, from its top left corner; without a height it runs to the bottom. \"regions\": \"all\" leaves the whole screenshot out of the comparison.",
+    "entries": [
+        {
+            "screenshot": "System.png",
+            "regions": "all",
+            "reason": "The System page shows the runtime: its rows, storage entries and health checks are each port's own (x-shieldon-ecosystem), and the frontend's words on it quote php artisan, .env and Laravel. The mock fills it from the examples of openapi.json."
+        },
+        {
+            "screenshot": "ApiDocs.png",
+            "regions": "all",
+            "reason": "The REST API's document and the MCP catalogue are a later phase (README, \"Not settled here\"): the cases hold them as placeholders and the mock fills them from the examples of openapi.json."
+        },
+        {
+            "screenshot": "Dashboard.png",
+            "regions": [
+                {
+                    "x": 840,
+                    "y": 825,
+                    "width": 560,
+                    "height": 230
+                }
+            ],
+            "reason": "The inspection stages of Dashboard.status.stages are the runtime's class names (x-shieldon-ecosystem); the mock fills them from the example of openapi.json. The region holds the Setup card's right column: up to five rows of stage chips (the seed shows two) fit without the card growing; a port whose stages wrap to more rows moves the Edge firewalls card down, and needs its region here widened to the bottom."
+        },
+        {
+            "screenshot": "Dashboard--mobile.png",
+            "regions": [
+                {
+                    "x": 0,
+                    "y": 2030,
+                    "width": 390
+                }
+            ],
+            "reason": "The inspection stages (x-shieldon-ecosystem), as on Dashboard.png; on a phone the cards below them move with their height."
+        },
+        {
+            "screenshot": "ApiKeys.png",
+            "regions": [
+                {
+                    "x": 0,
+                    "y": 686,
+                    "width": 1440
+                }
+            ],
+            "reason": "Whether the MCP server is ready (McpInfo.status, x-shieldon-ecosystem: not_installed and not_routed are about laravel/mcp and cached routes, and a port answers available or disabled). The seed's answer, available, draws a one-line badge; any other status draws a taller notice and moves the rest of the card, and the page's foot, down, so the region runs to the bottom."
+        }
+    ]
+}

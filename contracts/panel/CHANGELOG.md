@@ -4,6 +4,26 @@ The Panel API contract's versions (`info.version` in `openapi.json`),
 newest first. See "Versions" in `README.md` for what makes a major, a
 minor or a patch change.
 
+## 1.2.0
+
+Visual parity: `screenshots/` holds the baselines of the panel's 16 pages
+(1440x900, and 390x844 for the login page, the dashboard and the rules),
+taken by `scripts/panel-screenshots.mjs` from the PHP repository, with
+`pages.json` (the pages, their paths and viewports, and the case each
+takes its data from), `allowlist.json` (the regions a port may show
+differently, each with the reason) and `browser.json` (the Chromium that
+took them). `cases/`: one `--screen-` case per page
+(`getLoginPage--screen-login`, `getShellHome--screen-dashboard`,
+`getShellPage--screen-rules`...), with exactly the requests the frontend
+sends as the page loads, its queries included (`/api/rules?page=1&per_page=25`).
+The harness signs in as the seed's `client` (its `User-Agent` on every
+request) and checks that the server recorded the sign-in so: a port must
+see the browser at `127.0.0.1`. The edge networks' bundled range lists
+(`src/Core/Http/EdgeRanges`) and their dates are part of the contract at
+`UPSTREAM`. README: "Screenshots", "Updating from the PHP repository".
+
+The API is unchanged.
+
 ## 1.1.0
 
 The seed and the golden cases a port replays: `seed.json` (sample data

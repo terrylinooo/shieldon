@@ -1,0 +1,147 @@
+{
+    "viewports": {
+        "desktop": {
+            "width": 1440,
+            "height": 900
+        },
+        "mobile": {
+            "width": 390,
+            "height": 844,
+            "mobile": true
+        }
+    },
+    "pages": [
+        {
+            "name": "Login",
+            "path": "/login",
+            "guest": true,
+            "case": "getLoginPage--screen-login",
+            "viewports": [
+                "desktop",
+                "mobile"
+            ]
+        },
+        {
+            "name": "Dashboard",
+            "path": "/",
+            "case": "getShellHome--screen-dashboard",
+            "viewports": [
+                "desktop",
+                "mobile"
+            ]
+        },
+        {
+            "name": "Rules",
+            "path": "/rules",
+            "case": "getShellPage--screen-rules",
+            "viewports": [
+                "desktop",
+                "mobile"
+            ]
+        },
+        {
+            "name": "Logs",
+            "path": "/logs",
+            "case": "getShellPage--screen-logs",
+            "viewports": [
+                "desktop"
+            ]
+        },
+        {
+            "name": "Audit",
+            "path": "/audit",
+            "case": "getShellPage--screen-audit",
+            "viewports": [
+                "desktop"
+            ]
+        },
+        {
+            "name": "Components",
+            "path": "/components",
+            "case": "getShellPage--screen-components",
+            "viewports": [
+                "desktop"
+            ]
+        },
+        {
+            "name": "Settings",
+            "path": "/settings",
+            "case": "getShellPage--screen-settings",
+            "viewports": [
+                "desktop"
+            ]
+        },
+        {
+            "name": "System",
+            "path": "/system",
+            "case": "getShellPage--screen-system",
+            "viewports": [
+                "desktop"
+            ]
+        },
+        {
+            "name": "Edge",
+            "path": "/edge",
+            "case": "getShellPage--screen-edge",
+            "viewports": [
+                "desktop"
+            ]
+        },
+        {
+            "name": "EdgeBlocklist",
+            "path": "/edge/blocklist/cloudflare",
+            "case": "getShellPage--screen-edge-blocklist",
+            "viewports": [
+                "desktop"
+            ]
+        },
+        {
+            "name": "EdgeRanges",
+            "path": "/edge/ranges/cloudflare",
+            "case": "getShellPage--screen-edge-ranges",
+            "viewports": [
+                "desktop"
+            ]
+        },
+        {
+            "name": "Account",
+            "path": "/account",
+            "case": "getShellPage--screen-account",
+            "viewports": [
+                "desktop"
+            ]
+        },
+        {
+            "name": "Users",
+            "path": "/users",
+            "case": "getShellPage--screen-users",
+            "viewports": [
+                "desktop"
+            ]
+        },
+        {
+            "name": "ApiKeys",
+            "path": "/api-keys",
+            "case": "getShellPage--screen-api-keys",
+            "viewports": [
+                "desktop"
+            ]
+        },
+        {
+            "name": "ApiDocs",
+            "path": "/api-docs",
+            "case": "getShellPage--screen-api-docs",
+            "viewports": [
+                "desktop"
+            ]
+        },
+        {
+            "name": "Approvals",
+            "path": "/approvals",
+            "case": "getShellPage--screen-approvals",
+            "viewports": [
+                "desktop"
+            ]
+        }
+    ]
+}

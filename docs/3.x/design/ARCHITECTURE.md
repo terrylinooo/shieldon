@@ -431,6 +431,17 @@ tests/Core  tests/Laravel  tests/ArchTest.php
 - Accessible (labels, focus management, contrast), i18n strings. Light only:
   one light design, no dark mode or theme switcher; `color-scheme: light`
   keeps native controls light on a dark system.
+- The same frontend runs in the Python, TypeScript and Go ports, copied
+  unchanged, against the same HTTP API. That API is a language-neutral
+  contract in `contracts/panel/`: the OpenAPI document, a seed, golden
+  cases a port replays, and screenshot baselines of every page that
+  `scripts/panel-screenshots.mjs` (Node and Chromium, dev-only) takes
+  from a mock of the cases or from a port's running server, and compares
+  pixel by pixel outside an allow-list of runtime-specific regions. A
+  change to the panel's API or pages changes the contract here first;
+  [contracts/panel/README.md](../../../contracts/panel/README.md) is the
+  guide for ports: copying it, recording the PHP commit in `UPSTREAM`,
+  replaying the cases, comparing the screenshots and updating.
 
 ## Testing and quality
 

@@ -172,6 +172,7 @@ final class PanelCases
         $cases->approvals();
         $cases->users();
         $cases->pages();
+        $cases->screens();
         ksort($cases->cases);
 
         return $cases->cases;
@@ -1027,6 +1028,56 @@ final class PanelCases
         $this->add('getShellHome', 'default', 'The dashboard\'s page: the shell, with the bootstrap.', 'ada', [self::sample('getShellHome')]);
         $this->add('getShellPage', 'default', 'A page of the panel: the same shell.', 'ada', [self::sample('getShellPage')]);
         $this->add('getShellPage', 'nested', 'A page whose path holds slashes.', 'vera', [self::step('getShellPage', 'GET', '/edge/blocklist/cloudflare')]);
+    }
+
+    /**
+     * What each page of contracts/panel/screenshots/pages.json asks for as
+     * it loads, exactly as the frontend asks (its queries included), on the
+     * fresh seed: the screenshot harness's mock server answers from these,
+     * and a port's server answers them alike, so both screenshots match.
+     * The session and then the page's own data, as ada (a guest for the
+     * login page).
+     */
+    private function screens(): void
+    {
+        $session = self::sample('getSession');
+        $page = static fn (string $path): array => self::step('getShellPage', 'GET', $path);
+        $get = static fn (string $operationId, string $path, array $query = [], array $normalize = []): array => self::step($operationId, 'GET', $path, query: $query, normalize: $normalize);
+        $list = ['page' => '1', 'per_page' => '25'];
+        $what = 'What the %s page asks for as it loads, as the frontend asks it: the screenshots\' data.';
+
+        $this->add('getLoginPage', 'screen-login', sprintf($what, 'login'), null, [self::sample('getLoginPage'), $session]);
+        $this->add('getShellHome', 'screen-dashboard', sprintf($what, 'dashboard'), 'ada', [
+            self::sample('getShellHome'), $session, $get('getDashboard', '/api/dashboard'), $get('getEdge', '/api/edge'),
+        ]);
+
+        $screens = [
+            'rules' => ['/rules', [$get('listRules', '/api/rules', $list)]],
+            'logs' => ['/logs', [$get('listLogs', '/api/logs', $list)]],
+            'audit' => ['/audit', [$get('listAudit', '/api/audit', $list)]],
+            'components' => ['/components', [
+                $get('getPipeline', '/api/components', normalize: self::VERSION),
+                $get('getProbes', '/api/components/probes'),
+                $get('getSettings', '/api/settings'),
+            ]],
+            'settings' => ['/settings', [$get('getSettings', '/api/settings')]],
+            'system' => ['/system', [$get('getSystem', '/api/system', normalize: self::SYSTEM)]],
+            'edge' => ['/edge', [$get('getEdge', '/api/edge'), $get('listEdgeRanges', '/api/edge/ranges'), $get('getSettings', '/api/settings')]],
+            'edge-blocklist' => ['/edge/blocklist/cloudflare', [$get('getEdgeBlocklist', '/api/edge/blocklist/cloudflare', [...$list, 'view' => 'held'])]],
+            'edge-ranges' => ['/edge/ranges/cloudflare', [$get('getEdgeRanges', '/api/edge/ranges/cloudflare', ['page' => '1', 'per_page' => '50'])]],
+            'account' => ['/account', [$get('getAccount', '/api/account')]],
+            'users' => ['/users', [$get('listUsers', '/api/users')]],
+            'api-keys' => ['/api-keys', [$get('listApiKeys', '/api/api-keys')]],
+            'api-docs' => ['/api-docs', [
+                $get('getApiDocs', '/api/docs', ['locale' => 'en'], self::DOCS),
+                $get('getRestOpenApi', '/api/docs/openapi.json', ['locale' => 'en'], ['' => '<any:object>']),
+            ]],
+            'approvals' => ['/approvals', [$get('listApprovals', '/api/approvals', [...$list, 'status' => 'pending'])]],
+        ];
+
+        foreach ($screens as $name => [$path, $steps]) {
+            $this->add('getShellPage', 'screen-'.$name, sprintf($what, str_replace('-', ' ', $name)), 'ada', [$page($path), $session, ...$steps]);
+        }
     }
 
     /**

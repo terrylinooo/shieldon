@@ -1,0 +1,174 @@
+{
+    "operationId": "getShellPage",
+    "variant": "screen-system",
+    "description": "What the system page asks for as it loads, as the frontend asks it: the screenshots' data.",
+    "actor": {
+        "user": "ada",
+        "sudo": true
+    },
+    "steps": [
+        {
+            "operationId": "getShellPage",
+            "request": {
+                "method": "GET",
+                "path": "/system"
+            },
+            "expected": {
+                "status": 200,
+                "headers": {
+                    "content-type": "text/html",
+                    "cache-control": "no-store, private",
+                    "x-robots-tag": "noindex, nofollow",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "html": {
+                    "bootstrap": {
+                        "basePath": "/shieldon",
+                        "apiPath": "/shieldon/api",
+                        "csrfToken": "<any:string>",
+                        "locale": "en",
+                        "appName": "<ecosystem>",
+                        "logo": {
+                            "url": null,
+                            "custom": false,
+                            "max_bytes": 262144
+                        },
+                        "auth": "shieldon"
+                    }
+                }
+            }
+        },
+        {
+            "operationId": "getSession",
+            "request": {
+                "method": "GET",
+                "path": "/api/auth/session"
+            },
+            "expected": {
+                "status": 200,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "mode": "shieldon",
+                    "state": "signed_in",
+                    "user": {
+                        "id": 1,
+                        "username": "ada",
+                        "name": "Ada Admin",
+                        "role": "owner",
+                        "permissions": [
+                            "dashboard:view",
+                            "rules:view",
+                            "rules:create",
+                            "rules:update",
+                            "rules:delete",
+                            "logs:view",
+                            "logs:export",
+                            "edge:view",
+                            "edge:create",
+                            "edge:update",
+                            "edge:delete",
+                            "edge:sync",
+                            "edge:test",
+                            "edge_credentials:view",
+                            "edge_credentials:update",
+                            "settings:view",
+                            "settings:update",
+                            "components:view",
+                            "components:create",
+                            "components:update",
+                            "components:delete",
+                            "users:view",
+                            "users:create",
+                            "users:update",
+                            "users:delete",
+                            "api_keys:view",
+                            "api_keys:create",
+                            "api_keys:update",
+                            "api_keys:delete",
+                            "audit:view",
+                            "approvals:view",
+                            "approvals:update",
+                            "system:view"
+                        ],
+                        "custom": false,
+                        "two_factor": true,
+                        "last_login_at": "2026-12-01T12:00:00+00:00",
+                        "last_login_ip": "127.0.0.1",
+                        "created_at": "2026-11-02T09:15:00+00:00"
+                    },
+                    "app_user": null,
+                    "permissions": [
+                        "dashboard:view",
+                        "rules:view",
+                        "rules:create",
+                        "rules:update",
+                        "rules:delete",
+                        "logs:view",
+                        "logs:export",
+                        "edge:view",
+                        "edge:create",
+                        "edge:update",
+                        "edge:delete",
+                        "edge:sync",
+                        "edge:test",
+                        "edge_credentials:view",
+                        "edge_credentials:update",
+                        "settings:view",
+                        "settings:update",
+                        "components:view",
+                        "components:create",
+                        "components:update",
+                        "components:delete",
+                        "users:view",
+                        "users:create",
+                        "users:update",
+                        "users:delete",
+                        "api_keys:view",
+                        "api_keys:create",
+                        "api_keys:update",
+                        "api_keys:delete",
+                        "audit:view",
+                        "approvals:view",
+                        "approvals:update",
+                        "system:view"
+                    ],
+                    "setup_required": false,
+                    "session_minutes": 30,
+                    "csrf_token": "<any:string>"
+                }
+            }
+        },
+        {
+            "operationId": "getSystem",
+            "request": {
+                "method": "GET",
+                "path": "/api/system"
+            },
+            "expected": {
+                "status": 200,
+                "headers": {
+                    "content-type": "application/json",
+                    "x-frame-options": "DENY",
+                    "content-security-policy": "frame-ancestors 'none'"
+                },
+                "body": {
+                    "install": "<ecosystem>",
+                    "features": "<ecosystem>",
+                    "variables": "<ecosystem>",
+                    "storage": "<ecosystem>",
+                    "health": {
+                        "network": false,
+                        "counts": "<ecosystem>",
+                        "checks": "<ecosystem>"
+                    },
+                    "config_file": "<ecosystem>"
+                }
+            }
+        }
+    ]
+}

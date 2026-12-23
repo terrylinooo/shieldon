@@ -1,7 +1,9 @@
 # Kept out of the Composer dist: the package ships the built panel in
-# public/, not its sources, tests, lock file and the ports' contracts/.
+# public/, not its sources, tests, lock file, the ports' contracts/ and the
+# dev-only scripts/.
 /.github export-ignore
 /contracts export-ignore
+/scripts export-ignore
 /docker export-ignore
 /docs export-ignore
 /resources/panel export-ignore
