@@ -185,6 +185,14 @@ mencantumkan dokumen desain bagi para kontributor.
 memindahkan pengaturan 2.x, dimulai dengan `php artisan shieldon:migrate-config`.
 [CHANGELOG.md](../CHANGELOG.md) mencantumkan perubahan untuk setiap rilis.
 
+## Juga tersedia untuk
+
+Inti Shieldon juga di-porting ke tiga bahasa lain, masing-masing dengan paket sendiri, middleware generik, dan dokumentasi:
+
+- **Python**: [shieldon.py](https://github.com/terrylinooo/shieldon.py) · [dokumentasi](https://terrylinooo.github.io/shieldon.py/id/) (ASGI, WSGI)
+- **JavaScript / TypeScript**: [shieldon.js](https://github.com/terrylinooo/shieldon.js) · [dokumentasi](https://terrylinooo.github.io/shieldon.js/id/) (Node.js, Express, connect)
+- **Go**: [shieldon.go](https://github.com/terrylinooo/shieldon.go) · [dokumentasi](https://terrylinooo.github.io/shieldon.go/id/) (net/http)
+
 ## Penulis
 
 Dibuat oleh **Terry Lin** — [terryl.in](https://terryl.in) · [Blog (Bahasa Indonesia)](https://terryl.in/id/blog) · [X (@terrylinooo)](https://x.com/terrylinooo) · [PCDIY](https://pcdiy.com)

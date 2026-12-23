@@ -126,6 +126,14 @@ php artisan shieldon:doctor
 
 3.0 为全新重写版本。[UPGRADE.md](../UPGRADE.md) 列出了具体变更及迁移 2.x 配置的方法（可从运行 `php artisan shieldon:migrate-config` 开始）。[CHANGELOG.md](../CHANGELOG.md) 记录了各版本的详细变更。
 
+## 其他语言版本
+
+Shieldon 的核心也移植到了另外三种语言，各自有独立的包、通用的 middleware 和文档：
+
+- **Python**: [shieldon.py](https://github.com/terrylinooo/shieldon.py) · [文档](https://terrylinooo.github.io/shieldon.py/zh-cn/) (ASGI, WSGI)
+- **JavaScript / TypeScript**: [shieldon.js](https://github.com/terrylinooo/shieldon.js) · [文档](https://terrylinooo.github.io/shieldon.js/zh-cn/) (Node.js, Express, connect)
+- **Go**: [shieldon.go](https://github.com/terrylinooo/shieldon.go) · [文档](https://terrylinooo.github.io/shieldon.go/zh-cn/) (net/http)
+
 ## 作者
 
 由 **Terry Lin** 创建 — [terryl.in](https://terryl.in) · [Blog (简体中文)](https://terryl.in/zh-cn/blog) · [X (@terrylinooo)](https://x.com/terrylinooo) · [PCDIY](https://pcdiy.com)

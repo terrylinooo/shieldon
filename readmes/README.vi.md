@@ -188,6 +188,14 @@ thay đổi và cách chuyển đổi cấu hình từ 2.x, bắt đầu với
 `php artisan shieldon:migrate-config`.
 [CHANGELOG.md](../CHANGELOG.md) liệt kê các thay đổi theo từng bản phát hành.
 
+## Các phiên bản khác
+
+Phần lõi của Shieldon cũng đã được chuyển sang ba ngôn ngữ khác, mỗi bản có gói riêng, middleware dùng chung và tài liệu:
+
+- **Python**: [shieldon.py](https://github.com/terrylinooo/shieldon.py) · [tài liệu](https://terrylinooo.github.io/shieldon.py/vi/) (ASGI, WSGI)
+- **JavaScript / TypeScript**: [shieldon.js](https://github.com/terrylinooo/shieldon.js) · [tài liệu](https://terrylinooo.github.io/shieldon.js/vi/) (Node.js, Express, connect)
+- **Go**: [shieldon.go](https://github.com/terrylinooo/shieldon.go) · [tài liệu](https://terrylinooo.github.io/shieldon.go/vi/) (net/http)
+
 ## Tác giả
 
 Phát triển bởi **Terry Lin** — [terryl.in](https://terryl.in) · [Blog (Tiếng Việt)](https://terryl.in/vi/blog) · [X (@terrylinooo)](https://x.com/terrylinooo) · [PCDIY](https://pcdiy.com)

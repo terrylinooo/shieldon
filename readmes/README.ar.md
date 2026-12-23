@@ -141,6 +141,14 @@ php artisan shieldon:doctor
 
 الإصدار 3.0 هو إعادة كتابة كاملة. يوضح [UPGRADE.md](../UPGRADE.md) ما تغيّر وكيفية نقل إعداد 2.x، بدءًا بالأمر `php artisan shieldon:migrate-config`. ويسرد [CHANGELOG.md](../CHANGELOG.md) التغييرات لكل إصدار.
 
+## متوفر أيضًا لـ
+
+نُقلت نواة Shieldon أيضًا إلى ثلاث لغات أخرى، ولكل منها حزمتها الخاصة و middleware عام ووثائقها:
+
+- **Python**: [shieldon.py](https://github.com/terrylinooo/shieldon.py) · [الوثائق](https://terrylinooo.github.io/shieldon.py/ar/) (ASGI, WSGI)
+- **JavaScript / TypeScript**: [shieldon.js](https://github.com/terrylinooo/shieldon.js) · [الوثائق](https://terrylinooo.github.io/shieldon.js/ar/) (Node.js, Express, connect)
+- **Go**: [shieldon.go](https://github.com/terrylinooo/shieldon.go) · [الوثائق](https://terrylinooo.github.io/shieldon.go/ar/) (net/http)
+
 ## المؤلف
 
 من تطوير **Terry Lin** — [terryl.in](https://terryl.in) · [Blog (العربية)](https://terryl.in/ar/blog) · [X (@terrylinooo)](https://x.com/terrylinooo) · [PCDIY](https://pcdiy.com)

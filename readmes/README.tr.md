@@ -197,6 +197,14 @@ değiştiğini ve `php artisan shieldon:migrate-config` ile başlayarak bir 2.x
 kurulumunun nasıl taşınacağını listeler. [CHANGELOG.md](../CHANGELOG.md) sürüm
 başına değişiklikleri listeler.
 
+## Diğer diller için de mevcut
+
+Shieldon'un çekirdeği üç farklı dile daha taşındı; her birinin kendi paketi, genel amaçlı middleware'i ve belgeleri var:
+
+- **Python**: [shieldon.py](https://github.com/terrylinooo/shieldon.py) · [belgeler](https://terrylinooo.github.io/shieldon.py/tr/) (ASGI, WSGI)
+- **JavaScript / TypeScript**: [shieldon.js](https://github.com/terrylinooo/shieldon.js) · [belgeler](https://terrylinooo.github.io/shieldon.js/tr/) (Node.js, Express, connect)
+- **Go**: [shieldon.go](https://github.com/terrylinooo/shieldon.go) · [belgeler](https://terrylinooo.github.io/shieldon.go/tr/) (net/http)
+
 ## Yazar
 
 **Terry Lin** tarafından oluşturuldu — [terryl.in](https://terryl.in) · [Blog (Türkçe)](https://terryl.in/tr/blog) · [X (@terrylinooo)](https://x.com/terrylinooo) · [PCDIY](https://pcdiy.com)

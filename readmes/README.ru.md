@@ -193,6 +193,14 @@ php artisan shieldon:doctor
 `php artisan shieldon:migrate-config`.
 В файле [CHANGELOG.md](../CHANGELOG.md) приведён список изменений по релизам.
 
+## Также доступно для
+
+Ядро Shieldon также перенесено на три других языка: у каждого свой пакет, универсальный middleware и документация:
+
+- **Python**: [shieldon.py](https://github.com/terrylinooo/shieldon.py) · [документация](https://terrylinooo.github.io/shieldon.py/ru/) (ASGI, WSGI)
+- **JavaScript / TypeScript**: [shieldon.js](https://github.com/terrylinooo/shieldon.js) · [документация](https://terrylinooo.github.io/shieldon.js/ru/) (Node.js, Express, connect)
+- **Go**: [shieldon.go](https://github.com/terrylinooo/shieldon.go) · [документация](https://terrylinooo.github.io/shieldon.go/ru/) (net/http)
+
 ## Автор
 
 Создано **Terry Lin** — [terryl.in](https://terryl.in) · [Blog (Русский)](https://terryl.in/ru/blog) · [X (@terrylinooo)](https://x.com/terrylinooo) · [PCDIY](https://pcdiy.com)

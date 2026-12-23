@@ -141,6 +141,14 @@ php artisan shieldon:doctor
 
 3.0은 전면 재작성된 버전입니다. [UPGRADE.md](../UPGRADE.md)에서 변경된 사항과 `php artisan shieldon:migrate-config`로 시작하는 2.x 환경의 마이그레이션 방법을 확인할 수 있습니다. 릴리스별 변경 사항은 [CHANGELOG.md](../CHANGELOG.md)에 정리되어 있습니다.
 
+## 다른 언어 버전
+
+Shieldon의 코어는 다른 세 가지 언어로도 포팅되어 있으며, 각각 독립된 패키지와 범용 미들웨어, 문서를 제공합니다.
+
+- **Python**: [shieldon.py](https://github.com/terrylinooo/shieldon.py) · [문서](https://terrylinooo.github.io/shieldon.py/ko/) (ASGI, WSGI)
+- **JavaScript / TypeScript**: [shieldon.js](https://github.com/terrylinooo/shieldon.js) · [문서](https://terrylinooo.github.io/shieldon.js/ko/) (Node.js, Express, connect)
+- **Go**: [shieldon.go](https://github.com/terrylinooo/shieldon.go) · [문서](https://terrylinooo.github.io/shieldon.go/ko/) (net/http)
+
 ## 제작자
 
 **Terry Lin** 제작 — [terryl.in](https://terryl.in) · [Blog (한국어)](https://terryl.in/ko/blog) · [X (@terrylinooo)](https://x.com/terrylinooo) · [PCDIY](https://pcdiy.com/ko/)

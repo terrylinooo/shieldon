@@ -193,6 +193,14 @@ was sich geändert hat und wie Sie eine 2.x-Installation migrieren – beginnend
 `php artisan shieldon:migrate-config`.
 [CHANGELOG.md](../CHANGELOG.md) führt die Änderungen pro Version auf.
 
+## Auch verfügbar für
+
+Der Kern von Shieldon ist auch in drei weitere Sprachen portiert, jeweils mit eigenem Paket, generischer Middleware und Dokumentation:
+
+- **Python**: [shieldon.py](https://github.com/terrylinooo/shieldon.py) · [Dokumentation](https://terrylinooo.github.io/shieldon.py/de/) (ASGI, WSGI)
+- **JavaScript / TypeScript**: [shieldon.js](https://github.com/terrylinooo/shieldon.js) · [Dokumentation](https://terrylinooo.github.io/shieldon.js/de/) (Node.js, Express, connect)
+- **Go**: [shieldon.go](https://github.com/terrylinooo/shieldon.go) · [Dokumentation](https://terrylinooo.github.io/shieldon.go/de/) (net/http)
+
 ## Autor
 
 Erstellt von **Terry Lin** — [terryl.in](https://terryl.in) · [Blog (Deutsch)](https://terryl.in/de/blog) · [X (@terrylinooo)](https://x.com/terrylinooo) · [PCDIY](https://pcdiy.com)

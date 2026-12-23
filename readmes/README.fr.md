@@ -200,6 +200,14 @@ La version 3.0 est une réécriture complète. [UPGRADE.md](../UPGRADE.md)
 commençant par `php artisan shieldon:migrate-config`.
 [CHANGELOG.md](../CHANGELOG.md) répertorie les modifications par version.
 
+## Également disponible pour
+
+Le cœur de Shieldon est aussi porté dans trois autres langages, chacun avec son propre paquet, un middleware générique et sa documentation :
+
+- **Python**: [shieldon.py](https://github.com/terrylinooo/shieldon.py) · [documentation](https://terrylinooo.github.io/shieldon.py/fr/) (ASGI, WSGI)
+- **JavaScript / TypeScript**: [shieldon.js](https://github.com/terrylinooo/shieldon.js) · [documentation](https://terrylinooo.github.io/shieldon.js/fr/) (Node.js, Express, connect)
+- **Go**: [shieldon.go](https://github.com/terrylinooo/shieldon.go) · [documentation](https://terrylinooo.github.io/shieldon.go/fr/) (net/http)
+
 ## Auteur
 
 Créé par **Terry Lin** — [terryl.in](https://terryl.in) · [Blog (Français)](https://terryl.in/fr/blog) · [X (@terrylinooo)](https://x.com/terrylinooo) · [PCDIY](https://pcdiy.com)

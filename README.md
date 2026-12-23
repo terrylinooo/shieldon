@@ -187,6 +187,14 @@ lists the design documents for contributors.
 move a 2.x setup, starting with `php artisan shieldon:migrate-config`.
 [CHANGELOG.md](CHANGELOG.md) lists the changes per release.
 
+## Also available for
+
+Shieldon's core is also ported to three other languages, each with its own package, generic middleware and documentation:
+
+- **Python**: [shieldon.py](https://github.com/terrylinooo/shieldon.py) · [documentation](https://terrylinooo.github.io/shieldon.py/) (ASGI, WSGI)
+- **JavaScript / TypeScript**: [shieldon.js](https://github.com/terrylinooo/shieldon.js) · [documentation](https://terrylinooo.github.io/shieldon.js/) (Node.js, Express, connect)
+- **Go**: [shieldon.go](https://github.com/terrylinooo/shieldon.go) · [documentation](https://terrylinooo.github.io/shieldon.go/) (net/http)
+
 ## Author
 
 Created by **Terry Lin** — [terryl.in](https://terryl.in) · [Blog (English)](https://terryl.in/en/blog) · [X (@terrylinooo)](https://x.com/terrylinooo) · [PCDIY](https://pcdiy.com)
