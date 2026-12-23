@@ -4,6 +4,21 @@ The Panel API contract's versions (`info.version` in `openapi.json`),
 newest first. See "Versions" in `README.md` for what makes a major, a
 minor or a patch change.
 
+## 1.2.1
+
+Corrections; nothing a port serves differently from what the contract
+already asked:
+
+- `resetEdgeRanges` no longer documents a 422: a reset takes no input
+  and no request reaches one.
+- A case's `content-security-policy` holds the policies of every such
+  header, sorted and joined by `, ` (README, "Cases"). The logo's two
+  policies were recorded as one: its cases now expect
+  `default-src 'none'; style-src 'unsafe-inline'; sandbox, frame-ancestors 'none'`,
+  as "every answer carries `frame-ancestors 'none'`" already said.
+- The screenshots of the edge blocklist follow the frontend's English
+  plurals ("1 change waits for the next sync").
+
 ## 1.2.0
 
 Visual parity: `screenshots/` holds the baselines of the panel's 16 pages

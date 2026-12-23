@@ -595,7 +595,11 @@ A step's `expected`:
   `location` is the path and query alone, without scheme and host;
   `cache-control` is a set of directives, each trimmed and lower-cased,
   in any order (a case holds them sorted and joined by `, `:
-  `no-cache, private`).
+  `no-cache, private`); `content-security-policy` is the set of
+  policies of every such header the answer carries (a browser enforces
+  each), in any order (a case holds them trimmed, sorted and joined by
+  `, `: the logo's
+  `default-src 'none'; style-src 'unsafe-inline'; sandbox, frame-ancestors 'none'`).
 - One of: `body`, the JSON body; `html`, for an HTML shell, `bootstrap`
   the shell's `ShellBootstrap`; `bytes`, for an image, the `sha256` and
   `length` of its bytes; `empty`: true for no body. A 302 and an HTML

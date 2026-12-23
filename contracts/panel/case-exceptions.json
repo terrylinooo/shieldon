@@ -71,7 +71,6 @@
             "502": "The store or the cache that keeps the edge ranges failed while they changed: a fault of the server's own infrastructure, which a case cannot cause through the API."
         },
         "resetEdgeRanges": {
-            "422": "Documented for a refused change, but a reset takes no input and the PHP panel has no refusal for it: no request reaches it.",
             "502": "The store or the cache that keeps the edge ranges failed while they changed: a fault of the server's own infrastructure, which a case cannot cause through the API."
         },
         "resetPipeline": {

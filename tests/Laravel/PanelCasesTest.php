@@ -521,6 +521,11 @@ describe('the files', function () {
                     expect($step['expected']['headers']['cache-control'])->toBe(PanelCaseRunner::directives($step['expected']['headers']['cache-control']), $name);
                 }
 
+                // Content-Security-Policy compares as a set of policies: a file holds them sorted.
+                if (isset($step['expected']['headers']['content-security-policy'])) {
+                    expect($step['expected']['headers']['content-security-policy'])->toBe(PanelCaseRunner::policies($step['expected']['headers']['content-security-policy']), $name);
+                }
+
                 // On a route with a limit, every 429 carries the route counter's headers.
                 $throttle = $operations[$step['operationId']]['x-shieldon-throttle'];
 
@@ -566,6 +571,12 @@ describe('the comparison', function () {
         expect(PanelCaseRunner::directives('private, no-cache'))->toBe('no-cache, private')
             ->and(PanelCaseRunner::directives('Private,  max-age=31536000 , IMMUTABLE,'))->toBe('immutable, max-age=31536000, private')
             ->and(PanelCaseRunner::header('cache-control', 'no-cache, private'))->toBe(PanelCaseRunner::header('cache-control', 'private, no-cache'));
+    });
+
+    it('takes every Content-Security-Policy header, its policies in any order', function () {
+        expect(PanelCaseRunner::policies("frame-ancestors 'none', default-src 'none'; sandbox"))->toBe("default-src 'none'; sandbox, frame-ancestors 'none'")
+            ->and(PanelCaseRunner::policies(" frame-ancestors 'none' ,"))->toBe("frame-ancestors 'none'")
+            ->and(PanelCaseRunner::header('content-security-policy', 'b, a'))->toBe(PanelCaseRunner::header('content-security-policy', 'a, b'));
     });
 
     it('replaces the values at a path, "*" for every key or index', function () {

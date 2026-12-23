@@ -263,7 +263,10 @@ final class PanelCaseRunner
         $headers = [];
 
         foreach (self::HEADERS as $name) {
-            $value = $base->headers->get($name);
+            // Every policy counts: a browser enforces each one it receives.
+            $value = $name === 'content-security-policy' && $base->headers->has($name)
+                ? implode(', ', $base->headers->all($name))
+                : $base->headers->get($name);
 
             if ($value !== null && ($name !== 'content-type' || ($content !== '' && ! $base->isRedirection()))) {
                 $headers[$name] = self::header($name, $value);
@@ -306,7 +309,8 @@ final class PanelCaseRunner
     /**
      * A header as a case compares it: a media type without parameters,
      * a location without the scheme and host, Cache-Control's directives
-     * lower-cased and sorted (they compare as a set).
+     * lower-cased and sorted (they compare as a set), the
+     * Content-Security-Policy headers' policies sorted (a set as well).
      */
     public static function header(string $name, string $value): string
     {
@@ -314,8 +318,22 @@ final class PanelCaseRunner
             'content-type' => strtolower(trim(explode(';', $value)[0])),
             'location' => (string) preg_replace('~^[a-z]+://[^/]+~i', '', $value),
             'cache-control' => self::directives($value),
+            'content-security-policy' => self::policies($value),
             default => $value,
         };
+    }
+
+    /**
+     * Content-Security-Policy's policies, one per header or separated by
+     * commas, in the one order a case holds them: trimmed, sorted, joined
+     * by ", ".
+     */
+    public static function policies(string $value): string
+    {
+        $policies = array_values(array_filter(array_map(trim(...), explode(',', $value)), static fn (string $policy): bool => $policy !== ''));
+        sort($policies, SORT_STRING);
+
+        return implode(', ', $policies);
     }
 
     /**
