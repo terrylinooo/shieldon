@@ -315,6 +315,31 @@ describe('the slider', function () {
         }
     })->skip(! function_exists('posix_geteuid') || posix_geteuid() !== 0, 'Giving a directory to another user takes root.');
 
+    it('warns on the System page when the directory for the scaled copies cannot be written', function () {
+        config()->set('shieldon.captcha.drivers.slider.backgrounds', [$this->picture]);
+        $user = 'user '.posix_getpwuid(posix_geteuid())['name'];
+        $directory = sys_get_temp_dir().'/shieldon-doctor-'.bin2hex(random_bytes(4));
+        mkdir($directory, 0500);
+
+        try {
+            // Root may write a directory whatever its mode, so a root
+            // container falls back to /sys, which Docker mounts read-only.
+            $cache = array_values(array_filter([$directory, '/sys'], fn (string $path): bool => is_dir($path) && ! is_writable($path)))[0] ?? null;
+
+            if ($cache === null) {
+                $this->markTestSkipped('No directory this user cannot write.');
+            }
+
+            config()->set('shieldon.captcha.drivers.slider.cache_path', $cache);
+            (new ReflectionProperty($this->app, 'isRunningInConsole'))->setValue($this->app, false);
+
+            expect(doctorChecks('Slider background cache'))->toEqual([new HealthCheck('Slider background cache', HealthStatus::Warn, sprintf("%s cannot be written by %s, so each request may decode the full backgrounds again: the web server's user must be able to write it, or set shieldon.captcha.drivers.slider.cache_path", $cache, $user))]);
+        } finally {
+            chmod($directory, 0700);
+            rmdir($directory);
+        }
+    })->skip(! function_exists('posix_geteuid'), 'Naming the user takes posix.');
+
     it('warns when the directory for the scaled copies cannot be made', function () {
         config()->set('shieldon.captcha.drivers.slider.backgrounds', [$this->picture]);
         // Under a file, so not even root can make it.

@@ -18,7 +18,9 @@ use LogicException;
  * - "date-time" is DATE_ATOM, as the API writes times
  *   (2026-12-01T08:30:00+00:00), a real date;
  * - a schema with $ref is the schema it points to: keywords beside $ref
- *   are ignored. A $ref that leads back to itself is refused (LogicException).
+ *   are ignored. A $ref that leads back to itself is refused (LogicException);
+ * - "anyOf" holds when one of its schemas does (a reference or null, say);
+ * - "pattern" is a PCRE pattern, unanchored as in JSON Schema.
  *
  * Values are decoded JSON, objects as PHP arrays: an empty array is taken
  * for an empty object as well as an empty list.
@@ -27,8 +29,8 @@ final readonly class JsonSchemaSubset
 {
     /** What it checks; the rest only describe. */
     public const KEYWORDS = [
-        '$ref', 'type', 'enum', 'format', 'properties', 'required', 'additionalProperties', 'items',
-        'minimum', 'maximum', 'minItems', 'maxItems', 'maxLength',
+        '$ref', 'anyOf', 'type', 'enum', 'format', 'properties', 'required', 'additionalProperties', 'items',
+        'minimum', 'maximum', 'minItems', 'maxItems', 'maxLength', 'pattern',
         'description', 'default', 'examples',
     ];
 
@@ -47,6 +49,10 @@ final readonly class JsonSchemaSubset
     {
         $schema = $this->resolve($schema);
         $errors = [];
+
+        if (isset($schema['anyOf']) && $this->fitting($value, $schema['anyOf']) === null) {
+            return [sprintf('%s: %s fits none of anyOf', $at, json_encode($value))];
+        }
 
         if (isset($schema['type'])) {
             $types = (array) $schema['type'];
@@ -77,6 +83,10 @@ final readonly class JsonSchemaSubset
 
         if (is_string($value) && isset($schema['maxLength']) && mb_strlen($value) > $schema['maxLength']) {
             $errors[] = sprintf('%s: longer than %d', $at, $schema['maxLength']);
+        }
+
+        if (is_string($value) && isset($schema['pattern']) && preg_match("\x01".(string) $schema['pattern']."\x01u", $value) !== 1) {
+            $errors[] = sprintf('%s: "%s" does not match %s', $at, $value, $schema['pattern']);
         }
 
         if (! is_array($value)) {
@@ -135,6 +145,13 @@ final readonly class JsonSchemaSubset
     public function shapeErrors(mixed $actual, mixed $example, array $schema, string $at = '$'): array
     {
         $schema = $this->resolve($schema);
+
+        // Of several schemas, the one the answer fits.
+        if (isset($schema['anyOf'])) {
+            $fitting = $this->fitting($actual, $schema['anyOf']);
+
+            return $fitting === null ? [] : $this->shapeErrors($actual, $example, $fitting, $at);
+        }
 
         // Null, or a value that may be of several types (a setting's), is data.
         if ($actual === null || $example === null || count(array_diff((array) ($schema['type'] ?? []), ['null'])) > 1) {
@@ -214,6 +231,23 @@ final readonly class JsonSchemaSubset
         }
 
         return array_values(array_unique($found));
+    }
+
+    /**
+     * The first of $schemas $value fits, or null for none.
+     *
+     * @param  list<array<string, mixed>>  $schemas
+     * @return array<string, mixed>|null
+     */
+    private function fitting(mixed $value, array $schemas): ?array
+    {
+        foreach ($schemas as $schema) {
+            if ($this->errors($value, $schema) === []) {
+                return $schema;
+            }
+        }
+
+        return null;
     }
 
     /**
