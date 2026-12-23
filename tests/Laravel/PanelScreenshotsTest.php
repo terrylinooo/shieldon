@@ -187,6 +187,25 @@ describe('the screenshots', function () {
         }
     });
 
+    it('keep the sidebar\'s navigation compared on every desktop baseline a region allows a part of', function () {
+        $files = screenshotFiles();
+
+        foreach (screenshotJson('allowlist.json')['entries'] as $entry) {
+            if ($entry['regions'] === 'all' || $files[$entry['screenshot']]['width'] !== 1440) {
+                continue;
+            }
+
+            foreach ($entry['regions'] as $region) {
+                // The sidebar is 240 wide; its navigation does not move, and its foot sits at y 831 at the highest.
+                $overlaps = $region['x'] < 240 && $region['y'] < 831;
+
+                expect($overlaps)->toBeFalse($entry['screenshot'])
+                    ->and(! isset($region['height']) && $region['x'] < 240 ? [$region['x'], $region['y'], $region['width']] : null)
+                    ->toBeIn([null, [0, 831, 240]], $entry['screenshot']);
+            }
+        }
+    });
+
     it('are pretty-printed JSON with LF line ends, and the harness is there to take them', function () {
         foreach (['pages.json', 'allowlist.json', 'browser.json'] as $file) {
             $raw = (string) file_get_contents(PANEL_SCREENSHOTS.'/'.$file);

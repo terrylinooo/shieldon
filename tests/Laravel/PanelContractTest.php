@@ -649,12 +649,73 @@ describe('the document', function () {
             '#/components/schemas/SystemRow/properties/command',
             '#/components/schemas/SystemInfo/properties/config_file',
             '#/components/schemas/PipelineStage/properties/class',
+            '#/components/schemas/PipelineStage/properties/description',
             '#/components/schemas/ShellBootstrap/properties/appName',
             '#/components/securitySchemes/session',
             '#/components/schemas/McpInfo/properties/status',
             '#/components/schemas/ApiDocs/properties/api/properties/status',
             '#/components/schemas/ApiDocs/properties/mcp/properties/status',
         );
+    });
+
+    it('lists every word of the frontend about the PHP package, in the order of its English', function () {
+        $english = (string) file_get_contents(__DIR__.'/../../resources/panel/src/i18n/en.ts');
+        $readme = (string) file_get_contents(dirname(PANEL_CONTRACT).'/README.md');
+        $readme = explode('## The shell bootstrap', explode("### The frontend's own words", $readme)[1])[0];
+
+        preg_match_all("~^  '([^']+)':\\s+'((?:[^'\\\\]|\\\\.)*)',\$~m", $english, $entries, PREG_SET_ORDER);
+        preg_match_all('~^\| `([a-zA-Z_.]+)` \| [^|]+ \| [^|]+ \|$~m', $readme, $listed);
+
+        $keys = array_column($entries, 1);
+        // The scanner probes' paths (.env) are the catalogue's, the same in every port.
+        $php = array_values(array_diff(array_column(array_filter($entries, static fn (array $entry): bool => preg_match('~artisan|shieldon:[a-z]|config/[a-z]+\.php|\.env\b|SHIELDON_|Laravel|laravel/|TrustProxies|x-shieldon::|TrustedBotRule|\bPHP\b|shieldon\.[a-z_]+\.[a-z_]|viewShieldon|cached routes|[Rr]outes cached|[Cc]onfiguration cached|bound in place~', $entry[2]) === 1), 1), ['stage.probes.description', 'choice.dotfiles']));
+
+        expect(count($keys))->toBeGreaterThan(1000)
+            ->and(array_diff($php, $listed[1]))->toBe([])
+            ->and(array_diff($listed[1], $keys))->toBe([])
+            ->and($listed[1])->toBe(array_values(array_intersect($keys, $listed[1])));
+    });
+
+    it('lists every word about the PHP package the components write themselves', function () {
+        $readme = (string) file_get_contents(dirname(PANEL_CONTRACT).'/README.md');
+        $readme = explode('## The shell bootstrap', explode("### The frontend's own words", $readme)[1])[0];
+        $found = [];
+
+        foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(__DIR__.'/../../resources/panel/src', FilesystemIterator::SKIP_DOTS)) as $file) {
+            if (! str_ends_with((string) $file, '.tsx') || str_contains((string) $file, '.test.')) {
+                continue;
+            }
+
+            foreach (file((string) $file) ?: [] as $line) {
+                // Comments name the PHP package freely: only what the page draws counts.
+                if (preg_match('~^\s*(\*|/\*|//)~', $line) === 1) {
+                    continue;
+                }
+
+                // A string literal, or the text of a JSX element.
+                preg_match_all('~\'([^\'\n]*)\'|"([^"\n]*)"|>([^<>{}\n]+)<~', $line, $matches, PREG_SET_ORDER);
+
+                foreach ($matches as $match) {
+                    $text = trim(implode('', array_slice($match, 1)));
+
+                    if (preg_match('~artisan|shieldon:[a-z]|config/[a-z]+\.php|\.env\b|Laravel|laravel/|composer |viewShieldon~', $text) === 1) {
+                        $found[] = $text;
+                    }
+                }
+            }
+        }
+
+        // The scanner probes' path to try first (/.env) is the catalogue's, the same in every port.
+        $found = array_values(array_unique(array_diff($found, ['/.env'])));
+        sort($found);
+
+        expect($found)->toBe(['composer require laravel/mcp', 'config/shieldon.php', 'php artisan shieldon:admin create']);
+
+        foreach ($found as $text) {
+            expect($readme)->toContain('`'.$text.'`');
+        }
+
+        expect($readme)->toContain('Three such texts are written in the components');
     });
 
     it('lists the values the server knows', function (string $pointer, array $values) {

@@ -38,12 +38,87 @@
             "screenshot": "ApiKeys.png",
             "regions": [
                 {
-                    "x": 0,
+                    "x": 240,
                     "y": 686,
-                    "width": 1440
+                    "width": 1200
+                },
+                {
+                    "x": 0,
+                    "y": 831,
+                    "width": 240
                 }
             ],
-            "reason": "Whether the MCP server is ready (McpInfo.status, x-shieldon-ecosystem: not_installed and not_routed are about laravel/mcp and cached routes, and a port answers available or disabled). The seed's answer, available, draws a one-line badge; any other status draws a taller notice and moves the rest of the card, and the page's foot, down, so the region runs to the bottom."
+            "reason": "Whether the MCP server is ready (McpInfo.status, x-shieldon-ecosystem: not_installed and not_routed are about laravel/mcp and cached routes, and a port answers available or disabled). The seed's answer, available, draws a one-line badge; any other status draws a taller notice and moves the rest of the card down, so the first region is the main column (x 240, 1200 wide) from that line to the bottom. The sidebar's navigation is not in the region: it does not move. Its foot does, pinned to the bottom of a sidebar as tall as the page, so the second region holds the sidebar below y 831, the highest the foot can sit (the screen's 900 less its 69), for a page made shorter or longer."
+        },
+        {
+            "screenshot": "Components.png",
+            "regions": [
+                {
+                    "x": 240,
+                    "y": 290,
+                    "width": 1200
+                },
+                {
+                    "x": 0,
+                    "y": 831,
+                    "width": 240
+                }
+            ],
+            "reason": "The frontend's own words about the PHP package (README, \"The frontend's own words\"), which a port words for its runtime: components.stored (config/shieldon.php), the line above the pipeline, and below it the descriptions of the built-in stages rule_list (shieldon:ban), honeypot (php artisan shieldon:honeypot generate), header (config/shieldon.php), cookie (<x-shieldon::cookie-script />, a Blade component) and multi_session (Laravel's session middleware). components.stored shares a row with the \"Back to the configuration\" button, centred on it, so the region starts at the row's top, y 290. Each text sits in the page's flow, so a wording that takes more lines moves every card below it down: the first region is the main column (x 240, 1200 wide) from that row to the bottom, and holds the others. The sidebar's navigation is not in the region: it does not move. Its foot does, pinned to the bottom of a sidebar as tall as the page, so the second region holds the sidebar below y 831, the highest the foot can sit (the screen's 900 less its 69), for a page made shorter or longer."
+        },
+        {
+            "screenshot": "Settings.png",
+            "regions": [
+                {
+                    "x": 240,
+                    "y": 148,
+                    "width": 1200
+                },
+                {
+                    "x": 0,
+                    "y": 831,
+                    "width": 240
+                }
+            ],
+            "reason": "settings.intro, the page's intro (config/shieldon.php), one of the frontend's own words about the PHP package (README, \"The frontend's own words\"), which a port words for its runtime. It sits in the page's flow, so a wording that takes more lines moves everything below it down: the first region is the main column (x 240, 1200 wide) from the top of that text, y 148, to the bottom. The sidebar's navigation is not in the region: it does not move. Its foot does, pinned to the bottom of a sidebar as tall as the page, so the second region holds the sidebar below y 831, the highest the foot can sit (the screen's 900 less its 69), for a page made shorter or longer."
+        },
+        {
+            "screenshot": "Edge.png",
+            "regions": [
+                {
+                    "x": 240,
+                    "y": 148,
+                    "width": 1200
+                },
+                {
+                    "x": 1296,
+                    "y": 128,
+                    "width": 144,
+                    "height": 20
+                },
+                {
+                    "x": 0,
+                    "y": 831,
+                    "width": 240
+                }
+            ],
+            "reason": "The frontend's own words about the PHP package (README, \"The frontend's own words\"), which a port words for its runtime: edgePage.intro (config/shieldon.php and .env), the page's intro at y 148, and below it the help of sync_on_change (shieldon:edge-sync) and skip_trusted_bots (TrustedBotRule, a PHP class), edgePage.proxyNone (Laravel's TrustProxies) and edgePage.proxyHint (config/shieldon.php, SHIELDON_TRUSTED_PROXY_PRESET). The intro sits in the page's flow, so a wording that takes more lines moves everything below it down: the first region is the main column (x 240, 1200 wide) from the top of the intro to the bottom, and holds the others. The page head's button (y 180 to 220 on the seed) sits at the bottom of the head, beside the intro: a wording in fewer lines moves it up, as high as y 132 for a one-line intro, so the second region holds the head's right end from y 128 to 148, where the first begins. The sidebar's navigation is not in the regions: it does not move. Its foot does, pinned to the bottom of a sidebar as tall as the page, so the third region holds the sidebar below y 831, the highest the foot can sit (the screen's 900 less its 69), for a page made shorter or longer."
+        },
+        {
+            "screenshot": "EdgeRanges.png",
+            "regions": [
+                {
+                    "x": 240,
+                    "y": 148,
+                    "width": 1200
+                },
+                {
+                    "x": 0,
+                    "y": 831,
+                    "width": 240
+                }
+            ],
+            "reason": "ranges.intro, the page's intro: where the PHP package keeps the ranges (its database, its cache read again within a minute), one of the frontend's own words about the PHP package (README, \"The frontend's own words\"), which a port words for its runtime. It sits in the page's flow, so a wording that takes more lines moves everything below it down: the first region is the main column (x 240, 1200 wide) from the top of that text, y 148, to the bottom. The sidebar's navigation is not in the region: it does not move. Its foot does, pinned to the bottom of a sidebar as tall as the page, so the second region holds the sidebar below y 831, the highest the foot can sit (the screen's 900 less its 69), for a page made shorter or longer."
         }
     ]
 }

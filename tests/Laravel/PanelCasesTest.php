@@ -185,10 +185,13 @@ function caseTexts(mixed $value): mixed
 }
 
 /**
- * $expected with the ids of the pipeline's stages put back where the
- * ecosystem placeholder took them: only an app stage's id (and every
- * stage's class) is the runtime's; the built-in stages' and the
- * components' ids are the contract's.
+ * $expected with the ids and descriptions of the pipeline's stages put
+ * back where the ecosystem placeholder took them: only an app stage's id
+ * and description (and every stage's class) are left to the runtime.
+ * The built-in stages' and the components' ids are the contract's, and
+ * so is a component's description; a built-in stage's description is
+ * recorded as the reference wording, which a port compares as any string
+ * (README, "What is compared").
  */
 function caseStageIds(mixed $expected, mixed $observed): mixed
 {
@@ -200,6 +203,10 @@ function caseStageIds(mixed $expected, mixed $observed): mixed
         // A component's class is null: property_exists, not isset.
         if (property_exists($observed, 'source') && property_exists($observed, 'class') && property_exists($observed, 'id') && $observed->source !== 'app') {
             $expected->id = $observed->id;
+
+            if (property_exists($observed, 'description')) {
+                $expected->description = $observed->description;
+            }
         }
 
         return $expected;

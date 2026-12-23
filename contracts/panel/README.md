@@ -4,7 +4,7 @@ This folder is the contract between the Shieldon admin panel's frontend
 (`resources/panel`, React 19, TypeScript and Tailwind 4) and the server
 behind it. The PHP package (`src/Laravel`) serves it today; the Python,
 TypeScript and Go ports of Shieldon serve the same API, so the frontend,
-copied unchanged into each port, works the same everywhere. What the
+copied into each port, works the same everywhere. What the
 server answers about its own runtime, and a few words the frontend
 itself writes about the PHP package, differ (see "What depends on the
 runtime").
@@ -37,7 +37,9 @@ it: a port implements it in its own language and framework.
    commit and changing that line.
 3. Copy `resources/panel` with it, from the same commit, and
    `scripts/panel-screenshots.mjs` (the screenshot harness, one file).
-   The frontend is copied unchanged, and built as the port ships it; the
+   The frontend is copied unchanged, but for its words about the PHP
+   package, which the port words for its runtime (see "The frontend's
+   own words"), and built as the port ships it; the
    harness finds the contract at `../contracts/panel` from its own
    folder, so keep the two side by side as here.
 4. Read `CHANGELOG.md` for what changed since the version the port
@@ -324,6 +326,12 @@ them as they come. They are, mainly:
   health checks' details (which quote `php artisan ...` here).
 - `PipelineStage.class` and an app stage's `id`, and the stage names of
   `Dashboard.status.stages`: the PHP package's class names.
+- `PipelineStage.description` of a built-in or an app stage: the PHP
+  package's English quotes its runtime (`shieldon:ban`,
+  `shieldon:honeypot generate`, `<x-shieldon::cookie-script />`, the
+  session middleware), and a port says the same of its own. A
+  component's (`source` "panel") is the text stored with it, the
+  contract's (see "What is compared").
 - `ProbeTestResult.route`: the host app's route, as its framework names it.
 - `ApiDocs.mcp.installed`, and the `not_installed` and `not_routed`
   values of `McpInfo.status` and `ApiDocs.mcp.status` (about
@@ -344,24 +352,89 @@ its own words, not the server's.
 
 The frontend's translations (`resources/panel/src/i18n`) are copied
 with it, and some of them speak of the PHP package: `php artisan ...`
-commands, `config/shieldon.php`, `.env`, `laravel/mcp`, Laravel's
-TrustProxies. In English, the keys are `edge.unreadable`,
-`edgePage.proxyNone`, `blocklist.keepBanNote`, `ranges.manualList`,
-`secret.hintConfig`, `components.how.config`, `components.stored`,
-`components.fromConfig`, `components.resetConfirm`,
-`components.resetDone`, `probes.intro`, `stage.honeypot.description`,
-`stage.header.description`, `logo.configured`, `mcp.disabledHint`,
-`mcp.notInstalledHint`, `mcp.notRoutedHint`, `mcp.install`,
-`system.intro`, `system.configCached`, `system.routesCached`,
-`system.healthIntro`, `system.healthNetworkIntro`, `system.envVar`,
-`system.storageIntro`, `system.storage.settings.what`,
-`system.storage.hint.per_request`, `system.storage.hint.undefined`,
-`system.hint.restNotRouted`, `system.row.php`, `system.row.laravel`,
-`system.row.environment`, `system.row.mcp_package`,
-`apiDocs.disabledHint`, `apiDocs.notRoutedHint` and
-`apiDocs.mcp.noSchemas`. A port copied today shows them as they are. A
-later stage settles them: either the frontend takes these texts from the
-server, or the contract gives each port's words for them.
+and `shieldon:...` commands, `config/shieldon.php` and its keys, `.env`
+and its `SHIELDON_...` variables, Laravel, its TrustProxies and its
+session middleware, `laravel/mcp`, a Blade component, a PHP class, PHP
+itself, and where the PHP package keeps its data. A port words these
+keys for its own runtime, in every locale file of its copy, and changes
+nothing else of `resources/panel` (see "Updating from the PHP
+repository"). They are, in English, with the page that shows each; a
+baseline that shows one allows a port's wording there (see "What may
+differ"):
+
+| Key | Page | What it names |
+| --- | --- | --- |
+| `edge.unreadable` | Dashboard and Edge firewalls (the sync status card), when the sync state cannot be read | `php artisan migrate` |
+| `edgePage.intro` | Edge firewalls, `Edge.png` | `config/shieldon.php`, `.env` |
+| `edgePage.proxyNone` | Edge firewalls, `Edge.png` (no trusted-proxy preset) | Laravel's TrustProxies |
+| `edgePage.proxyHint` | Edge firewalls, `Edge.png` | `config/shieldon.php`, `shieldon.trusted_proxies.preset`, `SHIELDON_TRUSTED_PROXY_PRESET` |
+| `blocklist.keepBanNote` | Edge blocklist, removing addresses ("How to remove them") | the database, `config/shieldon.php` |
+| `ranges.intro` | Edge ranges, `EdgeRanges.png` | where the PHP package keeps the ranges (its database, its cache read again within a minute) |
+| `ranges.manualList` | Edge ranges of Azure (`/edge/ranges/azure`) | `php artisan shieldon:edge-ranges` |
+| `secret.hintConfig` | Edge firewalls, a provider's tab, for a credential the configuration gives | `.env`, `config/shieldon.php` |
+| `settings.intro` | Settings, `Settings.png` | `config/shieldon.php` |
+| `components.how.config` | Rule components, its About tab (`/components/about`) | `config/shieldon.php` |
+| `components.stored` | Rule components, `Components.png` (an order or a switch saved) | `config/shieldon.php` |
+| `components.fromConfig` | Rule components, nothing saved | `config/shieldon.php` |
+| `components.resetConfirm` | Rule components, "Back to the configuration" | `config/shieldon.php` |
+| `components.resetDone` | Rule components, after "Back to the configuration" | `config/shieldon.php` |
+| `probes.intro` | Rule components, the scanner probes' "Paths it looks for" (closed on `Components.png`) | `config/shieldon.php`, `probes.catalogue`, `probes.extra` |
+| `stage.rule_list.description` | Rule components, `Components.png` | `shieldon:ban` |
+| `stage.honeypot.description` | Rule components, `Components.png` | `php artisan shieldon:honeypot generate` |
+| `stage.header.description` | Rule components, `Components.png` | `shieldon.rules.header.deny`, `config/shieldon.php` |
+| `stage.cookie.description` | Rule components, `Components.png` | `<x-shieldon::cookie-script />`, a Blade component |
+| `stage.multi_session.description` | Rule components, `Components.png` | Laravel's session middleware, before Shieldon's |
+| `logo.configured` | Settings, for a logo the configuration gives | `config/shieldon.php` |
+| `help.edge.sync_on_change` | Edge firewalls, `Edge.png` | `shieldon:edge-sync` |
+| `help.edge.skip_trusted_bots` | Edge firewalls, `Edge.png` | `TrustedBotRule`, a PHP class |
+| `help.edge.providers.google.credentials` | Edge firewalls, the Google tab | `config/shieldon.php` |
+| `mcp.status.not_routed` | API keys, MCP status `not_routed` | Laravel's cached routes |
+| `mcp.disabledHint` | API keys, MCP status `disabled` | `shieldon.mcp.enabled`, `SHIELDON_MCP_ENABLED`, `.env`, `php artisan config:clear` |
+| `mcp.notInstalledHint` | API keys, MCP status `not_installed` | `laravel/mcp`, `php artisan route:cache` |
+| `mcp.notRoutedHint` | API keys, MCP status `not_routed` | `php artisan route:cache` |
+| `mcp.install` | API keys, MCP status `not_installed` | `laravel/mcp` |
+| `system.intro` | System, `System.png` | `.env`, artisan |
+| `system.configCached` | System, `System.png` (configuration cached) | `.env`, `php artisan config:cache` |
+| `system.routesCached` | System, routes cached | `php artisan route:cache` |
+| `system.healthIntro` | System, `System.png` | `php artisan shieldon:doctor` |
+| `system.healthNetworkIntro` | System, after the network checks | `php artisan shieldon:doctor --edge` |
+| `system.envVar` | System, `System.png` | `.env` |
+| `system.storageIntro` | System, `System.png` | `php artisan cache:clear` |
+| `system.storage.custom` | System, a store the app binds in place of Shieldon's | a class bound in Laravel's container |
+| `system.storage.settings.what` | System, the storage entries | `config/shieldon.php` |
+| `system.storage.hint.per_request` | System, a counter store that forgets each request | PHP-FPM, `shieldon.counters.cache_store`, `CACHE_STORE` |
+| `system.storage.hint.undefined` | System, a store or connection not defined | `config/cache.php`, `config/database.php` |
+| `system.hint.restNotRouted` | System, the REST API not in the cached routes | `php artisan route:cache` |
+| `system.state.not_routed` | System, the REST API or the MCP server not in the cached routes | Laravel's cached routes |
+| `system.state.auth_mode.gate` | System, the sign-in row in gate mode | `viewShieldon`, a Laravel Gate ability |
+| `system.row.php` | System, `System.png` | PHP |
+| `system.row.laravel` | System, `System.png` | Laravel |
+| `system.row.environment` | System, the `environment` row | Laravel's environment (`APP_ENV`) |
+| `system.row.config_cached` | System, the `config_cached` row | Laravel's configuration cache |
+| `system.row.routes_cached` | System, the `routes_cached` row | Laravel's route cache |
+| `system.row.mcp_package` | System, `System.png` | `laravel/mcp` |
+| `apiDocs.status.not_routed` | API docs, the REST API or the MCP server not in the cached routes | Laravel's cached routes |
+| `apiDocs.disabledHint` | API docs, the REST API off | `shieldon.api.enabled`, `SHIELDON_API_ENABLED` |
+| `apiDocs.notRoutedHint` | API docs, the REST API not in the cached routes | `php artisan route:cache` |
+| `apiDocs.mcp.limit.never_block` | API docs, the MCP tab | `shieldon.edge.never_block` |
+| `apiDocs.mcp.noSchemas` | API docs, the MCP tab, without a JSON Schema builder | Laravel, `illuminate/json-schema`, `laravel/mcp` |
+
+Three such texts are written in the components, not in the
+translations, and a port's copy shows them as they are:
+
+- `php artisan shieldon:admin create` on the login page before the first
+  Owner exists (`Session.setup_required`), which every port shows until
+  its first Owner is made; no baseline shows it (`Login.png` is taken
+  with the seed's Owners);
+- `composer require laravel/mcp` on the API keys page when
+  `McpInfo.status` is `not_installed`, which only the PHP package
+  answers; `ApiKeys.png` allows the MCP status already;
+- `config/shieldon.php` in `system.variablesIntro` on the System page,
+  the file the page names when `SystemInfo.config_file` is null (a port
+  may answer null); `System.png` is allowed whole.
+
+A later stage settles them all: either the frontend takes these texts
+from the server, or the contract gives each port's words for them.
 
 ## The shell bootstrap
 
@@ -639,11 +712,22 @@ The placeholders stand for what legitimately varies:
   type); the rest of its answer, the URLs included, is compared;
 - the REST API's own document (`getRestOpenApi`), a later phase too.
 
+A case records `<ecosystem>` for every field marked
+`x-shieldon-ecosystem` but two of `PipelineStage`, where it records the
+PHP package's value. Its `id` is the contract's but for an app stage: a
+built-in stage's (`ip`) and a component's (`component:1`) compare as
+recorded. Its `description` is recorded as the reference wording: a
+component's (`source` "panel", the text stored with it) compares as
+recorded, and a built-in or an app stage's is the port's own, compared
+as `<ecosystem>` (any string). So in `Pipeline.stages`, the answers of
+`getPipeline`, `arrangePipeline` and `resetPipeline`, a port's replay
+skips the `description` of a stage whose `source` is not "panel".
+
 What is not a placeholder is the contract's, a port serves it as the
 file records it. That includes the catalogues the frontend labels by id:
 every setting of `GET /api/settings` with its type, constraints and
-default, the pipeline's built-in stages with their ids and English
-descriptions, and each component stage's id (`component:1`), and the
+default, the pipeline's built-in stages with their ids (their English
+descriptions are the reference, above), and each component stage's id (`component:1`), and the
 scanner probes' groups and patterns (`GET /api/components/probes`). It
 includes the logo's URL too: `/shieldon/logo?v=` and the first 16
 lower-case hexadecimal digits of the SHA-256 of the bytes uploaded,
@@ -894,15 +978,42 @@ reason:
   (`McpInfo.status`), and everything below it: the seed's `available`
   is a one-line badge, but `disabled` (a port without an MCP server
   yet) draws a taller notice that moves the rest of the page down, so
-  the region runs from that line to the bottom.
+  the region runs from that line to the bottom, in the main column.
+- The frontend's own words about the PHP package (see "The frontend's
+  own words"), which a port words for its runtime, where a baseline
+  shows them: `Settings.png` (`settings.intro`), `Edge.png`
+  (`edgePage.intro`, `help.edge.sync_on_change`,
+  `help.edge.skip_trusted_bots`, `edgePage.proxyNone`,
+  `edgePage.proxyHint`), `EdgeRanges.png` (`ranges.intro`) and
+  `Components.png` (`components.stored` and the descriptions of the
+  stages `rule_list`, `honeypot`, `header`, `cookie` and
+  `multi_session`). Each region starts at the top of the first such
+  text, as the page draws it on the seed (on `Components.png`, of the
+  row `components.stored` shares with a button centred on it). Each of
+  these texts sits in the page's flow: a wording that takes more lines
+  moves everything below it down, so each region runs to the bottom.
+
+  A region that runs to the bottom of a desktop baseline holds the main
+  column only (`x` 240, 1200 wide), and comes with a second one for the
+  sidebar's foot (`x` 0, `y` 831, 240 wide, to the bottom). The
+  sidebar's navigation does not move and stays compared; its foot is
+  pinned to the bottom of a sidebar as tall as the page, so it moves
+  with the page's height, and 831 (the screen's 900 less the foot's 69)
+  is the highest it can sit, whether a port's wording makes the page
+  longer or shorter. On `Edge.png` a third region holds the right end
+  of the page head (`x` 1296 to the edge, `y` 128 to 148): its button
+  sits at the bottom of the head, beside `edgePage.intro`, and an intro
+  in fewer lines moves it up, as high as `y` 132. No other baseline shows
+  one outside a region allowed already (`System.png`, `ApiDocs.png`,
+  the MCP status of `ApiKeys.png`): `EdgeBlocklist.png` has none
+  (`blocklist.keepBanNote` is in the removal dialog), and the scanner
+  probes' `probes.intro` is closed on `Components.png`.
 
 Everything else is the contract's: the same data, the same frontend, the
-same pixels. The frontend's own words about the PHP package (see "The
-frontend's own words") are in the screenshots too, and the same in a
-port, which copies the frontend. A difference that is meant (a field
-marked `x-shieldon-ecosystem` that a page shows) is added to the
-allow-list here, in the PHP repository, with its reason; never in a
-port's copy.
+same pixels. A difference that is meant (a field marked
+`x-shieldon-ecosystem` that a page shows, a word of the frontend's
+about the PHP package) is added to the allow-list here, in the PHP
+repository, with its reason; never in a port's copy.
 
 ### Taking new baselines
 
@@ -959,8 +1070,13 @@ and `/scripts` are export-ignored for Composer.) To update: read
 `CHANGELOG.md` from the port's version up, copy the three again from
 `HEAD`, take over any change to `src/Core/Http/EdgeRanges` (the bundled
 range lists and their dates, see "The seed") into the port's own
-snapshot, write `HEAD`'s full hash to `UPSTREAM`, replay the cases and
-take the screenshots.
+snapshot, word the keys of "The frontend's own words" again for the
+port in its copy of `resources/panel/src/i18n`, write `HEAD`'s full
+hash to `UPSTREAM`, replay the cases and take the screenshots.
+
+The locale files of `resources/panel/src/i18n` are the one place the
+check above finds a port's copy different by design: they may differ
+from `UPSTREAM` in the values of those keys, and in nothing else.
 
 ## Not settled here
 
@@ -977,4 +1093,5 @@ take the screenshots.
   catalogues the frontend labels by id, the settings, the pipeline's
   stages and the scanner probes, are settled: the cases fix them (see
   "What is compared").
-- The frontend's words about the PHP package (above).
+- Where the frontend's words about the PHP package come from (see "The
+  frontend's own words"): for now each port words them in its copy.

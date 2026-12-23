@@ -4,6 +4,51 @@ The Panel API contract's versions (`info.version` in `openapi.json`),
 newest first. See "Versions" in `README.md` for what makes a major, a
 minor or a patch change.
 
+## 1.3.0
+
+The frontend's words about the PHP package, which each port words for
+its own runtime:
+
+- README, "The frontend's own words": the full list of the keys whose
+  English speaks of the PHP package (`php artisan` and `shieldon:`
+  commands, `config/shieldon.php`, `.env`, Laravel, TrustProxies,
+  `laravel/mcp`, a Blade component, a PHP class, PHP itself, where the
+  PHP package keeps its data), with the page that shows each. New in
+  it: `edgePage.intro`, `edgePage.proxyHint`, `ranges.intro`,
+  `settings.intro`, `stage.rule_list.description`,
+  `stage.cookie.description`, `stage.multi_session.description`,
+  `help.edge.sync_on_change`, `help.edge.skip_trusted_bots`,
+  `help.edge.providers.google.credentials`,
+  `apiDocs.mcp.limit.never_block`, and the labels about Laravel's
+  cached routes and configuration, its container and its Gate
+  (`mcp.status.not_routed`, `system.storage.custom`,
+  `system.state.not_routed`, `system.state.auth_mode.gate`,
+  `system.row.config_cached`, `system.row.routes_cached`,
+  `apiDocs.status.not_routed`); and the three such texts the
+  components write themselves (the login page's `php artisan
+  shieldon:admin create`, the API keys page's `composer require
+  laravel/mcp`, and `config/shieldon.php`, the file the System page
+  names when `SystemInfo.config_file` is null). A port words these keys in its copy of
+  the locale files, and changes nothing else of `resources/panel`.
+- `screenshots/allowlist.json`: regions for those words where a
+  baseline shows them, on `Components.png`, `Settings.png`, `Edge.png`
+  and `EdgeRanges.png`. Each holds the main column from the first such
+  text to the bottom, as a longer wording moves the rest of the page,
+  and the sidebar below y 831, where its foot moves with the page's
+  height; the sidebar's navigation stays compared. On `Edge.png` a
+  third holds the page head's button, which an intro in fewer lines
+  moves up (from y 128 to 148). The region of
+  `ApiKeys.png` (the MCP status) is narrowed the same way, from the
+  page's whole width. The other regions are unchanged, and so are the
+  baselines.
+- `PipelineStage.description` is `x-shieldon-ecosystem`: a built-in or
+  an app stage's description is the server's own wording, and the PHP
+  package's names `shieldon:ban`, `shieldon:honeypot generate`,
+  `<x-shieldon::cookie-script />` and the session middleware. The cases
+  are unchanged and keep the PHP package's as the reference; a port
+  compares a built-in or an app stage's as any string, and a
+  component's as recorded (README, "What is compared").
+
 ## 1.2.1
 
 Corrections; nothing a port serves differently from what the contract
